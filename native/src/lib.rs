@@ -65,7 +65,7 @@ impl BattleSim {
         let at = |p: &(f32, f32)| Vector3::new(p.0, s.terrain.height(p.0, p.1), p.1);
         let bases: Array<Vector3> = s.base.iter().map(at).collect();
         let flags: Array<Vector3> = self.flags.iter().map(at).collect();
-        vdict! { "bases": &bases, "flags": &flags }
+        vdict! { "bases" => &bases, "flags" => &flags }
     }
 
     #[func]
@@ -108,14 +108,14 @@ impl BattleSim {
         let s = self.sim.as_ref().expect("setup first");
         let (kills, deaths) = (s.player.kills, s.player.deaths);
         let Some(u) = s.units.get(s.player.id as usize) else {
-            return vdict! { "alive": false, "kills": kills, "deaths": deaths };
+            return vdict! { "alive" => false, "kills" => kills, "deaths" => deaths };
         };
         let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
         let def = &DEFS[u.kind as usize];
         vdict! {
-            "alive": true, "kills": kills, "deaths": deaths, "kind": u.kind as i32, "hp": u.hp, "hp_max": def.hp, "stamina": s.player.stamina,
-            "pos": Vector3::new(l(0), l(1), l(2)), "vel": Vector2::new(u.vel[0], u.vel[1]), "air": s.player.air, "yaw": u.yaw,
-            "ready": u.cooldown <= 0.0, "ranged": def.ranged,
+            "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp, "stamina" => s.player.stamina,
+            "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
+            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged,
         }
     }
 
@@ -131,12 +131,12 @@ impl BattleSim {
         for (k, f) in m.flags.iter().enumerate() {
             let name = ["A", "B", "C", "D", "E", "F", "G"][k % 7];
             flags.push(&vdict! {
-                "name": name, "owner": f.owner as i32, "progress": f.progress, "pos": Vector2::new(f.pos.0, f.pos.1), "contested": f.count[0] > 0 && f.count[1] > 0,
+                "name" => name, "owner" => f.owner as i32, "progress" => f.progress, "pos" => Vector2::new(f.pos.0, f.pos.1), "contested" => f.count[0] > 0 && f.count[1] > 0,
             });
         }
         vdict! {
-            "score": Vector2::new(m.score[0], m.score[1]), "limit": m.limit, "pool": Vector2i::new(m.pool[0], m.pool[1]), "alive": alive,
-            "time": s.tick as f32 * sim::DT, "winner": m.winner as i32, "by_score": m.by_score, "flags": &flags,
+            "score" => Vector2::new(m.score[0], m.score[1]), "limit" => m.limit, "pool" => Vector2i::new(m.pool[0], m.pool[1]), "alive" => alive,
+            "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "flags" => &flags,
         }
     }
 

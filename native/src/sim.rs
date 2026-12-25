@@ -82,7 +82,7 @@ pub struct Unit {
     pub hp: f32,
     pub flash: f32,
     pub anim_t: f32,
-    cooldown: f32,
+    pub cooldown: f32,
     strike: f32, // time until the started attack lands; negative = none
     stun: f32,     // cannot act while positive
     poise: f32,    // time until the next stagger is possible
