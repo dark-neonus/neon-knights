@@ -128,12 +128,18 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 - Buildings are made of pieces (wall, tower, gate, stairs, roof), each with HP and three states: intact, damaged, rubble. Breaking shows prepared chunks and dust, opens the path and updates flow fields.
 - **Castle look:** in the spirit of the Heroes III towns: one steep, crowded silhouette that rises in tiers to a landmark. Own designs only; no names, pictures or models taken from that game.
 
-| | Human | Elf | Necropolis |
+| | Human: cathedral city | Elf: living forest | Necropolis: black mountain |
 |---|---|---|---|
-| Landmark | White cathedral keep on a rock, cluster of blue spires | Giant living tree with halls and lights in its crown | Black needle spire over a bone gate, green fire |
-| Walls | Pale stone, buttresses, banners, statues | Woven roots and pale stone, leaf battlements, bridges between trees | Jagged black stone, ribs, spikes, chains |
-| Inside | Packed town, chapel, stables, market, training yard | Tree houses, springs, gardens, glowing mushrooms | Graveyard, crypts, bone heaps, dead trees |
+| Ground | Sheer rock, three straight terraces | Low green hill with a lake and streams, no cliffs | Jagged volcanic crag over a ravine of green mist |
+| Plan | Square, strict streets, avenue to the cathedral | Round, winding paths, no straight streets | Broken star, one zigzag road up to the top |
+| Outline | Many blue spires around one white cathedral | One giant tree, 80 m, with a wide crown; smaller trees around it | One needle tower, 90 m, thin as a thorn, bent spikes around it |
+| Outer wall | High pale stone, round towers, banners | Ring of huge woven roots; archers stand on boughs and on platforms in trees | Leaning black slabs held by giant ribs, skull bastions |
+| Way up | Stairs of stone | Root ramps and hanging bridges from tree to tree | Bone stairs and chain bridges |
+| Gate | Twin-tower gatehouse with portcullis | Two trees grown together, doors of thorn | Jaws of a giant skull |
+| Buildings | Timber town, chapel, market, stables | Houses in and around trunks, springs, glowing mushrooms; no human houses | Crypts, mausoleums, graves, bone heaps, dead trees; no human houses |
+| Light | Warm windows, torches | Blue and gold lanterns, fireflies | Green fire, red glow from cracks |
 
+- **Test for the look:** the three castles as black outlines on white, without colour, must be told apart at a glance, and no building piece is shared between races.
 - **Castle size:** border castle 160 m, capital 260 m (were 93 and 175). Three tiers: town, inner ward, keep, each 5 m above the last, joined by ramps. Outer wall 8 m high with a 4 m wide walk, so that two men can pass. At least 45 buildings in the border castle and 100 in the capital, in streets at least 4 m wide.
 - **Climbing:** everyone, the player too, can walk on wall tops, stairs, ramps, tower platforms and bridges. Floors are the `walk` boxes and ramps of the pieces; a man stands on the highest floor no more than 0.6 m above his feet, and falls (with damage above 4 m) when it ends. Stairs every 40 m of wall and in every tower. When a piece breaks, its floor goes and the men on it fall.
 - **Wall defence:** each layout lists shooting posts at the battlements (one per 2 m) and the walking routes between posts and stairs. Defending ranged units take the free posts nearest to the enemy, shoot down (+25% range from a wall) and get 50% cover from arrows; a fallen archer's post is refilled. Defending melee units hold gate, breaches and stair heads. Attackers come through gate, breaches and siege ladders, then up the stairs.

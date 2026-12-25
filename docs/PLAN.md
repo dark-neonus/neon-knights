@@ -15,6 +15,18 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 | 8 | Music, voices, menus, global progression, settings | Progress survives a restart | - |
 | 9 | Balance, optimisation, licence audit, export | Performance targets met with final assets; Linux build runs | - |
 
+## Next: races that differ (planned 2026-12-25)
+
+User's review: the three castles look alike and do not stand for their factions; Elf and Necropolis need their own sound and music; the hero must be playable.
+Kept: wall walking, stairs, gates, archers' posts, routes and tests in `native/src/castle.rs`; they work for any layout made of cells.
+
+1. **Castles.** Outlines first (one sheet, three black shapes), then new pieces and a layout and ground per race, as in SPEC section 9. The present castle becomes the Human one, with blue roofs and a white cathedral.
+2. **Hero (U12), player only.** One model per race (king in plate, elf lord with antlers, lich king), sword, bow, hammer with shockwave, fireball; keys 1, 2, 4, 5. Crossbow and ghost horse follow with the crossbowmen and riders.
+3. **Music.** Battle, march, sneaking and ambient for each new race. Elf: harp, flute, light drums, choir. Necropolis: organ, low choir, bells, slow heavy drums.
+4. **Voices and effects.** Elf: own light, clear speakers. Necropolis: hollow whispers, rattle and groans instead of human speech. Own steps, hits and deaths for bone and bark, own horn.
+
+At present both races borrow human voices with changed pitch, and all human music and effects.
+
 ## Risks
 
 | Risk | Answer |
