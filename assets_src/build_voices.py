@@ -118,7 +118,11 @@ def spoken():
                 continue
             takes.setdefault(vid, []).append({"file": f, "x": x, "sec": len(x) / 16000, "f0": pitch(x), "effort": effort(x), "id": np.asarray(ve.embeds_from_wavs([x.astype("f4")], sample_rate=16000)[0])})
     flat = [t for v in takes.values() for t in v]
-    for t, h in zip(flat, listener([{"raw": t["x"].astype("f4"), "sampling_rate": 16000} for t in flat], batch_size=16)):
+    # Only words are worth listening to: on screams the listener never comes to an end.
+    said = [t for v, ts in takes.items() if lines[v][1] not in ("Death", "War cry", "Hurt", "Attack") for t in ts]
+    for t in flat:
+        t["heard"] = ""
+    for t, h in zip(said, listener([{"raw": t["x"].astype("f4"), "sampling_rate": 16000} for t in said], batch_size=16, generate_kwargs={"max_new_tokens": 48, "num_beams": 1, "temperature": 0.0})):
         t["heard"] = h["text"].strip()
     for c in CAST:
         mine = {v: takes[v] for v in lines if lines[v][0] == c and v in takes}
