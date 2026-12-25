@@ -26,6 +26,8 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 
 ## Log
 
+Labelled pictures of test runs: `progress/` (numbered in order, made with `scripts/progress.sh`).
+
 **Stage 1, scale test.** GTX 1070, 1920x1080, 1000 living soldiers (plus bodies), 13k trees, shadows, SSAO, 2x MSAA. Placeholder models were above budget (5052 / 1524 / 588 triangles). 20 s per view:
 
 | View | Average FPS | 1% low FPS | Tick avg / max ms |
