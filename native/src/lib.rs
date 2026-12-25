@@ -3,9 +3,9 @@ pub mod sim;
 pub mod world;
 
 use godot::prelude::*;
-use sim::{ANIM_DEATH, ANIMS, DEFS, Sim, angle_delta};
+use sim::{ANIM_DEATH, ANIMS, DEFS, Input, Sim, angle_delta};
 use std::time::Instant;
-use world::Terrain;
+use world::{Map, Terrain};
 
 struct NkNative;
 
@@ -33,6 +33,7 @@ struct BattleSim {
     /// Render buffers indexed by kind * 3 + lod.
     buffers: Vec<Vec<f32>>,
     arrow_buffer: Vec<f32>,
+    flags: Vec<(f32, f32)>,
     tick_us: Vec<f32>,
 }
 
@@ -42,6 +43,116 @@ impl BattleSim {
     fn setup(&mut self, size: f32, seed: u32, base_a: Vector2, base_b: Vector2) {
         self.sim = Some(Sim::new(Terrain::generate(size, seed), [(base_a.x, base_a.y), (base_b.x, base_b.y)]));
         self.buffers = vec![vec![]; DEFS.len() * 3];
+    }
+
+    /// Loads a map from SPEC section 8. Obstacles may be added until the first step.
+    #[func]
+    fn setup_map(&mut self, id: GString, seed: u32) {
+        let m = Map::load(&id.to_string(), seed);
+        self.sim = Some(Sim::new(m.terrain, m.bases));
+        self.flags = m.flags;
+        self.buffers = vec![vec![]; DEFS.len() * 3];
+    }
+
+    #[func]
+    fn map_size(&self) -> f32 {
+        self.sim.as_ref().map_or(0.0, |s| s.terrain.size)
+    }
+
+    #[func]
+    fn places(&self) -> VarDictionary {
+        let s = self.sim.as_ref().expect("setup first");
+        let at = |p: &(f32, f32)| Vector3::new(p.0, s.terrain.height(p.0, p.1), p.1);
+        let bases: Array<Vector3> = s.base.iter().map(at).collect();
+        let flags: Array<Vector3> = self.flags.iter().map(at).collect();
+        vdict! { "bases": &bases, "flags": &flags }
+    }
+
+    #[func]
+    fn add_obstacle(&mut self, x: f32, z: f32, radius: f32) {
+        let s = self.sim.as_mut().expect("setup first");
+        std::sync::Arc::make_mut(&mut s.terrain).add_trunk(x, z, radius);
+    }
+
+    /// Starts Conquest. `mix` is the share of each unit kind; army and pool are per team.
+    #[func]
+    fn start(&mut self, army: Vector2i, mix: PackedFloat32Array, pool: Vector2i, limit: f32) {
+        let s = self.sim.as_mut().expect("setup first");
+        s.start(&self.flags, [army.x as u32, army.y as u32], mix.as_slice(), [pool.x, pool.y], limit);
+    }
+
+    #[func]
+    fn enter(&mut self, kind: u8, point: u32) -> bool {
+        self.sim.as_mut().expect("setup first").enter(kind, point as usize)
+    }
+
+    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block. `attack` is the strength of a released blow, 0 for none.
+    #[func]
+    fn player_input(&mut self, walk: Vector2, yaw: f32, pitch: f32, keys: u32, attack: f32) {
+        let Some(s) = &mut self.sim else { return };
+        let old = s.player.input;
+        s.player.input = Input {
+            walk: [walk.x, walk.y],
+            yaw,
+            pitch,
+            run: keys & 1 != 0,
+            crouch: keys & 2 != 0,
+            jump: old.jump || keys & 4 != 0,
+            block: keys & 8 != 0,
+            attack: old.attack.max(attack),
+        };
+    }
+
+    #[func]
+    fn player_state(&self, f: f32) -> VarDictionary {
+        let s = self.sim.as_ref().expect("setup first");
+        let (kills, deaths) = (s.player.kills, s.player.deaths);
+        let Some(u) = s.units.get(s.player.id as usize) else {
+            return vdict! { "alive": false, "kills": kills, "deaths": deaths };
+        };
+        let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
+        let def = &DEFS[u.kind as usize];
+        vdict! {
+            "alive": true, "kills": kills, "deaths": deaths, "kind": u.kind as i32, "hp": u.hp, "hp_max": def.hp, "stamina": s.player.stamina,
+            "pos": Vector3::new(l(0), l(1), l(2)), "vel": Vector2::new(u.vel[0], u.vel[1]), "air": s.player.air, "yaw": u.yaw,
+            "ready": u.cooldown <= 0.0, "ranged": def.ranged,
+        }
+    }
+
+    #[func]
+    fn match_state(&self) -> VarDictionary {
+        let s = self.sim.as_ref().expect("setup first");
+        let Some(m) = &s.game else { return VarDictionary::new() };
+        let mut alive = Vector2i::ZERO;
+        for u in s.units.iter().filter(|u| u.alive) {
+            if u.team == 0 { alive.x += 1 } else { alive.y += 1 }
+        }
+        let mut flags: Array<VarDictionary> = Array::new();
+        for (k, f) in m.flags.iter().enumerate() {
+            let name = ["A", "B", "C", "D", "E", "F", "G"][k % 7];
+            flags.push(&vdict! {
+                "name": name, "owner": f.owner as i32, "progress": f.progress, "pos": Vector2::new(f.pos.0, f.pos.1), "contested": f.count[0] > 0 && f.count[1] > 0,
+            });
+        }
+        vdict! {
+            "score": Vector2::new(m.score[0], m.score[1]), "limit": m.limit, "pool": Vector2i::new(m.pool[0], m.pool[1]), "alive": alive,
+            "time": s.tick as f32 * sim::DT, "winner": m.winner as i32, "by_score": m.by_score, "flags": &flags,
+        }
+    }
+
+    /// Everything heard or seen since the last call, six numbers each: kind (see `What` in sim.rs), x, y, z, a, b.
+    #[func]
+    fn take_events(&mut self) -> PackedFloat32Array {
+        let Some(s) = &mut self.sim else { return PackedFloat32Array::new() };
+        let v: Vec<f32> = s.events.drain(..).flat_map(|e| [e.what as u8 as f32, e.pos[0], e.pos[1], e.pos[2], e.a, e.b]).collect();
+        PackedFloat32Array::from(v)
+    }
+
+    /// Living friends and enemies near a point.
+    #[func]
+    fn around(&self, x: f32, z: f32, radius: f32) -> Vector2i {
+        let n = self.sim.as_ref().map_or([0; 2], |s| s.around(x, z, radius));
+        Vector2i::new(n[0] as i32, n[1] as i32)
     }
 
     #[func]
@@ -115,7 +226,8 @@ impl BattleSim {
         self.buffers.iter_mut().for_each(Vec::clear);
         let (sin, cos) = half_angle.min(1.5).sin_cos();
         let lerp = |a: f32, b: f32| a + (b - a) * f;
-        for u in s.units.iter().filter(|u| u.kind != u8::MAX) {
+        // The player sees through his own eyes, so his body is not drawn.
+        for (_, u) in s.units.iter().enumerate().filter(|(i, u)| u.kind != u8::MAX && *i as u32 != s.player.id) {
             let p = [lerp(u.prev[0], u.pos[0]), lerp(u.prev[1], u.pos[1]), lerp(u.prev[2], u.pos[2])];
             let to = Vector3::new(p[0], p[1] + 1.0, p[2]) - cam;
             let dist = to.length();

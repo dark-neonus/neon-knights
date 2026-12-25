@@ -10,6 +10,12 @@ const NONE: u32 = u32::MAX;
 const CORPSE_TICKS: u32 = 600;
 const MAX_CORPSES: usize = 300;
 const GRAVITY: f32 = 9.8;
+const RESPAWN_TICKS: u32 = 150;
+const SQUAD: usize = 12;
+pub const FLAG_RADIUS: f32 = 12.0;
+const CAPTURE_TIME: f32 = 8.0;
+/// Points per second for each flag held.
+const FLAG_POINTS: f32 = 0.4;
 
 #[derive(Clone, Copy)]
 pub struct UnitDef {
@@ -82,7 +88,8 @@ pub struct Unit {
     poise: f32,    // time until the next stagger is possible
     target: u32,
     died: u32,
-    seed: u32,
+    pub seed: u32,
+    squad: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -93,6 +100,88 @@ pub struct Arrow {
     team: u8,
     damage: f32,
     life: f32,
+    by: u32,
+}
+
+/// Something that can be heard or shown. Meaning of `a` and `b` depends on the kind.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum What {
+    Swing,      // a: unit kind
+    Steel,      // a blow on heavy armour
+    Flesh,
+    Block,
+    Shoot,
+    ArrowHit,
+    ArrowMiss,
+    Death,      // a: unit kind, b: seed
+    Fall,
+    Hurt,       // a: unit kind, b: seed
+    Cry,        // a: unit kind, b: seed; a squad gets new orders
+    PlayerHit,  // the player hurt someone; a: 1 if it killed
+    PlayerHurt, // a: angle to the attacker, b: damage
+    PlayerDied, // a: kind of the killer or -1
+    Flag,       // a: flag, b: new owner or -1
+    Kill,       // a: killer kind, b: victim kind + 100 * victim team
+}
+
+#[derive(Clone, Copy)]
+pub struct Event {
+    pub what: What,
+    pub pos: [f32; 3],
+    pub a: f32,
+    pub b: f32,
+}
+
+pub struct Flag {
+    pub pos: (f32, f32),
+    pub owner: i8, // -1 nobody
+    /// 1 = team 0 holds it fully, -1 = team 1.
+    pub progress: f32,
+    pub count: [u32; 2],
+    flow: Vec<u8>,
+}
+
+struct Squad {
+    team: u8,
+    goal: usize,
+}
+
+/// Conquest: flags give points, the dead return from a shared pool.
+pub struct Match {
+    pub flags: Vec<Flag>,
+    pub score: [f32; 2],
+    pub limit: f32,
+    pub pool: [i32; 2],
+    pub winner: i8, // -1 while fighting
+    pub by_score: bool,
+    squads: Vec<Squad>,
+    queue: std::collections::VecDeque<(u32, u8, u8, u32)>, // tick, team, kind, squad
+}
+
+/// What the player's hands and feet do this tick.
+#[derive(Clone, Copy, Default)]
+pub struct Input {
+    pub walk: [f32; 2], // world direction, length <= 1
+    pub yaw: f32,
+    pub pitch: f32,
+    pub run: bool,
+    pub crouch: bool,
+    pub jump: bool,
+    pub block: bool,
+    /// Strength of a blow or shot released since the last tick, 0 = none, 1 = full.
+    pub attack: f32,
+}
+
+pub struct Player {
+    pub id: u32, // NONE while dead
+    pub input: Input,
+    pub stamina: f32,
+    pub air: f32,
+    fall: f32,
+    power: f32,
+    combo: u8,
+    pub kills: u32,
+    pub deaths: u32,
 }
 
 /// Moves a unit by its walking speed plus what is left of the last shove.
@@ -107,6 +196,18 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2]) {
     }
     if !terrain.is_blocked(u.pos[0], nz) {
         u.pos[2] = nz;
+    }
+    let c = terrain.cell(u.pos[0], u.pos[2]) as i32;
+    let n = terrain.n as i32;
+    for k in [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n] {
+        for t in terrain.trunks.get((c + k) as usize).into_iter().flatten() {
+            let (dx, dz) = (u.pos[0] - t[0], u.pos[2] - t[1]);
+            let (l, min) = (dx.hypot(dz).max(0.01), t[2] + 0.35);
+            if l < min {
+                u.pos[0] = t[0] + dx / l * min;
+                u.pos[2] = t[1] + dz / l * min;
+            }
+        }
     }
     u.pos[1] = terrain.height(u.pos[0], u.pos[2]);
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
@@ -166,6 +267,9 @@ pub struct Sim {
     fine: Grid,
     coarse: Grid,
     rng: u32,
+    pub events: Vec<Event>,
+    pub game: Option<Match>,
+    pub player: Player,
 }
 
 impl Sim {
@@ -189,6 +293,9 @@ impl Sim {
             fine: Grid::new(size, FINE),
             coarse: Grid::new(size, COARSE),
             rng: 0x1234_5678,
+            events: vec![],
+            game: None,
+            player: Player { id: NONE, input: Input::default(), stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0 },
         }
     }
 
@@ -200,7 +307,7 @@ impl Sim {
     }
 
     /// Spawns one unit near a point, on walkable ground.
-    pub fn spawn(&mut self, team: u8, kind: u8, x: f32, z: f32, spread: f32) {
+    pub fn spawn(&mut self, team: u8, kind: u8, x: f32, z: f32, spread: f32) -> u32 {
         let (mut px, mut pz) = (x, z);
         for _ in 0..20 {
             px = x + (self.rand() - 0.5) * spread * 2.0;
@@ -215,12 +322,285 @@ impl Sim {
         let u = Unit {
             kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
             hp: DEFS[kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
-            target: NONE, died: 0, seed,
+            target: NONE, died: 0, seed, squad: NONE,
         };
         match self.free.pop() {
-            Some(i) => self.units[i as usize] = u,
-            None => self.units.push(u),
+            Some(i) => {
+                self.units[i as usize] = u;
+                i
+            }
+            None => {
+                self.units.push(u);
+                self.units.len() as u32 - 1
+            }
         }
+    }
+
+    fn tell(&mut self, what: What, pos: [f32; 3], a: f32, b: f32) {
+        self.events.push(Event { what, pos, a, b });
+    }
+
+    // --- match ---------------------------------------------------------------------------------------------------
+    /// Starts a Conquest match. `mix` is the share of each unit kind, `army` the soldiers per team, `pool` the reinforcements per team.
+    pub fn start(&mut self, flags: &[(f32, f32)], army: [u32; 2], mix: &[f32], pool: [i32; 2], limit: f32) {
+        let flags = flags.iter().map(|&pos| Flag { pos, owner: -1, progress: 0.0, count: [0; 2], flow: self.terrain.flow_field(pos) }).collect();
+        let mut squads = vec![];
+        for team in 0..2u8 {
+            let base = self.base[team as usize];
+            let total: f32 = mix.iter().sum();
+            for (kind, share) in mix.iter().enumerate() {
+                let count = (army[team as usize] as f32 * share / total).round() as usize;
+                for i in 0..count {
+                    if i % SQUAD == 0 {
+                        squads.push(Squad { team, goal: 0 });
+                    }
+                    let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;
+                    self.units[id].squad = squads.len() as u32 - 1;
+                }
+            }
+        }
+        self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, queue: Default::default() });
+        self.command();
+    }
+
+    /// The two commanders spread their squads over the flags: near, weakly held and enemy flags first.
+    fn command(&mut self) {
+        let Some(mut m) = self.game.take() else { return };
+        let mut at = vec![([0.0f32; 2], 0.0f32); m.squads.len()];
+        for u in self.units.iter().filter(|u| u.alive && u.squad != NONE) {
+            let c = &mut at[u.squad as usize];
+            c.0[0] += u.pos[0];
+            c.0[1] += u.pos[2];
+            c.1 += 1.0;
+        }
+        for team in 0..2 {
+            let mut sent = vec![0.0f32; m.flags.len()];
+            for (q, c) in m.squads.iter_mut().zip(&at).filter(|(q, _)| q.team as usize == team) {
+                let p = if c.1 > 0.0 { (c.0[0] / c.1, c.0[1] / c.1) } else { self.base[team] };
+                let mut best = (f32::MIN, q.goal);
+                for (k, f) in m.flags.iter().enumerate() {
+                    let ours = f.owner == team as i8;
+                    let need = if !ours { 1.5 } else if f.count[1 - team] > 0 { 1.4 } else { 0.35 };
+                    let dist = (f.pos.0 - p.0).hypot(f.pos.1 - p.1);
+                    let stay = if k == q.goal && c.1 > 0.0 { 1.25 } else { 1.0 };
+                    let v = need * stay * (0.85 + 0.3 * self.rand()) / (1.0 + 0.45 * sent[k]) / (1.0 + dist / 150.0);
+                    if v > best.0 {
+                        best = (v, k);
+                    }
+                }
+                if best.1 != q.goal && c.1 > 0.0 {
+                    let y = self.terrain.height(p.0, p.1);
+                    self.tell(What::Cry, [p.0, y, p.1], -1.0, team as f32);
+                }
+                q.goal = best.1;
+                sent[best.1] += 1.0;
+            }
+        }
+        self.game = Some(m);
+    }
+
+    fn step_match(&mut self) {
+        let Some(mut m) = self.game.take() else { return };
+        if self.tick % 6 == 0 {
+            for (k, f) in m.flags.iter_mut().enumerate() {
+                let (units, mut n) = (&self.units, [0u32; 2]);
+                self.coarse.each(f.pos.0, f.pos.1, FLAG_RADIUS, |j| {
+                    let u = &units[j];
+                    if u.alive && (u.pos[0] - f.pos.0).hypot(u.pos[2] - f.pos.1) < FLAG_RADIUS {
+                        n[u.team as usize] += 1;
+                    }
+                });
+                f.count = n;
+                let lead = n[0] as f32 - n[1] as f32;
+                if lead != 0.0 {
+                    f.progress += lead.signum() * (1.0 + (lead.abs() - 1.0).min(10.0) * 0.1) / CAPTURE_TIME * 6.0 * DT;
+                    f.progress = f.progress.clamp(-1.0, 1.0);
+                }
+                let owner = if f.progress >= 1.0 { 0 } else if f.progress <= -1.0 { 1 } else if f.owner == 0 && f.progress <= 0.0 || f.owner == 1 && f.progress >= 0.0 { -1 } else { f.owner };
+                if owner != f.owner {
+                    f.owner = owner;
+                    let y = self.terrain.height(f.pos.0, f.pos.1);
+                    self.events.push(Event { what: What::Flag, pos: [f.pos.0, y, f.pos.1], a: k as f32, b: owner as f32 });
+                }
+            }
+        }
+        if m.winner < 0 {
+            for f in m.flags.iter().filter(|f| f.owner >= 0) {
+                m.score[f.owner as usize] += FLAG_POINTS * DT;
+            }
+        }
+        while m.queue.front().is_some_and(|q| q.0 <= self.tick) {
+            let (_, team, kind, squad) = m.queue.pop_front().unwrap();
+            if m.pool[team as usize] <= 0 {
+                continue;
+            }
+            m.pool[team as usize] -= 1;
+            let goal = m.flags[m.squads[squad as usize].goal].pos;
+            let p = self.gather(&m, team, goal);
+            let id = self.spawn(team, kind, p.0, p.1, 12.0) as usize;
+            self.units[id].squad = squad;
+        }
+        if m.winner < 0 && self.tick % 10 == 0 {
+            let mut left = [0u32; 2];
+            self.units.iter().filter(|u| u.alive).for_each(|u| left[u.team as usize] += 1);
+            for t in 0..2 {
+                if m.score[t] >= m.limit {
+                    (m.winner, m.by_score) = (t as i8, true);
+                } else if left[1 - t] == 0 && m.pool[1 - t] <= 0 {
+                    m.winner = t as i8;
+                }
+            }
+        }
+        let orders = self.tick % 75 == 0;
+        self.game = Some(m);
+        if orders {
+            self.command();
+        }
+    }
+
+    /// Where reinforcements for a goal appear: the base, or a safe flag that is closer.
+    fn gather(&self, m: &Match, team: u8, goal: (f32, f32)) -> (f32, f32) {
+        let far = |p: (f32, f32)| (p.0 - goal.0).hypot(p.1 - goal.1);
+        let safe = m.flags.iter().filter(|f| f.owner == team as i8 && f.count[1 - team as usize] == 0 && far(f.pos) > 1.0).map(|f| f.pos);
+        safe.chain([self.base[team as usize]]).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap()
+    }
+
+    // --- player --------------------------------------------------------------------------------------------------
+    /// Puts the player on the field. Point 0 is the base, 1.. are flags. False if that place or the pool is not available.
+    pub fn enter(&mut self, kind: u8, point: usize) -> bool {
+        let mut p = self.base[0];
+        if let Some(m) = &mut self.game {
+            if m.pool[0] <= 0 || point > 0 && m.flags.get(point - 1).is_none_or(|f| f.owner != 0) {
+                return false;
+            }
+            m.pool[0] -= 1;
+            if point > 0 {
+                p = m.flags[point - 1].pos;
+            }
+        }
+        let id = self.spawn(0, kind, p.0, p.1, 6.0);
+        let mid = self.terrain.size / 2.0;
+        let yaw = (mid - p.0).atan2(mid - p.1);
+        (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths };
+        true
+    }
+
+    fn step_player(&mut self, i: usize) {
+        let mut u = self.units[i];
+        let def = DEFS[u.kind as usize];
+        let input = self.player.input;
+        self.player.input.attack = 0.0;
+        self.player.input.jump = false;
+        u.cooldown -= DT;
+        u.stun -= DT;
+        u.poise -= DT;
+        u.yaw = input.yaw;
+        let stunned = u.stun > 0.0;
+        let speed = input.walk[0].hypot(input.walk[1]);
+        let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
+        let run = input.run && !input.block && !input.crouch && ahead > 0.3 && self.player.stamina > 0.02;
+        let pace = def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } * if stunned { 0.3 } else { 1.0 };
+        let use_up = if run && speed > 0.1 { 0.10 } else if input.block { 0.0 } else { -0.16 };
+        self.player.stamina = (self.player.stamina - use_up * DT).clamp(0.0, 1.0);
+
+        // Blow or shot.
+        if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned && self.player.stamina > 0.05 {
+            self.player.power = input.attack.min(1.0);
+            self.player.stamina = (self.player.stamina - 0.06 - 0.10 * self.player.power).max(0.0);
+            self.player.combo = (self.player.combo + 1) % 4;
+            u.anim = ANIM_ATTACK + self.player.combo;
+            u.anim_t = 0.2;
+            u.cooldown = if def.ranged { 0.45 } else { def.interval * 0.6 };
+            if def.ranged {
+                let (p, v) = (self.player.power, 26.0 + 32.0 * self.player.power);
+                let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
+                let from = [u.pos[0] + sy * 0.5, u.pos[1] + 1.55, u.pos[2] + cy * 0.5];
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * (0.5 + 1.3 * p), life: 6.0, by: i as u32 });
+                self.tell(What::Shoot, u.pos, u.kind as f32, 0.0);
+            } else {
+                u.strike = 0.16;
+                self.tell(What::Swing, u.pos, u.kind as f32, 0.0);
+            }
+        }
+        let mut blows = vec![];
+        if u.strike >= 0.0 {
+            u.strike -= DT;
+            if u.strike < 0.0 {
+                let (reach, units) = (def.range + 0.7, &self.units);
+                self.fine.each(u.pos[0], u.pos[2], reach + 0.5, |j| {
+                    let o = &units[j];
+                    let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
+                    let l = dx.hypot(dz).max(0.01);
+                    let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
+                    if o.alive && o.team != u.team && l < reach + 0.4 * (DEFS[o.kind as usize].scale - 1.0) && (facing > 0.72 || l < 0.9 && facing > 0.2) {
+                        blows.push((l * (2.0 - facing), j));
+                    }
+                });
+                blows.sort_by(|a, b| a.0.total_cmp(&b.0));
+            }
+        }
+
+        let push = self.crowd(i, &u, 0.45 * def.scale);
+        let grip = if self.player.air > 0.0 { 2.0 } else { 12.0 };
+        for a in 0..2 {
+            u.vel[a] += (input.walk[a] * pace + push[a] * 3.0 - u.vel[a]) * (grip * DT);
+        }
+        if input.jump && self.player.air <= 0.0 && !stunned && self.player.stamina > 0.1 {
+            self.player.fall = 4.4;
+            self.player.stamina -= 0.08;
+        }
+        let terrain = self.terrain.clone();
+        let walk = u.vel;
+        slide(&mut u, &terrain, walk);
+        self.player.fall -= GRAVITY * 1.3 * DT;
+        self.player.air = (self.player.air + self.player.fall * DT).max(0.0);
+        if self.player.air == 0.0 {
+            self.player.fall = 0.0;
+        }
+        u.pos[1] = terrain.height(u.pos[0], u.pos[2]) + self.player.air;
+        if u.anim >= ANIM_HIT && !stunned || u.anim < ANIM_HIT && (u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME) {
+            u.anim = if u.vel[0].hypot(u.vel[1]) > 0.6 { ANIM_RUN } else { ANIM_IDLE };
+        }
+        self.units[i] = u;
+        // A full-power blow cuts through up to three men, a quick one hits one.
+        let p = self.player.power;
+        for (n, (_, j)) in blows.into_iter().take(if p > 0.7 { 3 } else { 1 }).enumerate() {
+            self.hurt(j, def.damage * (0.9 + 1.4 * p) * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
+        }
+    }
+
+    /// Push from bodies that stand too close.
+    fn crowd(&self, i: usize, u: &Unit, r: f32) -> [f32; 2] {
+        let mut push = [0.0f32; 2];
+        self.fine.each(u.pos[0], u.pos[2], r + 1.0, |j| {
+            if j == i {
+                return;
+            }
+            let o = &self.units[j];
+            let (dx, dz) = (u.pos[0] - o.pos[0], u.pos[2] - o.pos[2]);
+            let min = r + 0.5 * DEFS[o.kind as usize].scale;
+            let d2 = dx * dx + dz * dz;
+            if d2 < min * min {
+                let l = d2.sqrt().max(0.05);
+                let f = (min - l) / min / l;
+                push[0] += dx * f;
+                push[1] += dz * f;
+            }
+        });
+        push
+    }
+
+    /// Living soldiers of each team near a point.
+    pub fn around(&self, x: f32, z: f32, r: f32) -> [u32; 2] {
+        let mut n = [0; 2];
+        self.coarse.each(x, z, r, |j| {
+            let u = &self.units[j];
+            if u.alive && (u.pos[0] - x).hypot(u.pos[2] - z) < r {
+                n[u.team as usize] += 1;
+            }
+        });
+        n
     }
 
     pub fn alive(&self) -> usize {
@@ -235,24 +615,29 @@ impl Sim {
         });
     }
 
-    fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>) {
+    fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>, by: u32) {
         if !self.units[i].alive {
             return;
         }
         let (roll, pick) = (self.rand(), self.rand());
         let tick = self.tick;
+        let mine = i as u32 == self.player.id;
+        // The player blocks on purpose, as long as his breath lasts.
+        let guard = mine && self.player.input.block && self.player.stamina > 0.0;
         let u = &mut self.units[i];
         let def = &DEFS[u.kind as usize];
         let mut dmg = damage * (1.0 - def.armour);
         let mut blocked = false;
         let mut side = 0; // 0 front, 2 left, 3 right, 4 back
         let mut away = [0.0f32; 2];
+        let mut facing = 0.0;
         if let Some(p) = from {
             let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
             let l = dx.hypot(dz).max(0.01);
             let ahead = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
             let left = (dx * u.yaw.cos() - dz * u.yaw.sin()) / l;
-            blocked = ahead > 0.0 && roll < def.block;
+            facing = left.atan2(ahead);
+            blocked = if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block };
             if blocked {
                 dmg *= 0.2;
             }
@@ -266,13 +651,44 @@ impl Sim {
             away = [-dx / l, -dz / l];
         }
         let small = def.scale < 2.0;
-        let down = damage >= KNOCKDOWN_DAMAGE && def.scale <= 1.0 && !blocked;
+        let down = damage >= KNOCKDOWN_DAMAGE && def.scale <= 1.0 && !blocked && !mine;
         let stagger = !blocked && u.poise <= 0.0 && small;
         // Metres the blow carries him: a shield block shifts him, a clean hit drives him back, a heavy one throws him.
         let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
         u.shove = away.map(|a| a * far * SHOVE_DRAG);
         u.hp -= dmg;
         u.flash = 1.0;
+        let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
+        let arrow = from_arrow(from, pos);
+        self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32, b: 0.0 });
+        if !blocked && !dead && pick < 0.45 {
+            self.events.push(Event { what: What::Hurt, pos, a: kind as f32, b: seed as f32 });
+        }
+        if mine {
+            if blocked {
+                self.player.stamina = (self.player.stamina - 0.08 - damage * 0.003).max(0.0);
+            }
+            self.events.push(Event { what: What::PlayerHurt, pos, a: facing, b: dmg });
+        }
+        if by == self.player.id && by != NONE && team != 0 {
+            self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: dmg });
+            self.player.kills += dead as u32;
+        }
+        if dead {
+            let killer = self.units.get(by as usize).map_or(-1.0, |k| k.kind as f32);
+            self.events.push(Event { what: What::Death, pos, a: kind as f32, b: seed as f32 });
+            self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
+            if mine {
+                self.events.push(Event { what: What::PlayerDied, pos, a: killer, b: 0.0 });
+                self.player.id = NONE;
+                self.player.deaths += 1;
+            } else if let Some(m) = &mut self.game {
+                if squad != NONE {
+                    m.queue.push_back((tick + RESPAWN_TICKS, team, kind, squad));
+                }
+            }
+        }
+        let u = &mut self.units[i];
         if u.hp <= 0.0 {
             u.alive = false;
             // Heavy blows throw the body, others pick a death at random.
@@ -281,7 +697,6 @@ impl Sim {
             u.died = tick;
             u.vel = [0.0; 2];
             u.shove = u.shove.map(|v| v * 1.3);
-            let (team, kind) = (u.team, u.kind);
             self.kills[1 - team as usize] += 1;
             self.corpses.push_back(i as u32);
             if self.reinforce {
@@ -291,14 +706,20 @@ impl Sim {
         } else if stagger {
             u.anim = if down { ANIM_KNOCKDOWN } else { ANIM_HIT + side };
             u.anim_t = 0.0;
-            u.stun = if down { KNOCKDOWN_TIME } else { STAGGER_TIME };
+            u.stun = if mine { 0.25 } else if down { KNOCKDOWN_TIME } else { STAGGER_TIME };
             u.poise = u.stun + 1.2; // no endless stagger
             u.strike = -1.0;
+            if down {
+                self.events.push(Event { what: What::Fall, pos, a: kind as f32, b: 0.0 });
+            }
         }
     }
 
     pub fn step(&mut self) {
         self.tick += 1;
+        if self.events.len() > 4000 {
+            self.events.clear(); // nobody listens
+        }
         while let Ok((team, f)) = self.flow_rx.try_recv() {
             self.flow[team] = Arc::new(f);
         }
@@ -314,7 +735,8 @@ impl Sim {
         self.coarse.rebuild(&self.units);
 
         let terrain = self.terrain.clone();
-        let mut hits: Vec<(usize, f32, [f32; 3])> = vec![];
+        self.step_match();
+        let mut hits: Vec<(usize, f32, [f32; 3], u32)> = vec![];
         for i in 0..self.units.len() {
             let mut u = self.units[i];
             if u.kind == u8::MAX {
@@ -327,6 +749,11 @@ impl Sim {
             if !u.alive {
                 slide(&mut u, &terrain, [0.0; 2]); // bodies fly too
                 self.units[i] = u;
+                continue;
+            }
+            if i as u32 == self.player.id {
+                self.units[i] = u;
+                self.step_player(i);
                 continue;
             }
             let def = DEFS[u.kind as usize];
@@ -362,10 +789,24 @@ impl Sim {
                     u.strike = CONTACT;
                     u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
                     u.anim_t = 0.0;
+                    if !def.ranged {
+                        self.events.push(Event { what: What::Swing, pos: u.pos, a: u.kind as f32, b: 0.0 });
+                    }
                 }
             } else {
-                let k = self.flow[u.team as usize][terrain.cell(u.pos[0], u.pos[2])];
-                if k > 0 {
+                let goal = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty()).map(|m| &m.flags[m.squads[u.squad as usize].goal]);
+                let k = goal.map_or(&*self.flow[u.team as usize], |f| &f.flow)[terrain.cell(u.pos[0], u.pos[2])];
+                // Near his flag every man has his own place on guard.
+                let post = goal.map(|f| {
+                    let (a, d) = ((u.seed % 628) as f32 * 0.01, 2.5 + (u.seed / 628 % 80) as f32 * 0.1);
+                    [f.pos.0 + a.sin() * d - u.pos[0], f.pos.1 + a.cos() * d - u.pos[2]]
+                });
+                let left = post.map_or(f32::MAX, |p| p[0].hypot(p[1]));
+                if left < 22.0 {
+                    let p = post.unwrap();
+                    let k = if left < 0.7 { 0.0 } else { (left / 2.0).min(1.0) * 0.8 / left };
+                    want = [p[0] * k, p[1] * k];
+                } else if k > 0 {
                     let (dx, dz) = NEIGHBOURS[k as usize - 1];
                     let l = ((dx * dx + dz * dz) as f32).sqrt();
                     // A small personal offset keeps columns from marching in one line.
@@ -380,9 +821,10 @@ impl Sim {
                 if u.strike < 0.0 && u.target != NONE {
                     let t = self.units[u.target as usize];
                     if def.ranged {
-                        self.shoot(&u, &t, &def);
+                        self.shoot(&u, &t, &def, i as u32);
+                        self.tell(What::Shoot, u.pos, u.kind as f32, 0.0);
                     } else if dist2(&u.pos, &t.pos) < (def.range + 0.6).powi(2) {
-                        hits.push((u.target as usize, def.damage, u.pos));
+                        hits.push((u.target as usize, def.damage, u.pos, i as u32));
                     }
                 }
             }
@@ -390,24 +832,7 @@ impl Sim {
             if stunned {
                 want = [0.0; 2];
             }
-            let mut push = [0.0f32; 2];
-            let r = 0.45 * def.scale;
-            let units = &self.units;
-            self.fine.each(u.pos[0], u.pos[2], r + 1.0, |j| {
-                if j == i {
-                    return;
-                }
-                let o = &units[j];
-                let (dx, dz) = (u.pos[0] - o.pos[0], u.pos[2] - o.pos[2]);
-                let min = r + 0.45 * DEFS[o.kind as usize].scale;
-                let d2 = dx * dx + dz * dz;
-                if d2 < min * min {
-                    let l = d2.sqrt().max(0.05);
-                    let f = (min - l) / min / l;
-                    push[0] += dx * f;
-                    push[1] += dz * f;
-                }
-            });
+            let push = self.crowd(i, &u, 0.5 * def.scale);
             let s = def.speed;
             for a in 0..2 {
                 u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
@@ -429,8 +854,8 @@ impl Sim {
             }
             self.units[i] = u;
         }
-        for (t, dmg, from) in hits {
-            self.hurt(t, dmg, Some(from));
+        for (t, dmg, from, by) in hits {
+            self.hurt(t, dmg, Some(from), by);
         }
         self.step_arrows(&terrain);
     }
@@ -458,7 +883,7 @@ impl Sim {
         }
     }
 
-    fn shoot(&mut self, u: &Unit, t: &Unit, def: &UnitDef) {
+    fn shoot(&mut self, u: &Unit, t: &Unit, def: &UnitDef, by: u32) {
         let from = [u.pos[0], u.pos[1] + 1.5, u.pos[2]];
         let (dx, dz) = (t.pos[0] - from[0], t.pos[2] - from[2]);
         let dist = dx.hypot(dz).max(1.0);
@@ -474,6 +899,7 @@ impl Sim {
             team: u.team,
             damage: def.damage,
             life: 6.0,
+            by,
         });
     }
 
@@ -499,7 +925,7 @@ impl Sim {
                     }
                 });
                 if hit != NONE {
-                    self.hurt(hit as usize, a.damage, Some(a.prev));
+                    self.hurt(hit as usize, a.damage, Some(a.prev), a.by);
                     return false;
                 }
             }
@@ -507,6 +933,11 @@ impl Sim {
         });
         self.arrows = arrows;
     }
+}
+
+/// A blow is given from the attacker's feet, an arrow from its last place in the air.
+fn from_arrow(from: Option<[f32; 3]>, pos: [f32; 3]) -> bool {
+    from.is_some_and(|f| f[1] - pos[1] > 0.3)
 }
 
 fn dist2(a: &[f32; 3], b: &[f32; 3]) -> f32 {
@@ -542,14 +973,14 @@ mod tests {
         while s.units[0].poise <= 0.0 {
             s.units[0].hp = 100.0;
             let p = front(&s);
-            s.hurt(0, 10.0, Some(p)); // may be blocked
+            s.hurt(0, 10.0, Some(p), NONE); // may be blocked
         }
         assert!((ANIM_HIT..ANIM_KNOCKDOWN).contains(&s.units[0].anim));
         s.units[0].poise = 0.0;
         s.units[0].hp = 100.0;
-        s.hurt(0, 80.0, None);
+        s.hurt(0, 80.0, None, NONE);
         assert_eq!(s.units[0].anim, ANIM_KNOCKDOWN);
-        s.hurt(0, 80.0, None);
+        s.hurt(0, 80.0, None, NONE);
         assert_eq!(s.units[0].anim, ANIM_DEATH + 2);
     }
 
@@ -561,7 +992,7 @@ mod tests {
             (u.poise, u.stun, u.hp, u.shove, u.vel) = (0.0, 0.0, 1000.0, [0.0; 2], [0.0; 2]);
             let (from, yaw) = (u.pos, u.yaw);
             // From behind, so that it cannot be blocked.
-            s.hurt(0, damage, Some([from[0] - yaw.sin(), 0.0, from[2] - yaw.cos()]));
+            s.hurt(0, damage, Some([from[0] - yaw.sin(), 0.0, from[2] - yaw.cos()]), NONE);
             for _ in 0..(STAGGER_TIME / DT) as usize {
                 s.step();
             }
@@ -569,6 +1000,79 @@ mod tests {
             let moved = (to[0] - from[0]) * yaw.sin() + (to[2] - from[2]) * yaw.cos();
             assert!(moved > least && moved < most, "{damage} damage moved him {moved} m");
         }
+    }
+
+    fn conquest(army: u32, pool: i32, limit: f32) -> Sim {
+        let m = crate::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.start(&m.flags, [army; 2], &[0.35, 0.25, 0.25, 0.0, 0.15], [pool; 2], limit);
+        s
+    }
+
+    #[test]
+    fn conquest_is_won_by_score() {
+        let mut s = conquest(100, 1000, 60.0);
+        for _ in 0..30 * 60 * 8 {
+            s.step();
+            s.events.clear();
+            if s.game.as_ref().unwrap().winner >= 0 {
+                break;
+            }
+        }
+        let m = s.game.as_ref().unwrap();
+        assert!(m.winner >= 0 && m.by_score, "score {:?} kills {:?}", m.score, s.kills);
+        assert!(s.kills[0] > 10 && s.kills[1] > 10, "both sides fight: {:?}", s.kills);
+    }
+
+    #[test]
+    fn conquest_is_won_by_empty_pool() {
+        let mut s = conquest(60, 20, 1e9);
+        for _ in 0..30 * 60 * 15 {
+            s.step();
+            s.events.clear();
+            if s.game.as_ref().unwrap().winner >= 0 {
+                break;
+            }
+        }
+        let m = s.game.as_ref().unwrap();
+        assert!(m.winner >= 0 && !m.by_score, "alive {} pool {:?}", s.alive(), m.pool);
+    }
+
+    #[test]
+    fn player_walks_blocks_strikes_and_dies() {
+        let m = crate::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        assert!(s.enter(0, 0));
+        let id = s.player.id as usize;
+        let from = s.units[id].pos;
+        s.player.input.walk = [1.0, 0.0];
+        for _ in 0..30 {
+            s.step();
+        }
+        assert!(s.units[id].pos[0] - from[0] > 3.0);
+        s.player.input = Input::default(); // faces +Z
+        let foe = s.spawn(1, 0, 0.0, 0.0, 0.0) as usize;
+        let place = |s: &mut Sim, foe: usize| {
+            let p = s.units[id].pos;
+            s.units[foe].pos = [p[0], p[1], p[2] + 1.5];
+            s.units[foe].cooldown = 9.0;
+        };
+        for _ in 0..4 {
+            place(&mut s, foe);
+            s.player.input.attack = 1.0;
+            for _ in 0..30 {
+                s.step();
+            }
+        }
+        assert!(!s.units[foe].alive && s.player.kills == 1);
+        let ahead = [s.units[id].pos[0], 0.0, s.units[id].pos[2] + 1.0];
+        s.player.input.block = true;
+        let hp = s.units[id].hp;
+        s.hurt(id, 50.0, Some(ahead), NONE);
+        assert!(hp - s.units[id].hp < 12.0, "a block saves most of the blow");
+        s.player.input.block = false;
+        s.hurt(id, 900.0, Some(ahead), NONE);
+        assert!(s.player.id == NONE && s.player.deaths == 1);
     }
 
     #[test]
