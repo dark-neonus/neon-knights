@@ -28,7 +28,7 @@ void fragment() {
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), grey) * tone;
 	c *= 1.0 - 0.38 * wet;
 	EMISSION = c * glow;
-	ALBEDO = mix(c, vec3(0.82, 0.86, 0.92), snow * smoothstep(0.35, 0.65, up) * (1.0 - min(glow, 1.0)));
+	ALBEDO = mix(c, vec3(0.82, 0.86, 0.92), snow * smoothstep(0.42, 0.78, up) * (1.0 - min(glow, 1.0)));
 	ROUGHNESS = mix(0.92, 0.45, wet);
 	SPECULAR = 0.25;
 }

@@ -11,8 +11,8 @@ const WEATHER := {
 	"W03": {sun = [Color(.66, .74, .86), .34, 55.0], ambient = .80, zenith = Color(.13, .155, .19), horizon = Color(.29, .325, .36),
 		cloud = [Color(.32, .35, .39), Color(.12, .14, .175)], cover = 1.0, glow = Color(.02, .02, .03), fog = [Color(.28, .315, .35), .0075], shade = .0, wet = 1.0, storm = true,
 		fall = {count = 5200, box = Vector3(34, 20, 34), fall = Vector3(2.5, -17, 1.2), card = Vector2(.014, .85), swirl = 0.0, colour = Color(.66, .74, .84, .34)}},
-	"W04": {sun = [Color(.86, .90, 1), .55, 40.0], ambient = .80, zenith = Color(.40, .45, .52), horizon = Color(.62, .66, .71),
-		cloud = [Color(.68, .71, .76), Color(.43, .475, .54)], cover = .95, glow = Color(.08, .08, .08), fog = [Color(.62, .66, .72), .0085], shade = .0, snow = 1.0,
+	"W04": {sun = [Color(1, .93, .84), .75, 40.0], ambient = .60, zenith = Color(.40, .45, .52), horizon = Color(.62, .66, .71),
+		cloud = [Color(.68, .71, .76), Color(.43, .475, .54)], cover = .95, glow = Color(.08, .08, .08), fog = [Color(.58, .63, .70), .0065], shade = .0, snow = 1.0,
 		fall = {count = 7000, box = Vector3(30, 16, 30), fall = Vector3(.8, -1.9, .4), card = Vector2(.055, .055), swirl = .35, colour = Color(.95, .97, 1, .92)}},
 	"W05": {sun = [Color(.76, .84, 1), .28, 35.0], ambient = .82, zenith = Color(.42, .47, .545), horizon = Color(.56, .61, .67),
 		cloud = [Color(.58, .62, .68), Color(.42, .47, .54)], cover = 1.0, glow = Color(.02, .02, .02), fog = [Color(.57, .62, .68), .034], shade = .0, snow = 1.0,
@@ -35,6 +35,7 @@ var _mask_n := 512
 var _trees: Array = [] # [node, level]
 var _shadows: Array[MultiMeshInstance3D] = []
 var _grass: Array[MultiMeshInstance3D] = []
+var _water: MeshInstance3D
 var _fall: MultiMeshInstance3D
 var _sun_energy := 1.0
 var _bolt := 8.0
@@ -48,7 +49,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	var h := sim.heights(); var w := int(_size / CELL) + 1
 	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
 	_paths(h, places)
-	for b: Vector3 in places.bases: _stamp(Vector2(b.x, b.z), 34, 2, 1.0)
+	for b: Vector3 in places.bases: _stamp(Vector2(b.x, b.z), 30, 2, .92)
 	for f: Vector3 in places.flags: _stamp(Vector2(f.x, f.z), 13, 2, .85)
 	_plants(places)
 	for team in 2: _camp(team, places.bases[team], places.bases[1 - team])
@@ -60,7 +61,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
 	for t in _trees:
-		var n: GeometryInstance3D = t[0]; var r: Array = RANGES[quality]
+		var n: GeometryInstance3D = t[0]; var r: Array = RANGES[quality].map(func(x: float) -> float: return x + (0. if _size < 700 else (18. if _size < 1500 else 30.)))
 		n.visibility_range_begin = 0. if t[1] == 0 else r[t[1] - 1]
 		n.visibility_range_end = r[t[1]] if t[1] < 2 else 0.
 	for n in _shadows: n.visibility_range_end = [70., 120., 170.][quality]
@@ -78,9 +79,11 @@ func set_weather(id: String) -> void:
 	_env.ambient_light_energy = w.ambient
 	_env.fog_light_color = w.fog[0]; _env.fog_density = w.fog[1] * clampf(700.0 / _size, .45, 1.0)
 	_env.fog_sun_scatter = .15 if id == "W01" else 0.0
+	_env.fog_sky_affect = clampf(w.fog[1] * 28, .2, .85)
 	var sky := _env.sky.sky_material as ShaderMaterial
-	for k in {zenith = w.zenith, horizon = w.horizon, cloud_light = w.cloud[0], cloud_dark = w.cloud[1], cover = w.cover, sun_glow = w.glow}.keys():
-		var c = {zenith = w.zenith, horizon = w.horizon, cloud_light = w.cloud[0], cloud_dark = w.cloud[1], cover = w.cover, sun_glow = w.glow}[k]
+	var look := {zenith = w.zenith, horizon = w.horizon, cloud_light = w.cloud[0], cloud_dark = w.cloud[1], cover = w.cover, sun_glow = w.glow}
+	for k in look:
+		var c: Variant = look[k]
 		sky.set_shader_parameter(k, Vector3(c.r, c.g, c.b) if c is Color else c)
 	for m in _kit.materials + _ground:
 		m.set_shader_parameter("wet", w.get("wet", 0.0)); m.set_shader_parameter("snow", w.get("snow", 0.0))
@@ -192,10 +195,10 @@ func _terrain() -> void:
 	for z in range(-3, k + 3):
 		for x in range(-3, k + 3):
 			if x < 0 or z < 0 or x >= k or z >= k: _chunk(outer, mat, lo + (x + .5) * 256, lo + (z + .5) * 256, 256, 0, 0)
-	var water := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2.ONE * (_size + 1900)
-	water.mesh = pm; water.material_override = _ground_material("water")
-	water.position = Vector3(_size / 2, 0, _size / 2); water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	_water = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2.ONE * (_size + 7000)
+	_water.mesh = pm; _water.material_override = _ground_material("water")
+	_water.position = Vector3(_size / 2, 0, _size / 2); _water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_water)
 
 func _chunk(mesh: Mesh, mat: Material, x: float, z: float, side: float, from: float, to: float) -> void:
 	var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = mat; m.position = Vector3(x, 0, z)
@@ -236,7 +239,7 @@ func _sky() -> void:
 	_env.background_mode = Environment.BG_SKY; _env.sky = Sky.new(); _env.sky.sky_material = mat; _env.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; _env.tonemap_white = 4.0
-	_env.fog_enabled = true; _env.fog_aerial_perspective = .35; _env.fog_sky_affect = .25
+	_env.fog_enabled = true; _env.fog_aerial_perspective = .35;
 	_env.glow_intensity = .5; _env.glow_bloom = .03
 	_env.ssao_radius = 1.4; _env.ssao_intensity = 1.6
 	_env.adjustment_enabled = true; _env.adjustment_saturation = 1.12; _env.adjustment_contrast = 1.10
@@ -267,7 +270,7 @@ func _plants(places: Dictionary) -> void:
 	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
 	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
 	var put := {} # asset -> [Transform3D]
-	var gap := 5.4 if _size < 700 else (7.5 if _size < 1500 else 9.5)
+	var gap := 5.4 if _size < 700 else (7.5 if _size < 1500 else 11.0)
 	var mid := Vector2.ONE * _size / 2
 	var n := int(_size / gap)
 	for iz in n:
@@ -339,7 +342,7 @@ func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
 
 ## Puts one kind of plant in chunks, each with its detail levels.
 func _scatter(id: String, all: Array, far := false) -> void:
-	var levels := _kit.levels(id); var side := 256.0 if far else (64.0 if _size < 700 else 128.0)
+	var levels := _kit.levels(id); var side := 256.0 if far else (64.0 if _size < 700 else (96.0 if _size < 1500 else 128.0))
 	if far: levels = [levels[2]]
 	var chunks := {}
 	for t: Transform3D in all:

@@ -19,7 +19,7 @@ void vertex() {
 	vec3 along = card.y > card.x * 3.0 ? way : normalize(cross(side, o - cam));
 	VERTEX = o + side * (UV.x - 0.5) * card.x * (0.7 + 0.6 * r.w) + along * (UV.y - 0.5) * card.y;
 	float d = distance(o, cam);
-	fade = smoothstep(0.7, 2.0, d) * (1.0 - smoothstep(0.35, 0.5, d / box.x));
+	fade = smoothstep(1.2, 4.0, d) * (1.0 - smoothstep(0.35, 0.5, d / box.x));
 }
 
 void fragment() {

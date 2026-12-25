@@ -20,7 +20,7 @@ void vertex() {
 	vec3 w = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	tone = mix(dark, mix(light, other, r * r * 0.8), clamp(h * 0.65 + w.y * 0.3 + 0.12, 0.0, 1.0)) * (0.85 + 0.3 * fract(r * 7.0));
 	tone *= 1.0 - 0.35 * wet;
-	white = snow * smoothstep(-0.1, 0.55, w.y + h * 0.35);
+	white = snow * 0.92 * smoothstep(0.30, 0.75, w.y * 0.75 + h * 0.35 + 0.25 * (fract(VERTEX.x * 3.1 + VERTEX.z * 2.3) - 0.5));
 	float s = VERTEX.y * 0.012 * sway;
 	VERTEX.x += s * (sin(TIME * 1.1 + o.x * 0.3) + 0.4 * sin(TIME * 4.3 + VERTEX.z * 3.0 + VERTEX.y * 2.0));
 	VERTEX.z += s * (0.7 * sin(TIME * 0.9 + o.z * 0.3) + 0.4 * sin(TIME * 3.7 + VERTEX.x * 3.0));

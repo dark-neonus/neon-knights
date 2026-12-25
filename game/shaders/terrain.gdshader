@@ -27,10 +27,10 @@ void fragment() {
 	// Camp ground and paths: worn earth with ragged edges.
 	float worn = max(mask.r, mask.b * 0.62) + (b - 0.5) * 0.45 + (c - 0.5) * 0.35;
 	float used = step(0.02, mask.r + mask.b);
-	vec3 earth = mix(vec3(0.225, 0.150, 0.078), vec3(0.330, 0.232, 0.125), smoothstep(0.25, 0.75, b * 0.5 + c * 0.5));
+	vec3 earth = mix(vec3(0.185, 0.125, 0.068), vec3(0.275, 0.195, 0.108), smoothstep(0.25, 0.75, b * 0.5 + c * 0.5));
 	earth *= 0.84 + 0.32 * smoothstep(0.35, 0.65, d * 0.6 + e * 0.4);
 	// Small stones and trodden straw.
-	earth = mix(earth, vec3(0.40, 0.36, 0.29) * (0.7 + 0.6 * e), smoothstep(0.70, 0.76, e * 0.75 + d * 0.25) * 0.8);
+	earth = mix(earth, vec3(0.30, 0.255, 0.19), smoothstep(0.72, 0.76, e * 0.75 + d * 0.25) * 0.6);
 	float path = smoothstep(0.34, 0.5, worn) * used;
 	col = mix(col, vec3(0.20, 0.19, 0.055), smoothstep(0.2, 0.36, worn) * used * 0.7);
 	col = mix(col, earth, path);
@@ -57,7 +57,7 @@ void fragment() {
 	rough = mix(rough, 0.08, puddle);
 	col *= 1.0 - 0.35 * puddle;
 
-	float white = snow * smoothstep(0.62, 0.80, up) * smoothstep(0.15, 0.7, shore) * (1.0 - path * (0.35 + 0.5 * c));
+	float white = snow * smoothstep(0.62, 0.80, up) * smoothstep(0.15, 0.7, shore) * (1.0 - path * smoothstep(0.75, 0.3, b * 0.5 + c * 0.5) * 0.9);
 	col = mix(col, mix(vec3(0.60, 0.68, 0.80), vec3(0.86, 0.89, 0.93), smoothstep(0.3, 0.6, b * 0.5 + c * 0.5)), white);
 	rough = mix(rough, 0.8, white);
 

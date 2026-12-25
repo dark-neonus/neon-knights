@@ -1,5 +1,5 @@
 extends Node3D
-## Looks at a map without an army. Usage: godot --path game res://world/world_test.tscn -- map weather quality folder [view,view...] [seed]
+## Looks at a map without an army. Usage: godot --path game res://world/world_test.tscn -- map weather,weather... quality folder [view,view...] [seed]
 var cam := Camera3D.new()
 var view := WorldView.new()
 var sim := BattleSim.new()
@@ -8,7 +8,7 @@ var screen := SubViewport.new() # full size even when the window is not
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var arg := func(i: int, d: String) -> String: return a[i] if a.size() > i else d
-	var opts := {map = arg.call(0, "L01"), weather = arg.call(1, "W01"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7"))}
+	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7"))}
 	var dir: String = arg.call(3, "")
 	screen.size = Vector2i(1920, 1080); screen.msaa_3d = Viewport.MSAA_2X; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
 	sim.setup_map(opts.map, opts.seed)
@@ -31,15 +31,44 @@ func _ready() -> void:
 	}
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
-	for k in (arg.call(4, "camp,tents,flag,side,wood,hill,over,top") as String).split(","):
-		cam.position = views[k][0]; cam.look_at(views[k][1])
-		for i in 40: await get_tree().process_frame
-		var gpu := 0.0; var cpu := 0.0
-		for i in 60:
-			await get_tree().process_frame
-			gpu += RenderingServer.viewport_get_measured_render_time_gpu(id); cpu += RenderingServer.viewport_get_measured_render_time_cpu(id)
-		print("%-6s GPU %.2f ms, CPU %.2f ms, draws %d, tris %.2fM" % [k, gpu / 60, cpu / 60, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
-		if dir != "":
-			await RenderingServer.frame_post_draw
-			screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, opts.weather, k])
+	for w in (arg.call(1, "W01") as String).split(","):
+		view.set_weather(w)
+		for k in (arg.call(4, "camp,tents,flag,side,wood,hill,over,top") as String).split(","):
+			cam.position = views[k][0]; cam.look_at(views[k][1])
+			for i in 40: await get_tree().process_frame
+			var gpu := 0.0; var cpu := 0.0
+			for i in 60:
+				await get_tree().process_frame
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(id); cpu += RenderingServer.viewport_get_measured_render_time_cpu(id)
+			print("%s %-6s GPU %.2f ms, CPU %.2f ms, draws %d, tris %.2fM" % [w, k, gpu / 60, cpu / 60, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
+			if dir != "":
+				await RenderingServer.frame_post_draw
+				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w, k])
+	if a.size() > 6: await _costs(id)
 	get_tree().quit()
+
+## Prints what each part costs in the last view, with a seventh argument.
+func _costs(id: RID) -> void:
+	var median := func() -> float:
+		var all := []
+		for i in 15: await get_tree().process_frame
+		for i in 45:
+			await get_tree().process_frame
+			all.append(RenderingServer.viewport_get_measured_render_time_gpu(id))
+		all.sort()
+		return all[22]
+	var parts := {grass = view._grass, trees = view._trees.map(func(t: Array) -> Node3D: return t[0]), treeshade = view._shadows, water = [view._water]}
+	for what in ["grass", "trees", "treeshade", "water", "shadows", "glow", "fog", "msaa"]:
+		var full: float = await median.call()
+		_toggle(what, parts, false)
+		var less: float = await median.call()
+		_toggle(what, parts, true)
+		print("%-9s %.2f of %.2f ms" % [what, full - less, full])
+
+func _toggle(what: String, parts: Dictionary, on: bool) -> void:
+	for n in parts.get(what, []): n.visible = on
+	match what:
+		"shadows": view.sun.shadow_enabled = on
+		"glow": view._env.glow_enabled = on
+		"fog": view._env.fog_enabled = on
+		"msaa": screen.msaa_3d = Viewport.MSAA_2X if on else Viewport.MSAA_DISABLED

@@ -29,9 +29,9 @@ vec3 ground_mask(vec2 p) { return textureLod(path_map, p / map_size, 0.0).rgb; }
 
 // a, b, c: noise at 190 m, 31 m and 6 m.
 vec3 meadow(float a, float b, float c, float woods) {
-	vec3 g = mix(vec3(0.105, 0.185, 0.030), vec3(0.185, 0.270, 0.045), smoothstep(0.38, 0.55, a * 0.55 + b * 0.45));
-	g = mix(g, vec3(0.330, 0.345, 0.075), smoothstep(0.54, 0.68, a * 0.6 + b * 0.4) * 0.85);
-	g = mix(g, vec3(0.085, 0.110, 0.030), woods * 0.75);
+	vec3 g = mix(vec3(0.082, 0.145, 0.032), vec3(0.150, 0.215, 0.048), smoothstep(0.38, 0.55, a * 0.55 + b * 0.45));
+	g = mix(g, vec3(0.300, 0.292, 0.085), smoothstep(0.54, 0.68, a * 0.6 + b * 0.4) * 0.85);
+	g = mix(g, vec3(0.070, 0.088, 0.030), woods * 0.75);
 	return g * (0.86 + 0.28 * c);
 }
 
