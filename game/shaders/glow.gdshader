@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
-// Card facing the camera at a fire. smoke = 0: warm halo, 1: thin smoke. Drawn so that it survives the fog pass.
+// Card facing the camera at a fire. smoke = 0: warm halo, 1: thin smoke, 2: broad low mist. Drawn so that it survives the fog pass.
 #include "fog.gdshaderinc"
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
@@ -29,7 +29,12 @@ void fragment() {
 	float soft = clamp((d - length(VERTEX)) * 1.2 + 0.6, 0.0, 1.0);
 	float a;
 	vec3 c = colour;
-	if (smoke > 0.5) {
+	if (smoke > 1.5) {
+		vec2 r = (UV - 0.5) * 2.0;
+		float n = texture(noise_map, vec2(UV.x * 0.35 + seed + TIME * 0.006, UV.y * 0.16 + seed * 3.0 - TIME * 0.004)).r;
+		a = smoothstep(0.30, 0.62, n) * smoothstep(1.0, 0.25, length(r)) * strength * smoothstep(3.0, 14.0, length(VERTEX));
+		soft = clamp((d - length(VERTEX)) * 0.22, 0.0, 1.0);
+	} else if (smoke > 0.5) {
 		float h = 1.0 - UV.y;
 		float n = texture(noise_map, vec2(UV.x * 0.22 + seed + 0.05 * sin(TIME * 0.6 + h * 5.0), UV.y * 0.30 + TIME * 0.055)).r;
 		float x = abs(UV.x - 0.5 - 0.18 * h * sin(TIME * 0.35 + seed * 9.0 + h * 2.5));

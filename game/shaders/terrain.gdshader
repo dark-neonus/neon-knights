@@ -28,10 +28,18 @@ void fragment() {
 
 	vec3 col = meadow(a, b, c, mask.g) * (0.9 + 0.2 * d);
 
+	float dead = deadness(p, (b - 0.5) * 0.7 + (c - 0.5) * 0.25);
+	if (dead > 0.0) {
+		vec3 ash = mix(vec3(0.050, 0.044, 0.050), vec3(0.120, 0.098, 0.092), smoothstep(0.3, 0.7, b * 0.5 + c * 0.5));
+		ash = mix(ash, vec3(0.105, 0.108, 0.060), smoothstep(0.55, 0.66, c * 0.6 + d * 0.4) * 0.6); // moss
+		col = mix(col, ash * (0.8 + 0.4 * e), dead);
+	}
+
 	// Camp ground and paths: worn earth with ragged edges.
 	float worn = max(mask.r, mask.b * 0.62) + (b - 0.5) * 0.45 + (c - 0.5) * 0.35;
 	float used = step(0.02, mask.r + mask.b);
 	vec3 earth = mix(vec3(0.185, 0.125, 0.068), vec3(0.275, 0.195, 0.108), smoothstep(0.25, 0.75, b * 0.5 + c * 0.5));
+	earth = mix(earth, vec3(0.135, 0.112, 0.105), dead * 0.85);
 	earth *= 0.84 + 0.32 * smoothstep(0.35, 0.65, d * 0.6 + e * 0.4);
 	// Small stones and trodden straw.
 	earth = mix(earth, vec3(0.30, 0.255, 0.19), smoothstep(0.72, 0.76, e * 0.75 + d * 0.25) * 0.6);
@@ -52,6 +60,7 @@ void fragment() {
 	float band = texture(noise_map, vec2(flank / 150.0, y / 11.0 + b * 0.25)).r;
 	vec3 rock = mix(vec3(0.135, 0.125, 0.120), vec3(0.330, 0.300, 0.255), smoothstep(0.32, 0.66, band * 0.45 + crack * 0.55));
 	rock *= 0.88 + 0.24 * c;
+	rock = mix(rock, rock * vec3(0.36, 0.33, 0.38), dead);
 	col = mix(col, rock, 1.0 - smoothstep(0.74, 0.80, up));
 
 	float damp = wet * smoothstep(-0.1, 0.1, y);

@@ -24,7 +24,7 @@ Outlines accepted in words by the user, drawn to scale (`assets_src/buildings/ou
 User's review: the three castles look alike and do not stand for their factions; Elf and Necropolis need their own sound and music; the hero must be playable.
 Kept: wall walking, stairs, gates, archers' posts, routes and tests in `native/src/castle.rs`; they work for any layout made of cells.
 
-1. **Castles.** Outlines first (one sheet, three black shapes), then new pieces and a layout and ground per race, as in SPEC section 9. The present castle becomes the Human one, with blue roofs and a white cathedral.
+1. **Castles: done** (progress 037). Human cathedral city, Elf city of giant trees, Necropolis vampire's castle; own plan, pieces, ground and light each. Walls, stairs, bridges, archers' posts and gates work in all three; sieges tested for every race. Left for later: breakable walls, engines, ladders.
 2. **Hero (U12), player only.** One model per race (king in plate, elf lord with antlers, lich king), sword, bow, hammer with shockwave, fireball; keys 1, 2, 4, 5. Crossbow follows with the crossbowmen.
 3. **Music.** Battle, march, sneaking and ambient for each new race. Elf: harp, flute, light drums, choir. Necropolis: organ, low choir, bells, slow heavy drums.
 4. **Voices and effects.** Elf: own light, clear speakers. Necropolis: hollow whispers, rattle and groans instead of human speech. Own steps, hits and deaths for bone and bark, own horn.
@@ -76,7 +76,7 @@ Scale test with the new combat: 131 / 47 / 61.4 (crowd), 142 / 73 / 23.8 (overvi
 - Endless matches fixed: archers shot into hills and swordsmen pushed against blocked ground. Now they only engage with a clear shot or path. Test `no_stand_offs`: 16 fights to the last man, before 3 never ended, now all do.
 - The one-second freezes were the test saving pictures; sounds are now loaded before the battle.
 - Tests: `cd native && mise x rust@1.99.0 -- cargo test --profile quick` (about 35 s after the first build; `sim::` alone 7 s).
-- L03 stays locked in the menu until castles work, because its last flag is the enemy base.
+- Siege speed with 400 soldiers on the GTX 1070, 1600x900: 140 FPS against the Necropolis, 125 against the Elves (1% low 59 and 55); one hitch of 0.12 to 0.15 s each. Measured on the way to the castle, not in a fight inside it.
 
 **Weather look.** All 9 looks redone with one cheap pass (fog, mist, sun glow, colour) and new skies, puddles, firelight and water; values in `game/world/weather_presets.gd`. "Old weather look" in the settings brings the former look back.
 GPU ms at 1920x1080 on L01, old to new: sunny 5.59 to 5.31, sunny camp 4.53 to 4.23, gloomy 4.48 to 4.91, rain 4.54 to 5.21, snow 5.46 to 5.43, blizzard 4.52 to 5.04, dusk 5.19 to 5.19, autumn 5.31 to 5.16, night 5.13 to 5.02. Limit was +1.5.

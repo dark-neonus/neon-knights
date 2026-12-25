@@ -50,6 +50,7 @@ struct Site {
     yaw: u32,
     plan: Plan,
     owner: u8,
+    race: u32,
 }
 
 /// A battlefield with its key places.
@@ -119,17 +120,22 @@ impl River {
 
 impl Map {
     pub fn load(id: &str, seed: u32) -> Self {
+        Self::of(id, seed, [0; 2])
+    }
+
+    /// `races` of both teams (0 Human, 1 Elf, 2 Necropolis) decide what their castles look like.
+    pub fn of(id: &str, seed: u32, races: [u32; 2]) -> Self {
         match id {
             "L02" => Self::twin_hills(seed),
-            "L03" => Self::border_castle(seed),
+            "L03" => Self::border_castle(seed, races[1]),
             // The same castle with the player inside.
             "L03D" => {
-                let mut m = Self::border_castle(seed);
+                let mut m = Self::border_castle(seed, races[0]);
                 m.bases.swap(0, 1);
                 m.owners = vec![0];
                 m
             }
-            "L04" => Self::two_kingdoms(seed),
+            "L04" => Self::two_kingdoms(seed, races),
             _ => Self::green_valley(seed),
         }
     }
@@ -154,7 +160,7 @@ impl Map {
                 *h = mix(*l, *h, step(f.2, f.2 * 1.35 + 6.0, d));
             }
         }
-        let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.plan, seed))).collect();
+        let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.race, s.plan, seed))).collect();
         terrain.rebuild_blocked();
         castle::finish(&mut terrain);
         // A base or flag named after a castle lies in its inner court.
@@ -203,7 +209,7 @@ impl Map {
     }
 
     /// The attackers' camp on the left, a border river, and castle ground on a wide rise to the right.
-    fn border_castle(seed: u32) -> Self {
+    fn border_castle(seed: u32, race: u32) -> Self {
         let r = |k: i32| hash(k, 79, seed);
         let river = River { bend: 26.0 + 20.0 * r(0), wave: 90.0 + 20.0 * r(1), twist: 0.3 * r(2), split: 0.0, width: 13.0, fords: vec![0.0, 200.0, 400.0] };
         let castle = (250.0, 0.0);
@@ -212,7 +218,7 @@ impl Map {
             1024.0,
             [(-400.0, 0.0), castle],
             vec![(80.0, 0.0), (60.0, -side), (60.0, side), castle],
-            vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1 }],
+            vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1, race }],
             seed,
             |u, v| {
                 let hills = step(0.8, 1.06, rim(u, v, 512.0) + 0.09 * even(u, v, 90.0, 2, seed ^ 5));
@@ -225,7 +231,7 @@ impl Map {
     }
 
     /// Two castle grounds far apart, a long border river, ridges and five flags.
-    fn two_kingdoms(seed: u32) -> Self {
+    fn two_kingdoms(seed: u32, races: [u32; 2]) -> Self {
         let r = |k: i32| hash(k, 80, seed);
         let river = River {
             bend: (if r(0) < 0.5 { -1.0 } else { 1.0 }) * (50.0 + 30.0 * r(1)),
@@ -241,7 +247,7 @@ impl Map {
             2048.0,
             bases,
             vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b)],
-            vec![Site { at: bases[0], yaw: 1, plan: castle::CAPITAL, owner: 0 }, Site { at: bases[1], yaw: 3, plan: castle::CAPITAL, owner: 1 }],
+            vec![Site { at: bases[0], yaw: 1, plan: castle::CAPITAL, owner: 0, race: races[0] }, Site { at: bases[1], yaw: 3, plan: castle::CAPITAL, owner: 1, race: races[1] }],
             seed,
             |u, v| {
                 let hills = step(0.84, 1.03, rim(u, v, 1024.0) + 0.08 * even(u, v, 160.0, 3, seed ^ 5));

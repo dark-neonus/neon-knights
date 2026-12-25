@@ -14,7 +14,7 @@ func _ready() -> void:
 	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0).trim_suffix("-old"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7")), races = races}
 	var dir: String = arg.call(3, "")
 	screen.size = Vector2i(1920, 1080); screen.msaa_3d = Viewport.MSAA_2X; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
-	sim.setup_map(opts.map, opts.seed)
+	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(opts.map, opts.seed, peoples.find(races[0]), peoples.find(races[1]))
 	var t := Time.get_ticks_msec()
 	view.build(sim, opts); screen.add_child(view)
 	print("%s built in %d ms" % [opts.map, Time.get_ticks_msec() - t])
@@ -41,6 +41,10 @@ func _ready() -> void:
 			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 7.7, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],
 			"town": [eye.call(c + o * (h - 14) + l * 2, 1.7), c + Vector3(0, 22, 0)],
 			"court": [eye.call(c + o * 22 + l * 24, 1.7), c - o * 36 + Vector3(0, 24, 0)],
+			"front": [eye.call(c + o * (h + 58) + l * 22, 15.0), c + Vector3(0, 28, 0)],
+			"graves": [eye.call(c + o * 62 + l * 46, 1.7), c + Vector3(0, 30, 0)],
+			"bridge": [c + l * 92 + Vector3(0, 10.5, 0), c + Vector3(0, 30, 0)],
+			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 9.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
 			"sky": [c + o * (h + 60) + l * 100 + Vector3(0, 95, 0), c],
 		})
 	var id := screen.get_viewport_rid()

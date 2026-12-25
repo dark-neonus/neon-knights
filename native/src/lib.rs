@@ -49,8 +49,8 @@ impl BattleSim {
 
     /// Loads a map from SPEC section 8. Obstacles may be added until the first step.
     #[func]
-    fn setup_map(&mut self, id: GString, seed: u32) {
-        let m = Map::load(&id.to_string(), seed);
+    fn setup_map(&mut self, id: GString, seed: u32, own_race: u32, enemy_race: u32) {
+        let m = Map::of(&id.to_string(), seed, [own_race, enemy_race]);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         self.owners = m.owners;
@@ -88,7 +88,7 @@ impl BattleSim {
     fn castles(&self) -> Array<VarDictionary> {
         let s = self.sim.as_ref().expect("setup first");
         s.terrain.works.castles.iter().zip(&self.owners).map(|(c, t)| vdict! {
-            "centre" => Vector3::new(c.centre.0, c.level, c.centre.1), "half" => c.half, "front" => Vector2::new(c.turn.0, c.turn.1), "team" => *t as i32,
+            "centre" => Vector3::new(c.centre.0, c.level, c.centre.1), "half" => c.half, "front" => Vector2::new(c.turn.0, c.turn.1), "team" => *t as i32, "race" => c.race as i32,
         }).collect()
     }
 

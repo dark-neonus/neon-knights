@@ -134,7 +134,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 | | Human: cathedral city | Elf: city of giant trees | Necropolis: vampire's castle |
 |---|---|---|---|
-| Ground | Sheer rock, three straight terraces | Low green mound with a pond, no cliffs | Black crag in a wide graveyard, red mist |
+| Ground | Sheer rock, three straight terraces | Low green mound, no cliffs | Black crag in a wide graveyard, red mist; nothing green within 185 m |
 | Plan | Square, strict streets, avenue to the cathedral | Rings: giant trees in the middle, wooden houses around them, spike wall outside | Broken star of dark wall, graves inside and outside it, compact castle on the crag |
 | Outline | Many blue spires around one white cathedral | One tree of 86 m with a wide crown, six of 45-55 m around it | Steep and crooked: one tall tower left of the middle, thin needles with bats, steep gables |
 | Outer wall | High pale stone, round towers, banners | Sharpened trunks, slanted stakes in front, wooden lookouts; archers on a boardwalk | Dark stone with iron thorns and thorn towers |
@@ -144,7 +144,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 | Light | Warm windows, torches | Amber windows in green shade | Red windows |
 
 - **Test for the look:** the three castles as black outlines on white, without colour, must be told apart at a glance, and no building piece is shared between races.
-- **Castle size:** border castle 160 m, capital 260 m (were 93 and 175). Three tiers: town, inner ward, keep, each 5 m above the last, joined by ramps. Outer wall 8 m high with a 4 m wide walk, so that two men can pass. At least 45 buildings in the border castle and 100 in the capital, in streets at least 4 m wide.
+- **Castle size:** Human: border castle 160 m, capital 260 m. Elf: ring of 88 m radius, capital 112 m. Necropolis: star about 200 m wide. Human castle: three tiers: town, inner ward, keep, each 5 m above the last, joined by ramps. Outer wall 8 m high with a 4 m wide walk, so that two men can pass. At least 45 buildings in the border castle and 100 in the capital, in streets at least 4 m wide. Plans: `native/src/castle.rs` (Human), `native/src/cities.rs` (Elf, Necropolis).
 - **Climbing:** everyone, the player too, can walk on wall tops, stairs, ramps, tower platforms and bridges. Floors are the `walk` boxes and ramps of the pieces; a man stands on the highest floor no more than 0.6 m above his feet, and falls (with damage above 4 m) when it ends. Stairs every 40 m of wall and in every tower. When a piece breaks, its floor goes and the men on it fall.
 - **Wall defence:** each layout lists shooting posts at the battlements (one per 2 m) and the walking routes between posts and stairs. Defending ranged units take the free posts nearest to the enemy, shoot down (+25% range from a wall) and get 50% cover from arrows; a fallen archer's post is refilled. Defending melee units hold gate, breaches and stair heads. Attackers come through gate, breaches and siege ladders, then up the stairs.
 - HP: gate 1500, wood wall 800, stone wall 4000, tower 6000. Swords and arrows do 2% damage to stone and 30% to wood; hammer and fireball 50%; siege 100%.

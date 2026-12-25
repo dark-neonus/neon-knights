@@ -37,7 +37,10 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | H-U01 H-U02 H-U03 H-U05 | `assets_src/build_units.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
 | E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/races/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
 | E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
-| H-B, E-B, N-B 01 to 16, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Castle pieces and siege engines with their textures; no third-party parts |
+| H-B 01 to 19, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Human castle pieces and siege engines with their textures; no third-party parts |
+| E-B 01 02 04 to 08 11 12 18 20 21 22 | `assets_src/buildings/cities.py` | Elf city: spike wall, gate, lookouts, wooden houses, giant trees (foliage from X-P01 and X-P02), hanging bridge, stairs round trunks |
+| N-B 01 02 04 to 08 11 to 14 16 17 18 21 | `assets_src/buildings/cities.py` | Necropolis: dark wall, thorn towers, vampire's castle, arched bridge, tombs, graves, dead trees |
+| Other E-B and N-B numbers | older set | No longer used by the game |
 | Terrain, sky, water, grass, camps, weather | `native/src/world.rs`, `game/world/`, `game/shaders/` | Made by code |
 | `game/assets/first_person/` | `assets_src/first_person.py` (`scripts/first_person.sh`) | Close-up arms, weapons and shields made from the unit models above |
 | Interface frames, buttons, portraits, menu pictures | `game/ui/src/` | Rendered in Blender from the game's own models and finished with `tools/art` |

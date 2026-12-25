@@ -1509,7 +1509,11 @@ mod tests {
     }
 
     fn siege(id: &str, army: u32) -> Sim {
-        let m = crate::world::Map::load(id, 5);
+        besiege(id, army, 0)
+    }
+
+    fn besiege(id: &str, army: u32, race: u32) -> Sim {
+        let m = crate::world::Map::of(id, 5, [race; 2]);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         let mut pool = [400; 2];
@@ -1522,8 +1526,26 @@ mod tests {
 
     #[test]
     fn archers_man_the_walls_and_gates_fall() {
-        for id in ["L03", "L03D", "L04"] {
-            let mut s = siege(id, 150);
+        for (id, race) in [("L03", 0), ("L03D", 0), ("L04", 0)] {
+            walls_and_gates(id, race);
+        }
+    }
+
+    #[test]
+    fn archers_man_the_walls_of_the_elves() {
+        walls_and_gates("L03", 1);
+        walls_and_gates("L04", 1);
+    }
+
+    #[test]
+    fn archers_man_the_walls_of_the_dead() {
+        walls_and_gates("L03", 2);
+        walls_and_gates("L03D", 2);
+    }
+
+    fn walls_and_gates(id: &str, race: u32) {
+        {
+            let mut s = besiege(id, 150, race);
             let (mut manned, mut broken, mut taken) = (0, None, None);
             for t in 0..30 * 60 * 9 {
                 s.step();
@@ -1537,7 +1559,7 @@ mod tests {
                     taken = Some(t / 30);
                 }
             }
-            println!("{id}: {manned} archers on the walls, gate broken after {broken:?} s, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.kills, s.game.as_ref().unwrap().pool);
+            println!("{id} race {race}: {manned} archers on the walls, gate broken after {broken:?} s, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.kills, s.game.as_ref().unwrap().pool);
             assert!(manned >= 12 && (id == "L04" || broken.is_some()), "{id}: {manned} {broken:?}");
         }
     }
@@ -1630,7 +1652,13 @@ mod tests {
 
     #[test]
     fn player_climbs_the_wall_and_jumps_down() {
-        let m = crate::world::Map::load("L03D", 5);
+        for race in 0..3 {
+            climbs(race);
+        }
+    }
+
+    fn climbs(race: u32) {
+        let m = crate::world::Map::of("L03D", 5, [race; 2]);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         assert!(s.enter(2, 0));
@@ -1647,17 +1675,23 @@ mod tests {
                 }
                 s.step();
             }
-            assert!(s.units[id].deck != NONE && s.units[id].pos[1] > y + 5.5, "stairs {r}: stuck at {:?}, foot {y} {:?}", s.units[id].pos, ramp.foot);
+            assert!(s.units[id].deck != NONE && s.units[id].pos[1] > y + 5.5, "race {race} stairs {r}: stuck at {:?}, foot {y} {:?}", s.units[id].pos, ramp.foot);
         }
         // Off the inner edge: he falls and is hurt.
         let c = s.terrain.works.castles[0].centre;
+        if race == 1 {
+            // The last stairs lead to a bridge; from the first ones on the wall it is a jump.
+            let ramp = s.terrain.works.ramps[0].clone();
+            let at = s.terrain.works.decks[ramp.exit as usize].at;
+            s.units[id].pos = [at.0, s.terrain.works.decks[ramp.exit as usize].y, at.1];
+        }
         for _ in 0..60 {
             let p = s.units[id].pos;
             let (dx, dz) = (c.0 - p[0], c.1 - p[2]);
             s.player.input.walk = if dx.abs() > dz.abs() { [dx.signum(), 0.0] } else { [0.0, dz.signum()] };
             s.step();
         }
-        assert!(s.units[id].deck == NONE && s.units[id].hp < 75.0 && s.units[id].alive, "{:?} hp {}", s.units[id].pos, s.units[id].hp);
+        assert!(s.units[id].deck == NONE && s.units[id].hp < 75.0 && s.units[id].alive, "race {race}: {:?} hp {}", s.units[id].pos, s.units[id].hp);
     }
 
     #[test]

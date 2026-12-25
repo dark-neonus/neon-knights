@@ -32,7 +32,7 @@ var _size := 512.0
 var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame: player, simulation, events, drawing, sound and interface
 
 func _ready() -> void:
-	sim.setup_map(options.map, options.seed); _size = sim.map_size()
+	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(options.map, options.seed, peoples.find(options.race), peoples.find(options.enemy_race)); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
 	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://battle/plain_world.gd").new(); add_child(world)
 	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race]})

@@ -1,7 +1,10 @@
-//! Castles: a crag with three terraces, walls with a walkable top, stairs, gates, town and shooting posts.
+//! Castles, one kind per race: walls with a walkable top, stairs, gates, bridges, buildings and shooting posts.
+//! The Human city is square and built cell by cell here; the round Elf city and the crooked Necropolis are laid out in `cities.rs`.
 //! Everything stands on the 4 m cells of the terrain. Local axes: +z is the front, x runs along it; `yaw` turns them into the world in quarter turns.
 use crate::world::{CELL, NEIGHBOURS, Terrain, fbm};
 use std::cmp::Reverse;
+#[path = "cities.rs"]
+mod cities;
 use std::collections::{BinaryHeap, VecDeque};
 
 pub const NONE: u32 = u32::MAX;
@@ -49,6 +52,57 @@ pub struct Deck {
     /// Ground cells that can be stepped on from here.
     ground: Vec<u32>,
     ring: u32, // index within its castle's outer ring, NONE on terraces
+    /// The walkable ground in castles that are not square; `rect` and `rail` are not used then.
+    strips: Vec<Strip>,
+}
+
+/// Straight stretch of a wall walk, platform or bridge.
+#[derive(Clone, Copy)]
+struct Strip {
+    a: (f32, f32),
+    b: (f32, f32),
+    y: (f32, f32),
+    /// Half width of the floor.
+    w: f32,
+    /// Half width of the solid wall below, 0 if one can walk under it.
+    thick: f32,
+}
+
+impl Strip {
+    /// Distance to the middle line, and how far along it.
+    fn near(&self, x: f32, z: f32) -> (f32, f32) {
+        let (dx, dz) = (self.b.0 - self.a.0, self.b.1 - self.a.1);
+        let k = (((x - self.a.0) * dx + (z - self.a.1) * dz) / (dx * dx + dz * dz).max(1e-6)).clamp(0.0, 1.0);
+        ((x - self.a.0 - dx * k).hypot(z - self.a.1 - dz * k), k)
+    }
+}
+
+impl Deck {
+    /// Height of the floor at a place.
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        let far = |s: &&Strip| s.near(x, z).0;
+        self.strips.iter().min_by(|a, b| far(a).total_cmp(&far(b))).map_or(self.y, |s| s.y.0 + (s.y.1 - s.y.0) * s.near(x, z).1)
+    }
+
+    fn holds(&self, x: f32, z: f32, more: f32) -> bool {
+        self.strips.iter().any(|s| s.near(x, z).0 <= s.w + more)
+    }
+}
+
+/// Building that is not in line with the cells: a box, or a round trunk.
+#[derive(Clone, Copy)]
+struct Block {
+    at: (f32, f32),
+    turn: (f32, f32),
+    half: (f32, f32),
+    round: bool,
+}
+
+impl Block {
+    fn covers(&self, x: f32, z: f32) -> bool {
+        let (x, z) = local(self.at, self.turn, x, z);
+        if self.round { x.hypot(z) < self.half.0 } else { x.abs() < self.half.0 && z.abs() < self.half.1 }
+    }
 }
 
 #[derive(Clone)]
@@ -59,6 +113,8 @@ pub struct Ramp {
     pub entry: u32,
     pub exit: u32,
     pub foot: (f32, f32),
+    /// Stands at any angle, so the way to its lowest step is part of it.
+    mouth: bool,
 }
 
 #[derive(Clone)]
@@ -82,7 +138,12 @@ struct Site {
     gate: u32,
     /// Arrows below this height hit the building.
     top: f32,
+    block: u32,
+    /// Only the building itself is closed, not the whole cell.
+    fine: bool,
 }
+
+const EMPTY: Site = Site { deck: NONE, ramp: NONE, gate: NONE, top: f32::MIN, block: NONE, fine: false };
 
 #[derive(Clone)]
 pub struct Castle {
@@ -91,6 +152,7 @@ pub struct Castle {
     pub turn: (f32, f32),
     pub half: f32,
     pub level: f32,
+    pub race: u32,
     pub posts: Vec<Post>,
     pub ramps: Vec<u32>,
     ring: Vec<u32>,
@@ -104,6 +166,7 @@ pub struct Works {
     sites: Vec<Site>,
     pub decks: Vec<Deck>,
     pub ramps: Vec<Ramp>,
+    blocks: Vec<Block>,
     pub gates: Vec<Gate>,
     pub pieces: Vec<Piece>,
     pub castles: Vec<Castle>,
@@ -167,28 +230,43 @@ fn shape(plan: &Plan, x: f32, z: f32, seed: u32) -> (f32, f32) {
     (y, 1.0 - step(52.0, 68.0, out))
 }
 
-/// Shapes the land for a castle and lists its parts. Call before `rebuild_blocked`; `finish` completes it afterwards.
-pub fn found(t: &mut Terrain, near: (f32, f32), yaw: u32, plan: Plan, seed: u32) -> (f32, f32) {
+/// Shapes the land for a castle and lists its parts. Call before `rebuild_blocked`; `finish` completes it afterwards. `race`: 0 Human, 1 Elf, 2 Necropolis.
+pub fn found(t: &mut Terrain, near: (f32, f32), yaw: u32, race: u32, plan: Plan, seed: u32) -> (f32, f32) {
     let snap = |v: f32| (v / CELL).floor() * CELL + CELL / 2.0;
     let p = (snap(near.0), snap(near.1));
     let turn = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)][yaw as usize % 4];
-    let level = t.height(p.0, p.1).max(4.0) + CRAG;
+    let row = plan.half + 2; // of the elves' gates
+    let level = t.height(p.0, p.1).max(4.0) + [CRAG, 4.0, 3.0][race as usize % 3];
     let w = t.n + 1;
     for i in 0..t.h.len() {
         let (x, z) = local(p, turn, (i % w) as f32 * CELL, (i / w) as f32 * CELL);
-        let (y, k) = shape(&plan, x, z, seed);
+        let (y, k) = match race {
+            1 => cities::elf_land(row, x, z),
+            2 => cities::undead_land(x, z, seed),
+            _ => shape(&plan, x, z, seed),
+        };
         if k > 0.0 {
             t.h[i] = (level + y) * k + t.h[i] * (1.0 - k);
         }
     }
     if t.works.cell.is_empty() {
         t.works.cell = vec![0; t.n * t.n];
-        t.works.sites.push(Site { deck: NONE, ramp: NONE, gate: NONE, top: f32::MIN });
+        t.works.sites.push(EMPTY);
     }
-    let flag = world(p, turn, 0.0, (plan.ward.2 - 3) as f32 * CELL);
+    let (flag, half) = match race {
+        1 => ((0.0, 24.0), row as f32 * CELL + 2.0),
+        2 => ((0.0, 14.0), 100.0),
+        _ => ((0.0, (plan.ward.2 - 3) as f32 * CELL), plan.half as f32 * CELL + 2.0),
+    };
+    let flag = world(p, turn, flag.0, flag.1);
     let id = t.works.castles.len() as u8;
-    t.works.castles.push(Castle { centre: p, flag, turn, half: plan.half as f32 * CELL + 2.0, level, posts: vec![], ramps: vec![], ring: vec![], next: vec![] });
-    Mason { t, p, turn, yaw: yaw as f32 * 90.0, level, id, rng: seed | 1 }.build(&plan);
+    t.works.castles.push(Castle { centre: p, flag, turn, half, level, race, posts: vec![], ramps: vec![], ring: vec![], next: vec![] });
+    let mason = Mason { t, p, turn, yaw: yaw as f32 * 90.0, level, id, rng: seed | 1 };
+    match race {
+        1 => mason.elf_city(row),
+        2 => mason.undead_city(),
+        _ => mason.build(&plan),
+    }
     flag
 }
 
@@ -224,7 +302,7 @@ impl Mason<'_> {
         let w = &mut self.t.works;
         if w.cell[cell] == 0 {
             w.cell[cell] = w.sites.len() as u16;
-            w.sites.push(Site { deck: NONE, ramp: NONE, gate: NONE, top: f32::MIN });
+            w.sites.push(EMPTY);
         }
         &mut w.sites[w.cell[cell] as usize]
     }
@@ -234,6 +312,7 @@ impl Mason<'_> {
         self.t.built[c] = true;
         let s = self.site(c);
         s.top = s.top.max(top);
+        s.fine = false;
     }
 
     /// Wall top on cell (i, j) of a stretch whose outer side is `side`; `z` is the walkable depth, inner to outer.
@@ -259,7 +338,7 @@ impl Mason<'_> {
         let k = self.t.works.decks.len() as u32;
         let at = ((rail[0] + rail[2]) / 2.0, (rail[1] + rail[3]) / 2.0);
         let y = self.level + y + WALK;
-        self.t.works.decks.push(Deck { cell: c as u32, y, castle: self.id, at, rect, rail, links: vec![], ground: vec![], ring: NONE });
+        self.t.works.decks.push(Deck { cell: c as u32, y, castle: self.id, at, rect, rail, links: vec![], ground: vec![], ring: NONE, strips: vec![] });
         self.t.built[c] = true;
         let s = self.site(c);
         s.deck = k;
@@ -326,7 +405,7 @@ impl Mason<'_> {
                     }
                 }
                 if p == "B05" {
-                    self.gatehouse(s, h, 0.0);
+                    self.gatehouse(s, 0, h, 0.0);
                 } else if p == "B04" {
                     self.ramp(s, i, h);
                 }
@@ -346,19 +425,19 @@ impl Mason<'_> {
     }
 
     /// Door leaves in the passage and the blocked cells of both gate towers.
-    fn gatehouse(&mut self, s: u32, row: i32, y: f32) {
+    fn gatehouse(&mut self, s: u32, mid: i32, row: i32, y: f32) {
         for a in [-1, 1] {
             for d in [-1, 1] {
-                let c = Self::along(s, a as f32, (row + d) as f32);
+                let c = Self::along(s, (mid + a) as f32, (row + d) as f32);
                 self.block(c.0 as i32, c.1 as i32, y + 9.0);
             }
         }
-        let mid = Self::along(s, 0.0, row as f32);
-        let c = self.cell(mid.0 as i32, mid.1 as i32);
+        let at = Self::along(s, mid as f32, row as f32);
+        let c = self.cell(at.0 as i32, at.1 as i32);
         self.t.built[c] = false;
         let k = self.t.works.gates.len() as u32;
         self.site(c).gate = k;
-        let q = Self::along(s, 0.0, row as f32 * CELL + 1.2);
+        let q = Self::along(s, mid as f32 * CELL, row as f32 * CELL + 1.2);
         self.put("B06", q.0, y, q.1, s, [1.0; 3]);
         let piece = self.t.works.pieces.last_mut().unwrap();
         piece.gate = k;
@@ -392,7 +471,7 @@ impl Mason<'_> {
         // Angles add up: the castle's turn and the side's turn.
         let turn = (self.turn.0 * turn.1 + self.turn.1 * turn.0, self.turn.1 * turn.1 - self.turn.0 * turn.0);
         let at = world(self.p, self.turn, mid.0, mid.1);
-        self.t.works.ramps.push(Ramp { at, turn, base: self.level, entry: entry as u32, exit, foot: world(at, turn, -6.0, -4.0) });
+        self.t.works.ramps.push(Ramp { at, turn, base: self.level, entry: entry as u32, exit, foot: world(at, turn, -6.0, -4.0), mouth: false });
         self.t.works.castles[self.id as usize].ramps.push(k);
     }
 
@@ -428,7 +507,7 @@ impl Mason<'_> {
             for i in [-1, 1] {
                 self.block(i, front, y + TIER + 9.0);
             }
-            self.gatehouse(0, front, y + TIER);
+            self.gatehouse(0, 0, front, y + TIER);
         }
         self.put("B19", 0.0, y, z + if gate { 6.0 } else { 2.0 } + FLIGHT / 2.0, 0, [1.0; 3]);
     }
@@ -479,6 +558,10 @@ pub fn finish(t: &mut Terrain) {
     let n = t.n as i32;
     for k in 0..works.decks.len() {
         let (c, y, castle) = (works.decks[k].cell as i32, works.decks[k].y, works.decks[k].castle);
+        if !works.decks[k].strips.is_empty() {
+            cities::link(t, &mut works, k);
+            continue;
+        }
         for (dx, dz) in &NEIGHBOURS[..4] {
             let o = (c + dx + dz * n) as usize;
             let d = works.sites[works.cell[o] as usize].deck;
@@ -533,6 +616,15 @@ impl Ramp {
         Some(self.base + ((x + 3.8) / 6.0).clamp(0.0, 1.0) * WALK)
     }
 
+    /// Is a man on the stairs, or right in front of the lowest step?
+    fn carries(&self, x: f32, z: f32, y: f32) -> bool {
+        if let Some(h) = self.height(x, z) {
+            return (y - h).abs() < STEP;
+        }
+        let (x, z) = local(self.at, self.turn, x, z);
+        self.mouth && (y - self.base).abs() < 1.0 && x < -3.9 && z < -1.5 && (x + 5.4).hypot(z + 3.2) < 3.2
+    }
+
     /// The free half of the cells the stairs stand on.
     fn beside(&self, x: f32, z: f32) -> bool {
         local(self.at, self.turn, x, z).1 < -3.62
@@ -543,7 +635,7 @@ impl Ramp {
         let (x, z) = local(self.at, self.turn, p[0], p[2]);
         let high = p[1] > self.base + WALK - 0.3;
         let to = if up {
-            if high && z > -1.0 { return None } else if high && x > 2.4 { (2.9, 0.2) } else if x < -3.8 && (z + 2.7).abs() > 0.45 { (-4.4, -2.7) } else { (3.1, -2.7) }
+            if high && z > -1.0 { return None } else if high && x > 2.4 { (2.9, 0.2) } else if self.mouth && !high && x > -4.2 && z < -3.5 { (-5.4, -4.5) } else if x < -3.8 && (z + 2.7).abs() > 0.45 { (-4.4, -2.7) } else { (3.1, -2.7) }
         } else if high && z > -1.5 {
             if (x - 3.05).abs() > 0.4 { (3.05, z.max(-0.6)) } else { (3.05, -2.7) }
         } else if x > -4.1 { (-4.9, -2.7) } else { return None };
@@ -555,6 +647,13 @@ impl Ramp {
 }
 
 impl Works {
+    /// Is a place on the ground of a cell free of walls, stairs and buildings?
+    fn open(&self, s: &Site, x: f32, z: f32) -> bool {
+        (s.deck == NONE || self.decks[s.deck as usize].strips.iter().all(|s| s.near(x, z).0 > s.thick))
+            && (s.ramp == NONE || self.ramps[s.ramp as usize].height(x, z).is_none())
+            && (s.block == NONE || !self.blocks[s.block as usize].covers(x, z))
+    }
+
     fn site(&self, c: usize) -> Option<&Site> {
         match self.cell.get(c) {
             None | Some(0) => None,
@@ -571,8 +670,9 @@ impl Terrain {
         let mut best = h;
         if s.deck != NONE {
             let d = &self.works.decks[s.deck as usize];
-            if y >= d.y - STEP && inside(&d.rect, x, z) {
-                best = best.max(d.y);
+            let top = d.height(x, z);
+            if y >= top - STEP && if d.strips.is_empty() { inside(&d.rect, x, z) } else { d.strips.iter().any(|s| s.near(x, z).0 <= s.thick.max(s.w + 0.1)) } {
+                best = best.max(top);
             }
         }
         if s.ramp != NONE {
@@ -597,29 +697,43 @@ impl Terrain {
         if s.ramp != NONE && self.works.ramps[s.ramp as usize].height(x, z).is_some_and(|r| y >= r - STEP && (free || y - r < 0.9)) {
             return true;
         }
+        if s.deck != NONE && !self.works.decks[s.deck as usize].strips.is_empty() {
+            let d = &self.works.decks[s.deck as usize];
+            let top = d.height(x, z);
+            // Off a wall or bridge only in the air.
+            if y >= top - STEP && (free || d.holds(x, z, 0.0) && y - top < 0.9) {
+                return true;
+            }
+        }
+        if s.gate != NONE && shut.get(s.gate as usize).copied().unwrap_or(false) && !(s.deck != NONE && y >= self.works.decks[s.deck as usize].y - STEP) {
+            return false;
+        }
+        if s.fine {
+            return self.works.open(s, x, z) && (free || y - self.height(x, z) < 0.9);
+        }
         if s.ramp != NONE && s.deck == NONE && self.works.ramps[s.ramp as usize].beside(x, z) {
             return free || y - self.height(x, z) < 0.9;
         }
-        if s.deck != NONE {
+        if s.deck != NONE && self.works.decks[s.deck as usize].strips.is_empty() {
             let d = &self.works.decks[s.deck as usize];
             if y >= d.y - STEP {
                 return inside(if free { &d.rect } else { &d.rail }, x, z);
             }
-        }
-        if s.gate != NONE && shut.get(s.gate as usize).copied().unwrap_or(false) {
-            return false;
         }
         !self.blocked[c] && (free || y - self.height(x, z) < 0.9)
     }
 
     /// Wall top a man at height `y` stands on.
     pub fn deck_at(&self, x: f32, z: f32, y: f32) -> u32 {
-        self.works.site(self.cell(x, z)).filter(|s| s.deck != NONE && y >= self.works.decks[s.deck as usize].y - 0.3).map_or(NONE, |s| s.deck)
+        self.works.site(self.cell(x, z)).filter(|s| s.deck != NONE).map_or(NONE, |s| {
+            let d = &self.works.decks[s.deck as usize];
+            if y >= d.height(x, z) - 0.3 && (d.strips.is_empty() || d.holds(x, z, 0.8)) { s.deck } else { NONE }
+        })
     }
 
     /// Stairs a man is on, between ground and wall top.
     pub fn ramp_at(&self, x: f32, z: f32, y: f32) -> u32 {
-        self.works.site(self.cell(x, z)).filter(|s| s.ramp != NONE && self.works.ramps[s.ramp as usize].height(x, z).is_some_and(|r| (y - r).abs() < STEP)).map_or(NONE, |s| s.ramp)
+        self.works.site(self.cell(x, z)).filter(|s| s.ramp != NONE && self.works.ramps[s.ramp as usize].carries(x, z, y)).map_or(NONE, |s| s.ramp)
     }
 
     /// Height below which arrows and glances are stopped.
@@ -780,8 +894,8 @@ mod tests {
     /// Ground plan: # wall top, S stairs, G gate, H building, x too steep, F flag, digits height in steps of 2 m.
     #[test]
     fn plan() {
-        for (id, all) in [("L03", 1), ("L04", 2)] {
-            let m = crate::world::Map::load(id, 3);
+        for (id, all, race) in [("L03", 1, 0), ("L04", 2, 0), ("L03", 1, 1), ("L04", 1, 1), ("L03", 1, 2)] {
+            let m = crate::world::Map::of(id, 3, [race; 2]);
             let t = &m.terrain;
             for c in t.works.castles.iter().take(all) {
                 let r = c.half as i32 / 4 + 5;
@@ -801,11 +915,16 @@ mod tests {
                     }).collect();
                     println!("{line}");
                 }
-                println!("{id}: {} pieces, {} posts, {} stairs, {reach} cells lead to the flag", t.works.pieces.len(), c.posts.len(), c.ramps.len());
+                println!("{id} race {race}: {} pieces, {} posts, {} stairs, {reach} cells lead to the flag", t.works.pieces.len(), c.posts.len(), c.ramps.len());
                 assert!(!t.is_blocked(c.flag.0, c.flag.1) && c.ramps.len() >= 12 && c.posts.len() > 120);
                 for r in &c.ramps {
                     assert!(f.ground[t.works.ramps[*r as usize].entry as usize] != 0, "stairs {r} cannot be reached");
                 }
+                let lost = c.posts.iter().filter(|p| t.works.decks[p.deck as usize].ring == NONE).count();
+                assert!(lost == 0, "{id} race {race}: {lost} posts cannot be reached");
+                let (all, on) = (t.works.decks.iter().filter(|d| !d.strips.is_empty()).count(), t.works.decks.iter().filter(|d| d.ring != NONE && !d.strips.is_empty()).count());
+                println!("   {on} of {all} pieces of floor hang together");
+                assert!(on == all);
             }
         }
     }

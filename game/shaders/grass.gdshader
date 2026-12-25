@@ -30,6 +30,9 @@ void vertex() {
 	k *= smoothstep(1.2, 1.9, y + (b - 0.5) * 1.4) * smoothstep(0.78, 0.86, n.y);
 	k *= 0.55 + 0.75 * smoothstep(0.35, 0.65, c * 0.5 + b * 0.5);
 	k *= mix(1.0, smoothstep(0.48, 0.6, b * 0.6 + a * 0.4), flower);
+	float dead = deadness(p, (b - 0.5) * 0.7 + (c - 0.5) * 0.25);
+	k *= 1.0 - dead * (0.55 + 0.45 * smoothstep(0.3, 0.6, r.z)) ;
+	k *= mix(1.0, 1.0 - flower, step(0.3, dead));
 	k *= 1.0 - 0.55 * snow;
 	if (k < 0.12) {
 		VERTEX = vec3(0.0, -1000.0, 0.0);
@@ -43,6 +46,7 @@ void vertex() {
 	up = n;
 	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
 	tone += tips * vec3(0.16, 0.17, 0.03) * UV.y * UV.y * UV.y;
+	tone = mix(tone, vec3(0.115, 0.098, 0.070) * (0.5 + 0.9 * UV.y), dead * 0.9);
 	vec3 petal = r.w < 0.4 ? vec3(0.85, 0.82, 0.70) : (r.w < 0.75 ? vec3(0.80, 0.55, 0.06) : vec3(0.42, 0.28, 0.66));
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));

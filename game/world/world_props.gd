@@ -66,6 +66,28 @@ func levels(id: String) -> Array[ArrayMesh]:
 	if leaves.is_empty() or trunk.is_empty(): return [near]
 	return [near, mid, _blob(id, leaves[Mesh.ARRAY_VERTEX], trunk[Mesh.ARRAY_VERTEX])]
 
+## Only the foliage of a tree, for the branches of the elves' giant trees.
+func crowns(id: String) -> Array[ArrayMesh]:
+	var out: Array[ArrayMesh] = []
+	for m in levels(id):
+		if m.get_surface_count() == 1: out.append(m); continue
+		var c := ArrayMesh.new()
+		for i in m.get_surface_count():
+			var mat := m.surface_get_material(i) as ShaderMaterial
+			if not mat.shader.resource_path.ends_with("foliage.gdshader"): continue
+			c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(i)); c.surface_set_material(0, mat)
+		out.append(c)
+	return out
+
+## One of the castle pieces as a plant.
+func dead_tree() -> Array[ArrayMesh]:
+	var root: Node = (load("res://assets/buildings/N-B17.glb") as PackedScene).instantiate()
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_arrays(0))
+	m.surface_set_material(0, CastleView.material("N"))
+	root.free()
+	return [m]
+
 ## Keeps every n-th leaf card and makes it larger.
 func _thin(a: Array, every: int, grow: float) -> Array:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]

@@ -35,6 +35,7 @@ var _extras: Array[Node3D] = [] # shown only with the new look
 var _old_falls: Array[MultiMeshInstance3D] = []
 var _halo := ShaderMaterial.new()
 var _smoke := ShaderMaterial.new()
+var _mists := [] # red ones, over graves
 var _floor := 0.0 # height where ground mist lies
 var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
@@ -57,7 +58,8 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	var h := sim.heights(); var w := int(_size / CELL) + 1
 	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
 	_paths(h, places)
-	for k: Dictionary in _keeps: # bare ground in the streets
+	for k: Dictionary in _keeps: # bare ground in the streets of men
+		if k.race != 0: continue
 		var r := _mask_n / _size; var c := Vector2(k.centre.x, k.centre.z); var a: Vector2 = (c - Vector2.ONE * k.half) * r; var b: Vector2 = (c + Vector2.ONE * k.half) * r
 		for z in range(int(a.y), int(b.y)):
 			for x in range(int(a.x), int(b.x)): _mask[(z * _mask_n + x) * 4 + 2] = 225
@@ -147,7 +149,7 @@ func _look(w: Dictionary) -> void:
 		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
 	for m in _ground:
 		for k in sky: m.set_shader_parameter(k, sky[k])
-	for m: ShaderMaterial in [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
+	for m: ShaderMaterial in _mists + [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
 		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog)
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
@@ -265,6 +267,8 @@ func _ground_material(shader: String, values := {}) -> ShaderMaterial:
 	for k in _maps: m.set_shader_parameter(k, _maps[k])
 	for k in values: m.set_shader_parameter(k, values[k])
 	m.set_shader_parameter("map_size", _size)
+	var dead := _keeps.filter(func(c: Dictionary) -> bool: return c.race == 2)
+	for k in dead.size(): m.set_shader_parameter(["dead_a", "dead_b"][k], Vector3(dead[k].centre.x, dead[k].centre.z, DEAD_LAND))
 	_ground.append(m)
 	return m
 
@@ -419,8 +423,12 @@ func _plants(places: Dictionary) -> void:
 				if k == 1 and what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 6.5, 1, .8)
 				if k == 1 and (_masked(q, 0) > .3 or _in_castle(q, 14)): continue
 				var b := Basis(Vector3.UP, yaw + PI * k).scaled(Vector3(size, size, size))
-				if not put.has(what): put[what] = []
-				put[what].append(Transform3D(b, Vector3(q.x, _sim.height(q.x, q.y) - .05 - slope * .3, q.y)))
+				var kind := what
+				if _is_dead(q, 1.0):
+					if kind in ["X-P06", "X-P09"] or (kind in ["X-P01", "X-P02", "X-P03", "X-P04"] and (int(q.x * 7) + int(q.y * 5)) % 3 == 0): continue
+					if kind in ["X-P01", "X-P02", "X-P03", "X-P04"]: kind = DEAD
+				if not put.has(kind): put[kind] = []
+				put[kind].append(Transform3D(b, Vector3(q.x, _sim.height(q.x, q.y) - .05 - slope * .3, q.y)))
 				if solid > 0: _sim.add_obstacle(q.x, q.y, solid)
 				if what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 2.6 * size, 3, .95)
 				elif solid > .5: _stamp(q, 1.5 * solid, 3, .7)
@@ -444,14 +452,15 @@ func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
 			y += smoothstep(.5, 30, y) * smoothstep(0, 160, d) * (15 + .05 * d + 120 * (at.call(p, 900.0) - .35) + 60 * (at.call(p, 310.0) - .5))
 			var id: String = "X-P03" if rng.randf() < .6 else "X-P02"
 			var s := rng.randf_range(1.3, 2.3)
+			if _is_dead(p, 1.5): id = DEAD; y += .7
 			if not put.has(id): put[id] = []
 			put[id].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, y - .8, p.y)))
 	for id in put: _scatter(id, put[id], true)
 
 ## Puts one kind of plant in chunks, each with its detail levels.
-func _scatter(id: String, all: Array, far := false) -> void:
-	var levels := _kit.levels(id); var side := 256.0 if far else (64.0 if _size < 700 else (96.0 if _size < 1500 else 128.0))
-	if far: levels = [levels[2]]
+func _scatter(id: String, all: Array, far := false, crown := false) -> void:
+	var levels := _kit.dead_tree() if id == DEAD else (_kit.crowns(id) if crown else _kit.levels(id)); var side := 256.0 if far else (64.0 if _size < 700 else (96.0 if _size < 1500 else 128.0))
+	if far: levels = [levels[-1]]
 	var chunks := {}
 	for t: Transform3D in all:
 		var key := Vector2i(floori(t.origin.x / side), floori(t.origin.z / side))
@@ -471,10 +480,18 @@ func _scatter(id: String, all: Array, far := false) -> void:
 					var s := n.duplicate() as MultiMeshInstance3D; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 					add_child(s); _shadows.append(s)
 			elif not far:
-				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else (200.0 if id == "X-P06" else 320.0)
+				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else (200.0 if id == "X-P06" else (600.0 if id == DEAD else 320.0))
 				if id != "X-P09": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 # --- Castles ---
+
+const DEAD := "N-B17"
+const DEAD_LAND := 185.0 # nothing lives this near to a castle of the Necropolis
+
+func _is_dead(p: Vector2, more: float) -> bool:
+	for k in _keeps:
+		if k.race == 2 and p.distance_to(Vector2(k.centre.x, k.centre.z)) < DEAD_LAND * more: return true
+	return false
 
 func _in_castle(p: Vector2, more: float) -> bool:
 	for k in _keeps:
@@ -483,13 +500,48 @@ func _in_castle(p: Vector2, more: float) -> bool:
 
 func _castle(_places: Dictionary) -> void:
 	add_child(_castles); _castles.build(_sim, _opts.get("races", ["human", "human"]))
+	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 5
+	for k: Dictionary in _keeps:
+		if k.race == 2: _red_mist(k, rng)
+	_crowns(rng)
 	for p: Dictionary in _sim.castle_pieces():
 		var turn := Basis(Vector3.UP, deg_to_rad(p.yaw))
-		if p.id in ["B11", "B12"]: _stamp(Vector2(p.pos.x, p.pos.z), 5.5, 3, .55)
+		if p.id in ["B11", "B12", "B18", "B20"]: _stamp(Vector2(p.pos.x, p.pos.z), 5.5, 3, .55)
 		if p.gate >= 0: # fires on both sides of every gate
 			for s in [-1, 1]:
 				for z in [5.2, -7.5]:
 					var q: Vector3 = p.pos + turn * Vector3(4.6 * s, 0, z); q.y = _sim.height(q.x, q.z); _torch(q)
+
+## Leaves of the giant trees: whole crowns of the common trees sit on the tips of their branches.
+func _crowns(rng: RandomNumberGenerator) -> void:
+	var put := {}
+	for p: Dictionary in _sim.castle_pieces():
+		var about: Dictionary = CastleView.meta().get("E-" + p.id, {})
+		if not about.has("tips") or _keeps[p.castle].race != 1: continue
+		var t := Transform3D(Basis(Vector3.UP, deg_to_rad(p.yaw)) * Basis.from_scale(p.scale), p.pos)
+		var kinds := ["X-P01", "X-P02"]
+		for tip: Array in about.tips:
+			var s: float = tip[3] * rng.randf_range(.27, .35)
+			var id: String = kinds[int(rng.randf() < .3)]
+			if not put.has(id): put[id] = []
+			var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-.25, .25))
+			put[id].append(Transform3D(b.scaled(Vector3(s, s * .8, s)), t * Vector3(tip[0], tip[1], tip[2]) - Vector3(0, s * 3.2, 0)))
+	for id in put: _scatter(id, put[id], false, true)
+
+## Low red mist between the graves and a glow behind the castle of the Necropolis.
+func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/glow.gdshader"); m.render_priority = 1; _mists.append(m)
+	for v in [["smoke", 2.0], ["strength", .44], ["colour", Vector3(.40, .055, .045)], ["noise_map", _maps.noise_map]]: m.set_shader_parameter(v[0], v[1])
+	for i in 46:
+		var a := rng.randf() * TAU; var r := rng.randf_range(38, 128)
+		var p := Vector3(k.centre.x + sin(a) * r, 0, k.centre.z + cos(a) * r); p.y = _sim.height(p.x, p.z) + 2.2
+		_card(p, rng.randf_range(24, 44), rng.randf_range(6, 11), m); (_extras.back() as Node3D).set("visibility_range_end", 700)
+	# Light from the red windows on stone, graves and mist.
+	var turn := Basis(Vector3.UP, atan2(k.front.x, k.front.y))
+	for q in [Vector3(0, 9, 8), Vector3(-25, 11, 6), Vector3(24, 10, 6), Vector3(-13, 50, -4), Vector3(8, 34, 0), Vector3(0, 9, -42), Vector3(58, 3, 34), Vector3(-58, 3, 34), Vector3(60, 3, -52), Vector3(-60, 3, -52), Vector3(30, 3, 66), Vector3(-30, 3, 66)]:
+		var p: Vector3 = k.centre + turn * q; p.y = _sim.height(p.x, p.z) + q.y
+		var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .10, .05); l.light_energy = 7.0; l.omni_range = 46; l.omni_attenuation = 1.1; l.light_specular = .4
+		l.distance_fade_enabled = true; l.distance_fade_begin = 260; l.distance_fade_length = 60; add_child(l)
 
 # --- Camps ---
 
