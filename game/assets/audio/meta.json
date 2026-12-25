@@ -1,9 +1,25 @@
 {
  "H-T01": {
-  "name": "Human battle",
+  "name": "Battle A: Iron Tide",
   "kind": "Music",
   "file": "H-T01.ogg",
-  "seconds": 25.95,
+  "seconds": 38.4,
+  "units": [],
+  "source": "Generated"
+ },
+ "H-T08": {
+  "name": "Battle B: Legion",
+  "kind": "Music",
+  "file": "H-T08.ogg",
+  "seconds": 37.24,
+  "units": [],
+  "source": "Generated"
+ },
+ "H-T09": {
+  "name": "Battle C: Fury",
+  "kind": "Music",
+  "file": "H-T09.ogg",
+  "seconds": 46.45,
   "units": [],
   "source": "Generated"
  },

@@ -12,7 +12,7 @@ button:hover{border-color:var(--dim)}button.on{background:var(--hot);border-colo
 #list{overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;flex:1;min-height:0}
 .card{padding:0;text-align:left;overflow:hidden}.card.on{background:var(--panel);color:inherit;box-shadow:0 0 0 2px var(--hot)}.card img{width:100%;aspect-ratio:1;display:block;background:#2b2e36;object-fit:cover}
 .card .snd{aspect-ratio:1;display:grid;place-items:center;background:#2b2e36;color:var(--hot);font-size:30px}.card div.t{padding:6px 8px}.card b{display:block;font-size:13px;color:var(--hot)}.card span{font-size:13px}
-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}#view{flex:1;min-height:0;overflow:hidden}canvas{display:block}.err{max-width:52ch;margin:12vh auto;padding:0 20px}.err h2{color:var(--hot);margin:0 0 8px}#info{padding:14px 18px;border-top:1px solid var(--line);display:grid;gap:10px;height:240px;align-content:start;overflow:auto}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}#view{flex:1;min-height:0;overflow:hidden}canvas{display:block}.err{max-width:52ch;margin:12vh auto;padding:0 20px}.err h2{color:var(--hot);margin:0 0 8px}#info{padding:14px 18px;border-top:1px solid var(--line);display:grid;gap:10px;height:290px;align-content:start;overflow:auto}
 #info h2{margin:0;font-size:20px}#info p{margin:0;color:var(--dim)}label{color:var(--dim)}
 @media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:45vh 55vh}aside{border-right:0;border-bottom:1px solid var(--line)}}
 </style>
@@ -52,6 +52,10 @@ const cam=new THREE.PerspectiveCamera(35,1,.05,200),orbit=new OrbitControls(cam,
 const tr=makeRenderer();tr.setSize(256,256);tr.shadowMap.enabled=true;const ts=scene.clone(),tf=ts.children.find(c=>c.isMesh),tc=new THREE.PerspectiveCamera(35,1,.05,200);
 const clips=(await loader.loadAsync(A+'units/clips.glb')).animations, cache={};
 const load=f=>cache[f]??=loader.loadAsync(f).then(g=>g.scene);
+// One player for the whole page, so nothing can sound without a visible control.
+const player=Object.assign(document.createElement('audio'),{controls:true});
+const stop=()=>{player.pause();player.removeAttribute('src');player.load()};
+const listen=s=>{player.src=s.sound;player.loop=s.kind==='Music';player.play().catch(()=>{})};
 let cur=null,obj=null,mixer=null,state={type:'All',lod:+(P.get('lod')||0),clip:null,speed:1};
 async function make(it,lod=0){const o=clone(await load(it.file));o.traverse(m=>{if(m.isMesh){if(it.type!=='Props')m.material=mat;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;if(/^LOD/.test(m.name))m.visible=m.name==='LOD'+lod}});return o}
 function pose(o,name,t){const m=new THREE.AnimationMixer(o),c=clips.find(c=>c.name===name);if(c){m.clipAction(c).play();m.setTime(t??0)}return m}
@@ -60,7 +64,7 @@ function frame(o,pad=1.15,dir=[.55,.18,1],c=cam){o.updateMatrixWorld(true);const
 function size(w,h){renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 async function thumb(it){const o=await make(it);ts.add(o);if(it.type==='Units')pose(o,it.clips[0],.3);const b=frame(o,.95,undefined,tc);tf.position.y=b.min.y;tr.render(ts,tc);tr.render(ts,tc);const u=tr.domElement.toDataURL('image/jpeg',.85);ts.remove(o);return u}
 async function show(it){cur=it;document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on',c.dataset.id===it.id));if(obj)scene.remove(obj);obj=mixer=null;fit();info();
- if(it.sound)return new Audio(it.sound).play().catch(()=>{});
+ if(it.sound)return listen(it);stop();
  if(!gl)return;
  obj=await make(it,state.lod);if(cur!==it)return;scene.add(obj);if(it.type==='Units')play(state.clip&&it.clips.includes(state.clip)?state.clip:it.clips[0]);const b=frame(obj,1.25);floor.position.y=b.min.y;info()}
 function play(n){state.clip=n;if(mixer)mixer.stopAllAction();mixer=pose(obj,n,0);info()}
@@ -68,11 +72,12 @@ const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.
 function row(name,...b){const r=document.createElement('div');r.className='row';if(name){const l=document.createElement('label');l.textContent=name;r.append(l)}r.append(...b);return r}
 function info(){const i=$('info');i.replaceChildren();if(!cur)return;const h=document.createElement('h2');h.textContent=`${cur.id}  ${cur.name}`;const p=document.createElement('p');
  p.textContent=[cur.race,cur.tris&&`${cur.tris[Math.min(state.lod,cur.tris.length-1)]} triangles`,`Source: ${cur.source||'unknown'}`].filter(Boolean).join('  |  ');i.append(h,p);
- if(cur.sound){const a=document.createElement('audio');a.controls=true;a.src=cur.sound;i.append(a);return}
- if(cur.clips)i.append(row('Animation',...cur.clips.map(c=>btn(c.replace('_',' '),state.clip===c,()=>play(c)))),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
+ if(cur.sound){i.append(player);return}
+ if(cur.clips)i.append(...[['Move',c=>!/^(attack|spear_(attack|high|low)|bow_(shoot|high|snap)|hit|knock|death)/.test(c)],['Attack',c=>/^(attack|spear_(attack|high|low)|bow_(shoot|high|snap))/.test(c)],['Hit',c=>/^(hit|knock)/.test(c)],['Death',c=>/^death/.test(c)]]
+  .map(([n,f])=>row(n,...cur.clips.filter(f).map(c=>btn(c.replace(/_/g,' '),state.clip===c,()=>play(c))))).filter(r=>r.children.length>1),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
  if(cur.tris?.length>1)i.append(row('Detail',...cur.tris.map((t,k)=>btn('LOD'+k,state.lod===k,()=>{state.lod=k;show(cur)}))));
  if(cur.type!=='Props')i.append(row('Team',...Object.entries(TEAMS).map(([n,c])=>btn(n,'#'+team.value.getHexString()===c,()=>{team.value.set(c);info()}))));
- const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length)i.append(row('Sounds',...own.map(s=>btn(`${s.id} ${s.name}`,false,()=>new Audio(s.sound).play()))))}
+ const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length)i.append(row('Sounds',...own.map(s=>btn(`${s.id} ${s.name}`,false,()=>listen(s)))))}
 function fit(){const m=$('view');size(m.clientWidth,m.clientHeight)}
 async function list(){const L=$('list'),q=$('q').value.toLowerCase();$('types').replaceChildren(...['All',...new Set(items.map(i=>i.type))].map(t=>btn(t,state.type===t,()=>{state.type=t;list()})));
  L.replaceChildren(...items.filter(i=>(state.type==='All'||i.type===state.type)&&(i.id+' '+i.name).toLowerCase().includes(q)).map(i=>{const b=btn('',cur===i,()=>show(i));b.classList.add('card');b.dataset.id=i.id;

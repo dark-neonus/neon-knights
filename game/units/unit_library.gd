@@ -3,13 +3,15 @@ class_name UnitLibrary
 const DIR := "res://assets/units/"
 const BONES := 23
 const FPS := 30.0
-## Simulation animation states (native/src/sim.rs): idle, run, melee, shoot, death.
+## Clips per simulation state, in the order of native/src/sim.rs:
+## idle, run, 4 attacks, then SUFFER (4 hits, knockdown, 4 deaths) shared by all.
 const STATES := {
-	"H-U01": ["sword_idle", "run", "melee1", "melee1", "death"],
-	"H-U02": ["spear_idle", "spear_run", "spear_attack", "spear_attack", "death"],
-	"H-U03": ["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "death"],
-	"H-U05": ["block", "shield_run", "melee2", "melee2", "death"],
+	"H-U01": ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"],
+	"H-U02": ["spear_idle", "spear_run", "spear_attack", "spear_high", "spear_low", "attack_bash"],
+	"H-U03": ["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "bow_high", "bow_snap"],
+	"H-U05": ["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"],
 }
+const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 var material := ShaderMaterial.new()
 var meta: Dictionary
 var _cache := {}
@@ -24,8 +26,9 @@ func _init() -> void:
 	material.set_shader_parameter("atlas", load(DIR + "atlas.png"))
 
 func set_clips(sim: BattleSim, kind: int, id: String) -> void:
-	for state in STATES[id].size():
-		var c: Dictionary = meta.clips[STATES[id][state]]
+	var names: Array = STATES[id] + SUFFER
+	for state in names.size():
+		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(kind, state, c.start, c.frames, FPS, c.loop)
 
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.

@@ -255,9 +255,12 @@ def knight():
 
 
 MOVES = ["idle", "walk", "run", "sprint", "crouch_idle", "crouch_walk", "jump"]
-SWORD = MOVES + ["sword_idle", "melee1", "melee2", "heavy", "hit", "death"]
-CLIPS = {"H-U01": SWORD, "H-U02": ["spear_idle", "spear_run", "spear_attack", "block"] + MOVES + ["hit", "death"],
-         "H-U03": ["bow_idle", "bow_run", "bow_shoot"] + MOVES + ["hit", "death"], "H-U05": SWORD + ["shield_run", "block"]}
+SUFFER = ["hit_front", "hit_head", "hit_left", "hit_right", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
+SWORD = ["attack_slash", "attack_backhand", "attack_overhead", "attack_chop", "attack_lunge", "attack_punch", "attack_finisher", "attack_combo"]
+CLIPS = {"H-U01": ["sword_idle"] + MOVES + SWORD + SUFFER,
+         "H-U02": ["spear_idle", "spear_run", "block"] + MOVES + ["spear_attack", "spear_high", "spear_low", "attack_bash"] + SUFFER,
+         "H-U03": ["bow_idle", "bow_run"] + MOVES + ["bow_shoot", "bow_high", "bow_snap", "attack_punch"] + SUFFER,
+         "H-U05": ["sword_idle", "shield_run", "block"] + MOVES + SWORD + ["attack_bash"] + SUFFER}
 UNITS = {"H-U01": ("Swordsman", swordsman), "H-U02": ("Legionary", legionary), "H-U03": ("Archer", archer), "H-U05": ("Knight", knight)}
 WEAPONS = {"H-W01": ("Arming sword", S.sword()), "H-W02": ("Legion spear", S.spear()), "H-W03": ("Longbow", S.bow()), "X-W01": ("Arrow", S.arrow()),
            "H-W05": ("Knight's longsword", S.sword(0.95, 0.06, 0.24, 0.19, True)), "H-W06": ("Tower shield", S.shield("scutum")), "H-W07": ("Heater shield", S.shield("heater"))}

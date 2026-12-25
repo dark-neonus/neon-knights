@@ -19,8 +19,7 @@ IDX = {b: i for i, b in enumerate(BONES)}
 SOURCE = {
     "idle": (1, "Idle_Loop", 1), "walk": (1, "Walk_Loop", 1), "run": (1, "Jog_Fwd_Loop", 1), "sprint": (1, "Sprint_Loop", 1),
     "crouch_idle": (1, "Crouch_Idle_Loop", 1), "crouch_walk": (1, "Crouch_Fwd_Loop", 1), "sword_idle": (1, "Sword_Idle", 1),
-    "melee1": (2, "Sword_Regular_A", 0), "melee2": (2, "Sword_Regular_B", 0), "heavy": (2, "Sword_Regular_C", 0),
-    "block": (2, "Idle_Shield_Loop", 1), "hit": (1, "Hit_Chest", 0), "death": (1, "Death01", 0), "cast": (1, "Spell_Simple_Shoot", 0),
+    "attack_combo": (2, "Sword_Regular_Combo", 0), "block": (2, "Idle_Shield_Loop", 1), "cast": (1, "Spell_Simple_Shoot", 0),
     "throw": (2, "OverhandThrow", 0), "jump": (1, "Jump_Loop", 1), "zombie_idle": (2, "Zombie_Idle_Loop", 1),
     "zombie_walk": (2, "Zombie_Walk_Fwd_Loop", 1), "zombie_attack": (2, "Zombie_Scratch", 0),
 }
@@ -229,10 +228,158 @@ class Rig:
         out["shield_run"] = (make(run, len(run), shield_run), True)
         return out
 
+    # --- combat set ----------------------------------------------------------------------------------------------
+    def raw(self, lib, src, a=0, b=None):
+        g, _ = self.globals(lib, src)
+        return np.stack([g[x] for x in BONES], 1)[a:b]
+
+    def mirror(self, m):
+        """Left-right mirror image. Works on skin matrices because the bind pose is symmetrical."""
+        f = np.diag([-1.0, 1, 1, 1])
+        swap = [IDX[b[:-2] + {"_l": "_r", "_r": "_l"}[b[-2:]]] if b[-2:] in ("_l", "_r") else i for i, b in enumerate(BONES)]
+        bind, inv = np.array([self.bind[b] for b in BONES]), np.array([self.inv[b] for b in BONES])
+        return f @ (m @ inv)[:, swap] @ f @ bind
+
+    def yaw(self, m, angles):
+        """Turns the whole body; one angle per frame."""
+        out = m.copy()
+        for i, a in enumerate(np.broadcast_to(angles, len(m))):
+            t = np.eye(4)
+            t[:3, :3] = rot([0, 1, 0], a)
+            out[i] = t @ m[i]
+        return out
+
+    def recoil(self, m, twist, lean, nod):
+        """Adds a damped jolt to the upper body: twist around Y, lean sideways, nod backwards."""
+        out = m.copy()
+        for i in range(len(m)):
+            t = i / 30
+            k = np.exp(-6 * t) * np.sin(min(t / .09, 1) * np.pi / 2) * np.cos(7 * t)
+            for b, w in (("spine_01", .35), ("spine_02", .35), ("spine_03", .3), ("Head", .5)):
+                self.twist(out[i], b, rot([0, 1, 0], twist * k * w) @ rot([0, 0, 1], lean * k * w) @ rot([1, 0, 0], -nod * k * w))
+        return out
+
+    def combat(self, proc):
+        idle, shield = self.raw(1, "Sword_Idle", 0, 1), self.raw(2, "Idle_Shield_Loop", 0, 1)
+        up = np.array([0, 1, 0.0])
+        out = {}
+
+        def attack(name, m, contact, total=33, start=None):
+            """Blends in from a stance and moves the impact to frame CONTACT, where the simulation applies damage."""
+            m = join(np.repeat(idle if start is None else start, 5, 0), m, 5)
+            out[name] = (retime(m, [(0, 0), (contact, CONTACT), (len(m) - 1, total - 1)], total), False)
+
+        A, B = self.raw(2, "Sword_Regular_A"), self.raw(2, "Sword_Regular_B")
+        attack("attack_slash", np.concatenate([A, self.raw(2, "Sword_Regular_A_Rec", 1)]), 7)
+        attack("attack_backhand", np.concatenate([B, self.raw(2, "Sword_Regular_B_Rec", 1)]), 7)
+        attack("attack_overhead", self.raw(2, "Sword_Regular_C"), 19, 38)
+        attack("attack_chop", self.raw(1, "Sword_Attack"), 13)
+        attack("attack_lunge", self.raw(2, "Sword_Dash"), 9, 36)
+        attack("attack_finisher", self.raw(2, "Sword_Heavy_Combo", 62), 16, 42)
+        attack("attack_bash", self.raw(2, "Shield_OneShot"), 8, 28, shield)
+        attack("attack_punch", np.concatenate([self.raw(2, "Melee_Hook"), self.raw(2, "Melee_Hook_Rec", 1)]), 7, 28)
+
+        wide, _ = self.clip("block")
+        ease = lambda t, a, b: (lambda x: x * x * (3 - 2 * x))(np.clip((t - a) / (b - a), 0, 1))
+
+        def spear(fn, n=33):
+            fr = []
+            for i in range(n):
+                g = wide[i % len(wide)].copy()
+                k = -0.35 * ease(i, 0, 7) + 1.35 * ease(i, 7, CONTACT) - ease(i, CONTACT + 4, n - 1)
+                fn(g, k)
+                fr.append(g)
+            return np.array(fr), False
+
+        def high(g, k):  # over the shield, down into the neck
+            self.twist(g, "spine_01", rot(up, .3 - .7 * k))
+            self.twist(g, "neck_01", rot(up, -.25 + .65 * k))
+            self.hold(g, "r", [-.30 + .06 * k, 1.66 + .06 * (1 - k), -.12 + .60 * k], [.05 * k, .10 - .30 * k, 1], [0, -1, .1], [-1, -.1, -.6])
+
+        def low(g, k):  # under the shield, into the legs
+            self.twist(g, "spine_01", rot(up, .35 - .8 * k) @ rot([1, 0, 0], .15 + .25 * max(k, 0)))
+            self.twist(g, "neck_01", rot(up, -.3 + .7 * k))
+            self.hold(g, "r", [-.32 + .04 * k, .98 - .1 * k, -.05 + .6 * k], [.05 * k, -.05 - .22 * k, 1], [0, -1, .1], [-.7, -.2, -1])
+        out["spear_high"], out["spear_low"] = spear(high), spear(low)
+        thrust, _ = proc["spear_attack"]
+        out["spear_attack"] = (retime(thrust, [(0, 0), (13, CONTACT), (29, 32)], 33), False)
+
+        # Bow: a quick snap shot and a high arc, made by tilting the normal shot.
+        shot, _ = proc["bow_shoot"]
+        out["bow_shoot"] = (retime(shot, [(0, 0), (16, CONTACT), (35, 32)], 33), False)
+
+        def tilt(m, a, side):
+            n = m.copy()
+            for i in range(len(n)):
+                k = ease(i, 0, 8) * (1 - ease(i, len(n) - 9, len(n) - 1))
+                self.twist(n[i], "spine_01", rot([1, 0, 0], -a * k) @ rot([0, 0, 1], side * k))
+            return n
+        out["bow_high"] = (tilt(out["bow_shoot"][0], .42, 0), False)
+        out["bow_snap"] = (tilt(retime(shot, [(0, 6), (16, CONTACT), (35, 24)], 33), .02, .28), False)
+
+        # Being hit, by direction. The jolt sits on top of the library flinch, so no two sides look alike.
+        flinch = lambda src: join(self.raw(1, src), np.repeat(idle, 9, 0), 8)
+        chest, head = flinch("Hit_Chest"), flinch("Hit_Head")
+        out["hit_front"] = (self.recoil(chest, .25, 0, 1.0), False)
+        out["hit_head"] = (self.recoil(head, -.7, .3, 1.15), False)
+        out["hit_left"] = (self.recoil(chest, -1.5, .8, .2), False)
+        out["hit_right"] = (self.recoil(self.mirror(chest), 1.5, -.8, .2), False)
+        fall, rise = self.raw(2, "Hit_Knockback"), self.raw(2, "LayToIdle")
+        lying = np.repeat(rise[:1], 10, 0)
+        out["knockdown"] = (join(join(fall, lying, 7), rise, 4), False)
+
+        # Deaths.
+        d = self.raw(1, "Death01")
+        out["death_forward"] = (d[::1], False)
+        out["death_twist"] = (self.yaw(self.mirror(d), 2.2 * ease(np.arange(len(d)), 2, 34)), False)
+        out["death_thrown"] = (join(fall, np.repeat(rise[:1], 16, 0), 9), False)
+        sink = retime(rise[::-1], [(0, 0), (len(rise) - 1, 27)], 28)
+        out["death_crumple"] = (self.recoil(join(chest[:7], sink, 5), .5, .2, -.5), False)
+        return out
+
     def all_clips(self):
         c = {n: self.clip(n) for n in SOURCE}
         c.update(self.procedural())
+        c.update(self.combat(c))
         return c
+
+
+CONTACT = 12  # frame on which attacks land; native/src/sim.rs waits the same 0.4 s
+
+
+def globals_of(loc):
+    out = np.empty_like(loc)
+    for i, p in enumerate(PARENT):
+        out[:, i] = loc[:, i] if p < 0 else out[:, p] @ loc[:, i]
+    return out
+
+
+def mix(a, b, k):
+    """Blends two equally long clips; k is one weight per frame."""
+    la, lb = locals_of(a), locals_of(b)
+    out = np.empty_like(la)
+    k = np.asarray(k, float)[:, None]
+    for i in range(len(BONES)):
+        qa, qb = mat_quat(la[:, i, :3, :3]), mat_quat(lb[:, i, :3, :3])
+        qb = np.where((qa * qb).sum(1, keepdims=True) < 0, -qb, qb)
+        q = qa * (1 - k) + qb * k
+        out[:, i] = np.eye(4)
+        out[:, i, :3, :3] = quat_mat(q / np.linalg.norm(q, axis=1, keepdims=True))
+        out[:, i, :3, 3] = la[:, i, :3, 3] * (1 - k) + lb[:, i, :3, 3] * k
+    return globals_of(out)
+
+
+def join(a, b, n):
+    """Plays a then b, cross-fading over n frames."""
+    k = np.arange(1, n + 1) / (n + 1)
+    return np.concatenate([a[:-n], mix(a[-n:], b[:n], k * k * (3 - 2 * k)), b[n:]])
+
+
+def retime(m, keys, total):
+    """Resamples a clip so that source frame s plays at output frame d for each (s, d) in keys."""
+    s = np.interp(np.arange(total), [d for _, d in keys], [q for q, _ in keys])
+    i = np.clip(np.floor(s).astype(int), 0, len(m) - 1)
+    return mix(m[i], m[np.minimum(i + 1, len(m) - 1)], s - i)
 
 
 def locals_of(m):

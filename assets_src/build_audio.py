@@ -167,33 +167,119 @@ class Mix:
 
 
 # --- human music (key of D minor) ---------------------------------------------------------------------------------------
-def battle():
-    m = Mix(16, 148)
-    riff = [(0, 0), (.5, 0), (.75, 0), (1, 12), (1.5, 0), (1.75, 0), (2, 10), (2.5, 0), (2.75, 0), (3, 8), (3.5, 7)]
-    roots = [38, 38, 34, 36] * 4
-    for bar in range(16):
-        o, r = bar * 4, roots[bar]
-        chorus = bar >= 8
-        if not chorus:
-            for t, up in riff:
-                acc = up > 0
-                m.add(o + t, guitar([r + up] + ([r + up + 7] if acc else []), m.b * (.48 if acc else .24), not acc), .42)
-                m.add(o + t, bass(r - 12 + (up if up < 12 else 0), m.b * .24), .4)
-        else:
-            m.add(o, guitar([r, r + 7, r + 12], m.b * 2.9), .36)
-            m.add(o + 3, guitar([r + 3, r + 10], m.b * .95), .36)
-            for k in range(8): m.add(o + k / 2, bass(r - 12, m.b * .45), .4)
-            for n in (r + 24, r + 27, r + 31): m.add(o, choir(n, m.b * 4.1, "a"), .8, (n % 3 - 1) * .5, .5)
-        for k in range(16):
-            if not chorus and k % 4 != 3 or chorus and k % 2 == 0: m.add(o + k / 4, kick(), .55)
-        for k in (1, 3): m.add(o + k, snare(), .6, 0, .15)
-        for k in range(8): m.add(o + k / 2, hat(k == 7), .35, .3)
-        if bar % 4 == 3:
-            for k in range(4): m.add(o + 3 + k / 4, taiko(80 - k * 8), .6, k * .3 - .45, .2)
-        if bar % 4 == 0: m.add(o, taiko(48), .9, 0, .4)
-    for bar, n in zip(range(8, 16), (62, 65, 65, 64, 62, 69, 67, 64)):
-        m.add(bar * 4, brass(n, m.b * 2.8), .55, -.2, .4); m.add(bar * 4 + 3, brass(n + 3, m.b * .9), .5, -.2, .4)
-    return m.done(1.6, 1.25)
+def stab(notes, d=.22, bite=1.0):
+    """Short, hard bow strokes of a string section."""
+    n = int(d * SR)
+    x = sum(saw(hz(k), d, c) for k in notes for c in (-11, -4, 3, 10)) / len(notes)
+    x = filt(x, 70, 3800, 1, [(300, 1.3, .6), (1400, 1.4, .5)]) + .35 * bite * filt(noise(d), 1800, 6500) * np.exp(-T(d) * 60)
+    return .5 * np.tanh(x * 1.2) * np.exp(-T(d) * 9) * env(n, .006, .05)
+
+
+def blast(notes, d):
+    """Trombone and tuba hit: opens bright, then growls."""
+    x = sum(brass(k, d) + .6 * brass(k - 12, d) for k in notes) / np.sqrt(len(notes))
+    k = np.exp(-T(d) * 3)
+    return np.tanh(1.6 * (x * (1 - k) * .8 + filt(np.tanh(3 * x), 90, 5200, 1) * k))
+
+
+def growl(n, d):
+    """Distorted low synth: weight without imitating a guitar."""
+    t = T(d)
+    x = saw(hz(n), d, -7) + saw(hz(n), d, 7) + .8 * np.sin(2 * np.pi * hz(n) * t)
+    lo, hi = filt(x, 32, 260), filt(np.tanh(3 * x), 120, 1900, 2)
+    return np.tanh(1.5 * lo + .8 * hi * np.exp(-t * 7)) * env(len(t), .004, .05)
+
+
+def anvil():
+    return .5 * ring([1310, 1967, 2893, 4270], 1.1, 6) + filt(noise(1.1), 3000) * np.exp(-T(1.1) * 120)
+
+
+def chant(notes, d):
+    """Men's choir shouting one syllable."""
+    x = sum(choir(n + o, d, "a") for n in notes for o in (0, 12))
+    return x * (np.exp(-T(d) * 2.2) * 1.4 + .15)
+
+
+def drums_big(m, o, hits, vol=.8):
+    for t, f in hits:
+        m.add(o + t, taiko(f), vol, (f - 60) / 90, .35)
+        m.add(o + t + .012, taiko(f * 1.07), vol * .6, (60 - f) / 90, .35)
+
+
+def battle_iron():
+    """Iron Tide: war drums, hammering low strings, brass blasts. 4/4 at 150."""
+    m = Mix(24, 150)
+    root = [38, 38, 41, 36, 38, 38, 34, 33]
+    cell = [0, 0, 12, 0, 0, 10, 0, 7, 0, 0, 12, 0, 13, 12, 10, 7]
+    for bar in range(24):
+        o, r, part = bar * 4, root[bar % 8], bar // 8
+        for k, up in enumerate(cell):
+            acc = 1.0 if k in (0, 3, 6, 10, 12) else .55
+            m.add(o + k / 4, stab([r + up, r + up + 12]), .75 * acc, -.3, .18)
+            if part: m.add(o + k / 4, stab([r + up + 24]), .32 * acc, .4, .25)
+        for k in range(8): m.add(o + k / 2, growl(r - 12, m.b * .42), .5 if k % 2 == 0 else .32)
+        drums_big(m, o, [(0, 48), (.75, 62), (1.5, 48), (2.5, 62), (3, 48), (3.5, 74)] if bar % 2 == 0 else [(0, 48), (.75, 62), (1.5, 48), (2.25, 62), (2.5, 74), (3, 80), (3.25, 74), (3.5, 62), (3.75, 55)])
+        if part >= 1:
+            for k in (1, 3): m.add(o + k, snare(), .5, .1, .3)
+            for k in range(8): m.add(o + k / 2, kick(), .38)
+        if bar % 2 == 1: m.add(o + 2, anvil(), .35, .5, .5)
+        if part == 0 and bar % 2 == 0 or part == 2: m.add(o, blast([r, r + 7], m.b * 1.4), .55, -.15, .4)
+    # The theme: heroic, rising, answered by the low brass.
+    theme = [(0, 62, 1.5), (1.5, 65, .5), (2, 69, 2), (4, 70, 1), (5, 69, 1), (6, 67, .5), (6.5, 65, .5), (7, 64, 1), (8, 65, 1.5), (9.5, 69, .5), (10, 72, 2), (12, 74, 2.5), (14.5, 72, .5), (15, 69, 1),
+             (16, 74, 1.5), (17.5, 72, .5), (18, 69, 2), (20, 70, 1), (21, 72, 1), (22, 74, 2), (24, 77, 2), (26, 76, 1), (27, 74, 1), (28, 73, 2), (30, 69, 2)]
+    for t, n, d in theme:
+        for start, oct_, v in ((32, 0, .5), (64, 0, .5), (64, 12, .26)):
+            m.add(start + t, brass(n + oct_, d * m.b * .96), v, -.2 + oct_ / 30, .45)
+        m.add(64 + t, choir(n, d * m.b, "a"), .8, .25, .6)
+    return m.done(2.0, 1.15)
+
+
+def battle_legion():
+    """Legion: 6/8 charge with shouted choir. 6 eighths a bar."""
+    m = Mix(24, 232, 6)
+    ch = [(38, 45, 50, 53), (34, 41, 50, 53), (36, 43, 48, 52), (33, 40, 49, 52)]
+    for bar in range(24):
+        o, c, part = bar * 6, ch[bar // 2 % 4], bar // 8
+        for k in range(6):
+            n = c[0] + (12 if k in (2, 5) else 0)
+            m.add(o + k, stab([n, n + 7], .2), .85 if k in (0, 3) else .5, -.3, .2)
+            if part: m.add(o + k, stab([c[1 + (k + bar) % 3] + 24], .18), .34, .35, .3)
+        drums_big(m, o, [(0, 46), (2, 66), (3, 52), (5, 66)] + ([(4, 78), (4.5, 78)] if bar % 4 == 3 else []), .85)
+        m.add(o, growl(c[0] - 12, m.b * 2.6), .5); m.add(o + 3, growl(c[0] - 12, m.b * 2.6), .42)
+        if part >= 1:
+            m.add(o, kick(True), .6); m.add(o + 3, snare(), .55, 0, .35)
+        if bar % 2 == 0: m.add(o, chant(c[1:], m.b * 2.8), .85, -.1, .55)
+        if bar % 2 == 1: m.add(o + 3, chant(c[1:], m.b * 1.8), .8, .1, .55); m.add(o + 5, chant(c[1:], m.b * .9), .7, .1, .5)
+        if bar % 4 == 0: m.add(o, blast([c[0], c[1]], m.b * 5), .5, .1, .4); m.add(o, anvil(), .4, .5, .5)
+    tune = [(0, 69, 3), (3, 67, 1), (4, 65, 1), (5, 64, 1), (6, 65, 4), (10, 62, 2), (12, 65, 3), (15, 67, 1), (16, 69, 1), (17, 70, 1), (18, 69, 6), (24, 72, 3), (27, 70, 1), (28, 69, 1), (29, 67, 1), (30, 67, 4), (34, 64, 2), (36, 69, 3), (39, 68, 3), (42, 69, 6)]
+    for t, n, d in tune:
+        for s, v in ((48, .5), (96, .55)):
+            m.add(s + t, brass(n, d * m.b * .95), v, -.25, .45); m.add(s + t, brass(n - 12, d * m.b * .95), v * .7, .25, .45)
+        m.add(96 + t, strings(n + 12, d * m.b, .05), .5, .3, .5)
+    return m.done(2.4, 1.15)
+
+
+def battle_fury():
+    """Fury: the closest to Doom. Half-time machine groove, growling low synth, choir and brass on top."""
+    m = Mix(24, 124)
+    hits = [(0, 0), (.5, 0), (.75, 0), (1.5, 1), (2, 0), (2.25, 0), (2.75, 0), (3.25, 3), (3.5, 1)]
+    for bar in range(24):
+        o, part, r = bar * 4, bar // 8, [26, 26, 29, 27][bar // 2 % 4]
+        for i, (t, up) in enumerate(hits):
+            d = m.b * (.42 if i in (0, 3, 7) else .22)
+            m.add(o + t, growl(r + up, d), .85); m.add(o + t, np.tanh(4 * growl(r + up + 12, d)), .20, .3 * (-1) ** i)
+            m.add(o + t, kick(), .75)
+            if part: m.add(o + t, stab([r + up + 24, r + up + 36], .2), .5, -.3, .2)
+        m.add(o + 2, snare(), .85, 0, .4); m.add(o + 2, taiko(84), .7, 0, .4)
+        for k in range(8): m.add(o + k / 2, hat(k % 4 == 3), .28, .35)
+        drums_big(m, o, [(0, 44)] + ([(3, 66), (3.25, 60), (3.5, 54), (3.75, 48)] if bar % 4 == 3 else []), .8)
+        if bar % 4 == 0: m.add(o, anvil(), .45, .4, .6)
+        if part == 1 or part == 2:
+            for n in (r + 24, r + 31, r + 36): m.add(o, chant([n], m.b * 1.9), .6, (n % 3 - 1) * .4, .6); m.add(o + 2.5, chant([n + 1], m.b * 1.3), .5, (n % 3 - 1) * .4, .6)
+        if part == 2: m.add(o, blast([r + 24, r + 31], m.b * 1.4), .55, -.2, .4); m.add(o + 3.25, blast([r + 27, r + 34], m.b * .7), .5, .2, .4)
+    for t, n, d in [(0, 62, 3), (3, 63, 1), (4, 62, 2), (6, 57, 2), (8, 65, 3), (11, 63, 1), (12, 62, 4), (16, 65, 2), (18, 69, 2), (20, 68, 3), (23, 65, 1), (24, 63, 4), (28, 61, 4)]:
+        m.add(64 + t, brass(n, d * m.b * .96), .5, -.2, .5); m.add(64 + t, strings(n + 12, d * m.b, .06), .45, .3, .5)
+    return m.done(1.7, 1.3)
 
 
 def march():
@@ -336,7 +422,7 @@ def grunt(d, f0, f1, vowel, rough=.35):
 # --- catalogue: id -> (name, kind, function, units that use it) --------------------------------------------------------------
 ALL = ["H-U01", "H-U02", "H-U03", "H-U05"]
 CAT = {
-    "H-T01": ("Human battle", "Music", battle, []), "H-T02": ("Human sneaking", "Music", sneak, []), "H-T03": ("Human war march", "Music", march, []),
+    "H-T01": ("Battle A: Iron Tide", "Music", battle_iron, []), "H-T08": ("Battle B: Legion", "Music", battle_legion, []), "H-T09": ("Battle C: Fury", "Music", battle_fury, []), "H-T02": ("Human sneaking", "Music", sneak, []), "H-T03": ("Human war march", "Music", march, []),
     "X-T04": ("Meadow ambient", "Music", ambient, []), "H-T05": ("Human town", "Music", town, []),
     "X-F20": ("Battle horn", "Effects", horn, []), "X-F21": ("Flag captured", "Effects", capture, []), "X-F22": ("Interface click", "Effects", ui, []),
 }

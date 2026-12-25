@@ -3,7 +3,7 @@ pub mod sim;
 pub mod world;
 
 use godot::prelude::*;
-use sim::{ANIM_DEATH, DEFS, Sim, angle_delta};
+use sim::{ANIM_DEATH, ANIMS, DEFS, Sim, angle_delta};
 use std::time::Instant;
 use world::Terrain;
 
@@ -29,7 +29,7 @@ struct Clip {
 struct BattleSim {
     sim: Option<Sim>,
     /// Clip per unit kind and animation state.
-    clips: [[Clip; 8]; DEFS.len()],
+    clips: [[Clip; ANIMS]; DEFS.len()],
     /// Render buffers indexed by kind * 3 + lod.
     buffers: Vec<Vec<f32>>,
     arrow_buffer: Vec<f32>,
@@ -133,7 +133,7 @@ impl BattleSim {
             let c = &self.clips[u.kind as usize][u.anim as usize];
             let t = (u.anim_t + f * sim::DT) * c.fps;
             let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
-            let dead = if u.anim == ANIM_DEATH { 1.0 } else { 0.0 };
+            let dead = if u.anim >= ANIM_DEATH { 1.0 } else { 0.0 };
             self.buffers[u.kind as usize * 3 + lod].extend_from_slice(&[
                 cy, 0.0, sy, p[0], //
                 0.0, k, 0.0, p[1], //

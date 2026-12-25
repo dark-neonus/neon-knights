@@ -45,9 +45,18 @@ pub const DEFS: [UnitDef; 11] = [
 
 pub const ANIM_IDLE: u8 = 0;
 pub const ANIM_RUN: u8 = 1;
-pub const ANIM_MELEE: u8 = 2;
-pub const ANIM_SHOOT: u8 = 3;
-pub const ANIM_DEATH: u8 = 4;
+/// Several clips per state, picked at random or by hit direction. Order must match game/units/unit_library.gd.
+pub const ANIM_ATTACK: u8 = 2; // 4 variants
+pub const ANIM_HIT: u8 = 6; // front, head, left, right
+pub const ANIM_KNOCKDOWN: u8 = 10;
+pub const ANIM_DEATH: u8 = 11; // 4 variants
+pub const ANIMS: usize = 15;
+/// Attack clips are baked so that the blow lands at this moment.
+const CONTACT: f32 = 0.4;
+const ATTACK_TIME: f32 = 1.05;
+const KNOCKDOWN_TIME: f32 = 2.2;
+/// Unarmoured damage of one blow that throws a man off his feet.
+const KNOCKDOWN_DAMAGE: f32 = 65.0;
 
 #[derive(Clone, Copy)]
 pub struct Unit {
@@ -65,6 +74,8 @@ pub struct Unit {
     pub anim_t: f32,
     cooldown: f32,
     strike: f32, // time until the started attack lands; negative = none
+    stun: f32,     // cannot act while positive
+    poise: f32,    // time until the next stagger is possible
     target: u32,
     died: u32,
     seed: u32,
@@ -182,7 +193,7 @@ impl Sim {
         let yaw = self.rand() * 6.28;
         let u = Unit {
             kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2],
-            hp: DEFS[kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0,
+            hp: DEFS[kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
             target: NONE, died: 0, seed,
         };
         match self.free.pop() {
@@ -207,23 +218,40 @@ impl Sim {
         if !self.units[i].alive {
             return;
         }
-        let roll = self.rand();
+        let (roll, pick) = (self.rand(), self.rand());
+        let tick = self.tick;
         let u = &mut self.units[i];
         let def = &DEFS[u.kind as usize];
         let mut dmg = damage * (1.0 - def.armour);
+        let mut blocked = false;
+        let mut side = 0; // 0 front, 2 left, 3 right
         if let Some(p) = from {
             let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
-            if dx * u.yaw.sin() + dz * u.yaw.cos() > 0.0 && roll < def.block {
+            let l = dx.hypot(dz).max(0.01);
+            let ahead = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
+            let left = (dx * u.yaw.cos() - dz * u.yaw.sin()) / l;
+            blocked = ahead > 0.0 && roll < def.block;
+            if blocked {
                 dmg *= 0.2;
             }
+            if left.abs() > 0.6 {
+                side = if left > 0.0 { 2 } else { 3 };
+            } else if pick < 0.4 {
+                side = 1; // to the head
+            }
+            // The blow pushes; heavier men move less.
+            let push = (dmg * 0.12).min(6.0) / def.scale;
+            u.vel[0] -= dx / l * push;
+            u.vel[1] -= dz / l * push;
         }
         u.hp -= dmg;
         u.flash = 1.0;
         if u.hp <= 0.0 {
             u.alive = false;
-            u.anim = ANIM_DEATH;
+            // Heavy blows throw the body, others pick a death at random.
+            u.anim = ANIM_DEATH + if damage >= KNOCKDOWN_DAMAGE { 2 } else { [0, 1, 3, 1][(pick * 4.0) as usize % 4] };
             u.anim_t = 0.0;
-            u.died = self.tick;
+            u.died = tick;
             u.vel = [0.0; 2];
             let (team, kind) = (u.team, u.kind);
             self.kills[1 - team as usize] += 1;
@@ -232,6 +260,13 @@ impl Sim {
                 let b = self.base[team as usize];
                 self.spawn(team, kind, b.0, b.1, 25.0);
             }
+        } else if !blocked && u.poise <= 0.0 && def.scale < 2.0 {
+            let down = damage >= KNOCKDOWN_DAMAGE && def.scale <= 1.0;
+            u.anim = if down { ANIM_KNOCKDOWN } else { ANIM_HIT + side };
+            u.anim_t = 0.0;
+            u.stun = if down { KNOCKDOWN_TIME } else { 0.4 };
+            u.poise = u.stun + 1.2; // no endless stagger
+            u.strike = -1.0;
         }
     }
 
@@ -268,6 +303,9 @@ impl Sim {
             }
             let def = DEFS[u.kind as usize];
             u.cooldown -= DT;
+            u.stun -= DT;
+            u.poise -= DT;
+            let stunned = u.stun > 0.0;
 
             let lost = u.target == NONE || {
                 let t = &self.units[u.target as usize];
@@ -291,10 +329,10 @@ impl Sim {
                 } else {
                     want = [dx / dist, dz / dist];
                 }
-                if in_range && u.cooldown <= 0.0 && u.strike < 0.0 {
+                if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
                     u.cooldown = def.interval * (0.9 + 0.2 * self.rand());
-                    u.strike = 0.4;
-                    u.anim = if def.ranged { ANIM_SHOOT } else { ANIM_MELEE };
+                    u.strike = CONTACT;
+                    u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
                     u.anim_t = 0.0;
                 }
             } else {
@@ -321,6 +359,9 @@ impl Sim {
                 }
             }
 
+            if stunned {
+                want = [0.0; 2];
+            }
             let mut push = [0.0f32; 2];
             let r = 0.45 * def.scale;
             let units = &self.units;
@@ -352,10 +393,11 @@ impl Sim {
             }
             u.pos[1] = terrain.height(u.pos[0], u.pos[2]);
             let moving = u.vel[0].hypot(u.vel[1]) > 0.6;
-            if moving && !in_range {
+            if moving && !in_range && !stunned {
                 u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 8.0 * DT);
             }
-            let busy = matches!(u.anim, ANIM_MELEE | ANIM_SHOOT) && u.anim_t < 0.9;
+            let attacking = (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) && u.anim_t < ATTACK_TIME.min(def.interval * 0.9);
+            let busy = stunned || attacking && (!moving || u.strike >= 0.0);
             if !busy {
                 let a = if moving { ANIM_RUN } else { ANIM_IDLE };
                 if a != u.anim {
@@ -469,6 +511,24 @@ mod tests {
             s.spawn((i % 2) as u8, [0, 1, 2, 4][i / 2 % 4], b.0, b.1, 30.0);
         }
         s
+    }
+
+    #[test]
+    fn hits_stagger_and_heavy_hits_knock_down() {
+        let mut s = battle(2);
+        let front = |s: &Sim| [s.units[0].pos[0] + s.units[0].yaw.sin(), 0.0, s.units[0].pos[2] + s.units[0].yaw.cos()];
+        while s.units[0].poise <= 0.0 {
+            s.units[0].hp = 100.0;
+            let p = front(&s);
+            s.hurt(0, 10.0, Some(p)); // may be blocked
+        }
+        assert!((ANIM_HIT..ANIM_KNOCKDOWN).contains(&s.units[0].anim));
+        s.units[0].poise = 0.0;
+        s.units[0].hp = 100.0;
+        s.hurt(0, 80.0, None);
+        assert_eq!(s.units[0].anim, ANIM_KNOCKDOWN);
+        s.hurt(0, 80.0, None);
+        assert_eq!(s.units[0].anim, ANIM_DEATH + 2);
     }
 
     #[test]

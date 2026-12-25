@@ -35,110 +35,195 @@
    "frames": 50,
    "loop": true
   },
-  "melee1": {
+  "attack_combo": {
    "start": 361,
-   "frames": 14,
-   "loop": false
-  },
-  "melee2": {
-   "start": 375,
-   "frames": 17,
-   "loop": false
-  },
-  "heavy": {
-   "start": 392,
-   "frames": 61,
+   "frames": 91,
    "loop": false
   },
   "block": {
-   "start": 453,
+   "start": 452,
    "frames": 75,
    "loop": true
   },
-  "hit": {
-   "start": 528,
-   "frames": 11,
-   "loop": false
-  },
-  "death": {
-   "start": 539,
-   "frames": 73,
-   "loop": false
-  },
   "cast": {
-   "start": 612,
+   "start": 527,
    "frames": 16,
    "loop": false
   },
   "throw": {
-   "start": 628,
+   "start": 543,
    "frames": 41,
    "loop": false
   },
   "jump": {
-   "start": 669,
+   "start": 584,
    "frames": 75,
    "loop": true
   },
   "zombie_idle": {
-   "start": 744,
+   "start": 659,
    "frames": 40,
    "loop": true
   },
   "zombie_walk": {
-   "start": 784,
+   "start": 699,
    "frames": 40,
    "loop": true
   },
   "zombie_attack": {
-   "start": 824,
+   "start": 739,
    "frames": 55,
    "loop": false
   },
   "bow_idle": {
-   "start": 879,
+   "start": 794,
    "frames": 75,
    "loop": true
   },
   "bow_shoot": {
-   "start": 954,
-   "frames": 36,
+   "start": 869,
+   "frames": 33,
    "loop": false
   },
   "xbow_idle": {
-   "start": 990,
+   "start": 902,
    "frames": 75,
    "loop": true
   },
   "xbow_shoot": {
-   "start": 1065,
+   "start": 977,
    "frames": 60,
    "loop": false
   },
   "spear_idle": {
-   "start": 1125,
+   "start": 1037,
    "frames": 75,
    "loop": true
   },
   "spear_attack": {
-   "start": 1200,
-   "frames": 30,
+   "start": 1112,
+   "frames": 33,
    "loop": false
   },
   "spear_run": {
-   "start": 1230,
+   "start": 1145,
    "frames": 28,
    "loop": true
   },
   "bow_run": {
-   "start": 1258,
+   "start": 1173,
    "frames": 28,
    "loop": true
   },
   "shield_run": {
-   "start": 1286,
+   "start": 1201,
    "frames": 28,
    "loop": true
+  },
+  "attack_slash": {
+   "start": 1229,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_backhand": {
+   "start": 1262,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_overhead": {
+   "start": 1295,
+   "frames": 38,
+   "loop": false
+  },
+  "attack_chop": {
+   "start": 1333,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_lunge": {
+   "start": 1366,
+   "frames": 36,
+   "loop": false
+  },
+  "attack_finisher": {
+   "start": 1402,
+   "frames": 42,
+   "loop": false
+  },
+  "attack_bash": {
+   "start": 1444,
+   "frames": 28,
+   "loop": false
+  },
+  "attack_punch": {
+   "start": 1472,
+   "frames": 28,
+   "loop": false
+  },
+  "spear_high": {
+   "start": 1500,
+   "frames": 33,
+   "loop": false
+  },
+  "spear_low": {
+   "start": 1533,
+   "frames": 33,
+   "loop": false
+  },
+  "bow_high": {
+   "start": 1566,
+   "frames": 33,
+   "loop": false
+  },
+  "bow_snap": {
+   "start": 1599,
+   "frames": 33,
+   "loop": false
+  },
+  "hit_front": {
+   "start": 1632,
+   "frames": 12,
+   "loop": false
+  },
+  "hit_head": {
+   "start": 1644,
+   "frames": 15,
+   "loop": false
+  },
+  "hit_left": {
+   "start": 1659,
+   "frames": 12,
+   "loop": false
+  },
+  "hit_right": {
+   "start": 1671,
+   "frames": 12,
+   "loop": false
+  },
+  "knockdown": {
+   "start": 1683,
+   "frames": 72,
+   "loop": false
+  },
+  "death_forward": {
+   "start": 1755,
+   "frames": 73,
+   "loop": false
+  },
+  "death_twist": {
+   "start": 1828,
+   "frames": 73,
+   "loop": false
+  },
+  "death_thrown": {
+   "start": 1901,
+   "frames": 33,
+   "loop": false
+  },
+  "death_crumple": {
+   "start": 1934,
+   "frames": 30,
+   "loop": false
   }
  },
  "units": {
@@ -151,6 +236,7 @@
     291
    ],
    "clips": [
+    "sword_idle",
     "idle",
     "walk",
     "run",
@@ -158,12 +244,23 @@
     "crouch_idle",
     "crouch_walk",
     "jump",
-    "sword_idle",
-    "melee1",
-    "melee2",
-    "heavy",
-    "hit",
-    "death"
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   },
@@ -178,7 +275,6 @@
    "clips": [
     "spear_idle",
     "spear_run",
-    "spear_attack",
     "block",
     "idle",
     "walk",
@@ -187,8 +283,19 @@
     "crouch_idle",
     "crouch_walk",
     "jump",
-    "hit",
-    "death"
+    "spear_attack",
+    "spear_high",
+    "spear_low",
+    "attack_bash",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   },
@@ -203,7 +310,6 @@
    "clips": [
     "bow_idle",
     "bow_run",
-    "bow_shoot",
     "idle",
     "walk",
     "run",
@@ -211,8 +317,19 @@
     "crouch_idle",
     "crouch_walk",
     "jump",
-    "hit",
-    "death"
+    "bow_shoot",
+    "bow_high",
+    "bow_snap",
+    "attack_punch",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   },
@@ -225,6 +342,9 @@
     282
    ],
    "clips": [
+    "sword_idle",
+    "shield_run",
+    "block",
     "idle",
     "walk",
     "run",
@@ -232,14 +352,24 @@
     "crouch_idle",
     "crouch_walk",
     "jump",
-    "sword_idle",
-    "melee1",
-    "melee2",
-    "heavy",
-    "hit",
-    "death",
-    "shield_run",
-    "block"
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "attack_bash",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   }
