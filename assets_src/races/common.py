@@ -426,6 +426,33 @@ def add_mesh(w, name, d):
     return w.add("meshes", {"name": name, "primitives": [{"attributes": a, "indices": w.acc(d["idx"], "SCALAR", "<u4", target=34963), "material": mat}]})
 
 
+def arm_piece(ps, bones, side, m):
+    """Faces that follow the given arm bones, in frame m. Shoulder guards, weapons and shields stay behind."""
+    inv, out = np.linalg.inv(m), []
+    for p in ps:
+        k = p["w"][:, [IDX[f"{b}_{side}"] for b in bones]].sum(1) > .6
+        q = U.cut(p, k) if k.any() and "keep" not in p else {"f": []}
+        if len(q["f"]):
+            out.append({**q, "v": p["v"] @ inv[:3, :3].T + inv[:3, 3]})
+    d = U.pack(out)
+    d["j"] = None
+    return d
+
+
+def write_arms(path, ps):
+    """First-person arms in the same frames as the Human ones: fist in its grip frame, arm from the wrist to the elbow along +Z."""
+    w = GlbWriter()
+    for s, grip in (("r", U.GR), ("l", U.GL)):
+        z = norm(B["lowerarm_" + s] - B["hand_" + s])
+        x = norm(np.cross(grip[:3, 1], z))
+        m = np.eye(4)
+        m[:3, 0], m[:3, 1], m[:3, 2], m[:3, 3] = x, np.cross(z, x), z, B["hand_" + s]
+        at = (np.linalg.inv(grip) @ np.append(B["hand_" + s], 1))[:3]
+        w.j["scenes"][0]["nodes"].append(w.node(name="hand_" + s, mesh=add_mesh(w, "hand_" + s, arm_piece(ps, ["hand"], s, grip))))
+        w.j["scenes"][0]["nodes"].append(w.node(name="arm_" + s, translation=at.tolist(), mesh=add_mesh(w, "arm_" + s, arm_piece(ps, ["lowerarm", "upperarm"], s, m))))
+    w.save(path)
+
+
 def write(out, race, rig, looks, recolour, units, weapons):
     """units: id -> dict(name, make(lod) -> pieces, states, clips, scale). weapons: id -> (name, piece)."""
     only = [a for a in sys.argv[sys.argv.index("--") + 2:]]  # build just these units while working on them
@@ -443,7 +470,10 @@ def write(out, race, rig, looks, recolour, units, weapons):
         _, sk = add_skeleton(w, rig)
         tris = []
         for lod, budget in enumerate(BUDGET):
-            d = U.pack(fit_budget(u["make"](lod), budget))
+            made = u["make"](lod)
+            if lod == 0:  # seen from close by, so they keep four times the detail
+                write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in made])
+            d = U.pack(fit_budget(made, budget))
             tris.append(len(d["idx"]) // 3)
             w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=sk))
         w.save(f"{out}/{uid}.glb")
