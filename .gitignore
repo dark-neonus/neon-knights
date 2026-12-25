@@ -1,0 +1,7 @@
+# local tools and builds
+/tools/godot/
+/native/target/
+/game/.godot/
+/game/bin/
+/build/
+*.local/
