@@ -12,7 +12,7 @@ button:hover{border-color:var(--dim)}button.on{background:var(--hot);border-colo
 #list{overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;flex:1;min-height:0}
 .card{padding:0;text-align:left;overflow:hidden}.card.on{background:var(--panel);color:inherit;box-shadow:0 0 0 2px var(--hot)}.card img{width:100%;aspect-ratio:1;display:block;background:#2b2e36;object-fit:cover}
 .card .snd{aspect-ratio:1;display:grid;place-items:center;background:#2b2e36;color:var(--hot);font-size:30px}.card div.t{padding:6px 8px}.card b{display:block;font-size:13px;color:var(--hot)}.card span{font-size:13px}
-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}#view{flex:1;min-height:0;overflow:hidden}canvas{display:block}#info{padding:14px 18px;border-top:1px solid var(--line);display:grid;gap:10px;height:240px;align-content:start;overflow:auto}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}#view{flex:1;min-height:0;overflow:hidden}canvas{display:block}.err{max-width:52ch;margin:12vh auto;padding:0 20px}.err h2{color:var(--hot);margin:0 0 8px}#info{padding:14px 18px;border-top:1px solid var(--line);display:grid;gap:10px;height:240px;align-content:start;overflow:auto}
 #info h2{margin:0;font-size:20px}#info p{margin:0;color:var(--dim)}label{color:var(--dim)}
 @media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:45vh 55vh}aside{border-right:0;border-bottom:1px solid var(--line)}}
 </style>
@@ -39,13 +39,17 @@ mat.onBeforeCompile=s=>{s.uniforms.team=team;
  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 uv1;varying float vTint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTint=uv1.x;');
  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 team;varying float vTint;').replace('#include <map_fragment>',`#include <map_fragment>
  {float k=max(vTint,(1.-sampledDiffuseColor.a)/.8);float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,team*(.35+1.5*l),k);}`)};
-const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;$('view').append(renderer.domElement);
+// Without WebGL the list and the sounds still work; a stub stands in for the 3D view.
+let gl=true;const makeRenderer=()=>{try{if(gl)return new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){gl=false}
+ return{domElement:document.createElement('div'),shadowMap:{},setSize(){},render(){},setAnimationLoop(){}}};
+const renderer=makeRenderer();renderer.shadowMap.enabled=true;$('view').append(renderer.domElement);
+if(!gl)$('view').innerHTML='<div class="err"><h2>This browser cannot show 3D right now</h2><p>WebGL is off. Browsers do this after their graphics process crashes several times. Close every window of the browser and open it again, or run <code>./viewer.sh</code>, which uses Chrome with WebGL on if it is installed.</p><p>Sounds and music in the list still work.</p></div>';
 const scene=new THREE.Scene();scene.background=new THREE.Color('#39404b');
 scene.add(new THREE.HemisphereLight('#dfe9ff','#6b5b45',1.6));
 const sun=new THREE.DirectionalLight('#fff1d6',3);sun.position.set(2.5,4.5,3.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-6,right:6,top:4,bottom:-4});sun.shadow.normalBias=.02;scene.add(sun);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(30,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#5b6150',roughness:1}));floor.receiveShadow=true;scene.add(floor);
 const cam=new THREE.PerspectiveCamera(35,1,.05,200),orbit=new OrbitControls(cam,renderer.domElement);orbit.enableDamping=true;
-const tr=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});tr.setSize(256,256);tr.shadowMap.enabled=true;const ts=scene.clone(),tf=ts.children.find(c=>c.isMesh),tc=new THREE.PerspectiveCamera(35,1,.05,200);
+const tr=makeRenderer();tr.setSize(256,256);tr.shadowMap.enabled=true;const ts=scene.clone(),tf=ts.children.find(c=>c.isMesh),tc=new THREE.PerspectiveCamera(35,1,.05,200);
 const clips=(await loader.loadAsync(A+'units/clips.glb')).animations, cache={};
 const load=f=>cache[f]??=loader.loadAsync(f).then(g=>g.scene);
 let cur=null,obj=null,mixer=null,state={type:'All',lod:+(P.get('lod')||0),clip:null,speed:1};
@@ -57,6 +61,7 @@ function size(w,h){renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatr
 async function thumb(it){const o=await make(it);ts.add(o);if(it.type==='Units')pose(o,it.clips[0],.3);const b=frame(o,.95,undefined,tc);tf.position.y=b.min.y;tr.render(ts,tc);tr.render(ts,tc);const u=tr.domElement.toDataURL('image/jpeg',.85);ts.remove(o);return u}
 async function show(it){cur=it;document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on',c.dataset.id===it.id));if(obj)scene.remove(obj);obj=mixer=null;fit();info();
  if(it.sound)return new Audio(it.sound).play().catch(()=>{});
+ if(!gl)return;
  obj=await make(it,state.lod);if(cur!==it)return;scene.add(obj);if(it.type==='Units')play(state.clip&&it.clips.includes(state.clip)?state.clip:it.clips[0]);const b=frame(obj,1.25);floor.position.y=b.min.y;info()}
 function play(n){state.clip=n;if(mixer)mixer.stopAllAction();mixer=pose(obj,n,0);info()}
 const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.className=on?'on':'';b.onclick=f;return b};
@@ -79,6 +84,6 @@ if(P.get('sheet')){document.body.style.display='block';document.querySelector('a
  const w=cols.length*2.1,back=(P.get('dist')||1.45)*w/cam.aspect;cam.position.set(0,1.6+ids.length*.75,back+(ids.length-1)*.8);cam.lookAt(0,.95,-(ids.length-1)*1.2);renderer.render(scene,cam);renderer.render(scene,cam);document.title='ready'}
 else{await list();$('q').oninput=list;addEventListener('resize',fit);fit();await show(items.find(i=>i.id===P.get('id'))||items[0]);if(P.get('clip'))play(P.get('clip'));const k=new THREE.Timer();
  renderer.setAnimationLoop(()=>{k.update();mixer?.update(k.getDelta()*state.speed);orbit.update();if(obj)obj.visible=true;renderer.render(scene,cam)});
- for(const i of items)if(!i.sound)try{i.pic=await thumb(i);const e=document.querySelector(`.card[data-id="${i.id}"] img`);if(e)e.src=i.pic}catch(e){console.error(i.id,e)}
+ if(gl)for(const i of items)if(!i.sound)try{i.pic=await thumb(i);const e=document.querySelector(`.card[data-id="${i.id}"] img`);if(e)e.src=i.pic}catch(e){console.error(i.id,e)}
  document.title='ready'}
 </script></body></html>
