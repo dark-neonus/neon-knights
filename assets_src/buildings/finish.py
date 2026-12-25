@@ -57,7 +57,7 @@ for i, x in enumerate((-26, -22, -18, 18, 22, 26)):  # stockade in front of the 
     b.put("B10", x, 62)
 b.save()
 
-c = Layout("Capital", "H", 175, id="capital", flag=[0, 0], keep=[0, -34], gates=[[0, 82], [0, 12]], spawn=[0, 50])
+c = Layout("Capital", "H", 175, id="capital", flag=[0, 0], keep=[0, -38], gates=[[0, 82], [0, 12]], spawn=[0, 50])
 half = f"{W} {B} {W} {S} {W} {B} {W} {T} {W} {B} {W} {W} {B} {W} {B} {W}"
 rear = " ".join(half.split()[::-1])
 side = f"{W} {B} {W} {S} {W} {B} {W} {B} {W} {T} {W} {B} {W} {W} {B} {W} {T} {W} {B} {W} {W} {B} {W} {T} {W} {B} {W} {B} {W} {S} {W} {B} {W} {B}"

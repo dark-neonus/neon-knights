@@ -1,0 +1,18 @@
+shader_type spatial;
+// Trim sheet with team tint in its alpha (1 - 0.8 * tint), baked shadows in vertex colour, lights in a glow map.
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D glow : source_color, filter_linear_mipmap, repeat_enable;
+uniform float glow_strength = 2.0;
+instance uniform vec3 team : source_color = vec3(0.15, 0.35, 0.82);
+
+void fragment() {
+	vec4 t = texture(atlas, UV);
+	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
+	ALBEDO = mix(t.rgb, team * (0.35 + 1.5 * l), (1.0 - t.a) / 0.8) * COLOR.rgb;
+	NORMAL_MAP = texture(bumps, UV).rgb;
+	NORMAL_MAP_DEPTH = 0.8;
+	EMISSION = texture(glow, UV).rgb * glow_strength;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.25;
+}
