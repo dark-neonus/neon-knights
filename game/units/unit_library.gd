@@ -4,14 +4,14 @@ const DIR := "res://assets/units/"
 const BONES := 23
 const FPS := 30.0
 ## Clips per simulation state, in the order of native/src/sim.rs:
-## idle, run, 4 attacks, then SUFFER (4 hits, knockdown, 4 deaths) shared by all.
+## idle, run, 4 attacks, then SUFFER (5 hits, knockdown, 4 deaths) shared by all.
 const STATES := {
 	"H-U01": ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"],
 	"H-U02": ["spear_idle", "spear_run", "spear_attack", "spear_high", "spear_low", "attack_bash"],
 	"H-U03": ["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "bow_high", "bow_snap"],
 	"H-U05": ["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"],
 }
-const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
+const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 var material := ShaderMaterial.new()
 var meta: Dictionary
 var _cache := {}

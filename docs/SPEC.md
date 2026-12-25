@@ -158,7 +158,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 **Music (generated, one set per race):** T01 battle (aggressive, heavy), T02 sneaking (enemies near, player unnoticed), T03 war march (with own troops), T04 ambient (alone, by biome), T05 town, T06 menu, T07 win and lose. Cross-fade 2 s, minimum 8 s per state. Priority: T01 > T02 > T05 > T03 > T04.
 **Effects:** attacks, hits by material, blocks, bows, spells, siege, destruction, footsteps by surface and unit weight, hooves, interaction, UI, weather.
-**Voices:** each unit has greeting, attack, hurt and death sounds; human speech, elf speech, dendroid creak, skeleton rattle, zombie moan. A nearby ally greets you at most every 6 s. At most 48 voices at once, nearest first.
+**Voices:** each unit type has its own character, as a man and a woman (Human: swordsman average, spearman inspiring, archer quick and agile, knight deep and strong); lines are acted by mood: greeting, charge, order, rage, fear, pain, victory. Each unit has greeting, attack, hurt and death sounds; human speech, elf speech, dendroid creak, skeleton rattle, zombie moan. A nearby ally greets you at most every 6 s. At most 48 voices at once, nearest first.
 
 ## 13. Interface
 

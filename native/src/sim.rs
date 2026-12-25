@@ -47,14 +47,17 @@ pub const ANIM_IDLE: u8 = 0;
 pub const ANIM_RUN: u8 = 1;
 /// Several clips per state, picked at random or by hit direction. Order must match game/units/unit_library.gd.
 pub const ANIM_ATTACK: u8 = 2; // 4 variants
-pub const ANIM_HIT: u8 = 6; // front, head, left, right
-pub const ANIM_KNOCKDOWN: u8 = 10;
-pub const ANIM_DEATH: u8 = 11; // 4 variants
-pub const ANIMS: usize = 15;
+pub const ANIM_HIT: u8 = 6; // front, head, left, right, back
+pub const ANIM_KNOCKDOWN: u8 = 11;
+pub const ANIM_DEATH: u8 = 12; // 4 variants
+pub const ANIMS: usize = 16;
 /// Attack clips are baked so that the blow lands at this moment.
 const CONTACT: f32 = 0.4;
 const ATTACK_TIME: f32 = 1.05;
 const KNOCKDOWN_TIME: f32 = 2.2;
+const STAGGER_TIME: f32 = 0.6;
+/// How fast a shove dies out, 1/s. A shove of speed v carries a man v / SHOVE_DRAG metres. The stagger clips step at this pace.
+const SHOVE_DRAG: f32 = 5.0;
 /// Unarmoured damage of one blow that throws a man off his feet.
 const KNOCKDOWN_DAMAGE: f32 = 65.0;
 
@@ -69,6 +72,7 @@ pub struct Unit {
     pub yaw: f32,
     pub prev_yaw: f32,
     pub vel: [f32; 2],
+    shove: [f32; 2], // speed given by blows, on top of walking
     pub hp: f32,
     pub flash: f32,
     pub anim_t: f32,
@@ -89,6 +93,23 @@ pub struct Arrow {
     team: u8,
     damage: f32,
     life: f32,
+}
+
+/// Moves a unit by its walking speed plus what is left of the last shove.
+fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2]) {
+    let v = [walk[0] + u.shove[0], walk[1] + u.shove[1]];
+    if v == [0.0; 2] {
+        return;
+    }
+    let (nx, nz) = (u.pos[0] + v[0] * DT, u.pos[2] + v[1] * DT);
+    if !terrain.is_blocked(nx, u.pos[2]) {
+        u.pos[0] = nx;
+    }
+    if !terrain.is_blocked(u.pos[0], nz) {
+        u.pos[2] = nz;
+    }
+    u.pos[1] = terrain.height(u.pos[0], u.pos[2]);
+    u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
 }
 
 struct Grid {
@@ -192,7 +213,7 @@ impl Sim {
         let seed = (self.rand() * 1e6) as u32;
         let yaw = self.rand() * 6.28;
         let u = Unit {
-            kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2],
+            kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
             hp: DEFS[kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
             target: NONE, died: 0, seed,
         };
@@ -224,7 +245,8 @@ impl Sim {
         let def = &DEFS[u.kind as usize];
         let mut dmg = damage * (1.0 - def.armour);
         let mut blocked = false;
-        let mut side = 0; // 0 front, 2 left, 3 right
+        let mut side = 0; // 0 front, 2 left, 3 right, 4 back
+        let mut away = [0.0f32; 2];
         if let Some(p) = from {
             let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
             let l = dx.hypot(dz).max(0.01);
@@ -236,14 +258,19 @@ impl Sim {
             }
             if left.abs() > 0.6 {
                 side = if left > 0.0 { 2 } else { 3 };
+            } else if ahead < 0.0 {
+                side = 4;
             } else if pick < 0.4 {
                 side = 1; // to the head
             }
-            // The blow pushes; heavier men move less.
-            let push = (dmg * 0.12).min(6.0) / def.scale;
-            u.vel[0] -= dx / l * push;
-            u.vel[1] -= dz / l * push;
+            away = [-dx / l, -dz / l];
         }
+        let small = def.scale < 2.0;
+        let down = damage >= KNOCKDOWN_DAMAGE && def.scale <= 1.0 && !blocked;
+        let stagger = !blocked && u.poise <= 0.0 && small;
+        // Metres the blow carries him: a shield block shifts him, a clean hit drives him back, a heavy one throws him.
+        let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
+        u.shove = away.map(|a| a * far * SHOVE_DRAG);
         u.hp -= dmg;
         u.flash = 1.0;
         if u.hp <= 0.0 {
@@ -253,6 +280,7 @@ impl Sim {
             u.anim_t = 0.0;
             u.died = tick;
             u.vel = [0.0; 2];
+            u.shove = u.shove.map(|v| v * 1.3);
             let (team, kind) = (u.team, u.kind);
             self.kills[1 - team as usize] += 1;
             self.corpses.push_back(i as u32);
@@ -260,11 +288,10 @@ impl Sim {
                 let b = self.base[team as usize];
                 self.spawn(team, kind, b.0, b.1, 25.0);
             }
-        } else if !blocked && u.poise <= 0.0 && def.scale < 2.0 {
-            let down = damage >= KNOCKDOWN_DAMAGE && def.scale <= 1.0;
+        } else if stagger {
             u.anim = if down { ANIM_KNOCKDOWN } else { ANIM_HIT + side };
             u.anim_t = 0.0;
-            u.stun = if down { KNOCKDOWN_TIME } else { 0.4 };
+            u.stun = if down { KNOCKDOWN_TIME } else { STAGGER_TIME };
             u.poise = u.stun + 1.2; // no endless stagger
             u.strike = -1.0;
         }
@@ -298,6 +325,7 @@ impl Sim {
             u.anim_t += DT;
             u.flash = (u.flash - DT * 5.0).max(0.0);
             if !u.alive {
+                slide(&mut u, &terrain, [0.0; 2]); // bodies fly too
                 self.units[i] = u;
                 continue;
             }
@@ -384,14 +412,8 @@ impl Sim {
             for a in 0..2 {
                 u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
             }
-            let (nx, nz) = (u.pos[0] + u.vel[0] * DT, u.pos[2] + u.vel[1] * DT);
-            if !terrain.is_blocked(nx, u.pos[2]) {
-                u.pos[0] = nx;
-            }
-            if !terrain.is_blocked(u.pos[0], nz) {
-                u.pos[2] = nz;
-            }
-            u.pos[1] = terrain.height(u.pos[0], u.pos[2]);
+            let walk = u.vel;
+            slide(&mut u, &terrain, walk);
             let moving = u.vel[0].hypot(u.vel[1]) > 0.6;
             if moving && !in_range && !stunned {
                 u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 8.0 * DT);
@@ -529,6 +551,24 @@ mod tests {
         assert_eq!(s.units[0].anim, ANIM_KNOCKDOWN);
         s.hurt(0, 80.0, None);
         assert_eq!(s.units[0].anim, ANIM_DEATH + 2);
+    }
+
+    #[test]
+    fn blows_drive_men_back() {
+        let mut s = battle(1);
+        for (damage, least, most) in [(20.0, 0.5, 1.2), (70.0, 1.6, 3.0)] {
+            let u = &mut s.units[0];
+            (u.poise, u.stun, u.hp, u.shove, u.vel) = (0.0, 0.0, 1000.0, [0.0; 2], [0.0; 2]);
+            let (from, yaw) = (u.pos, u.yaw);
+            // From behind, so that it cannot be blocked.
+            s.hurt(0, damage, Some([from[0] - yaw.sin(), 0.0, from[2] - yaw.cos()]));
+            for _ in 0..(STAGGER_TIME / DT) as usize {
+                s.step();
+            }
+            let to = s.units[0].pos;
+            let moved = (to[0] - from[0]) * yaw.sin() + (to[2] - from[2]) * yaw.cos();
+            assert!(moved > least && moved < most, "{damage} damage moved him {moved} m");
+        }
     }
 
     #[test]

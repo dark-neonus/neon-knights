@@ -1,0 +1,23 @@
+"""Records takes of every line with Qwen3-TTS VoiceDesign (Apache-2.0). Run by scripts/voices.sh in tools/voice/env-qwen. Existing takes are kept."""
+import os, sys, zlib
+import soundfile as sf
+import torch
+from huggingface_hub import snapshot_download
+from qwen_tts import Qwen3TTSModel
+from cast import scripts
+
+OUT, TAKES = sys.argv[1], 6
+os.makedirs(OUT, exist_ok=True)
+todo = {}
+for vid, (c, kind, text, how) in scripts().items():
+    tag = f"{zlib.crc32((text + how).encode()):08x}"  # a changed line is recorded again
+    if not os.path.exists(f"{OUT}/{vid}_{tag}_{TAKES - 1}.wav"):
+        todo[vid] = (tag, text, how)
+if todo:
+    model = Qwen3TTSModel.from_pretrained(snapshot_download("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"), device_map="cuda:0", dtype=torch.bfloat16, attn_implementation="sdpa")
+for n, (vid, (tag, text, how)) in enumerate(todo.items(), 1):
+    torch.manual_seed(int(vid[3:]))
+    wavs, sr = model.generate_voice_design(text=[text] * TAKES, language=["English"] * TAKES, instruct=[how] * TAKES, max_new_tokens=100)
+    for k, w in enumerate(wavs):
+        sf.write(f"{OUT}/{vid}_{tag}_{k}.wav", w, sr)
+    print(n, "of", len(todo), vid, text, [round(len(w) / sr, 1) for w in wavs], flush=True)

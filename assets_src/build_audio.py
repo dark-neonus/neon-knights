@@ -1,7 +1,8 @@
-"""Generates music and effects (voices: build_voices.py). Run: python3 assets_src/build_audio.py game/assets/audio [id prefix]"""
-import json, os, subprocess, sys
+"""Generates music, horn and interface sounds (combat effects: build_effects.py, voices: build_voices.py). Run: python3 assets_src/build_audio.py game/assets/audio [id prefix]"""
+import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
+import sound
 
 SR = 44100
 rng = np.random.default_rng(11)
@@ -259,29 +260,6 @@ def battle_legion():
     return m.done(2.4, 1.15)
 
 
-def battle_fury():
-    """Fury: the closest to Doom. Half-time machine groove, growling low synth, choir and brass on top."""
-    m = Mix(24, 124)
-    hits = [(0, 0), (.5, 0), (.75, 0), (1.5, 1), (2, 0), (2.25, 0), (2.75, 0), (3.25, 3), (3.5, 1)]
-    for bar in range(24):
-        o, part, r = bar * 4, bar // 8, [26, 26, 29, 27][bar // 2 % 4]
-        for i, (t, up) in enumerate(hits):
-            d = m.b * (.42 if i in (0, 3, 7) else .22)
-            m.add(o + t, growl(r + up, d), .85); m.add(o + t, np.tanh(4 * growl(r + up + 12, d)), .20, .3 * (-1) ** i)
-            m.add(o + t, kick(), .75)
-            if part: m.add(o + t, stab([r + up + 24, r + up + 36], .2), .5, -.3, .2)
-        m.add(o + 2, snare(), .85, 0, .4); m.add(o + 2, taiko(84), .7, 0, .4)
-        for k in range(8): m.add(o + k / 2, hat(k % 4 == 3), .28, .35)
-        drums_big(m, o, [(0, 44)] + ([(3, 66), (3.25, 60), (3.5, 54), (3.75, 48)] if bar % 4 == 3 else []), .8)
-        if bar % 4 == 0: m.add(o, anvil(), .45, .4, .6)
-        if part == 1 or part == 2:
-            for n in (r + 24, r + 31, r + 36): m.add(o, chant([n], m.b * 1.9), .6, (n % 3 - 1) * .4, .6); m.add(o + 2.5, chant([n + 1], m.b * 1.3), .5, (n % 3 - 1) * .4, .6)
-        if part == 2: m.add(o, blast([r + 24, r + 31], m.b * 1.4), .55, -.2, .4); m.add(o + 3.25, blast([r + 27, r + 34], m.b * .7), .5, .2, .4)
-    for t, n, d in [(0, 62, 3), (3, 63, 1), (4, 62, 2), (6, 57, 2), (8, 65, 3), (11, 63, 1), (12, 62, 4), (16, 65, 2), (18, 69, 2), (20, 68, 3), (23, 65, 1), (24, 63, 4), (28, 61, 4)]:
-        m.add(64 + t, brass(n, d * m.b * .96), .5, -.2, .5); m.add(64 + t, strings(n + 12, d * m.b, .06), .45, .3, .5)
-    return m.done(1.7, 1.3)
-
-
 def march():
     m = Mix(16, 96)
     tune = [(0, 62, 1.5), (1.5, 64, .5), (2, 65, 1), (3, 69, 1), (4, 67, 1.5), (5.5, 65, .5), (6, 64, 2), (8, 65, 1.5), (9.5, 67, .5), (10, 69, 1), (11, 74, 1), (12, 72, 1), (13, 69, 1), (14, 70, .5), (14.5, 69, .5), (15, 67, 1)]
@@ -348,44 +326,6 @@ def ring(fs, d, k):
     return sum(np.sin(2 * np.pi * f * t + i) * np.exp(-t * k * (1 + i * .35)) / (1 + i * .4) for i, f in enumerate(fs))
 
 
-def swing(v):
-    d = .32 + .03 * v
-    t = T(d)
-    return sum(filt(noise(d), c, c * 2.2) * np.exp(-((t - d * p) / .05) ** 2) for c, p in ((500 - 40 * v, .35), (1100, .47), (2200, .55)))
-
-
-def clang(v):
-    b = 1850 + 210 * v
-    return .8 * ring([b, b * 1.47, b * 2.09, b * 2.71, b * 3.9], .7, 9) + 1.5 * filt(noise(.7), 2500) * np.exp(-T(.7) * 90)
-
-
-def flesh(v):
-    t = T(.28)
-    return 1.6 * np.sin(2 * np.pi * (75 + 9 * v) * t) * np.exp(-t * 26) + filt(noise(.28), 250, 1700 + 200 * v) * np.exp(-t * 30) + .5 * filt(noise(.28), 2000, 6000) * np.exp(-((t - .03) / .02) ** 2)
-
-
-def wood(v):
-    t = T(.3)
-    return ring([210 + 20 * v, 365, 610, 930], .3, 32) + .8 * filt(noise(.3), 300, 3000) * np.exp(-t * 60)
-
-
-def bowshot(v):
-    t = T(.4)
-    return ring([138 + 8 * v, 277, 420], .4, 20) + .7 * filt(noise(.4), 900, 5000) * np.exp(-((t - .05) / .05) ** 2)
-
-
-def arrow_hit(v):
-    t = T(.25)
-    return ring([320 + 30 * v, 700], .25, 40) + filt(noise(.25), 800, 4000) * np.exp(-t * 80) + .3 * np.sin(2 * np.pi * 95 * t + 3 * np.sin(2 * np.pi * 24 * t)) * np.exp(-t * 14)
-
-
-def step(v, kind):
-    t = T(.2)
-    if kind == "grass": return .8 * filt(noise(.2), 500, 3500 + 300 * v) * (np.exp(-((t - .03) / .02) ** 2) + .6 * np.exp(-((t - .09) / .03) ** 2)) + .6 * np.sin(2 * np.pi * 80 * t) * np.exp(-t * 45)
-    x = filt(noise(.2), 900, 5000) * np.exp(-t * 90) + np.sin(2 * np.pi * (120 + 10 * v) * t) * np.exp(-t * 60)
-    return x if kind == "stone" else x + .35 * ring([2900 + 170 * v, 4100, 5300], .2, 35)
-
-
 def horn():
     x = np.concatenate([brass(50, .5), brass(57, 1.3)])
     return reverb(x, 1.5, .35)
@@ -402,16 +342,10 @@ def capture():
 # --- catalogue: id -> (name, kind, function, units that use it) --------------------------------------------------------------
 ALL = ["H-U01", "H-U02", "H-U03", "H-U05"]
 CAT = {
-    "H-T01": ("Battle A: Iron Tide", "Music", battle_iron, []), "H-T08": ("Battle B: Legion", "Music", battle_legion, []), "H-T09": ("Battle C: Fury", "Music", battle_fury, []), "H-T02": ("Human sneaking", "Music", sneak, []), "H-T03": ("Human war march", "Music", march, []),
+    "H-T01": ("Battle: Iron Tide", "Music", battle_iron, []), "H-T08": ("Battle: Legion", "Music", battle_legion, []), "H-T02": ("Human sneaking", "Music", sneak, []), "H-T03": ("Human war march", "Music", march, []),
     "X-T04": ("Meadow ambient", "Music", ambient, []), "H-T05": ("Human town", "Music", town, []),
     "X-F20": ("Battle horn", "Effects", horn, []), "X-F21": ("Flag captured", "Effects", capture, []), "X-F22": ("Interface click", "Effects", ui, []),
 }
-for v in range(3):
-    for i, (n, fn, us) in enumerate([("Blade swing", swing, ["H-U01", "H-U05", "H-U02"]), ("Steel hit", clang, ["H-U05", "H-U01"]), ("Body hit", flesh, ALL), ("Shield hit", wood, ["H-U02", "H-U05"]),
-                                     ("Bow shot", bowshot, ["H-U03"]), ("Arrow hit", arrow_hit, ["H-U03"])]):
-        CAT[f"X-F{i * 3 + v + 1:02d}"] = (f"{n} {v + 1}", "Effects", (fn, v), us)
-    for i, (k, us) in enumerate((("grass", ["H-U01", "H-U03"]), ("stone", ["H-U01"]), ("armour", ["H-U05", "H-U02"]))):
-        CAT[f"X-F{23 + i * 3 + v}"] = (f"Step {k} {v + 1}", "Effects", (step, v, k), us)
 
 
 def make(job):
@@ -424,9 +358,8 @@ def make(job):
     if kind != "Music":
         loud = np.abs(x).max(1) > np.abs(x).max() * .003
         x = x[:len(x) - loud[::-1].argmax()]
-        x = x / np.abs(x).max() * .85
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-"] + ([] if kind == "Music" else ["-ac", "1"])
-                   + ["-c:a", "libvorbis", "-q:a", "5", f"{out}/{i}.ogg"], input=x.astype("<f4").tobytes(), check=True)
+    x = sound.level(x[:, 0]) if kind != "Music" else x * 10 ** ((sound.MUSIC_LUFS - sound.lufs(x)) / 20)
+    sound.write(x, f"{out}/{i}.ogg")
     return i, {"name": name, "kind": kind, "file": i + ".ogg", "seconds": round(len(x) / SR, 2), "units": units, "source": "Generated"}
 
 
@@ -437,5 +370,5 @@ if __name__ == "__main__":
     meta = json.load(open(f)) if os.path.exists(f) else {}
     with ProcessPoolExecutor(6) as ex:
         meta.update(ex.map(make, [(i, out) for i in CAT if i.startswith(pre)]))
-    json.dump({k: v for k, v in meta.items() if k in CAT or v["kind"] == "Voices"}, open(f, "w"), indent=1)
+    json.dump({k: v for k, v in meta.items() if k in CAT or not v["source"] == "Generated"}, open(f, "w"), indent=1)
     print(len(meta), "sounds,", sum(m["seconds"] for m in meta.values()), "seconds")

@@ -68,6 +68,9 @@ async function show(it){cur=it;document.querySelectorAll('.card').forEach(c=>c.c
  if(!gl)return;
  obj=await make(it,state.lod);if(cur!==it)return;scene.add(obj);if(it.type==='Units')play(state.clip&&it.clips.includes(state.clip)?state.clip:it.clips[0]);const b=frame(obj,1.25);floor.position.y=b.min.y;info()}
 function play(n){state.clip=n;if(mixer)mixer.stopAllAction();mixer=pose(obj,n,0);info()}
+// In battle a blow carries the soldier; show the same movement here (native/src/sim.rs, SHOVE_DRAG). [x, z, metres]
+const SHOVE={hit_front:[0,-1,.8],hit_head:[.25,-.97,.8],hit_left:[-1,0,.8],hit_right:[1,0,.8],hit_back:[0,1,.8],knockdown:[0,-1,2.4],death_thrown:[0,-1,3]};
+function shove(){if(!obj||!mixer)return;const s=SHOVE[state.clip]||[0,0,0],d=s[2]*(1-Math.exp(-5*(mixer._actions[0]?.time||0)));obj.position.set(s[0]*d,0,s[1]*d)}
 const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.className=on?'on':'';b.onclick=f;return b};
 function row(name,...b){const r=document.createElement('div');r.className='row';if(name){const l=document.createElement('label');l.textContent=name;r.append(l)}r.append(...b);return r}
 function info(){const i=$('info');i.replaceChildren();if(!cur)return;const h=document.createElement('h2');h.textContent=`${cur.id}  ${cur.name}`;const p=document.createElement('p');
@@ -77,7 +80,8 @@ function info(){const i=$('info');i.replaceChildren();if(!cur)return;const h=doc
   .map(([n,f])=>row(n,...cur.clips.filter(f).map(c=>btn(c.replace(/_/g,' '),state.clip===c,()=>play(c))))).filter(r=>r.children.length>1),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
  if(cur.tris?.length>1)i.append(row('Detail',...cur.tris.map((t,k)=>btn('LOD'+k,state.lod===k,()=>{state.lod=k;show(cur)}))));
  if(cur.type!=='Props')i.append(row('Team',...Object.entries(TEAMS).map(([n,c])=>btn(n,'#'+team.value.getHexString()===c,()=>{team.value.set(c);info()}))));
- const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length)i.append(row('Sounds',player,...own.map(s=>btn(`${s.id} ${s.name}`,false,()=>listen(s)))))}
+ const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length){i.append(row('Sound',player));const g={};for(const s of own)(g[s.voice||s.name.replace(/ \d+$/,'')]??=[]).push(s);
+  for(const [n,l] of Object.entries(g).sort((a,b)=>!!b[1][0].voice-!!a[1][0].voice))i.append(row(n,...l.map(s=>{const b=btn(s.voice?s.name.slice(s.voice.length+2):s.name.match(/\d+$/)?.[0]??s.name,false,()=>listen(s));b.title=s.id;return b})))}}
 function fit(){const m=$('view');size(m.clientWidth,m.clientHeight)}
 async function list(){const L=$('list'),q=$('q').value.toLowerCase();$('types').replaceChildren(...['All',...new Set(items.map(i=>i.type))].map(t=>btn(t,state.type===t,()=>{state.type=t;list()})));
  L.replaceChildren(...items.filter(i=>(state.type==='All'||i.type===state.type)&&(i.id+' '+i.name).toLowerCase().includes(q)).map(i=>{const b=btn('',cur===i,()=>show(i));b.classList.add('card');b.dataset.id=i.id;
@@ -85,10 +89,10 @@ async function list(){const L=$('list'),q=$('q').value.toLowerCase();$('types').
 // ?sheet=clip@time,clip@time&ids=A,B renders a contact sheet: one row per unit, one column per pose.
 if(P.get('sheet')){document.body.style.display='block';document.querySelector('aside').style.display='none';$('info').remove();document.querySelector('main').style.height='100vh';fit();
  const ids=(P.get('ids')||Object.keys(meta.units).join()).split(','),cols=P.get('sheet').split(',');orbit.enabled=false;
- for(const [r,id] of ids.entries())for(const [c,s] of cols.entries()){const it=items.find(i=>i.id===id),[n,t]=s.split('@');const o=await make(it,state.lod);o.position.set((c-(cols.length-1)/2)*2.1,0,-r*2.4);o.rotation.y=+(P.get('yaw')||.5);scene.add(o);if(n)it.clips&&pose(o,it.clips.includes(n)?n:it.clips[+c%it.clips.length],+t)}
+ for(const [r,id] of ids.entries())for(const [c,s] of cols.entries()){const it=items.find(i=>i.id===id),[n,t]=s.split('@');const o=await make(it,state.lod);const sv=SHOVE[n]||[0,0,0],sd=sv[2]*(1-Math.exp(-5*(+t||0))),ya=+(P.get('yaw')||.5);o.position.set((c-(cols.length-1)/2)*2.1+(P.get('shove')?(sv[0]*Math.cos(ya)+sv[1]*Math.sin(ya))*sd:0),0,-r*2.4+(P.get('shove')?(-sv[0]*Math.sin(ya)+sv[1]*Math.cos(ya))*sd:0));o.rotation.y=+(P.get('yaw')||.5);scene.add(o);if(n)it.clips&&pose(o,it.clips.includes(n)?n:it.clips[+c%it.clips.length],+t)}
  const w=cols.length*2.1,back=(P.get('dist')||1.45)*w/cam.aspect;cam.position.set(0,1.6+ids.length*.75,back+(ids.length-1)*.8);cam.lookAt(0,.95,-(ids.length-1)*1.2);renderer.render(scene,cam);renderer.render(scene,cam);document.title='ready'}
 else{await list();$('q').oninput=list;addEventListener('resize',fit);fit();await show(items.find(i=>i.id===P.get('id'))||items[0]);if(P.get('clip'))play(P.get('clip'));const k=new THREE.Timer();
- renderer.setAnimationLoop(()=>{k.update();mixer?.update(k.getDelta()*state.speed);orbit.update();if(obj)obj.visible=true;renderer.render(scene,cam)});
+ renderer.setAnimationLoop(()=>{k.update();mixer?.update(k.getDelta()*state.speed);shove();orbit.update();if(obj)obj.visible=true;renderer.render(scene,cam)});
  if(gl)for(const i of items)if(!i.sound)try{i.pic=await thumb(i);const e=document.querySelector(`.card[data-id="${i.id}"] img`);if(e)e.src=i.pic}catch(e){console.error(i.id,e)}
  document.title='ready'}
 </script></body></html>

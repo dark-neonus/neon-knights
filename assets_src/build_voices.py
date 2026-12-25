@@ -1,121 +1,56 @@
-"""Builds human voices: spoken lines with Chatterbox, shouts and pain from CC0 recordings.
+"""Builds every soldier's voice: picks the best take of each spoken line and cuts shouts from CC0 recordings. Run: scripts/voices.sh
 
-Run: scripts/voices.sh. Needs tools/voice (Chatterbox, MIT; Kokoro, Apache-2.0) and the raw recordings in assets_src/packs/oga-male-grunts.
-Kokoro speaks a short reference for each soldier, so no real person's voice is copied; Chatterbox then acts the lines in that voice.
+A take wins if all words are understood (Whisper), it sounds like the same person as the character's other lines, and it is as strained as the mood asks for.
 """
 import glob, json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
+from cast import CAST, NAMES, scripts
+from sound import SR, level, read, write
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = sys.argv[1]
-TMP = sys.argv[2]
-STAGE = sys.argv[3] if len(sys.argv) > 3 else "all"  # recorded, spoken or all
-SR = 44100
-UNITS = ["H-U01", "H-U02", "H-U03", "H-U05"]
-
-# name: (Kokoro voice, speed, units)
-ACTORS = {
-    "Veteran": ("bm_george", 0.95, ["H-U01", "H-U02"]),
-    "Knight": ("am_onyx", 0.92, ["H-U05"]),
-    "Scout": ("bm_lewis", 1.0, ["H-U03"]),
-    "Soldier": ("am_fenrir", 1.0, ["H-U01", "H-U02", "H-U03"]),
-}
-REFERENCE = "Listen well, soldiers. We have marched for nine days through mud and rain, and now the enemy stands before us. Keep your shields high, watch the man beside you, and do not give them a single step."
-# id: (actor, kind, exaggeration, cfg weight, text)
-LINES = {
-    "H-V01": ("Veteran", "Greeting", .55, .45, "Well met, friend."),
-    "H-V02": ("Soldier", "Greeting", .55, .45, "Good to see you still standing."),
-    "H-V03": ("Scout", "Greeting", .5, .45, "Keep your eyes open out there."),
-    "H-V04": ("Knight", "Greeting", .55, .4, "May your blade stay sharp."),
-    "H-V05": ("Veteran", "Battle", .95, .3, "Hold the line! Hold!"),
-    "H-V06": ("Knight", "Battle", 1.0, .3, "For the king! Charge!"),
-    "H-V07": ("Soldier", "Battle", .95, .3, "Shields up! Here they come!"),
-    "H-V08": ("Scout", "Battle", .9, .3, "Archers! Loose!"),
-    "H-V09": ("Veteran", "Battle", .95, .3, "Push them back! Push!"),
-    "H-V10": ("Soldier", "Fear", .9, .35, "There are too many of them!"),
-    "H-V41": ("Knight", "Victory", .9, .35, "The field is ours!"),
-    "H-V42": ("Soldier", "Hurt", .85, .35, "I need help over here!"),
-}
+OUT, TAKES = sys.argv[1], sys.argv[2]
+UNIT = lambda c: [f"H-U{c // 10:02d}"]
+WHO = lambda c: f"{NAMES[c // 10]} {'man' if c % 10 == 1 else 'woman'}"
+# How loud and strained each mood should be: weight of vocal effort in the choice of a take.
+STRAIN = {"Greeting": 0, "Charge": 1, "Order": .9, "Rage": 1, "Fear": 1.2, "Pain": .7, "Victory": .9, "Death": .7, "War cry": 1}
 
 
-def read(path, sr=SR):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, "<f4").astype(float)
-
-
-def read_array(x, sr):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-ar", "16000", "-f", "f32le", "-"], input=x.astype("<f4").tobytes(), capture_output=True, check=True).stdout
-    return np.frombuffer(raw, "<f4").copy()
-
-
-def trim(x, sr=SR, floor=.03, pad=.03):
+def trim(x, sr, floor=.03):
     w = sr // 100
-    e = np.sqrt(np.array([np.mean(x[i:i + w] ** 2) for i in range(0, max(len(x) - w, 1), w)]))
+    e = np.sqrt(np.mean(x[:len(x) // w * w].reshape(-1, w) ** 2, 1))
     on = np.flatnonzero(e > e.max() * floor)
-    a, b = max(int(on[0] * w - pad * sr), 0), min(int((on[-1] + 1) * w + 2 * pad * sr), len(x))
-    y = x[a:b].copy()
-    n = int(.012 * sr)
+    y = x[max(on[0] * w - w, 0):(on[-1] + 4) * w].copy()
+    n = sr // 100
     y[:n] *= np.linspace(0, 1, n)
     y[-3 * n:] *= np.linspace(1, 0, 3 * n)
     return y
 
 
-def save(x, path, sr=SR):
-    """Light game-style mastering: less rumble, more presence, even loudness."""
-    fx = "highpass=f=90,equalizer=f=250:t=q:w=1:g=-2,equalizer=f=3000:t=q:w=1.2:g=3,acompressor=threshold=-20dB:ratio=3:attack=4:release=90:makeup=2,alimiter=limit=0.9:level=true"
-    x = x / max(np.abs(x).max(), 1e-6) * .8
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", fx, "-ar", str(SR), "-c:a", "libvorbis", "-q:a", "6", path],
-                   input=x.astype("<f4").tobytes(), check=True)
-    return round(len(x) / sr, 2)
+def master(x, sr):
+    """Less rumble and mud, more bite, denser: the usual treatment of game voices."""
+    fx = "highpass=f=80,equalizer=f=300:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1.2:g=3,acompressor=threshold=-20dB:ratio=3:attack=4:release=90:makeup=2"
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", fx, "-ar", str(SR), "-f", "f32le", "-"], input=(x / np.abs(x).max() * .8).astype("<f4").tobytes(), capture_output=True, check=True).stdout
+    return level(np.frombuffer(raw, "<f4").astype(float))
 
 
-def recordings():
-    """Sorts the takes by length and pitch movement: short = hurt, medium = attack, long and falling = death, long and steady = war cry."""
-    takes = []
-    for f in sorted(glob.glob(HERE + "/packs/oga-male-grunts/x/**/*.wav", recursive=True)):
-        name = os.path.basename(f)[:-4]
-        x = trim(read(f))
-        if np.abs(x).max() < .2:
-            continue  # too quiet and noisy
-        actor = name[0] if name[0].isdigit() else "0"
-        third = len(x) // 3
-        loud = lambda y: np.sqrt(np.mean(y ** 2))
-        takes.append({"name": name, "x": x, "actor": actor, "len": len(x) / SR, "fade": loud(x[-third:]) / loud(x[:third])})
-    out = []
-
-    def pick(kind, first, count, ok, key):
-        """Takes turns between the four men so every group has different voices."""
-        pool = sorted([t for t in takes if ok(t) and "used" not in t], key=key)
-        seen = {}
-        for t in pool:
-            t["turn"] = seen[t["actor"]] = seen.get(t["actor"], 0) + 1
-        for i, t in enumerate(sorted(pool, key=lambda t: t["turn"])[:count]):
-            t["used"] = True
-            out.append((f"H-V{first + i}", f"{kind} {i + 1}", t))
-    pick("Death", 11, 8, lambda t: .75 < t["len"] < 2.2, lambda t: t["fade"])
-    pick("War cry", 19, 6, lambda t: t["len"] > 1.0, lambda t: -t["fade"])
-    pick("Hurt", 25, 8, lambda t: t["len"] < .62, lambda t: t["len"])
-    pick("Attack shout", 33, 8, lambda t: .4 < t["len"] < 1.0 and t["fade"] < 2, lambda t: -t["fade"])
-    return out
+def pitch(x, sr=16000):
+    n, out = sr // 25, []
+    for i in range(0, len(x) - 2 * n, n // 2):
+        w = x[i:i + 2 * n] * np.hanning(2 * n)
+        if np.sqrt(np.mean(w ** 2)) < .07 * np.abs(x).max():
+            continue
+        a = np.fft.irfft(np.abs(np.fft.rfft(w, 4 * n)) ** 2)[:2 * n]
+        k = sr // 900 + a[sr // 900:sr // 65].argmax()
+        if a[k] > .45 * a[0]:
+            out.append(sr / k)
+    return float(np.median(out)) if len(out) > 1 else 0.0
 
 
-def publish(meta, ids):
-    """Replaces this stage's voices in the asset list."""
-    path = OUT + "/meta.json"
-    m = {k: v for k, v in json.load(open(path)).items() if k not in ids}
-    for f in ids - meta.keys():
-        if os.path.exists(f"{OUT}/{f}.ogg"):
-            os.remove(f"{OUT}/{f}.ogg")
-    json.dump({**m, **dict(sorted(meta.items()))}, open(path, "w"), indent=1)
-
-
-def recorded():
-    meta = {}
-    for vid, title, t in recordings():
-        s = save(t["x"], f"{OUT}/{vid}.ogg")
-        meta[vid] = {"name": title, "kind": "Voices", "file": vid + ".ogg", "seconds": s, "units": UNITS, "source": f"OpenGameArt, Male Grunt/Yelling sounds (CC0): {t['name']}"}
-        print(vid, title, t["name"], f"{s}s fade {t['fade']:.2f}")
-    publish(meta, {f"H-V{i}" for i in range(11, 41)})
+def effort(x, sr=16000):
+    """Shouting moves energy from the low to the 1-4 kHz range; in dB."""
+    p, f = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / sr)
+    return 10 * np.log10(p[(f > 1000) & (f < 4000)].sum() / p[(f > 80) & (f < 1000)].sum())
 
 
 def words(s):
@@ -123,7 +58,6 @@ def words(s):
 
 
 def errors(a, b):
-    """Word errors between two sentences (edit distance)."""
     d = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
         p, d[0] = d[0], i
@@ -132,40 +66,109 @@ def errors(a, b):
     return d[-1]
 
 
+meta = {}
+
+
+def add(vid, c, kind, name, y, source):
+    write(y, f"{OUT}/{vid}.ogg", quality=6)
+    meta[vid] = {"name": name, "kind": "Voices", "mood": kind, "voice": WHO(c), "file": vid + ".ogg", "seconds": round(len(y) / SR, 2), "units": UNIT(c), "source": source}
+
+
 def spoken():
     import torch
-    from kokoro import KPipeline
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
     from transformers import pipeline
-    from chatterbox.tts import ChatterboxTTS
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    refs = {}
-    for a, (voice, speed, _) in ACTORS.items():
-        refs[a] = f"{TMP}/ref_{a}.wav"
-        pipe = KPipeline(lang_code=voice[0], repo_id="hexgrad/Kokoro-82M", device="cpu")
-        y = np.concatenate([np.asarray(r.audio) for r in pipe(REFERENCE, voice=voice, speed=speed)])
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "24000", "-ac", "1", "-i", "-", refs[a]], input=y.astype("<f4").tobytes(), check=True)
-    print("references ready", flush=True)
-    listener = pipeline("automatic-speech-recognition", "openai/whisper-base.en", device="cpu")
-    tts = ChatterboxTTS.from_pretrained(dev)
-    meta = {}
-    for vid, (actor, kind, exaggeration, cfg, text) in LINES.items():
-        best = None
-        for take in range(4):
-            torch.manual_seed(100 * take + int(vid[3:]))
-            wav = tts.generate(text, audio_prompt_path=refs[actor], exaggeration=exaggeration, cfg_weight=cfg, temperature=.8)
-            y = trim(wav.squeeze(0).cpu().numpy().astype(float), tts.sr)
-            heard = listener({"raw": read_array(y, tts.sr), "sampling_rate": 16000})["text"].strip()
-            # Wrong words count most; then rambling or rushed takes, by length.
-            score = errors(words(text), words(heard)) + abs(np.log(len(y) / tts.sr / (len(text) * .068 + .15)))
-            if best is None or score < best[0]:
-                best = (score, y, take, heard)
-        s = save(best[1], f"{OUT}/{vid}.ogg", tts.sr)
-        meta[vid] = {"name": f"{kind}: {text}", "kind": "Voices", "file": vid + ".ogg", "seconds": s, "units": ACTORS[actor][2], "source": f"Generated with Chatterbox (MIT), {actor.lower()} voice"}
-        print(vid, actor, f"{s}s take {best[2]} score {best[0]:.2f} | {text} | heard: {best[3]}", flush=True)
-    publish(meta, {f"H-V{i:02d}" for i in [*range(1, 11), *range(41, 51)]})
+    from chatterbox.models.voice_encoder import VoiceEncoder
+    ve = VoiceEncoder()
+    ve.load_state_dict(load_file(hf_hub_download("ResembleAI/chatterbox", "ve.safetensors")))
+    ve.eval()
+    listener = pipeline("automatic-speech-recognition", "openai/whisper-base.en", device=0 if torch.cuda.is_available() else -1)
+    lines = scripts()
+    takes = {}
+    for vid in lines:
+        files = sorted(glob.glob(f"{TAKES}/{vid}_*.wav"), key=os.path.getmtime)[-6:]
+        for f in files:
+            x = trim(read(f, 16000), 16000)
+            if len(x) < 4000:
+                continue
+            takes.setdefault(vid, []).append({"file": f, "x": x, "sec": len(x) / 16000, "f0": pitch(x), "effort": effort(x), "id": np.asarray(ve.embeds_from_wavs([x.astype("f4")], sample_rate=16000)[0])})
+    flat = [t for v in takes.values() for t in v]
+    for t, h in zip(flat, listener([{"raw": t["x"].astype("f4"), "sampling_rate": 16000} for t in flat], batch_size=16)):
+        t["heard"] = h["text"].strip()
+    for c in CAST:
+        mine = {v: takes[v] for v in lines if lines[v][0] == c and v in takes}
+        calm = [t for v, ts in mine.items() if lines[v][1] == "Greeting" for t in ts]
+        everyone = np.mean([t["id"] for ts in mine.values() for t in ts], 0)
+        # The character is the greeting take that is closest to all takes of this description.
+        anchor = max(calm, key=lambda t: t["id"] @ everyone)
+        print(f"\n{WHO(c)}: normal pitch {anchor['f0']:.0f} Hz")
+        for vid, ts in mine.items():
+            _, kind, text, _ = lines[vid]
+            speech = kind not in ("Death", "War cry")
+            for t in ts:
+                up = 12 * np.log2(t["f0"] / anchor["f0"]) if t["f0"] and anchor["f0"] else 0
+                t["up"] = up
+                bad = errors(words(text), words(t["heard"])) / len(words(text)) if speech else 0
+                long = abs(np.log(t["sec"] / (len(text) * .075 + .2))) if speech else abs(np.log(t["sec"] / 1.5))
+                same = t["id"] @ anchor["id"] / np.linalg.norm(t["id"]) / np.linalg.norm(anchor["id"])
+                t["bad"], t["same"] = bad, same
+                t["score"] = -4 * bad + 5 * same - .7 * max(long - .3, 0) + STRAIN[kind] * (.12 * np.clip(up, -4, 14) + .08 * np.clip(t["effort"], -12, 8))
+            b = max(ts, key=lambda t: t["score"])
+            x = trim(read(b["file"], 24000), 24000)
+            add(vid, c, kind, f"{WHO(c)}, {kind.lower()}: {text}" if speech else f"{WHO(c)}, {kind.lower()} {int(vid[-1])}", master(x, 24000), "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)")
+            print(f"  {vid} {kind:8} {b['sec']:.1f}s {b['up']:+5.1f} semitones, effort {b['effort']:+5.1f} dB, same voice {b['same']:.2f} | {text} | {'ok' if not b['bad'] else 'HEARD: ' + b['heard']}")
 
 
-if STAGE != "spoken":
-    recorded()
-if STAGE != "recorded":
-    spoken()
+def split(path):
+    """Cuts a file with several shouts at its pauses."""
+    x = read(path)
+    w = SR // 50
+    e = np.sqrt(np.mean(x[:len(x) // w * w].reshape(-1, w) ** 2, 1))
+    on = np.convolve(e > e.max() * .08, np.ones(9), "same") > 0
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], on, [0]])))
+    return [x[a * w:b * w] for a, b in zip(edge[::2], edge[1::2]) if (b - a) * w > .35 * SR]
+
+
+def recorded():
+    slow = lambda x, s: np.interp(np.arange(0, len(x) - 1, s), np.arange(len(x)), x)
+    loud = lambda y: np.sqrt(np.mean(y ** 2))
+    credit = "OpenGameArt, CC0: "
+    # Four men, one per unit. The deepest one is the knight, the highest one the archer.
+    for c, actor, speed in ((11, "1", 1.0), (21, "3", .96), (31, "2", 1.05), (51, "0", .86)):
+        takes = []
+        for f in sorted(glob.glob(HERE + "/packs/oga-male-grunts/x/**/*.wav", recursive=True)):
+            n = os.path.basename(f)[:-4]
+            x = read(f)
+            if (n[0] if n[0].isdigit() else "0") != actor or np.abs(x).max() < .2:
+                continue
+            x = trim(slow(x, speed), SR)
+            k = len(x) // 3
+            takes.append({"n": n, "x": x, "sec": len(x) / SR, "fade": loud(x[-k:]) / loud(x[:k])})
+        used = set()
+        for first, kind, count, ok, key in ((51, "War cry", 2, lambda t: t["sec"] > .95 and t["fade"] < 2, lambda t: -t["fade"]), (41, "Death", 3, lambda t: .7 < t["sec"] < 2.6, lambda t: t["fade"]),
+                                            (21, "Hurt", 3, lambda t: t["sec"] < .75, lambda t: t["sec"]), (31, "Attack", 3, lambda t: .38 < t["sec"] < 1.2 and t["fade"] < 2, lambda t: -t["fade"])):
+            for i, t in enumerate(sorted([t for t in takes if ok(t) and t["n"] not in used], key=key)[:count]):
+                used.add(t["n"])
+                add(f"H-V{c}{first + i}", c, kind, f"{WHO(c)}, {kind.lower()} {i + 1}", master(t["x"], SR), credit + "Male Grunt/Yelling sounds")
+    sfx = HERE + "/packs/oga-sfx/"
+    for c, kind_of, speed in ((12, 2, 1.0), (32, 1, 1.0), (52, 3, .9)):
+        for first, kind, name in ((21, "Hurt", "damaged"), (31, "Attack", "attack")):
+            for i in range(3):
+                f, = glob.glob(f"{sfx}female-rpg-voice-starter-pack/x_*/*/Type {kind_of}/{name}{i + 1}.wav")
+                add(f"H-V{c}{first + i}", c, kind, f"{WHO(c)}, {kind.lower()} {i + 1}", master(trim(slow(read(f), speed), SR), SR), credit + "Female RPG Voice Starter Pack")
+    groans = split(sfx + "female-hurt-grunts-groans/female_hurt_grunts_groans_1.ogg")
+    for i, x in enumerate(sorted(groans, key=len)[:6]):
+        first, kind = (21, "Hurt") if i < 3 else (31, "Attack")
+        add(f"H-V22{first + i % 3}", 22, kind, f"{WHO(22)}, {kind.lower()} {i % 3 + 1}", master(trim(x, SR), SR), credit + "Female Hurt Grunts & Groans")
+
+
+recorded()
+spoken()
+path = OUT + "/meta.json"
+m = {k: v for k, v in json.load(open(path)).items() if v["kind"] != "Voices"}
+for f in glob.glob(OUT + "/H-V*.ogg*"):  # voices that are no longer in the cast
+    if os.path.basename(f).split(".")[0] not in meta:
+        os.remove(f)
+json.dump(dict(sorted({**m, **meta}.items())), open(path, "w"), indent=1)
+print(len(meta), "voices")

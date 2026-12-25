@@ -16,7 +16,15 @@ All packs are by Quaternius, licence CC0 1.0 (checked in each pack's licence fil
 | Medieval Village MegaKit | https://quaternius.itch.io/medieval-village-megakit | X-P14; buildings later |
 | Fantasy Props MegaKit | https://quaternius.itch.io/fantasy-props-megakit | X-P11 to X-P13, X-P15 to X-P18 |
 
-Voices: [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds) from OpenGameArt, licence CC0 (also offered as OGA-BY 3.0). Raw files belong in `assets_src/packs/oga-male-grunts/x/`.
+## Recordings
+
+All from OpenGameArt, CC0 (licence shown on each page). `scripts/fetch_sounds.py` downloads everything except the first one, whose files belong in `assets_src/packs/oga-male-grunts/x/`.
+
+- Voices: [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds), [Female RPG Voice Starter Pack](https://opengameart.org/content/female-rpg-voice-starter-pack), [Female Hurt Grunts & Groans](https://opengameart.org/content/female-hurt-grunts-groans)
+- Steel: [Fantasy Weapons and Apparel](https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library), [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes), [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack)
+- Blows: [Punch](https://opengameart.org/content/punch), [Impact](https://opengameart.org/content/impact), [Ripping Into Meat](https://opengameart.org/content/ripping-into-meat), [10 Impact/Shield Blocks](https://opengameart.org/content/10-impactshield-blocks), [35 wooden cracks](https://opengameart.org/content/35-wooden-crackshitsdestructions)
+- Bow and swings: [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects), [Swishes](https://opengameart.org/content/swishes-sound-pack)
+- Steps: [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), [Metal footsteps](https://opengameart.org/content/metal-footsteps-on-concrete), [Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor)
 
 Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by the viewer only.
 
@@ -27,6 +35,6 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | H-U01 H-U02 H-U03 H-U05 | `assets_src/build_units.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |
-| H-T, X-T, X-F | `assets_src/build_audio.py` | Synthesised music and effects |
-| H-V01 to H-V10, H-V41 to H-V50 | `scripts/voices.sh spoken` | Spoken lines. Acted by Chatterbox (MIT) in voices made by Kokoro (Apache-2.0); no real person is imitated. Chatterbox adds an inaudible watermark |
-| H-V11 to H-V40 | `scripts/voices.sh recorded` | Death, war cry, hurt, attack: cut from the recordings below |
+| H-T, X-T, X-F20 to X-F22 | `assets_src/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
+| X-F01 to X-F19, X-F23 to X-F72 | `assets_src/build_effects.py` | Combat effects: layers of the CC0 recordings below, 5 variants each, equal loudness |
+| H-V<unit><1 man, 2 woman><nn> | `scripts/voices.sh` | Lines 01-19 (and women's deaths and war cries) by Qwen3-TTS VoiceDesign (Apache-2.0) from written descriptions in `assets_src/cast.py`; no real person is imitated. Other shouts are cut from the CC0 recordings below. Qwen takes are picked with Whisper and the Chatterbox voice encoder (both MIT) |

@@ -255,7 +255,7 @@ def knight():
 
 
 MOVES = ["idle", "walk", "run", "sprint", "crouch_idle", "crouch_walk", "jump"]
-SUFFER = ["hit_front", "hit_head", "hit_left", "hit_right", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
+SUFFER = ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 SWORD = ["attack_slash", "attack_backhand", "attack_overhead", "attack_chop", "attack_lunge", "attack_punch", "attack_finisher", "attack_combo"]
 CLIPS = {"H-U01": ["sword_idle"] + MOVES + SWORD + SUFFER,
          "H-U02": ["spear_idle", "spear_run", "block"] + MOVES + ["spear_attack", "spear_high", "spear_low", "attack_bash"] + SUFFER,

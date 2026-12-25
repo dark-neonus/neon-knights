@@ -1,16 +1,13 @@
 #!/bin/sh
-# Rebuilds the human voices. Optional argument: recorded or spoken. The first run of "spoken" installs about 10 GB into tools/voice.
+# Rebuilds all human voices. The first run installs about 15 GB of tools and models into tools/voice; needs an NVIDIA card with 6 GB.
+# Raw recordings: scripts/fetch_sounds.py and assets_src/packs/oga-male-grunts (docs/ASSETS.md). Lines and characters: assets_src/cast.py.
 set -e
 cd "$(dirname "$0")/.."
-stage=${1:-all}
-py=python3
-if [ "$stage" != recorded ]; then
-  py=tools/voice/env/bin/python
-  [ -x $py ] || uv venv -q --python 3.11 tools/voice/env
-  $py -c 'import chatterbox, kokoro' 2>/dev/null || uv pip install -q --python $py chatterbox-tts==0.1.7 kokoro==0.9.4 "setuptools<81"
-  # Without this, spaCy installs the model by itself into whichever Python is first in PATH.
-  $py -c 'import en_core_web_sm' 2>/dev/null || uv pip install -q --python $py https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
-  export VIRTUAL_ENV="$PWD/tools/voice/env"
-fi
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-HF_HOME="$PWD/tools/voice/hf" $py assets_src/build_voices.py game/assets/audio "$tmp" "$stage"
+export HF_HOME="$PWD/tools/voice/hf" HF_HUB_DISABLE_PROGRESS_BARS=1
+t=tools/voice
+[ -x $t/env/bin/python ] || uv venv -q --python 3.11 $t/env
+[ -x $t/env-qwen/bin/python ] || uv venv -q --python 3.11 $t/env-qwen
+$t/env/bin/python -c 'import chatterbox' 2>/dev/null || uv pip install -q --python $t/env/bin/python chatterbox-tts==0.1.7 "setuptools<81"
+$t/env-qwen/bin/python -c 'import qwen_tts' 2>/dev/null || uv pip install -q --python $t/env-qwen/bin/python qwen-tts torch==2.6.0 torchaudio==2.6.0
+$t/env-qwen/bin/python assets_src/voice_takes.py $t/takes
+$t/env/bin/python assets_src/build_voices.py game/assets/audio $t/takes

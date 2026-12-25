@@ -126,9 +126,9 @@ class Rig:
         m = np.stack([g[b] for b in BONES], 1)
         return (m[:-1] if loop else m), bool(loop)
 
-    def reach(self, g, side, target, hand_rot, pole):
-        """Two-bone IK for one arm on a single frame of globals (modified in place)."""
-        u, l, h = (IDX[b + side] for b in ("upperarm_", "lowerarm_", "hand_"))
+    def reach(self, g, side, target, hand_rot, pole, limb=("upperarm_", "lowerarm_", "hand_")):
+        """Two-bone IK for one arm or leg on a single frame of globals (modified in place)."""
+        u, l, h = (IDX[b + side] for b in limb)
         a, e, w = g[u, :3, 3].copy(), g[l, :3, 3].copy(), g[h, :3, 3].copy()
         l1, l2 = np.linalg.norm(e - a), np.linalg.norm(w - e)
         d = target - a
@@ -259,6 +259,36 @@ class Rig:
                 self.twist(out[i], b, rot([0, 1, 0], twist * k * w) @ rot([0, 0, 1], lean * k * w) @ rot([1, 0, 0], -nod * k * w))
         return out
 
+    def stagger(self, m, way, first="r", n=24, far=.8):
+        """Makes the legs catch the body while it is driven far metres towards way (x, z).
+        The simulation moves the body itself (SHOVE_DRAG), so planted feet travel the other way here and do not slide on the ground."""
+        way = np.array([way[0], 0, way[1]], float)
+        out = np.concatenate([m, np.repeat(m[-1:], max(n - len(m), 0), 0)])
+        ease = lambda x: (lambda c: c * c * (3 - 2 * c))(np.clip(x, 0, 1))
+        other = "l" if first == "r" else "r"
+        # foot: (start s, end s, share of the way reached, lift)
+        steps = {first: [(0, .17, .62, .13), (.36, .56, 1, .08)], other: [(.15, .37, .98, .12)]}
+        for i in range(len(out)):
+            t, g = i / 30, out[i]
+            body = far * (1 - np.exp(-5 * t))
+            feet = {}
+            for side, plan in steps.items():
+                at, up = 0.0, 0.0
+                for a, b, goal, lift in plan:
+                    k = ease((t - a) / (b - a))
+                    at += (goal * far - at) * k
+                    up += lift * np.sin(np.pi * k)
+                feet[side] = g[IDX["foot_" + side], :3, 3] + way * (at - body) + [0, up, 0]
+            # Knees give way under the blow, and the trunk trails behind the driven hips.
+            sink = .13 * np.sin(np.pi * np.clip(t / .55, 0, 1))
+            hips = [k for k in range(1, len(BONES))]
+            g[hips, 1, 3] -= sink
+            for side, foot in feet.items():
+                self.reach(g, side, foot, g[IDX["foot_" + side], :3, :3].copy(), np.array([.12 if side == "l" else -.12, 0, 1.0]), ("thigh_", "calf_", "foot_"))
+                ball = IDX["ball_" + side]
+                g[ball] = g[IDX["foot_" + side]] @ np.linalg.inv(m[min(i, len(m) - 1), IDX["foot_" + side]]) @ m[min(i, len(m) - 1), ball]
+        return out
+
     def combat(self, proc):
         idle, shield = self.raw(1, "Sword_Idle", 0, 1), self.raw(2, "Idle_Shield_Loop", 0, 1)
         up = np.array([0, 1, 0.0])
@@ -320,10 +350,11 @@ class Rig:
         # Being hit, by direction. The jolt sits on top of the library flinch, so no two sides look alike.
         flinch = lambda src: join(self.raw(1, src), np.repeat(idle, 9, 0), 8)
         chest, head = flinch("Hit_Chest"), flinch("Hit_Head")
-        out["hit_front"] = (self.recoil(chest, .25, 0, 1.0), False)
-        out["hit_head"] = (self.recoil(head, -.7, .3, 1.15), False)
-        out["hit_left"] = (self.recoil(chest, -1.5, .8, .2), False)
-        out["hit_right"] = (self.recoil(self.mirror(chest), 1.5, -.8, .2), False)
+        out["hit_front"] = (self.stagger(self.recoil(chest, .3, 0, 1.1), (0, -1)), False)
+        out["hit_head"] = (self.stagger(self.recoil(head, -.8, .35, 1.25), (.25, -.97), "l"), False)
+        out["hit_left"] = (self.stagger(self.recoil(chest, -1.5, .8, .2), (-1, 0), "r"), False)
+        out["hit_right"] = (self.stagger(self.recoil(self.mirror(chest), 1.5, -.8, .2), (1, 0), "l"), False)
+        out["hit_back"] = (self.stagger(self.recoil(np.repeat(idle, 24, 0), .4, 0, -1.2), (0, 1)), False)
         fall, rise = self.raw(2, "Hit_Knockback"), self.raw(2, "LayToIdle")
         lying = np.repeat(rise[:1], 10, 0)
         out["knockdown"] = (join(join(fall, lying, 7), rise, 4), False)

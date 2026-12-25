@@ -182,46 +182,51 @@
   },
   "hit_front": {
    "start": 1632,
-   "frames": 12,
+   "frames": 24,
    "loop": false
   },
   "hit_head": {
-   "start": 1644,
-   "frames": 15,
+   "start": 1656,
+   "frames": 24,
    "loop": false
   },
   "hit_left": {
-   "start": 1659,
-   "frames": 12,
+   "start": 1680,
+   "frames": 24,
    "loop": false
   },
   "hit_right": {
-   "start": 1671,
-   "frames": 12,
+   "start": 1704,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_back": {
+   "start": 1728,
+   "frames": 24,
    "loop": false
   },
   "knockdown": {
-   "start": 1683,
+   "start": 1752,
    "frames": 72,
    "loop": false
   },
   "death_forward": {
-   "start": 1755,
+   "start": 1824,
    "frames": 73,
    "loop": false
   },
   "death_twist": {
-   "start": 1828,
+   "start": 1897,
    "frames": 73,
    "loop": false
   },
   "death_thrown": {
-   "start": 1901,
+   "start": 1970,
    "frames": 33,
    "loop": false
   },
   "death_crumple": {
-   "start": 1934,
+   "start": 2003,
    "frames": 30,
    "loop": false
   }
@@ -256,6 +261,7 @@
     "hit_head",
     "hit_left",
     "hit_right",
+    "hit_back",
     "knockdown",
     "death_forward",
     "death_twist",
@@ -291,6 +297,7 @@
     "hit_head",
     "hit_left",
     "hit_right",
+    "hit_back",
     "knockdown",
     "death_forward",
     "death_twist",
@@ -325,6 +332,7 @@
     "hit_head",
     "hit_left",
     "hit_right",
+    "hit_back",
     "knockdown",
     "death_forward",
     "death_twist",
@@ -365,6 +373,7 @@
     "hit_head",
     "hit_left",
     "hit_right",
+    "hit_back",
     "knockdown",
     "death_forward",
     "death_twist",

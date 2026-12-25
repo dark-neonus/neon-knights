@@ -1,25 +1,9 @@
 {
  "H-T01": {
-  "name": "Battle A: Iron Tide",
+  "name": "Battle: Iron Tide",
   "kind": "Music",
   "file": "H-T01.ogg",
   "seconds": 38.4,
-  "units": [],
-  "source": "Generated"
- },
- "H-T08": {
-  "name": "Battle B: Legion",
-  "kind": "Music",
-  "file": "H-T08.ogg",
-  "seconds": 37.24,
-  "units": [],
-  "source": "Generated"
- },
- "H-T09": {
-  "name": "Battle C: Fury",
-  "kind": "Music",
-  "file": "H-T09.ogg",
-  "seconds": 46.45,
   "units": [],
   "source": "Generated"
  },
@@ -39,14 +23,6 @@
   "units": [],
   "source": "Generated"
  },
- "X-T04": {
-  "name": "Meadow ambient",
-  "kind": "Music",
-  "file": "X-T04.ogg",
-  "seconds": 54.86,
-  "units": [],
-  "source": "Generated"
- },
  "H-T05": {
   "name": "Human town",
   "kind": "Music",
@@ -55,326 +31,122 @@
   "units": [],
   "source": "Generated"
  },
- "X-F20": {
-  "name": "Battle horn",
-  "kind": "Effects",
-  "file": "X-F20.ogg",
-  "seconds": 2.84,
+ "H-T08": {
+  "name": "Battle: Legion",
+  "kind": "Music",
+  "file": "H-T08.ogg",
+  "seconds": 37.24,
   "units": [],
   "source": "Generated"
  },
- "X-F21": {
-  "name": "Flag captured",
-  "kind": "Effects",
-  "file": "X-F21.ogg",
-  "seconds": 1.91,
-  "units": [],
-  "source": "Generated"
- },
- "X-F22": {
-  "name": "Interface click",
-  "kind": "Effects",
-  "file": "X-F22.ogg",
-  "seconds": 0.12,
-  "units": [],
-  "source": "Generated"
- },
- "X-F01": {
-  "name": "Blade swing 1",
-  "kind": "Effects",
-  "file": "X-F01.ogg",
-  "seconds": 0.29,
+ "H-V01": {
+  "name": "Greeting: Well met, friend.",
+  "kind": "Voices",
+  "file": "H-V01.ogg",
+  "seconds": 1.38,
   "units": [
    "H-U01",
-   "H-U05",
    "H-U02"
   ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), veteran voice"
  },
- "X-F04": {
-  "name": "Steel hit 1",
-  "kind": "Effects",
-  "file": "X-F04.ogg",
-  "seconds": 0.47,
-  "units": [
-   "H-U05",
-   "H-U01"
-  ],
-  "source": "Generated"
- },
- "X-F07": {
-  "name": "Body hit 1",
-  "kind": "Effects",
-  "file": "X-F07.ogg",
-  "seconds": 0.22,
+ "H-V02": {
+  "name": "Greeting: Good to see you still standing.",
+  "kind": "Voices",
+  "file": "H-V02.ogg",
+  "seconds": 1.62,
   "units": [
    "H-U01",
    "H-U02",
-   "H-U03",
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), soldier voice"
+ },
+ "H-V03": {
+  "name": "Greeting: Keep your eyes open out there.",
+  "kind": "Voices",
+  "file": "H-V03.ogg",
+  "seconds": 1.72,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), scout voice"
+ },
+ "H-V04": {
+  "name": "Greeting: May your blade stay sharp.",
+  "kind": "Voices",
+  "file": "H-V04.ogg",
+  "seconds": 1.76,
+  "units": [
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), knight voice"
  },
- "X-F10": {
-  "name": "Shield hit 1",
-  "kind": "Effects",
-  "file": "X-F10.ogg",
-  "seconds": 0.16,
+ "H-V05": {
+  "name": "Battle: Hold the line! Hold!",
+  "kind": "Voices",
+  "file": "H-V05.ogg",
+  "seconds": 1.54,
   "units": [
-   "H-U02",
+   "H-U01",
+   "H-U02"
+  ],
+  "source": "Generated with Chatterbox (MIT), veteran voice"
+ },
+ "H-V06": {
+  "name": "Battle: For the king! Charge!",
+  "kind": "Voices",
+  "file": "H-V06.ogg",
+  "seconds": 1.26,
+  "units": [
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), knight voice"
  },
- "X-F13": {
-  "name": "Bow shot 1",
-  "kind": "Effects",
-  "file": "X-F13.ogg",
-  "seconds": 0.25,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F16": {
-  "name": "Arrow hit 1",
-  "kind": "Effects",
-  "file": "X-F16.ogg",
-  "seconds": 0.25,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F23": {
-  "name": "Step grass 1",
-  "kind": "Effects",
-  "file": "X-F23.ogg",
-  "seconds": 0.16,
-  "units": [
-   "H-U01",
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F26": {
-  "name": "Step stone 1",
-  "kind": "Effects",
-  "file": "X-F26.ogg",
-  "seconds": 0.08,
-  "units": [
-   "H-U01"
-  ],
-  "source": "Generated"
- },
- "X-F29": {
-  "name": "Step armour 1",
-  "kind": "Effects",
-  "file": "X-F29.ogg",
-  "seconds": 0.12,
-  "units": [
-   "H-U05",
-   "H-U02"
-  ],
-  "source": "Generated"
- },
- "X-F02": {
-  "name": "Blade swing 2",
-  "kind": "Effects",
-  "file": "X-F02.ogg",
-  "seconds": 0.31,
-  "units": [
-   "H-U01",
-   "H-U05",
-   "H-U02"
-  ],
-  "source": "Generated"
- },
- "X-F05": {
-  "name": "Steel hit 2",
-  "kind": "Effects",
-  "file": "X-F05.ogg",
-  "seconds": 0.46,
-  "units": [
-   "H-U05",
-   "H-U01"
-  ],
-  "source": "Generated"
- },
- "X-F08": {
-  "name": "Body hit 2",
-  "kind": "Effects",
-  "file": "X-F08.ogg",
-  "seconds": 0.21,
+ "H-V07": {
+  "name": "Battle: Shields up! Here they come!",
+  "kind": "Voices",
+  "file": "H-V07.ogg",
+  "seconds": 2.07,
   "units": [
    "H-U01",
    "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U03"
   ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), soldier voice"
  },
- "X-F11": {
-  "name": "Shield hit 2",
-  "kind": "Effects",
-  "file": "X-F11.ogg",
-  "seconds": 0.16,
-  "units": [
-   "H-U02",
-   "H-U05"
-  ],
-  "source": "Generated"
- },
- "X-F14": {
-  "name": "Bow shot 2",
-  "kind": "Effects",
-  "file": "X-F14.ogg",
-  "seconds": 0.26,
+ "H-V08": {
+  "name": "Battle: Archers! Loose!",
+  "kind": "Voices",
+  "file": "H-V08.ogg",
+  "seconds": 1.62,
   "units": [
    "H-U03"
   ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), scout voice"
  },
- "X-F17": {
-  "name": "Arrow hit 2",
-  "kind": "Effects",
-  "file": "X-F17.ogg",
-  "seconds": 0.25,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F24": {
-  "name": "Step grass 2",
-  "kind": "Effects",
-  "file": "X-F24.ogg",
-  "seconds": 0.16,
+ "H-V09": {
+  "name": "Battle: Push them back! Push!",
+  "kind": "Voices",
+  "file": "H-V09.ogg",
+  "seconds": 1.6,
   "units": [
    "H-U01",
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F27": {
-  "name": "Step stone 2",
-  "kind": "Effects",
-  "file": "X-F27.ogg",
-  "seconds": 0.09,
-  "units": [
-   "H-U01"
-  ],
-  "source": "Generated"
- },
- "X-F30": {
-  "name": "Step armour 2",
-  "kind": "Effects",
-  "file": "X-F30.ogg",
-  "seconds": 0.12,
-  "units": [
-   "H-U05",
    "H-U02"
   ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), veteran voice"
  },
- "X-F03": {
-  "name": "Blade swing 3",
-  "kind": "Effects",
-  "file": "X-F03.ogg",
-  "seconds": 0.32,
-  "units": [
-   "H-U01",
-   "H-U05",
-   "H-U02"
-  ],
-  "source": "Generated"
- },
- "X-F06": {
-  "name": "Steel hit 3",
-  "kind": "Effects",
-  "file": "X-F06.ogg",
-  "seconds": 0.49,
-  "units": [
-   "H-U05",
-   "H-U01"
-  ],
-  "source": "Generated"
- },
- "X-F09": {
-  "name": "Body hit 3",
-  "kind": "Effects",
-  "file": "X-F09.ogg",
-  "seconds": 0.22,
+ "H-V10": {
+  "name": "Fear: There are too many of them!",
+  "kind": "Voices",
+  "file": "H-V10.ogg",
+  "seconds": 2.17,
   "units": [
    "H-U01",
    "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated"
- },
- "X-F12": {
-  "name": "Shield hit 3",
-  "kind": "Effects",
-  "file": "X-F12.ogg",
-  "seconds": 0.16,
-  "units": [
-   "H-U02",
-   "H-U05"
-  ],
-  "source": "Generated"
- },
- "X-F15": {
-  "name": "Bow shot 3",
-  "kind": "Effects",
-  "file": "X-F15.ogg",
-  "seconds": 0.26,
-  "units": [
    "H-U03"
   ],
-  "source": "Generated"
- },
- "X-F18": {
-  "name": "Arrow hit 3",
-  "kind": "Effects",
-  "file": "X-F18.ogg",
-  "seconds": 0.25,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F25": {
-  "name": "Step grass 3",
-  "kind": "Effects",
-  "file": "X-F25.ogg",
-  "seconds": 0.15,
-  "units": [
-   "H-U01",
-   "H-U03"
-  ],
-  "source": "Generated"
- },
- "X-F28": {
-  "name": "Step stone 3",
-  "kind": "Effects",
-  "file": "X-F28.ogg",
-  "seconds": 0.09,
-  "units": [
-   "H-U01"
-  ],
-  "source": "Generated"
- },
- "X-F31": {
-  "name": "Step armour 3",
-  "kind": "Effects",
-  "file": "X-F31.ogg",
-  "seconds": 0.12,
-  "units": [
-   "H-U05",
-   "H-U02"
-  ],
-  "source": "Generated"
+  "source": "Generated with Chatterbox (MIT), soldier voice"
  },
  "H-V11": {
   "name": "Death 1",
@@ -766,115 +538,6 @@
   ],
   "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell15"
  },
- "H-V01": {
-  "name": "Greeting: Well met, friend.",
-  "kind": "Voices",
-  "file": "H-V01.ogg",
-  "seconds": 1.38,
-  "units": [
-   "H-U01",
-   "H-U02"
-  ],
-  "source": "Generated with Chatterbox (MIT), veteran voice"
- },
- "H-V02": {
-  "name": "Greeting: Good to see you still standing.",
-  "kind": "Voices",
-  "file": "H-V02.ogg",
-  "seconds": 1.62,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
- },
- "H-V03": {
-  "name": "Greeting: Keep your eyes open out there.",
-  "kind": "Voices",
-  "file": "H-V03.ogg",
-  "seconds": 1.72,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), scout voice"
- },
- "H-V04": {
-  "name": "Greeting: May your blade stay sharp.",
-  "kind": "Voices",
-  "file": "H-V04.ogg",
-  "seconds": 1.76,
-  "units": [
-   "H-U05"
-  ],
-  "source": "Generated with Chatterbox (MIT), knight voice"
- },
- "H-V05": {
-  "name": "Battle: Hold the line! Hold!",
-  "kind": "Voices",
-  "file": "H-V05.ogg",
-  "seconds": 1.54,
-  "units": [
-   "H-U01",
-   "H-U02"
-  ],
-  "source": "Generated with Chatterbox (MIT), veteran voice"
- },
- "H-V06": {
-  "name": "Battle: For the king! Charge!",
-  "kind": "Voices",
-  "file": "H-V06.ogg",
-  "seconds": 1.26,
-  "units": [
-   "H-U05"
-  ],
-  "source": "Generated with Chatterbox (MIT), knight voice"
- },
- "H-V07": {
-  "name": "Battle: Shields up! Here they come!",
-  "kind": "Voices",
-  "file": "H-V07.ogg",
-  "seconds": 2.07,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
- },
- "H-V08": {
-  "name": "Battle: Archers! Loose!",
-  "kind": "Voices",
-  "file": "H-V08.ogg",
-  "seconds": 1.62,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), scout voice"
- },
- "H-V09": {
-  "name": "Battle: Push them back! Push!",
-  "kind": "Voices",
-  "file": "H-V09.ogg",
-  "seconds": 1.6,
-  "units": [
-   "H-U01",
-   "H-U02"
-  ],
-  "source": "Generated with Chatterbox (MIT), veteran voice"
- },
- "H-V10": {
-  "name": "Fear: There are too many of them!",
-  "kind": "Voices",
-  "file": "H-V10.ogg",
-  "seconds": 2.17,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
- },
  "H-V41": {
   "name": "Victory: The field is ours!",
   "kind": "Voices",
@@ -896,5 +559,712 @@
    "H-U03"
   ],
   "source": "Generated with Chatterbox (MIT), soldier voice"
+ },
+ "X-F01": {
+  "name": "Blade swing 1",
+  "kind": "Effects",
+  "file": "X-F01.ogg",
+  "seconds": 0.42,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F02": {
+  "name": "Blade swing 2",
+  "kind": "Effects",
+  "file": "X-F02.ogg",
+  "seconds": 0.42,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F03": {
+  "name": "Blade swing 3",
+  "kind": "Effects",
+  "file": "X-F03.ogg",
+  "seconds": 0.4,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F04": {
+  "name": "Steel hit 1",
+  "kind": "Effects",
+  "file": "X-F04.ogg",
+  "seconds": 0.5,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F05": {
+  "name": "Steel hit 2",
+  "kind": "Effects",
+  "file": "X-F05.ogg",
+  "seconds": 0.86,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F06": {
+  "name": "Steel hit 3",
+  "kind": "Effects",
+  "file": "X-F06.ogg",
+  "seconds": 0.54,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F07": {
+  "name": "Body hit 1",
+  "kind": "Effects",
+  "file": "X-F07.ogg",
+  "seconds": 0.46,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F08": {
+  "name": "Body hit 2",
+  "kind": "Effects",
+  "file": "X-F08.ogg",
+  "seconds": 0.46,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F09": {
+  "name": "Body hit 3",
+  "kind": "Effects",
+  "file": "X-F09.ogg",
+  "seconds": 0.44,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F10": {
+  "name": "Shield hit 1",
+  "kind": "Effects",
+  "file": "X-F10.ogg",
+  "seconds": 0.74,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F11": {
+  "name": "Shield hit 2",
+  "kind": "Effects",
+  "file": "X-F11.ogg",
+  "seconds": 0.69,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F12": {
+  "name": "Shield hit 3",
+  "kind": "Effects",
+  "file": "X-F12.ogg",
+  "seconds": 0.68,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F13": {
+  "name": "Bow shot 1",
+  "kind": "Effects",
+  "file": "X-F13.ogg",
+  "seconds": 0.48,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F14": {
+  "name": "Bow shot 2",
+  "kind": "Effects",
+  "file": "X-F14.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F15": {
+  "name": "Bow shot 3",
+  "kind": "Effects",
+  "file": "X-F15.ogg",
+  "seconds": 0.47,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F16": {
+  "name": "Arrow hit 1",
+  "kind": "Effects",
+  "file": "X-F16.ogg",
+  "seconds": 0.51,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F17": {
+  "name": "Arrow hit 2",
+  "kind": "Effects",
+  "file": "X-F17.ogg",
+  "seconds": 0.5,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F18": {
+  "name": "Arrow hit 3",
+  "kind": "Effects",
+  "file": "X-F18.ogg",
+  "seconds": 0.46,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F20": {
+  "name": "Battle horn",
+  "kind": "Effects",
+  "file": "X-F20.ogg",
+  "seconds": 2.84,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F21": {
+  "name": "Flag captured",
+  "kind": "Effects",
+  "file": "X-F21.ogg",
+  "seconds": 1.91,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F22": {
+  "name": "Interface click",
+  "kind": "Effects",
+  "file": "X-F22.ogg",
+  "seconds": 0.12,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F23": {
+  "name": "Step grass 1",
+  "kind": "Effects",
+  "file": "X-F23.ogg",
+  "seconds": 0.35,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F24": {
+  "name": "Step grass 2",
+  "kind": "Effects",
+  "file": "X-F24.ogg",
+  "seconds": 0.32,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F25": {
+  "name": "Step grass 3",
+  "kind": "Effects",
+  "file": "X-F25.ogg",
+  "seconds": 0.36,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F26": {
+  "name": "Step stone 1",
+  "kind": "Effects",
+  "file": "X-F26.ogg",
+  "seconds": 0.53,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F27": {
+  "name": "Step stone 2",
+  "kind": "Effects",
+  "file": "X-F27.ogg",
+  "seconds": 0.47,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F28": {
+  "name": "Step stone 3",
+  "kind": "Effects",
+  "file": "X-F28.ogg",
+  "seconds": 0.56,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F29": {
+  "name": "Step armour 1",
+  "kind": "Effects",
+  "file": "X-F29.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F30": {
+  "name": "Step armour 2",
+  "kind": "Effects",
+  "file": "X-F30.ogg",
+  "seconds": 0.43,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F31": {
+  "name": "Step armour 3",
+  "kind": "Effects",
+  "file": "X-F31.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F40": {
+  "name": "Blade swing 4",
+  "kind": "Effects",
+  "file": "X-F40.ogg",
+  "seconds": 0.38,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F41": {
+  "name": "Blade swing 5",
+  "kind": "Effects",
+  "file": "X-F41.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F42": {
+  "name": "Steel hit 4",
+  "kind": "Effects",
+  "file": "X-F42.ogg",
+  "seconds": 0.72,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F43": {
+  "name": "Steel hit 5",
+  "kind": "Effects",
+  "file": "X-F43.ogg",
+  "seconds": 0.53,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F44": {
+  "name": "Body hit 4",
+  "kind": "Effects",
+  "file": "X-F44.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F45": {
+  "name": "Body hit 5",
+  "kind": "Effects",
+  "file": "X-F45.ogg",
+  "seconds": 0.47,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F46": {
+  "name": "Shield hit 4",
+  "kind": "Effects",
+  "file": "X-F46.ogg",
+  "seconds": 0.71,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F47": {
+  "name": "Shield hit 5",
+  "kind": "Effects",
+  "file": "X-F47.ogg",
+  "seconds": 0.69,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F48": {
+  "name": "Bow shot 4",
+  "kind": "Effects",
+  "file": "X-F48.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F49": {
+  "name": "Bow shot 5",
+  "kind": "Effects",
+  "file": "X-F49.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F50": {
+  "name": "Arrow hit 4",
+  "kind": "Effects",
+  "file": "X-F50.ogg",
+  "seconds": 0.52,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F51": {
+  "name": "Arrow hit 5",
+  "kind": "Effects",
+  "file": "X-F51.ogg",
+  "seconds": 0.5,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F52": {
+  "name": "Step grass 4",
+  "kind": "Effects",
+  "file": "X-F52.ogg",
+  "seconds": 0.42,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F53": {
+  "name": "Step grass 5",
+  "kind": "Effects",
+  "file": "X-F53.ogg",
+  "seconds": 0.38,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F54": {
+  "name": "Step stone 4",
+  "kind": "Effects",
+  "file": "X-F54.ogg",
+  "seconds": 0.52,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F55": {
+  "name": "Step stone 5",
+  "kind": "Effects",
+  "file": "X-F55.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U01",
+   "H-U03"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F56": {
+  "name": "Step armour 4",
+  "kind": "Effects",
+  "file": "X-F56.ogg",
+  "seconds": 0.5,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F57": {
+  "name": "Step armour 5",
+  "kind": "Effects",
+  "file": "X-F57.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F58": {
+  "name": "Armour hit 1",
+  "kind": "Effects",
+  "file": "X-F58.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F59": {
+  "name": "Armour hit 2",
+  "kind": "Effects",
+  "file": "X-F59.ogg",
+  "seconds": 0.59,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F60": {
+  "name": "Armour hit 3",
+  "kind": "Effects",
+  "file": "X-F60.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F61": {
+  "name": "Armour hit 4",
+  "kind": "Effects",
+  "file": "X-F61.ogg",
+  "seconds": 0.64,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F62": {
+  "name": "Armour hit 5",
+  "kind": "Effects",
+  "file": "X-F62.ogg",
+  "seconds": 0.51,
+  "units": [
+   "H-U02",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F63": {
+  "name": "Body fall 1",
+  "kind": "Effects",
+  "file": "X-F63.ogg",
+  "seconds": 0.59,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F64": {
+  "name": "Body fall 2",
+  "kind": "Effects",
+  "file": "X-F64.ogg",
+  "seconds": 0.56,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F65": {
+  "name": "Body fall 3",
+  "kind": "Effects",
+  "file": "X-F65.ogg",
+  "seconds": 0.53,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F66": {
+  "name": "Body fall 4",
+  "kind": "Effects",
+  "file": "X-F66.ogg",
+  "seconds": 0.6,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F67": {
+  "name": "Body fall 5",
+  "kind": "Effects",
+  "file": "X-F67.ogg",
+  "seconds": 0.57,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F68": {
+  "name": "Sword draw 1",
+  "kind": "Effects",
+  "file": "X-F68.ogg",
+  "seconds": 0.48,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F69": {
+  "name": "Sword draw 2",
+  "kind": "Effects",
+  "file": "X-F69.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F70": {
+  "name": "Sword draw 3",
+  "kind": "Effects",
+  "file": "X-F70.ogg",
+  "seconds": 0.45,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F71": {
+  "name": "Sword draw 4",
+  "kind": "Effects",
+  "file": "X-F71.ogg",
+  "seconds": 0.41,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F72": {
+  "name": "Sword draw 5",
+  "kind": "Effects",
+  "file": "X-F72.ogg",
+  "seconds": 0.49,
+  "units": [
+   "H-U01",
+   "H-U05"
+  ],
+  "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-T04": {
+  "name": "Meadow ambient",
+  "kind": "Music",
+  "file": "X-T04.ogg",
+  "seconds": 54.86,
+  "units": [],
+  "source": "Generated"
  }
 }
