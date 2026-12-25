@@ -47,24 +47,183 @@ pub struct Map {
     pub terrain: Terrain,
     pub bases: [(f32, f32); 2],
     pub flags: Vec<(f32, f32)>,
+    /// Flat ground kept free for castles: centre x, z and radius.
+    pub castles: Vec<(f32, f32, f32)>,
+}
+
+fn step(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn mix(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+/// Noise that is equal at (u, v) and (-u, -v), so both teams get the same land.
+fn even(u: f32, v: f32, scale: f32, octaves: u32, seed: u32) -> f32 {
+    0.75 * (fbm(u / scale, v / scale, octaves, seed) + fbm(-u / scale, -v / scale, octaves, seed))
+}
+
+/// Distance from the centre of a map with half size 1, square with round corners.
+fn rim(u: f32, v: f32, half: f32) -> f32 {
+    ((u / half).powi(4) + (v / half).powi(4)).powf(0.25)
+}
+
+/// A river running along v. `side` gives its u at each v; it passes the centre.
+struct River {
+    bend: f32,
+    wave: f32,
+    twist: f32,
+    /// Half the distance between the two arms around the middle island, 0 for none.
+    split: f32,
+    width: f32,
+    /// v of the fords (used on both sides of the middle).
+    fords: Vec<f32>,
+}
+
+impl River {
+    fn side(&self, v: f32) -> f32 {
+        self.bend * ((v / self.wave).sin() + self.twist * (v / self.wave * 2.3).sin())
+    }
+
+    /// Cuts the river into land of height `y`.
+    fn carve(&self, u: f32, v: f32, y: f32) -> f32 {
+        let split = self.split * (1.0 - step(self.split * 0.7, self.split * 2.4 + 0.1, v.abs()));
+        let off = u - self.side(v);
+        // The slant makes distances fair where the river runs diagonally.
+        let slant = 1.0 / (1.0 + ((self.side(v + 2.0) - self.side(v - 2.0)) / 4.0).powi(2)).sqrt();
+        let d = (off.abs() - split).abs() * slant;
+        let ford = self.fords.iter().map(|f| 1.0 - step(9.0, 20.0, (v.abs() - f).abs())).fold(0.0, f32::max);
+        let bed = mix(-3.2, -0.45, ford);
+        let w = self.width * (1.0 + 0.35 * ford);
+        let bank = mix(bed, 1.4, step(w * 0.45, w * 1.35, d));
+        // Low meadows near the water, also through the hills at the rim.
+        mix(bank, y.max(1.4), step(w * 1.1, w * 1.1 + 34.0 + y.max(0.0), d))
+    }
 }
 
 impl Map {
     pub fn load(id: &str, seed: u32) -> Self {
-        let size = match id {
-            "L02" => 600.0,
-            "L03" => 1024.0,
-            "L04" => 2048.0,
-            _ => 512.0,
-        };
-        let at = |x: f32, z: f32| (x * size, z * size);
-        let (bases, flags) = ([at(0.18, 0.5), at(0.82, 0.5)], vec![at(0.5, 0.5), at(0.5, 0.24), at(0.5, 0.76)]);
-        let mut terrain = Terrain::generate(size, seed);
-        for (p, r) in bases.iter().map(|b| (b, 30.0)).chain(flags.iter().map(|f| (f, 16.0))) {
-            terrain.flatten(*p, r);
+        match id {
+            "L02" => Self::twin_hills(seed),
+            "L03" => Self::border_castle(seed),
+            "L04" => Self::two_kingdoms(seed),
+            _ => Self::green_valley(seed),
+        }
+    }
+
+    /// `places` are relative to the centre; `land` gives the height there.
+    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<(f32, f32, f32)>, land: impl Fn(f32, f32) -> f32) -> Self {
+        let (c, n) = (size / 2.0, (size / CELL) as usize);
+        let w = n + 1;
+        let h = (0..w * w).map(|i| land((i % w) as f32 * CELL - c, (i / w) as f32 * CELL - c)).collect();
+        let mut terrain = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n] };
+        let flats: Vec<_> = (bases.iter().map(|b| (b.0, b.1, 34.0)))
+            .chain(flags.iter().map(|f| (f.0, f.1, 19.0)))
+            .chain(castles.iter().copied())
+            .map(|(x, z, r)| (x + c, z + c, r))
+            .collect();
+        // Levels are read before any change, so mirrored places stay equal.
+        let level: Vec<f32> = flats.iter().map(|f| terrain.height(f.0, f.1).max(2.6)).collect();
+        for (i, h) in terrain.h.iter_mut().enumerate() {
+            let (x, z) = ((i % w) as f32 * CELL, (i / w) as f32 * CELL);
+            for (f, l) in flats.iter().zip(&level) {
+                let d = (x - f.0).hypot(z - f.1);
+                *h = mix(*l, *h, step(f.2, f.2 * 1.35 + 6.0, d));
+            }
         }
         terrain.rebuild_blocked();
-        Map { terrain, bases, flags }
+        let at = |p: (f32, f32)| (p.0 + c, p.1 + c);
+        Map {
+            terrain,
+            bases: bases.map(at),
+            flags: flags.into_iter().map(at).collect(),
+            castles: castles.into_iter().map(|p| (p.0 + c, p.1 + c, p.2)).collect(),
+        }
+    }
+
+    /// Meadow valley between wooded hills. The river splits around an island with the middle flag.
+    fn green_valley(seed: u32) -> Self {
+        let r = |k: i32| hash(k, 77, seed);
+        let flip = if r(0) < 0.5 { -1.0 } else { 1.0 };
+        let ford = 118.0 + 14.0 * r(1);
+        let river = River {
+            bend: flip * (16.0 + 16.0 * r(2)),
+            wave: 52.0 + 14.0 * r(3),
+            twist: 0.35 * r(4),
+            split: 37.0,
+            width: 11.0,
+            fords: vec![0.0, ford],
+        };
+        let near = river.side(-ford) + if r(5) < 0.5 { -52.0 } else { 52.0 };
+        Self::build(512.0, [(-164.0, 0.0), (164.0, 0.0)], vec![(0.0, 0.0), (near, -ford), (-near, ford)], vec![], |u, v| {
+            let hills = step(0.74, 1.05, rim(u, v, 256.0) + 0.09 * even(u, v, 70.0, 2, seed ^ 5));
+            let y = 5.5 + 5.0 * even(u, v, 110.0, 3, seed) + hills * (38.0 + 26.0 * even(u, v, 80.0, 4, seed ^ 7));
+            river.carve(u, v, y)
+        })
+    }
+
+    /// An island with a flag on each hill and one in the saddle between them.
+    fn twin_hills(seed: u32) -> Self {
+        let r = |k: i32| hash(k, 78, seed);
+        let (hx, hz) = (60.0 * (r(0) - 0.5), 118.0 + 12.0 * r(1));
+        let height = 24.0 + 6.0 * r(2);
+        Self::build(600.0, [(-196.0, 0.0), (196.0, 0.0)], vec![(0.0, 0.0), (hx, -hz), (-hx, hz)], vec![], |u, v| {
+            let coast = 1.0 - step(0.74, 0.93, rim(u, v, 300.0) + 0.16 * even(u, v, 90.0, 3, seed ^ 5));
+            let d = (u - hx).hypot(v + hz).min((u + hx).hypot(v - hz)) + 16.0 * even(u, v, 45.0, 3, seed ^ 9);
+            let hill = height * (1.0 - step(22.0, 100.0, d));
+            let y = 4.5 + 4.5 * even(u, v, 80.0, 3, seed) + hill;
+            mix(-7.0, y.max(1.6), coast)
+        })
+    }
+
+    /// The attackers' camp on the left, a border river, and castle ground on a wide rise to the right.
+    fn border_castle(seed: u32) -> Self {
+        let r = |k: i32| hash(k, 79, seed);
+        let river = River { bend: 26.0 + 20.0 * r(0), wave: 90.0 + 20.0 * r(1), twist: 0.3 * r(2), split: 0.0, width: 13.0, fords: vec![0.0, 200.0, 400.0] };
+        let castle = (250.0, 0.0);
+        let side = 210.0 + 30.0 * r(3);
+        Self::build(
+            1024.0,
+            [(-400.0, 0.0), castle],
+            vec![(80.0, 0.0), (60.0, -side), (60.0, side), castle],
+            vec![(castle.0, castle.1, 95.0)],
+            |u, v| {
+                let hills = step(0.8, 1.06, rim(u, v, 512.0) + 0.09 * even(u, v, 90.0, 2, seed ^ 5));
+                let rise = 14.0 * (1.0 - step(110.0, 210.0, (u - castle.0).hypot(v)));
+                let y = 6.0 + 7.0 * even(u, v, 150.0, 4, seed) + rise + hills * (55.0 + 40.0 * even(u, v, 110.0, 4, seed ^ 7));
+                // The river passes left of the middle, away from the castle.
+                river.carve(u + 90.0, v, y)
+            },
+        )
+    }
+
+    /// Two castle grounds far apart, a long border river, ridges and five flags.
+    fn two_kingdoms(seed: u32) -> Self {
+        let r = |k: i32| hash(k, 80, seed);
+        let river = River {
+            bend: (if r(0) < 0.5 { -1.0 } else { 1.0 }) * (50.0 + 30.0 * r(1)),
+            wave: 150.0 + 40.0 * r(2),
+            twist: 0.3 * r(3),
+            split: 46.0,
+            width: 15.0,
+            fords: vec![0.0, 230.0, 470.0, 720.0],
+        };
+        let (a, b) = (380.0 + 60.0 * r(4), 300.0 + 60.0 * r(5));
+        let bases = [(-780.0, 0.0), (780.0, 0.0)];
+        Self::build(
+            2048.0,
+            bases,
+            vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b)],
+            bases.iter().map(|b| (b.0, b.1, 95.0)).collect(),
+            |u, v| {
+                let hills = step(0.84, 1.03, rim(u, v, 1024.0) + 0.08 * even(u, v, 160.0, 3, seed ^ 5));
+                let ridge = (1.0 - (even(u, v, 420.0, 3, seed ^ 11) * 2.2).abs()).max(0.0).powi(3);
+                let y = 8.0 + 12.0 * even(u, v, 260.0, 5, seed) + 26.0 * ridge + hills * (110.0 + 80.0 * even(u, v, 180.0, 5, seed ^ 7));
+                river.carve(u, v, y)
+            },
+        )
     }
 }
 
@@ -166,7 +325,7 @@ impl Terrain {
                 continue;
             }
             let (cx, cz) = (c as i32 % n, c as i32 / n);
-            for (k, (dx, dz)) in NEIGHBOURS.iter().enumerate() {
+            for (dx, dz) in NEIGHBOURS.iter() {
                 let (x, z) = (cx + dx, cz + dz);
                 if x < 0 || z < 0 || x >= n || z >= n {
                     continue;
@@ -187,7 +346,6 @@ impl Terrain {
                     dir[o] = NEIGHBOURS.iter().position(|v| *v == (-dx, -dz)).unwrap() as u8 + 1;
                     heap.push(Reverse((nd, o as u32)));
                 }
-                let _ = k;
             }
         }
         dir
@@ -195,3 +353,50 @@ impl Terrain {
 }
 
 pub const NEIGHBOURS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Length of the way a unit takes along the flow field, None if there is no way.
+    fn way(t: &Terrain, from: (f32, f32), to: (f32, f32)) -> Option<f32> {
+        let flow = t.flow_field(to);
+        let (mut c, goal, mut len) = (t.cell(from.0, from.1), t.cell(to.0, to.1), 0.0);
+        while c != goal {
+            let (dx, dz) = NEIGHBOURS[(flow[c] as usize).checked_sub(1)?];
+            c = (c as i32 + dx + dz * t.n as i32) as usize;
+            len += CELL * (dx as f32).hypot(dz as f32);
+        }
+        Some(len)
+    }
+
+    #[test]
+    fn maps_are_fair() {
+        for id in ["L01", "L02", "L03", "L04"] {
+            let mut worst = 0.0f32;
+            for seed in 0..24 {
+                let m = Map::load(id, seed);
+                let t = &m.terrain;
+                assert!(t.h == Map::load(id, seed).terrain.h, "{id} {seed} differs");
+                for (p, r) in m.bases.iter().map(|p| (p, 30.0f32)).chain(m.flags.iter().map(|p| (p, 16.0))) {
+                    let level = t.height(p.0, p.1);
+                    for k in 0..200 {
+                        let (a, d) = (k as f32 * 2.4, r * (k as f32 / 199.0).sqrt());
+                        let (x, z) = (p.0 + a.cos() * d, p.1 + a.sin() * d);
+                        assert!(!t.is_blocked(x, z), "{id} {seed} blocked at {p:?}");
+                        let y = t.height(x, z);
+                        assert!(y > 1.0 && (y - level).abs() < 1.0, "{id} {seed} wet or uneven at {p:?}: {y} {level}");
+                    }
+                }
+                for f in &m.flags {
+                    let d = m.bases.map(|b| way(t, b, *f).unwrap_or_else(|| panic!("{id} {seed}: no way {b:?} to {f:?}")));
+                    if *f == m.flags[0] && id != "L03" {
+                        worst = worst.max((d[0] - d[1]).abs() / d[0].min(d[1]));
+                    }
+                }
+            }
+            println!("{id}: worst difference to the middle flag {:.1}%", worst * 100.0);
+            assert!(worst < 0.15, "{id} unfair: {worst}");
+        }
+    }
+}
