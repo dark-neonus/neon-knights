@@ -39,526 +39,1661 @@
   "units": [],
   "source": "Generated"
  },
- "H-V01": {
-  "name": "Greeting: Well met, friend.",
+ "H-V1101": {
+  "name": "Swordsman man, greeting: Well met, friend!",
   "kind": "Voices",
-  "file": "H-V01.ogg",
-  "seconds": 1.38,
+  "mood": "Greeting",
+  "voice": "Swordsman man",
+  "file": "H-V1101.ogg",
+  "seconds": 1.06,
   "units": [
-   "H-U01",
-   "H-U02"
+   "H-U01"
   ],
-  "source": "Generated with Chatterbox (MIT), veteran voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V02": {
-  "name": "Greeting: Good to see you still standing.",
+ "H-V1102": {
+  "name": "Swordsman man, greeting: Still alive, eh? Good man!",
   "kind": "Voices",
-  "file": "H-V02.ogg",
-  "seconds": 1.62,
+  "mood": "Greeting",
+  "voice": "Swordsman man",
+  "file": "H-V1102.ogg",
+  "seconds": 2.27,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03"
+   "H-U01"
   ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V03": {
-  "name": "Greeting: Keep your eyes open out there.",
+ "H-V1103": {
+  "name": "Swordsman man, charge: Come on, lads! Charge!",
   "kind": "Voices",
-  "file": "H-V03.ogg",
-  "seconds": 1.72,
+  "mood": "Charge",
+  "voice": "Swordsman man",
+  "file": "H-V1103.ogg",
+  "seconds": 1.8,
   "units": [
-   "H-U03"
+   "H-U01"
   ],
-  "source": "Generated with Chatterbox (MIT), scout voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V04": {
-  "name": "Greeting: May your blade stay sharp.",
+ "H-V1104": {
+  "name": "Swordsman man, order: Hold the line! Hold!",
   "kind": "Voices",
-  "file": "H-V04.ogg",
-  "seconds": 1.76,
+  "mood": "Order",
+  "voice": "Swordsman man",
+  "file": "H-V1104.ogg",
+  "seconds": 1.53,
   "units": [
-   "H-U05"
+   "H-U01"
   ],
-  "source": "Generated with Chatterbox (MIT), knight voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V05": {
-  "name": "Battle: Hold the line! Hold!",
+ "H-V1105": {
+  "name": "Swordsman man, rage: Get back, you dog!",
   "kind": "Voices",
-  "file": "H-V05.ogg",
-  "seconds": 1.54,
-  "units": [
-   "H-U01",
-   "H-U02"
-  ],
-  "source": "Generated with Chatterbox (MIT), veteran voice"
- },
- "H-V06": {
-  "name": "Battle: For the king! Charge!",
-  "kind": "Voices",
-  "file": "H-V06.ogg",
-  "seconds": 1.26,
-  "units": [
-   "H-U05"
-  ],
-  "source": "Generated with Chatterbox (MIT), knight voice"
- },
- "H-V07": {
-  "name": "Battle: Shields up! Here they come!",
-  "kind": "Voices",
-  "file": "H-V07.ogg",
-  "seconds": 2.07,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
- },
- "H-V08": {
-  "name": "Battle: Archers! Loose!",
-  "kind": "Voices",
-  "file": "H-V08.ogg",
-  "seconds": 1.62,
-  "units": [
-   "H-U03"
-  ],
-  "source": "Generated with Chatterbox (MIT), scout voice"
- },
- "H-V09": {
-  "name": "Battle: Push them back! Push!",
-  "kind": "Voices",
-  "file": "H-V09.ogg",
-  "seconds": 1.6,
-  "units": [
-   "H-U01",
-   "H-U02"
-  ],
-  "source": "Generated with Chatterbox (MIT), veteran voice"
- },
- "H-V10": {
-  "name": "Fear: There are too many of them!",
-  "kind": "Voices",
-  "file": "H-V10.ogg",
+  "mood": "Rage",
+  "voice": "Swordsman man",
+  "file": "H-V1105.ogg",
   "seconds": 2.17,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03"
+   "H-U01"
   ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V11": {
-  "name": "Death 1",
+ "H-V1106": {
+  "name": "Swordsman man, fear: There are too many of them!",
   "kind": "Voices",
-  "file": "H-V11.ogg",
-  "seconds": 1.03,
+  "mood": "Fear",
+  "voice": "Swordsman man",
+  "file": "H-V1106.ogg",
+  "seconds": 1.26,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell12"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V12": {
-  "name": "Death 2",
+ "H-V1107": {
+  "name": "Swordsman man, pain: Help! Somebody help me!",
   "kind": "Voices",
-  "file": "H-V12.ogg",
-  "seconds": 1.71,
+  "mood": "Pain",
+  "voice": "Swordsman man",
+  "file": "H-V1107.ogg",
+  "seconds": 2.75,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell5"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V13": {
-  "name": "Death 3",
+ "H-V1108": {
+  "name": "Swordsman man, victory: We did it! We won!",
   "kind": "Voices",
-  "file": "H-V13.ogg",
-  "seconds": 1.09,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt6"
- },
- "H-V14": {
-  "name": "Death 4",
-  "kind": "Voices",
-  "file": "H-V14.ogg",
-  "seconds": 0.8,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell3"
- },
- "H-V15": {
-  "name": "Death 5",
-  "kind": "Voices",
-  "file": "H-V15.ogg",
-  "seconds": 0.84,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell8"
- },
- "H-V16": {
-  "name": "Death 6",
-  "kind": "Voices",
-  "file": "H-V16.ogg",
-  "seconds": 0.79,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell2"
- },
- "H-V17": {
-  "name": "Death 7",
-  "kind": "Voices",
-  "file": "H-V17.ogg",
-  "seconds": 0.76,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell3"
- },
- "H-V18": {
-  "name": "Death 8",
-  "kind": "Voices",
-  "file": "H-V18.ogg",
-  "seconds": 0.83,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell8"
- },
- "H-V19": {
-  "name": "War cry 1",
-  "kind": "Voices",
-  "file": "H-V19.ogg",
-  "seconds": 1.28,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell2"
- },
- "H-V20": {
-  "name": "War cry 2",
-  "kind": "Voices",
-  "file": "H-V20.ogg",
-  "seconds": 1.18,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell8"
- },
- "H-V21": {
-  "name": "War cry 3",
-  "kind": "Voices",
-  "file": "H-V21.ogg",
+  "mood": "Victory",
+  "voice": "Swordsman man",
+  "file": "H-V1108.ogg",
   "seconds": 1.6,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell10"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V22": {
-  "name": "War cry 4",
+ "H-V1121": {
+  "name": "Swordsman man, hurt 1",
   "kind": "Voices",
-  "file": "H-V22.ogg",
-  "seconds": 1.65,
+  "mood": "Hurt",
+  "voice": "Swordsman man",
+  "file": "H-V1121.ogg",
+  "seconds": 0.31,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell9"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V23": {
-  "name": "War cry 5",
+ "H-V1122": {
+  "name": "Swordsman man, hurt 2",
   "kind": "Voices",
-  "file": "H-V23.ogg",
-  "seconds": 1.37,
+  "mood": "Hurt",
+  "voice": "Swordsman man",
+  "file": "H-V1122.ogg",
+  "seconds": 0.35,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell2"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V24": {
-  "name": "War cry 6",
+ "H-V1123": {
+  "name": "Swordsman man, hurt 3",
   "kind": "Voices",
-  "file": "H-V24.ogg",
-  "seconds": 1.36,
+  "mood": "Hurt",
+  "voice": "Swordsman man",
+  "file": "H-V1123.ogg",
+  "seconds": 0.35,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell4"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V25": {
-  "name": "Hurt 1",
+ "H-V1131": {
+  "name": "Swordsman man, attack 1",
   "kind": "Voices",
-  "file": "H-V25.ogg",
-  "seconds": 0.26,
+  "mood": "Attack",
+  "voice": "Swordsman man",
+  "file": "H-V1131.ogg",
+  "seconds": 0.61,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt4"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V26": {
-  "name": "Hurt 2",
+ "H-V1132": {
+  "name": "Swordsman man, attack 2",
   "kind": "Voices",
-  "file": "H-V26.ogg",
-  "seconds": 0.36,
+  "mood": "Attack",
+  "voice": "Swordsman man",
+  "file": "H-V1132.ogg",
+  "seconds": 0.62,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell9"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V27": {
-  "name": "Hurt 3",
+ "H-V1133": {
+  "name": "Swordsman man, attack 3",
   "kind": "Voices",
-  "file": "H-V27.ogg",
+  "mood": "Attack",
+  "voice": "Swordsman man",
+  "file": "H-V1133.ogg",
+  "seconds": 0.62,
+  "units": [
+   "H-U01"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V1141": {
+  "name": "Swordsman man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Swordsman man",
+  "file": "H-V1141.ogg",
+  "seconds": 0.71,
+  "units": [
+   "H-U01"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V1151": {
+  "name": "Swordsman man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Swordsman man",
+  "file": "H-V1151.ogg",
+  "seconds": 0.98,
+  "units": [
+   "H-U01"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V1201": {
+  "name": "Swordsman woman, greeting: Good to see you, friend!",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Swordsman woman",
+  "file": "H-V1201.ogg",
+  "seconds": 1.49,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1202": {
+  "name": "Swordsman woman, greeting: You're still standing! Good!",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Swordsman woman",
+  "file": "H-V1202.ogg",
+  "seconds": 1.73,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1203": {
+  "name": "Swordsman woman, charge: Forward! Get them! Charge!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Swordsman woman",
+  "file": "H-V1203.ogg",
+  "seconds": 1.81,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1204": {
+  "name": "Swordsman woman, order: Close the gap! Close it, now!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Swordsman woman",
+  "file": "H-V1204.ogg",
+  "seconds": 1.64,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1205": {
+  "name": "Swordsman woman, rage: You'll pay for that!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Swordsman woman",
+  "file": "H-V1205.ogg",
+  "seconds": 1.15,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1206": {
+  "name": "Swordsman woman, fear: No, no, no! They're everywhere!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Swordsman woman",
+  "file": "H-V1206.ogg",
+  "seconds": 2.37,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1207": {
+  "name": "Swordsman woman, pain: I'm bleeding! Help me, please!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Swordsman woman",
+  "file": "H-V1207.ogg",
+  "seconds": 3.92,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1208": {
+  "name": "Swordsman woman, victory: Yes! We beat them!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Swordsman woman",
+  "file": "H-V1208.ogg",
+  "seconds": 1.7,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1221": {
+  "name": "Swordsman woman, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Swordsman woman",
+  "file": "H-V1221.ogg",
   "seconds": 0.46,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell1"
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
  },
- "H-V28": {
-  "name": "Hurt 4",
+ "H-V1222": {
+  "name": "Swordsman woman, hurt 2",
   "kind": "Voices",
-  "file": "H-V28.ogg",
-  "seconds": 0.55,
+  "mood": "Hurt",
+  "voice": "Swordsman woman",
+  "file": "H-V1222.ogg",
+  "seconds": 0.31,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell13"
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
  },
- "H-V29": {
-  "name": "Hurt 5",
+ "H-V1223": {
+  "name": "Swordsman woman, hurt 3",
   "kind": "Voices",
-  "file": "H-V29.ogg",
-  "seconds": 0.38,
+  "mood": "Hurt",
+  "voice": "Swordsman woman",
+  "file": "H-V1223.ogg",
+  "seconds": 0.35,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt5"
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
  },
- "H-V30": {
-  "name": "Hurt 6",
+ "H-V1231": {
+  "name": "Swordsman woman, attack 1",
   "kind": "Voices",
-  "file": "H-V30.ogg",
-  "seconds": 0.4,
+  "mood": "Attack",
+  "voice": "Swordsman woman",
+  "file": "H-V1231.ogg",
+  "seconds": 0.32,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell1"
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
  },
- "H-V31": {
-  "name": "Hurt 7",
+ "H-V1232": {
+  "name": "Swordsman woman, attack 2",
   "kind": "Voices",
-  "file": "H-V31.ogg",
-  "seconds": 0.57,
+  "mood": "Attack",
+  "voice": "Swordsman woman",
+  "file": "H-V1232.ogg",
+  "seconds": 0.35,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell12"
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
  },
- "H-V32": {
-  "name": "Hurt 8",
+ "H-V1233": {
+  "name": "Swordsman woman, attack 3",
   "kind": "Voices",
-  "file": "H-V32.ogg",
-  "seconds": 0.38,
+  "mood": "Attack",
+  "voice": "Swordsman woman",
+  "file": "H-V1233.ogg",
+  "seconds": 0.3,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U01"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell3"
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
  },
- "H-V33": {
-  "name": "Attack shout 1",
+ "H-V1241": {
+  "name": "Swordsman woman, death 1",
   "kind": "Voices",
-  "file": "H-V33.ogg",
+  "mood": "Death",
+  "voice": "Swordsman woman",
+  "file": "H-V1241.ogg",
+  "seconds": 5.6,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1242": {
+  "name": "Swordsman woman, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Swordsman woman",
+  "file": "H-V1242.ogg",
+  "seconds": 2.28,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V1251": {
+  "name": "Swordsman woman, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Swordsman woman",
+  "file": "H-V1251.ogg",
+  "seconds": 1.29,
+  "units": [
+   "H-U01"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2101": {
+  "name": "Spearman man, greeting: Stand tall, my friend. Today is ours.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Spearman man",
+  "file": "H-V2101.ogg",
+  "seconds": 4.43,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2102": {
+  "name": "Spearman man, greeting: I am proud to fight beside you.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Spearman man",
+  "file": "H-V2102.ogg",
+  "seconds": 2.25,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2103": {
+  "name": "Spearman man, charge: For the king! For our homes! Charge!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Spearman man",
+  "file": "H-V2103.ogg",
+  "seconds": 3.27,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2104": {
+  "name": "Spearman man, order: Shields up! Not one step back!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Spearman man",
+  "file": "H-V2104.ogg",
+  "seconds": 3.16,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2105": {
+  "name": "Spearman man, rage: You will not pass!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Spearman man",
+  "file": "H-V2105.ogg",
+  "seconds": 1.37,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2106": {
+  "name": "Spearman man, fear: They broke the line! Run! Run!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Spearman man",
+  "file": "H-V2106.ogg",
+  "seconds": 4.67,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2107": {
+  "name": "Spearman man, pain: I'm hit! Don't stop! Fight on!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Spearman man",
+  "file": "H-V2107.ogg",
+  "seconds": 3.11,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2108": {
+  "name": "Spearman man, victory: Victory! Raise the banners!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Spearman man",
+  "file": "H-V2108.ogg",
+  "seconds": 2.5,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2121": {
+  "name": "Spearman man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Spearman man",
+  "file": "H-V2121.ogg",
+  "seconds": 0.24,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V2122": {
+  "name": "Spearman man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Spearman man",
+  "file": "H-V2122.ogg",
+  "seconds": 0.34,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V2123": {
+  "name": "Spearman man, hurt 3",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Spearman man",
+  "file": "H-V2123.ogg",
+  "seconds": 0.37,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V2131": {
+  "name": "Spearman man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Spearman man",
+  "file": "H-V2131.ogg",
   "seconds": 0.5,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt3"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V34": {
-  "name": "Attack shout 2",
+ "H-V2132": {
+  "name": "Spearman man, attack 2",
   "kind": "Voices",
-  "file": "H-V34.ogg",
-  "seconds": 0.76,
+  "mood": "Attack",
+  "voice": "Spearman man",
+  "file": "H-V2132.ogg",
+  "seconds": 0.93,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell9"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V35": {
-  "name": "Attack shout 3",
+ "H-V2133": {
+  "name": "Spearman man, attack 3",
   "kind": "Voices",
-  "file": "H-V35.ogg",
-  "seconds": 0.66,
+  "mood": "Attack",
+  "voice": "Spearman man",
+  "file": "H-V2133.ogg",
+  "seconds": 0.97,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell11"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V36": {
-  "name": "Attack shout 4",
+ "H-V2141": {
+  "name": "Spearman man, death 1",
   "kind": "Voices",
-  "file": "H-V36.ogg",
-  "seconds": 0.69,
+  "mood": "Death",
+  "voice": "Spearman man",
+  "file": "H-V2141.ogg",
+  "seconds": 0.84,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell7"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V37": {
-  "name": "Attack shout 5",
+ "H-V2142": {
+  "name": "Spearman man, death 2",
   "kind": "Voices",
-  "file": "H-V37.ogg",
-  "seconds": 0.95,
+  "mood": "Death",
+  "voice": "Spearman man",
+  "file": "H-V2142.ogg",
+  "seconds": 1.06,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell14"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V38": {
-  "name": "Attack shout 6",
+ "H-V2143": {
+  "name": "Spearman man, death 3",
   "kind": "Voices",
-  "file": "H-V38.ogg",
-  "seconds": 0.68,
+  "mood": "Death",
+  "voice": "Spearman man",
+  "file": "H-V2143.ogg",
+  "seconds": 1.35,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell10"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V39": {
-  "name": "Attack shout 7",
+ "H-V2151": {
+  "name": "Spearman man, war cry 1",
   "kind": "Voices",
-  "file": "H-V39.ogg",
-  "seconds": 0.67,
+  "mood": "War cry",
+  "voice": "Spearman man",
+  "file": "H-V2151.ogg",
+  "seconds": 1.31,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell5"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V40": {
-  "name": "Attack shout 8",
+ "H-V2152": {
+  "name": "Spearman man, war cry 2",
   "kind": "Voices",
-  "file": "H-V40.ogg",
-  "seconds": 0.95,
+  "mood": "War cry",
+  "voice": "Spearman man",
+  "file": "H-V2152.ogg",
+  "seconds": 1.68,
   "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
+   "H-U02"
   ],
-  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell15"
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
  },
- "H-V41": {
-  "name": "Victory: The field is ours!",
+ "H-V2201": {
+  "name": "Spearman woman, greeting: Lift your head, friend. We stand together.",
   "kind": "Voices",
-  "file": "H-V41.ogg",
-  "seconds": 1.41,
+  "mood": "Greeting",
+  "voice": "Spearman woman",
+  "file": "H-V2201.ogg",
+  "seconds": 3.41,
   "units": [
-   "H-U05"
+   "H-U02"
   ],
-  "source": "Generated with Chatterbox (MIT), knight voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
- "H-V42": {
-  "name": "Hurt: I need help over here!",
+ "H-V2202": {
+  "name": "Spearman woman, greeting: I would follow you anywhere.",
   "kind": "Voices",
-  "file": "H-V42.ogg",
-  "seconds": 1.72,
+  "mood": "Greeting",
+  "voice": "Spearman woman",
+  "file": "H-V2202.ogg",
+  "seconds": 1.74,
   "units": [
-   "H-U01",
-   "H-U02",
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2203": {
+  "name": "Spearman woman, charge: With me! For the king! Charge!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Spearman woman",
+  "file": "H-V2203.ogg",
+  "seconds": 2.87,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2204": {
+  "name": "Spearman woman, order: Lock shields! Stand your ground!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Spearman woman",
+  "file": "H-V2204.ogg",
+  "seconds": 2.57,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2205": {
+  "name": "Spearman woman, rage: This land is ours! Get out!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Spearman woman",
+  "file": "H-V2205.ogg",
+  "seconds": 3.15,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2206": {
+  "name": "Spearman woman, fear: The line is gone! Save yourselves!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Spearman woman",
+  "file": "H-V2206.ogg",
+  "seconds": 2.45,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2207": {
+  "name": "Spearman woman, pain: I'm down! Leave me! Fight!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Spearman woman",
+  "file": "H-V2207.ogg",
+  "seconds": 4.26,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2208": {
+  "name": "Spearman woman, victory: We stand victorious! Cheer, all of you!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Spearman woman",
+  "file": "H-V2208.ogg",
+  "seconds": 4.6,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2221": {
+  "name": "Spearman woman, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Spearman woman",
+  "file": "H-V2221.ogg",
+  "seconds": 0.42,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Female Hurt Grunts & Groans"
+ },
+ "H-V2222": {
+  "name": "Spearman woman, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Spearman woman",
+  "file": "H-V2222.ogg",
+  "seconds": 0.61,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Female Hurt Grunts & Groans"
+ },
+ "H-V2223": {
+  "name": "Spearman woman, hurt 3",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Spearman woman",
+  "file": "H-V2223.ogg",
+  "seconds": 0.71,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Female Hurt Grunts & Groans"
+ },
+ "H-V2231": {
+  "name": "Spearman woman, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Spearman woman",
+  "file": "H-V2231.ogg",
+  "seconds": 0.78,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Female Hurt Grunts & Groans"
+ },
+ "H-V2232": {
+  "name": "Spearman woman, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Spearman woman",
+  "file": "H-V2232.ogg",
+  "seconds": 0.87,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Female Hurt Grunts & Groans"
+ },
+ "H-V2233": {
+  "name": "Spearman woman, attack 3",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Spearman woman",
+  "file": "H-V2233.ogg",
+  "seconds": 0.92,
+  "units": [
+   "H-U02"
+  ],
+  "source": "OpenGameArt, CC0: Female Hurt Grunts & Groans"
+ },
+ "H-V2241": {
+  "name": "Spearman woman, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Spearman woman",
+  "file": "H-V2241.ogg",
+  "seconds": 2.4,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2242": {
+  "name": "Spearman woman, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Spearman woman",
+  "file": "H-V2242.ogg",
+  "seconds": 4.59,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V2251": {
+  "name": "Spearman woman, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Spearman woman",
+  "file": "H-V2251.ogg",
+  "seconds": 1.33,
+  "units": [
+   "H-U02"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3101": {
+  "name": "Archer man, greeting: Hey! Keep your eyes open!",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Archer man",
+  "file": "H-V3101.ogg",
+  "seconds": 1.59,
+  "units": [
    "H-U03"
   ],
-  "source": "Generated with Chatterbox (MIT), soldier voice"
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3102": {
+  "name": "Archer man, greeting: Quick feet, quick bow. That's me.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Archer man",
+  "file": "H-V3102.ogg",
+  "seconds": 2.04,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3103": {
+  "name": "Archer man, charge: Go, go, go! Now!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Archer man",
+  "file": "H-V3103.ogg",
+  "seconds": 1.55,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3104": {
+  "name": "Archer man, order: Archers! Loose!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Archer man",
+  "file": "H-V3104.ogg",
+  "seconds": 1.54,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3105": {
+  "name": "Archer man, rage: Got you! Who's next?",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Archer man",
+  "file": "H-V3105.ogg",
+  "seconds": 1.58,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3106": {
+  "name": "Archer man, fear: They're coming at us! Move, move!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Archer man",
+  "file": "H-V3106.ogg",
+  "seconds": 1.97,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3107": {
+  "name": "Archer man, pain: My arm! They got my arm!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Archer man",
+  "file": "H-V3107.ogg",
+  "seconds": 1.89,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3108": {
+  "name": "Archer man, victory: Ha! Did you see that shot?",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Archer man",
+  "file": "H-V3108.ogg",
+  "seconds": 2.32,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3121": {
+  "name": "Archer man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Archer man",
+  "file": "H-V3121.ogg",
+  "seconds": 0.39,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3122": {
+  "name": "Archer man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Archer man",
+  "file": "H-V3122.ogg",
+  "seconds": 0.6,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3123": {
+  "name": "Archer man, hurt 3",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Archer man",
+  "file": "H-V3123.ogg",
+  "seconds": 0.6,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3131": {
+  "name": "Archer man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Archer man",
+  "file": "H-V3131.ogg",
+  "seconds": 0.68,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3132": {
+  "name": "Archer man, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Archer man",
+  "file": "H-V3132.ogg",
+  "seconds": 0.91,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3141": {
+  "name": "Archer man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Archer man",
+  "file": "H-V3141.ogg",
+  "seconds": 1.61,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3142": {
+  "name": "Archer man, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Archer man",
+  "file": "H-V3142.ogg",
+  "seconds": 0.71,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3143": {
+  "name": "Archer man, death 3",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Archer man",
+  "file": "H-V3143.ogg",
+  "seconds": 0.83,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3151": {
+  "name": "Archer man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Archer man",
+  "file": "H-V3151.ogg",
+  "seconds": 1.08,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3152": {
+  "name": "Archer man, war cry 2",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Archer man",
+  "file": "H-V3152.ogg",
+  "seconds": 1.26,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V3201": {
+  "name": "Archer woman, greeting: Hey, you! Don't fall behind!",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Archer woman",
+  "file": "H-V3201.ogg",
+  "seconds": 1.86,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3202": {
+  "name": "Archer woman, greeting: I never miss. Well, almost never.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Archer woman",
+  "file": "H-V3202.ogg",
+  "seconds": 2.79,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3203": {
+  "name": "Archer woman, charge: Go! Run! Go, go!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Archer woman",
+  "file": "H-V3203.ogg",
+  "seconds": 1.96,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3204": {
+  "name": "Archer woman, order: Loose! Again! Loose!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Archer woman",
+  "file": "H-V3204.ogg",
+  "seconds": 2.06,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3205": {
+  "name": "Archer woman, rage: Too slow! You're dead!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Archer woman",
+  "file": "H-V3205.ogg",
+  "seconds": 1.67,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3206": {
+  "name": "Archer woman, fear: They're right behind me! Help!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Archer woman",
+  "file": "H-V3206.ogg",
+  "seconds": 1.9,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3207": {
+  "name": "Archer woman, pain: Ah! My leg! I can't run!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Archer woman",
+  "file": "H-V3207.ogg",
+  "seconds": 2.11,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3208": {
+  "name": "Archer woman, victory: Yes! Straight through the eye!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Archer woman",
+  "file": "H-V3208.ogg",
+  "seconds": 2.66,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3221": {
+  "name": "Archer woman, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Archer woman",
+  "file": "H-V3221.ogg",
+  "seconds": 0.23,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V3222": {
+  "name": "Archer woman, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Archer woman",
+  "file": "H-V3222.ogg",
+  "seconds": 0.38,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V3223": {
+  "name": "Archer woman, hurt 3",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Archer woman",
+  "file": "H-V3223.ogg",
+  "seconds": 0.24,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V3231": {
+  "name": "Archer woman, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Archer woman",
+  "file": "H-V3231.ogg",
+  "seconds": 0.24,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V3232": {
+  "name": "Archer woman, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Archer woman",
+  "file": "H-V3232.ogg",
+  "seconds": 0.31,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V3233": {
+  "name": "Archer woman, attack 3",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Archer woman",
+  "file": "H-V3233.ogg",
+  "seconds": 0.26,
+  "units": [
+   "H-U03"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V3241": {
+  "name": "Archer woman, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Archer woman",
+  "file": "H-V3241.ogg",
+  "seconds": 4.69,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3242": {
+  "name": "Archer woman, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Archer woman",
+  "file": "H-V3242.ogg",
+  "seconds": 4.71,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V3251": {
+  "name": "Archer woman, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Archer woman",
+  "file": "H-V3251.ogg",
+  "seconds": 0.83,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5101": {
+  "name": "Knight man, greeting: Greetings, soldier.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Knight man",
+  "file": "H-V5101.ogg",
+  "seconds": 1.16,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5102": {
+  "name": "Knight man, greeting: May your blade never break.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Knight man",
+  "file": "H-V5102.ogg",
+  "seconds": 2.24,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5103": {
+  "name": "Knight man, charge: Crush them all! Charge!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Knight man",
+  "file": "H-V5103.ogg",
+  "seconds": 2.73,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5104": {
+  "name": "Knight man, order: Stand firm! Let them come!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Knight man",
+  "file": "H-V5104.ogg",
+  "seconds": 2.64,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5105": {
+  "name": "Knight man, rage: I will break you!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Knight man",
+  "file": "H-V5105.ogg",
+  "seconds": 1.43,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5106": {
+  "name": "Knight man, fear: Fall back! We cannot hold them! Fall back!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Knight man",
+  "file": "H-V5106.ogg",
+  "seconds": 4.67,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5107": {
+  "name": "Knight man, pain: Argh! My side! I still stand!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Knight man",
+  "file": "H-V5107.ogg",
+  "seconds": 3.53,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5108": {
+  "name": "Knight man, victory: The field is ours!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Knight man",
+  "file": "H-V5108.ogg",
+  "seconds": 1.86,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5121": {
+  "name": "Knight man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Knight man",
+  "file": "H-V5121.ogg",
+  "seconds": 0.58,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5122": {
+  "name": "Knight man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Knight man",
+  "file": "H-V5122.ogg",
+  "seconds": 0.59,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5123": {
+  "name": "Knight man, hurt 3",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Knight man",
+  "file": "H-V5123.ogg",
+  "seconds": 0.73,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5131": {
+  "name": "Knight man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Knight man",
+  "file": "H-V5131.ogg",
+  "seconds": 1.19,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5141": {
+  "name": "Knight man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Knight man",
+  "file": "H-V5141.ogg",
+  "seconds": 0.87,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5142": {
+  "name": "Knight man, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Knight man",
+  "file": "H-V5142.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5143": {
+  "name": "Knight man, death 3",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Knight man",
+  "file": "H-V5143.ogg",
+  "seconds": 2.36,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5151": {
+  "name": "Knight man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Knight man",
+  "file": "H-V5151.ogg",
+  "seconds": 1.53,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5152": {
+  "name": "Knight man, war cry 2",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Knight man",
+  "file": "H-V5152.ogg",
+  "seconds": 1.79,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Male Grunt/Yelling sounds"
+ },
+ "H-V5201": {
+  "name": "Knight woman, greeting: Greetings, soldier.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Knight woman",
+  "file": "H-V5201.ogg",
+  "seconds": 1.03,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5202": {
+  "name": "Knight woman, greeting: Walk behind my shield, friend.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Knight woman",
+  "file": "H-V5202.ogg",
+  "seconds": 2.22,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5203": {
+  "name": "Knight woman, charge: Break them! For the crown! Charge!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Knight woman",
+  "file": "H-V5203.ogg",
+  "seconds": 3.26,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5204": {
+  "name": "Knight woman, order: Hold your ground! Let them come!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Knight woman",
+  "file": "H-V5204.ogg",
+  "seconds": 2.26,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5205": {
+  "name": "Knight woman, rage: Kneel, or die!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Knight woman",
+  "file": "H-V5205.ogg",
+  "seconds": 1.48,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5206": {
+  "name": "Knight woman, fear: It's a slaughter! Fall back, now!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Knight woman",
+  "file": "H-V5206.ogg",
+  "seconds": 4.7,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5207": {
+  "name": "Knight woman, pain: Argh! I'm wounded! Get me up!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Knight woman",
+  "file": "H-V5207.ogg",
+  "seconds": 3.07,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5208": {
+  "name": "Knight woman, victory: They are broken! The day is ours!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Knight woman",
+  "file": "H-V5208.ogg",
+  "seconds": 3.45,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5221": {
+  "name": "Knight woman, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Knight woman",
+  "file": "H-V5221.ogg",
+  "seconds": 0.29,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V5222": {
+  "name": "Knight woman, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Knight woman",
+  "file": "H-V5222.ogg",
+  "seconds": 0.33,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V5223": {
+  "name": "Knight woman, hurt 3",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Knight woman",
+  "file": "H-V5223.ogg",
+  "seconds": 0.39,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V5231": {
+  "name": "Knight woman, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Knight woman",
+  "file": "H-V5231.ogg",
+  "seconds": 0.23,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V5232": {
+  "name": "Knight woman, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Knight woman",
+  "file": "H-V5232.ogg",
+  "seconds": 0.33,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V5233": {
+  "name": "Knight woman, attack 3",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Knight woman",
+  "file": "H-V5233.ogg",
+  "seconds": 0.41,
+  "units": [
+   "H-U05"
+  ],
+  "source": "OpenGameArt, CC0: Female RPG Voice Starter Pack"
+ },
+ "H-V5241": {
+  "name": "Knight woman, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Knight woman",
+  "file": "H-V5241.ogg",
+  "seconds": 2.9,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5242": {
+  "name": "Knight woman, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Knight woman",
+  "file": "H-V5242.ogg",
+  "seconds": 2.72,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "H-V5251": {
+  "name": "Knight woman, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Knight woman",
+  "file": "H-V5251.ogg",
+  "seconds": 1.29,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
  "X-F01": {
   "name": "Blade swing 1",

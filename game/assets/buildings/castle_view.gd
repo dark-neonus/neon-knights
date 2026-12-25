@@ -70,7 +70,7 @@ func _process(dt: float) -> void:
 		f.life -= dt
 		f.v.y -= 12.0 * dt
 		n.position += f.v * dt
-		n.rotate(f.spin.normalized(), f.spin.length() * dt)
+		if f.spin.length() > .05: n.rotate(f.spin.normalized(), f.spin.length() * dt)
 		if n.position.y < f.r and f.v.y < 0.0 and f.life > 1.0:
 			n.position.y = f.r
 			f.v *= Vector3(0.45, -0.22, 0.45)

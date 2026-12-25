@@ -1,6 +1,5 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use crate::castle::{self, Plan, Works};
 
 pub const CELL: f32 = 4.0;
 pub const WATER: f32 = 0.0;
@@ -40,6 +39,17 @@ pub struct Terrain {
     pub blocked: Vec<bool>,
     /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
     pub trunks: Vec<Vec<[f32; 3]>>,
+    /// Cells under walls and houses.
+    pub built: Vec<bool>,
+    pub works: Works,
+}
+
+/// Where a castle stands: middle, quarter turns of its front from +z, layout, owning team.
+struct Site {
+    at: (f32, f32),
+    yaw: u32,
+    plan: Plan,
+    owner: u8,
 }
 
 /// A battlefield with its key places.
@@ -47,8 +57,8 @@ pub struct Map {
     pub terrain: Terrain,
     pub bases: [(f32, f32); 2],
     pub flags: Vec<(f32, f32)>,
-    /// Flat ground kept free for castles: centre x, z and radius.
-    pub castles: Vec<(f32, f32, f32)>,
+    /// Owner of each castle.
+    pub owners: Vec<u8>,
 }
 
 fn step(a: f32, b: f32, x: f32) -> f32 {
@@ -112,20 +122,27 @@ impl Map {
         match id {
             "L02" => Self::twin_hills(seed),
             "L03" => Self::border_castle(seed),
+            // The same castle with the player inside.
+            "L03D" => {
+                let mut m = Self::border_castle(seed);
+                m.bases.swap(0, 1);
+                m.owners = vec![0];
+                m
+            }
             "L04" => Self::two_kingdoms(seed),
             _ => Self::green_valley(seed),
         }
     }
 
     /// `places` are relative to the centre; `land` gives the height there.
-    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<(f32, f32, f32)>, land: impl Fn(f32, f32) -> f32) -> Self {
+    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<Site>, seed: u32, land: impl Fn(f32, f32) -> f32) -> Self {
         let (c, n) = (size / 2.0, (size / CELL) as usize);
         let w = n + 1;
         let h = (0..w * w).map(|i| land((i % w) as f32 * CELL - c, (i / w) as f32 * CELL - c)).collect();
-        let mut terrain = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n] };
-        let flats: Vec<_> = (bases.iter().map(|b| (b.0, b.1, 34.0)))
-            .chain(flags.iter().map(|f| (f.0, f.1, 19.0)))
-            .chain(castles.iter().copied())
+        let mut terrain = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default() };
+        let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
+        let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
+            .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
             .map(|(x, z, r)| (x + c, z + c, r))
             .collect();
         // Levels are read before any change, so mirrored places stay equal.
@@ -137,13 +154,16 @@ impl Map {
                 *h = mix(*l, *h, step(f.2, f.2 * 1.35 + 6.0, d));
             }
         }
+        let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.plan, seed))).collect();
         terrain.rebuild_blocked();
-        let at = |p: (f32, f32)| (p.0 + c, p.1 + c);
+        castle::finish(&mut terrain);
+        // A base or flag named after a castle lies in its inner court.
+        let at = |p: (f32, f32)| courts.iter().find(|k| k.0 == p).map_or((p.0 + c, p.1 + c), |k| k.1);
         Map {
             terrain,
             bases: bases.map(at),
             flags: flags.into_iter().map(at).collect(),
-            castles: castles.into_iter().map(|p| (p.0 + c, p.1 + c, p.2)).collect(),
+            owners: castles.iter().map(|s| s.owner).collect(),
         }
     }
 
@@ -161,7 +181,7 @@ impl Map {
             fords: vec![0.0, ford],
         };
         let near = river.side(-ford) + if r(5) < 0.5 { -52.0 } else { 52.0 };
-        Self::build(512.0, [(-164.0, 0.0), (164.0, 0.0)], vec![(0.0, 0.0), (near, -ford), (-near, ford)], vec![], |u, v| {
+        Self::build(512.0, [(-164.0, 0.0), (164.0, 0.0)], vec![(0.0, 0.0), (near, -ford), (-near, ford)], vec![], seed, |u, v| {
             let hills = step(0.74, 1.05, rim(u, v, 256.0) + 0.09 * even(u, v, 70.0, 2, seed ^ 5));
             let y = 5.5 + 5.0 * even(u, v, 110.0, 3, seed) + hills * (38.0 + 26.0 * even(u, v, 80.0, 4, seed ^ 7));
             river.carve(u, v, y)
@@ -173,7 +193,7 @@ impl Map {
         let r = |k: i32| hash(k, 78, seed);
         let (hx, hz) = (60.0 * (r(0) - 0.5), 118.0 + 12.0 * r(1));
         let height = 24.0 + 6.0 * r(2);
-        Self::build(600.0, [(-196.0, 0.0), (196.0, 0.0)], vec![(0.0, 0.0), (hx, -hz), (-hx, hz)], vec![], |u, v| {
+        Self::build(600.0, [(-196.0, 0.0), (196.0, 0.0)], vec![(0.0, 0.0), (hx, -hz), (-hx, hz)], vec![], seed, |u, v| {
             let coast = 1.0 - step(0.74, 0.93, rim(u, v, 300.0) + 0.16 * even(u, v, 90.0, 3, seed ^ 5));
             let d = (u - hx).hypot(v + hz).min((u + hx).hypot(v - hz)) + 16.0 * even(u, v, 45.0, 3, seed ^ 9);
             let hill = height * (1.0 - step(22.0, 100.0, d));
@@ -192,7 +212,8 @@ impl Map {
             1024.0,
             [(-400.0, 0.0), castle],
             vec![(80.0, 0.0), (60.0, -side), (60.0, side), castle],
-            vec![(castle.0, castle.1, 95.0)],
+            vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1 }],
+            seed,
             |u, v| {
                 let hills = step(0.8, 1.06, rim(u, v, 512.0) + 0.09 * even(u, v, 90.0, 2, seed ^ 5));
                 let rise = 14.0 * (1.0 - step(110.0, 210.0, (u - castle.0).hypot(v)));
@@ -220,7 +241,8 @@ impl Map {
             2048.0,
             bases,
             vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b)],
-            bases.iter().map(|b| (b.0, b.1, 95.0)).collect(),
+            vec![Site { at: bases[0], yaw: 1, plan: castle::CAPITAL, owner: 0 }, Site { at: bases[1], yaw: 3, plan: castle::CAPITAL, owner: 1 }],
+            seed,
             |u, v| {
                 let hills = step(0.84, 1.03, rim(u, v, 1024.0) + 0.08 * even(u, v, 160.0, 3, seed ^ 5));
                 let ridge = (1.0 - (even(u, v, 420.0, 3, seed ^ 11) * 2.2).abs()).max(0.0).powi(3);
@@ -258,7 +280,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n] };
+        let mut t = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default() };
         t.rebuild_blocked();
         t
     }
@@ -288,7 +310,7 @@ impl Terrain {
                 let c = [self.h[k], self.h[k + 1], self.h[k + w], self.h[k + w + 1]];
                 let lo = c.iter().cloned().fold(f32::MAX, f32::min);
                 let hi = c.iter().cloned().fold(f32::MIN, f32::max);
-                (hi - lo) / CELL > 1.1 || lo < WATER - 1.2
+                (hi - lo) / CELL > 1.1 || lo < WATER - 1.2 || self.built[i]
             })
             .collect();
     }
@@ -313,47 +335,6 @@ impl Terrain {
     pub fn is_blocked(&self, x: f32, z: f32) -> bool {
         x < 1.0 || z < 1.0 || x > self.size - 1.0 || z > self.size - 1.0 || self.blocked[self.cell(x, z)]
     }
-
-    /// Direction towards `goal` for every cell (0 = none, 1..=8 = neighbour index + 1).
-    pub fn flow_field(&self, goal: (f32, f32)) -> Vec<u8> {
-        let n = self.n as i32;
-        let mut dist = vec![u32::MAX; self.n * self.n];
-        let mut dir = vec![0u8; self.n * self.n];
-        let g = self.cell(goal.0, goal.1);
-        let mut heap = BinaryHeap::new();
-        dist[g] = 0;
-        heap.push(Reverse((0u32, g as u32)));
-        while let Some(Reverse((d, c))) = heap.pop() {
-            let c = c as usize;
-            if d > dist[c] {
-                continue;
-            }
-            let (cx, cz) = (c as i32 % n, c as i32 / n);
-            for (dx, dz) in NEIGHBOURS.iter() {
-                let (x, z) = (cx + dx, cz + dz);
-                if x < 0 || z < 0 || x >= n || z >= n {
-                    continue;
-                }
-                let o = (z * n + x) as usize;
-                if self.blocked[o] {
-                    continue;
-                }
-                // Never cut a blocked corner.
-                if dx * dz != 0 && (self.blocked[(cz * n + x) as usize] || self.blocked[(z * n + cx) as usize]) {
-                    continue;
-                }
-                let w = self.n + 1;
-                let climb = (self.h[z as usize * w + x as usize] - self.h[cz as usize * w + cx as usize]).abs();
-                let nd = d + if dx * dz != 0 { 14 } else { 10 } + (climb * 6.0) as u32;
-                if nd < dist[o] {
-                    dist[o] = nd;
-                    dir[o] = NEIGHBOURS.iter().position(|v| *v == (-dx, -dz)).unwrap() as u8 + 1;
-                    heap.push(Reverse((nd, o as u32)));
-                }
-            }
-        }
-        dir
-    }
 }
 
 pub const NEIGHBOURS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
@@ -364,7 +345,7 @@ mod tests {
 
     /// Length of the way a unit takes along the flow field, None if there is no way.
     fn way(t: &Terrain, from: (f32, f32), to: (f32, f32)) -> Option<f32> {
-        let flow = t.flow_field(to);
+        let flow = t.flow_field(to, f32::MAX).ground;
         let (mut c, goal, mut len) = (t.cell(from.0, from.1), t.cell(to.0, to.1), 0.0);
         while c != goal {
             let (dx, dz) = NEIGHBOURS[(flow[c] as usize).checked_sub(1)?];
@@ -382,7 +363,8 @@ mod tests {
                 let m = Map::load(id, seed);
                 let t = &m.terrain;
                 assert!(t.h == Map::load(id, seed).terrain.h, "{id} {seed} differs");
-                for (p, r) in m.bases.iter().map(|p| (p, 30.0f32)).chain(m.flags.iter().map(|p| (p, 16.0))) {
+                let court = |p: &(f32, f32)| t.works.castles.iter().any(|c| c.flag == *p);
+                for (p, r) in m.bases.iter().map(|p| (p, if court(p) { 6.0 } else { 30.0f32 })).chain(m.flags.iter().map(|p| (p, if court(p) { 6.0 } else { 16.0 }))) {
                     let level = t.height(p.0, p.1);
                     for k in 0..200 {
                         let (a, d) = (k as f32 * 2.4, r * (k as f32 / 199.0).sqrt());
@@ -394,7 +376,7 @@ mod tests {
                 }
                 for f in &m.flags {
                     let d = m.bases.map(|b| way(t, b, *f).unwrap_or_else(|| panic!("{id} {seed}: no way {b:?} to {f:?}")));
-                    if *f == m.flags[0] && id != "L03" {
+                    if *f == m.flags[0] && !id.starts_with("L03") {
                         worst = worst.max((d[0] - d[1]).abs() / d[0].min(d[1]));
                     }
                 }

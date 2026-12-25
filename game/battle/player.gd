@@ -83,7 +83,7 @@ func hurt(angle: float, damage: float) -> void:
 func _fall(dt: float) -> void:
 	hands.visible = false; _dead += dt
 	var k := 1 - exp(-5 * _dead)
-	cam.position.y = lerpf(cam.position.y, sim.height(cam.position.x, cam.position.z) + .28, k * .2)
+	cam.position.y = lerpf(cam.position.y, sim.floor(cam.position.x, cam.position.y, cam.position.z) + .28, k * .2)
 	cam.rotation.z = lerpf(cam.rotation.z, 1.2, k * .12); cam.rotation.x = lerpf(cam.rotation.x, .15, k * .1)
 
 func _down(a: Key, b: Key = KEY_NONE) -> bool:

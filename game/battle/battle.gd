@@ -6,7 +6,7 @@ const TICK := 1.0 / 30.0
 const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U05": 4}
 const MIX := [.36, .24, .22, 0.0, .18]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -33,12 +33,15 @@ func _ready() -> void:
 	sim.setup_map(options.map, options.seed); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
 	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://battle/plain_world.gd").new(); add_child(world)
-	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality})
+	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race]})
 	var total: int = options.army; var share: float = options.balance
 	var sides := Vector2i(roundi(total * share), roundi(total * (1.0 - share)))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
 	var races := UnitLibrary.RACES.keys(); sim.set_races(races.find(options.race), races.find(options.enemy_race))
-	sim.start(sides, PackedFloat32Array(MIX), sides * 3 + Vector2i(20, 0), options.limit)
+	var pools := sides * 3 + Vector2i(20, 0)
+	var forts: Array = sim.castles()
+	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
+	sim.start(sides, PackedFloat32Array(MIX), pools, options.limit)
 	army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); sounds.ear = player.cam
@@ -144,6 +147,12 @@ func _events(e: PackedFloat32Array) -> void:
 			KILL:
 				var victim := int(b); var side := victim / 100
 				if far < 45 or randf() < .06: hud.feed(libs[1 - side].name_of(int(a)) if a >= 0 else "", libs[side].name_of(victim % 100), 1 - side)
+				continue
+			GATE:
+				if b <= 0:
+					var ours: bool = sim.gates()[int(a) * 3 + 2] == 0
+					hud.announce("Our gate is broken" if ours else "The gate is broken", 1 if ours else 0); sounds.at(pos, "fall", 4.0)
+				elif far < 60: sounds.at(pos + Vector3(0, 1.4, 0), "block", 0.0); if far < 50: effects.burst("wood", pos + Vector3(0, 1.4, 0))
 				continue
 			FLAG:
 				var f: String = _match.flags[int(a)].name if _match else ""

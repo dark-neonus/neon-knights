@@ -38,12 +38,15 @@ var _smoke := ShaderMaterial.new()
 var _floor := 0.0 # height where ground mist lies
 var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
+var _castles := Castles.new()
+var _keeps: Array = [] # places of the castles
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
 	_sim = sim; _opts = opts; _size = sim.map_size()
 	var places: Dictionary = sim.places()
 	_mask_n = 1024 if _size > 700 else int(_size) * 2
 	_mask.resize(_mask_n * _mask_n * 4)
+	_keeps = sim.castles()
 	_noise()
 	var way: Vector3 = places.bases[1] - places.bases[0]
 	_ahead = fposmod(rad_to_deg(atan2(way.x, way.z)) - 7.0, 360.0)
@@ -54,10 +57,16 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	var h := sim.heights(); var w := int(_size / CELL) + 1
 	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
 	_paths(h, places)
+	for k: Dictionary in _keeps: # bare ground in the streets
+		var r := _mask_n / _size; var c := Vector2(k.centre.x, k.centre.z); var a: Vector2 = (c - Vector2.ONE * k.half) * r; var b: Vector2 = (c + Vector2.ONE * k.half) * r
+		for z in range(int(a.y), int(b.y)):
+			for x in range(int(a.x), int(b.x)): _mask[(z * _mask_n + x) * 4 + 2] = 225
 	for b: Vector3 in places.bases: _stamp(Vector2(b.x, b.z), 30, 2, .92)
 	for f: Vector3 in places.flags: _stamp(Vector2(f.x, f.z), 13, 2, .85)
 	_plants(places)
-	for team in 2: _camp(team, places.bases[team], places.bases[1 - team])
+	for team in 2:
+		if not _in_castle(Vector2(places.bases[team].x, places.bases[team].z), 0): _camp(team, places.bases[team], places.bases[1 - team])
+	if _keeps: _castle(places)
 	for f: Vector3 in places.flags: _watch_fires(f)
 	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGBA8, _mask))
 	_terrain(); _grasses(); _sky()
@@ -125,6 +134,7 @@ func _look(w: Dictionary) -> void:
 	var air := Vector4(w.air.x * thin, w.air.y, w.most, w.fog_sky); var mist := Vector4(w.mist.x * thin, w.mist.y, _floor, w.gust)
 	var glow: Vector3 = three.call(w.sun_fog)
 	_pass.leaves = w.autumn
+	_castles.weather(w.wet, w.snow)
 	_pass.values = PackedFloat32Array([air.x, air.y, air.z, air.w, mist.x, mist.y, mist.z, mist.w, fog.x, fog.y, fog.z, w.mist_noise,
 		to_sun.x, to_sun.y, to_sun.z, 0, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
 		w.cool.r, w.cool.g, w.cool.b, 1, w.warm.r, w.warm.g, w.warm.b, 1])
@@ -233,7 +243,7 @@ func _paths(h: PackedFloat32Array, places: Dictionary) -> void:
 			var a := h[i]; var b := h[i + 1]; var c := h[i + w]; var d := h[i + w + 1]
 			var lo := minf(minf(a, b), minf(c, d)); var up := maxf(maxf(a, b), maxf(c, d)) - lo
 			var at := Vector2i(x, z)
-			if up > 4.2 or lo < -1.1 or x < 3 or z < 3 or x > n - 4 or z > n - 4: g.set_point_solid(at)
+			if _in_castle(Vector2(x + .5, z + .5) * CELL, 50) and _sim.blocked((x + .5) * CELL, (z + .5) * CELL) or up > 4.2 or lo < -1.1 or x < 3 or z < 3 or x > n - 4 or z > n - 4: g.set_point_solid(at)
 			else: g.set_point_weight_scale(at, 1.5 + up * 2.0 + (4.0 if lo < .4 else 0.0))
 	for f: Vector3 in places.flags:
 		for b: Vector3 in places.bases:
@@ -359,7 +369,7 @@ func _weather_cards(f: Dictionary) -> void:
 func _plants(places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 17
 	var woods := FastNoiseLite.new(); woods.seed = rng.seed; woods.frequency = .009; woods.fractal_octaves = 3
-	var mirror: bool = _opts.get("map", "L01") != "L03" # these maps are equal for both teams, so cover must be too
+	var mirror: bool = not String(_opts.get("map", "L01")).begins_with("L03") # these maps are equal for both teams, so cover must be too
 	var open: Array = [] # places to keep free: x, z, radius
 	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
 	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
@@ -375,14 +385,16 @@ func _plants(places: Dictionary) -> void:
 			if y < .5: continue
 			var near := false
 			for o in open: near = near or p.distance_to(o[0]) < o[1]
-			if near or _masked(p, 0) > 0: continue
+			if near or _masked(p, 0) > 0 or _in_castle(p, 5): continue
 			var slope := Vector2(_sim.height(p.x + 2, p.y) - _sim.height(p.x - 2, p.y), _sim.height(p.x, p.y + 2) - _sim.height(p.x, p.y - 2)).length() / 4
 			var r := (p - mid).abs() / mid
 			var edge := smoothstep(.70, .86, pow(pow(r.x, 4) + pow(r.y, 4), .25))
 			if _opts.get("map", "") == "L02": edge *= .0
 			var dense := smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y)
 			var t := rng.randf(); var what := ""; var size := rng.randf(); var solid := 0.0
-			if slope > .75:
+			if _in_castle(p, 14 if slope > .75 else 26): # only rocks on the crag
+				if slope > .75 and t < .30: what = "X-P07"; size = lerpf(.9, 2.6, size); solid = 1.25 * size
+			elif slope > .75:
 				if t < .10: what = "X-P07"; size = lerpf(.7, 1.7, size * size); solid = 1.25 * size
 			elif t < dense * .85:
 				var pick := rng.randf(); var pines := smoothstep(10, 26, y) * .5
@@ -405,7 +417,7 @@ func _plants(places: Dictionary) -> void:
 			for k in all.size():
 				var q: Vector2 = all[k]
 				if k == 1 and what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 6.5, 1, .8)
-				if k == 1 and _masked(q, 0) > .3: continue
+				if k == 1 and (_masked(q, 0) > .3 or _in_castle(q, 14)): continue
 				var b := Basis(Vector3.UP, yaw + PI * k).scaled(Vector3(size, size, size))
 				if not put.has(what): put[what] = []
 				put[what].append(Transform3D(b, Vector3(q.x, _sim.height(q.x, q.y) - .05 - slope * .3, q.y)))
@@ -461,6 +473,23 @@ func _scatter(id: String, all: Array, far := false) -> void:
 			elif not far:
 				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else (200.0 if id == "X-P06" else 320.0)
 				if id != "X-P09": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+# --- Castles ---
+
+func _in_castle(p: Vector2, more: float) -> bool:
+	for k in _keeps:
+		if maxf(absf(p.x - k.centre.x), absf(p.y - k.centre.z)) < k.half + more: return true
+	return false
+
+func _castle(_places: Dictionary) -> void:
+	add_child(_castles); _castles.build(_sim, _opts.get("races", ["human", "human"]))
+	for p: Dictionary in _sim.castle_pieces():
+		var turn := Basis(Vector3.UP, deg_to_rad(p.yaw))
+		if p.id in ["B11", "B12"]: _stamp(Vector2(p.pos.x, p.pos.z), 5.5, 3, .55)
+		if p.gate >= 0: # fires on both sides of every gate
+			for s in [-1, 1]:
+				for z in [5.2, -7.5]:
+					var q: Vector3 = p.pos + turn * Vector3(4.6 * s, 0, z); q.y = _sim.height(q.x, q.z); _torch(q)
 
 # --- Camps ---
 

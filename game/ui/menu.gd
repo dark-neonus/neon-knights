@@ -4,9 +4,9 @@ extends "veil.gd"
 signal start(options: Dictionary)
 
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
-const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Border Castle"], ["L04", "Two Kingdoms"]]
+const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const UNITS := {
@@ -106,7 +106,7 @@ func _setup_page() -> void:
 		options.seed = randi_range(1, 9999)
 		land.caption = "Land %d" % options.seed
 		land.queue_redraw())
-	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 224, 116, 216, 208), "card", 23, sheet, func(id: String) -> Texture2D: return load("res://ui/skins/shared/map_%s.png" % id))
+	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 180, 116, 172, 208), "card", 19, sheet, func(id: String) -> Texture2D: return load("res://ui/skins/shared/map_%s.png" % id.left(3)))
 	sheet.write("Weather", Vector2(70, 346), 30, Kit.title)
 	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 4) * 224, 386 + (i / 4) * 58, 216, 52), "token", 24, sheet, Callable())
 	sheet.write("Kind of battle", Vector2(70, 508), 30, Kit.title)

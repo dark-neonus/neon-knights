@@ -1,4 +1,5 @@
 //! Godot binding for the battle simulation.
+pub mod castle;
 pub mod sim;
 pub mod world;
 
@@ -34,6 +35,7 @@ struct BattleSim {
     buffers: Vec<Vec<f32>>,
     arrow_buffer: Vec<f32>,
     flags: Vec<(f32, f32)>,
+    owners: Vec<u8>,
     tick_us: Vec<f32>,
 }
 
@@ -49,7 +51,10 @@ impl BattleSim {
     #[func]
     fn setup_map(&mut self, id: GString, seed: u32) {
         let m = Map::load(&id.to_string(), seed);
-        self.sim = Some(Sim::new(m.terrain, m.bases));
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        self.owners = m.owners;
+        self.sim = Some(s);
         self.flags = m.flags;
         self.buffers = vec![vec![]; DEFS.len() * 6];
     }
@@ -66,6 +71,37 @@ impl BattleSim {
         let bases: Array<Vector3> = s.base.iter().map(at).collect();
         let flags: Array<Vector3> = self.flags.iter().map(at).collect();
         vdict! { "bases" => &bases, "flags" => &flags }
+    }
+
+    /// Parts of all castles: id without the race letter, place, turn in degrees, scale, team, castle and gate (-1 for none).
+    #[func]
+    fn castle_pieces(&self) -> Array<VarDictionary> {
+        let s = self.sim.as_ref().expect("setup first");
+        s.terrain.works.pieces.iter().map(|p| vdict! {
+            "id" => p.id, "pos" => Vector3::from_array(p.pos), "yaw" => p.yaw, "scale" => Vector3::from_array(p.scale),
+            "team" => self.owners[p.castle as usize] as i32, "castle" => p.castle as i32, "gate" => p.gate as i32,
+        }).collect()
+    }
+
+    /// Middle, half width, height of the outer ward, front direction and team of each castle.
+    #[func]
+    fn castles(&self) -> Array<VarDictionary> {
+        let s = self.sim.as_ref().expect("setup first");
+        s.terrain.works.castles.iter().zip(&self.owners).map(|(c, t)| vdict! {
+            "centre" => Vector3::new(c.centre.0, c.level, c.centre.1), "half" => c.half, "front" => Vector2::new(c.turn.0, c.turn.1), "team" => *t as i32,
+        }).collect()
+    }
+
+    /// Three numbers per gate: strength left from 0 to 1, open, team.
+    #[func]
+    fn gates(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| &s.gates).flat_map(|g| [g.hp / 1500.0, g.open as u8 as f32, g.team as f32]).collect()
+    }
+
+    /// Height of the ground, stairs or wall top under a point.
+    #[func]
+    fn floor(&self, x: f32, y: f32, z: f32) -> f32 {
+        self.sim.as_ref().expect("setup first").terrain.floor(x, z, y)
     }
 
     #[func]
@@ -164,7 +200,10 @@ impl BattleSim {
     /// Walking direction from a place to a flag.
     #[func]
     fn way(&self, x: f32, z: f32, flag: u32) -> Vector2 {
-        let d = self.sim.as_ref().map_or((0.0, 0.0), |s| s.way(x, z, flag as usize));
+        let d = self.sim.as_ref().map_or((0.0, 0.0), |s| {
+            let y = s.units.get(s.player.id as usize).map_or(s.terrain.height(x, z), |u| u.pos[1]);
+            s.way([x, y, z], flag as usize)
+        });
         Vector2::new(d.0, d.1)
     }
 

@@ -1,5 +1,6 @@
 //! Battle simulation: fixed 30 Hz tick, no engine dependency.
-use crate::world::{NEIGHBOURS, Terrain};
+use crate::castle::Flow;
+use crate::world::Terrain;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -16,6 +17,11 @@ pub const FLAG_RADIUS: f32 = 12.0;
 const CAPTURE_TIME: f32 = 8.0;
 /// Points per second for each flag held.
 const FLAG_POINTS: f32 = 0.4;
+const GATE_HP: f32 = 1500.0;
+/// Share of a blow that a gate feels.
+const GATE_HARM: f32 = 0.3;
+/// Men this far above or below each other cannot touch.
+const LEVEL: f32 = 1.8;
 
 #[derive(Clone, Copy)]
 pub struct UnitDef {
@@ -96,6 +102,12 @@ pub struct Unit {
     died: u32,
     pub seed: u32,
     squad: u32,
+    /// Wall top he stands on.
+    pub deck: u32,
+    /// Shooting place on the wall that he holds, as castle * 4096 + index.
+    pub post: u32,
+    /// Enemy on a wall whom he climbs after.
+    hunt: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -128,6 +140,7 @@ pub enum What {
     PlayerDied, // a: kind of the killer or -1
     Flag,       // a: flag, b: new owner or -1
     Kill,       // a: killer kind, b: victim kind + 100 * victim team
+    Gate,       // a: gate, b: share of its strength left
 }
 
 #[derive(Clone, Copy)]
@@ -144,7 +157,14 @@ pub struct Flag {
     /// 1 = team 0 holds it fully, -1 = team 1.
     pub progress: f32,
     pub count: [u32; 2],
-    flow: Vec<u8>,
+    flow: Flow,
+}
+
+pub struct Gate {
+    pub hp: f32,
+    pub team: u8,
+    /// Shown open: its own men are passing.
+    pub open: bool,
 }
 
 struct Squad {
@@ -189,17 +209,17 @@ pub struct Player {
     pub deaths: u32,
 }
 
-/// Moves a unit by its walking speed plus what is left of the last shove.
-fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2]) {
+/// Moves a unit by its walking speed plus what is left of the last shove. `free`: he may go over an edge. The height is left to the caller.
+fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bool]) {
     let v = [walk[0] + u.shove[0], walk[1] + u.shove[1]];
     if v == [0.0; 2] {
         return;
     }
     let (nx, nz) = (u.pos[0] + v[0] * DT, u.pos[2] + v[1] * DT);
-    if !terrain.is_blocked(nx, u.pos[2]) {
+    if terrain.passable(nx, u.pos[2], u.pos[1], free, shut) {
         u.pos[0] = nx;
     }
-    if !terrain.is_blocked(u.pos[0], nz) {
+    if terrain.passable(u.pos[0], nz, u.pos[1], free, shut) {
         u.pos[2] = nz;
     }
     let c = terrain.cell(u.pos[0], u.pos[2]) as i32;
@@ -214,16 +234,32 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2]) {
             }
         }
     }
-    u.pos[1] = terrain.height(u.pos[0], u.pos[2]);
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
 }
 
+/// Feet follow the ground, and fall where there is none.
+fn settle(u: &mut Unit, terrain: &Terrain) {
+    let y = terrain.floor(u.pos[0], u.pos[2], u.pos[1]);
+    u.pos[1] = if y < u.pos[1] - 1.0 { u.pos[1] - 0.35 } else { y };
+}
+
 /// Can he shoot over, or walk straight to, that place?
-fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef) -> bool {
+fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, shut: &[bool]) -> bool {
     let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
     let dist = dx.hypot(dz);
     if dist <= def.range && !def.ranged {
         return true;
+    }
+    if !def.ranged && terrain.works.castles.iter().any(|c| (c.centre.0 - a[0]).abs().max((c.centre.1 - a[2]).abs()) < c.half + 60.0) {
+        // Walk there in thought, over stairs and walls.
+        let (n, mut y) = ((dist / 0.5) as u32, a[1]);
+        return (1..n).all(|i| {
+            let s = i as f32 / n as f32;
+            let (x, z) = (a[0] + dx * s, a[2] + dz * s);
+            let ok = terrain.passable(x, z, y, false, shut);
+            y = terrain.floor(x, z, y);
+            ok
+        }) && (y - b[1]).abs() < LEVEL;
     }
     let flight = dist / if def.interval > 3.0 { 60.0 } else { 38.0 };
     let n = (dist / 2.0) as u32;
@@ -231,7 +267,7 @@ fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef) -> bool {
         let s = i as f32 / n as f32;
         let (x, z) = (a[0] + dx * s, a[2] + dz * s);
         if def.ranged {
-            terrain.height(x, z) < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * flight * flight * s * (1.0 - s)
+            terrain.cover(x, z) < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * flight * flight * s * (1.0 - s)
         } else {
             !terrain.is_blocked(x, z)
         }
@@ -288,9 +324,17 @@ pub struct Sim {
     pub tick: u32,
     free: Vec<u32>,
     corpses: std::collections::VecDeque<u32>,
-    flow: [Arc<Vec<u8>>; 2],
-    flow_tx: Sender<(usize, Vec<u8>)>,
-    flow_rx: Receiver<(usize, Vec<u8>)>,
+    flow: [Arc<Flow>; 2],
+    flow_tx: Sender<(usize, Flow)>,
+    flow_rx: Receiver<(usize, Flow)>,
+    /// Way to the foot of each stairs.
+    to_stairs: Vec<Flow>,
+    /// Team that holds each castle, and who stands on its shooting places.
+    owners: Vec<u8>,
+    posts: Vec<Vec<u32>>,
+    pub gates: Vec<Gate>,
+    /// Gates closed to each team.
+    shut: [Vec<bool>; 2],
     fine: Grid,
     coarse: Grid,
     rng: u32,
@@ -302,7 +346,7 @@ pub struct Sim {
 impl Sim {
     pub fn new(terrain: Terrain, base: [(f32, f32); 2]) -> Self {
         let (flow_tx, flow_rx) = channel();
-        let flow = [Arc::new(terrain.flow_field(base[1])), Arc::new(terrain.flow_field(base[0]))];
+        let flow = [Arc::new(terrain.flow_field(base[1], f32::MAX)), Arc::new(terrain.flow_field(base[0], f32::MAX))];
         let size = terrain.size;
         Sim {
             terrain: Arc::new(terrain),
@@ -317,6 +361,11 @@ impl Sim {
             flow,
             flow_tx,
             flow_rx,
+            to_stairs: vec![],
+            owners: vec![],
+            posts: vec![],
+            gates: vec![],
+            shut: [vec![], vec![]],
             fine: Grid::new(size, FINE),
             coarse: Grid::new(size, COARSE),
             rng: 0x1234_5678,
@@ -325,6 +374,20 @@ impl Sim {
             defs: [DEFS; 2],
             player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0 },
         }
+    }
+
+    /// Gives the castles to their teams and closes the gates.
+    pub fn hold(&mut self, owners: &[u8]) {
+        let w = &self.terrain.works;
+        self.to_stairs = std::thread::scope(|s| {
+            let t = &self.terrain;
+            let hands: Vec<_> = w.ramps.chunks(w.ramps.len().div_ceil(8).max(1)).map(|c| s.spawn(move || c.iter().map(|r| t.flow_field(r.foot, 400.0)).collect::<Vec<_>>())).collect();
+            hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        self.owners = owners.to_vec();
+        self.posts = w.castles.iter().map(|c| vec![NONE; c.posts.len()]).collect();
+        self.gates = w.gates.iter().map(|g| Gate { hp: GATE_HP, team: owners[g.castle as usize], open: false }).collect();
+        self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t).collect());
     }
 
     fn rand(&mut self) -> f32 {
@@ -340,7 +403,7 @@ impl Sim {
         for _ in 0..20 {
             px = x + (self.rand() - 0.5) * spread * 2.0;
             pz = z + (self.rand() - 0.5) * spread * 2.0;
-            if !self.terrain.is_blocked(px, pz) {
+            if !self.terrain.is_blocked(px, pz) && self.flow[team as usize].ground[self.terrain.cell(px, pz)] != 0 {
                 break;
             }
         }
@@ -350,7 +413,7 @@ impl Sim {
         let u = Unit {
             kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
             hp: self.defs[team as usize][kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
-            target: NONE, died: 0, seed, squad: NONE,
+            target: NONE, died: 0, seed, squad: NONE, deck: NONE, post: NONE, hunt: NONE,
         };
         match self.free.pop() {
             Some(i) => {
@@ -371,7 +434,11 @@ impl Sim {
     // --- match ---------------------------------------------------------------------------------------------------
     /// Starts a Conquest match. `mix` is the share of each unit kind, `army` the soldiers per team, `pool` the reinforcements per team.
     pub fn start(&mut self, flags: &[(f32, f32)], army: [u32; 2], mix: &[f32], pool: [i32; 2], limit: f32) {
-        let flags = flags.iter().map(|&pos| Flag { pos, owner: -1, progress: 0.0, count: [0; 2], flow: self.terrain.flow_field(pos) }).collect();
+        let flags = flags.iter().map(|&pos| {
+            // A castle's flag starts in the hands of its garrison.
+            let owner = self.terrain.works.castles.iter().position(|c| c.flag == pos).and_then(|c| self.owners.get(c)).map_or(-1, |t| *t as i8);
+            Flag { pos, owner, progress: [0.0, 1.0, -1.0][(owner + 1) as usize], count: [0; 2], flow: self.terrain.flow_field(pos, f32::MAX) }
+        }).collect();
         let mut squads = vec![];
         for team in 0..2u8 {
             let base = self.base[team as usize];
@@ -389,6 +456,7 @@ impl Sim {
         }
         self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, queue: Default::default() });
         self.command();
+        self.man_walls();
     }
 
     /// The two commanders spread their squads over the flags: near, weakly held and enemy flags first.
@@ -403,12 +471,24 @@ impl Sim {
         }
         for team in 0..2 {
             let mut sent = vec![0.0f32; m.flags.len()];
+            // A castle keeps a garrison. Its enemy turns to it once he holds half of the open field.
+            let castle = |f: &Flag| self.terrain.works.castles.iter().zip(&self.owners).any(|(c, t)| c.flag == f.pos && *t as usize == team);
+            let home = m.flags.iter().position(castle);
+            let theirs = m.flags.iter().position(|f| self.terrain.works.castles.iter().zip(&self.owners).any(|(c, t)| c.flag == f.pos && *t as usize != team));
+            let ready = m.flags.iter().filter(|f| f.owner == team as i8).count() * 2 >= m.flags.len() - 1;
+            let mut squads = 0;
             for (q, c) in m.squads.iter_mut().zip(&at).filter(|(q, _)| q.team as usize == team) {
+                squads += 1;
+                if home.is_some() && squads % 5 < 2 {
+                    q.goal = home.unwrap();
+                    sent[q.goal] += 1.0;
+                    continue;
+                }
                 let p = if c.1 > 0.0 { (c.0[0] / c.1, c.0[1] / c.1) } else { self.base[team] };
                 let mut best = (f32::MIN, q.goal);
                 for (k, f) in m.flags.iter().enumerate() {
                     let ours = f.owner == team as i8;
-                    let need = if !ours { 1.5 } else if f.count[1 - team] > 0 { 1.4 } else { 0.35 };
+                    let need = if ready && theirs == Some(k) && !ours { 3.5 } else if !ours { 1.5 } else if f.count[1 - team] > 0 { 1.4 } else { 0.35 };
                     let dist = (f.pos.0 - p.0).hypot(f.pos.1 - p.1);
                     let stay = if k == q.goal && c.1 > 0.0 { 1.25 } else { 1.0 };
                     let v = need * stay * (0.85 + 0.3 * self.rand()) / (1.0 + 0.45 * sent[k]) / (1.0 + dist / 150.0);
@@ -483,6 +563,125 @@ impl Sim {
         self.game = Some(m);
         if orders {
             self.command();
+            self.man_walls();
+        }
+        if self.tick % 10 == 0 {
+            for (k, g) in self.terrain.works.gates.iter().enumerate() {
+                let n = self.around(g.pos[0], g.pos[2], 7.0);
+                let team = self.gates[k].team as usize;
+                self.gates[k].open = n[team] > 0 && n[1 - team] == 0;
+            }
+        }
+    }
+
+    /// Sends part of each garrison's shooters to the free places on the wall nearest to the enemy.
+    fn man_walls(&mut self) {
+        let terrain = self.terrain.clone();
+        let share = if self.owners.len() == 1 { 0.7 } else { 0.34 };
+        for (c, castle) in terrain.works.castles.iter().enumerate().take(self.owners.len()) {
+            let team = self.owners[c];
+            let near = |p: &[f32; 3]| (p[0] - castle.centre.0).hypot(p[2] - castle.centre.1);
+            for (k, id) in self.posts[c].iter_mut().enumerate() {
+                let mine = (c * 4096 + k) as u32;
+                if *id != NONE && self.units.get(*id as usize).is_none_or(|u| !u.alive || u.post != mine) {
+                    *id = NONE;
+                }
+            }
+            // The enemy is where most of his men near the castle are, else in front.
+            let (mut at, mut n) = ((0.0, 0.0), 0.0f32);
+            for u in self.units.iter().filter(|u| u.alive && u.team != team && near(&u.pos) < castle.half + 130.0) {
+                at = (at.0 + u.pos[0], at.1 + u.pos[2]);
+                n += 1.0;
+            }
+            let threat = if n > 0.0 { (at.0 / n, at.1 / n) } else { (castle.centre.0 + castle.turn.0 * 200.0, castle.centre.1 + castle.turn.1 * 200.0) };
+            let far = |k: usize| (castle.posts[k].at.0 - threat.0).hypot(castle.posts[k].at.1 - threat.1);
+            let shooter = |u: &Unit| u.alive && u.team == team && u.squad != NONE && DEFS[u.kind as usize].ranged;
+            let all = self.units.iter().filter(|u| shooter(u)).count();
+            let mut wanted = (all as f32 * share) as usize;
+            wanted = wanted.saturating_sub(self.posts[c].iter().filter(|p| **p != NONE).count());
+            let mut moves = 6;
+            for i in 0..self.units.len() {
+                let u = &self.units[i];
+                if !shooter(u) || i as u32 == self.player.id || near(&u.pos) > castle.half + 50.0 {
+                    continue;
+                }
+                let (old, p) = (u.post, u.pos);
+                if old == NONE && wanted == 0 || old != NONE && (moves == 0 || (i + self.tick as usize / 75) % 4 != 0) {
+                    continue;
+                }
+                let jitter = |k: usize| (k * 37 + i * 11) % 24;
+                let best = (0..castle.posts.len()).filter(|k| self.posts[c][*k] == NONE)
+                    .map(|k| (far(k) + jitter(k) as f32 + 0.25 * (castle.posts[k].at.0 - p[0]).hypot(castle.posts[k].at.1 - p[2]), k)).min_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((_, k)) = best else { break };
+                if old != NONE {
+                    let o = old as usize % 4096;
+                    if far(o) < far(k) + 45.0 {
+                        continue;
+                    }
+                    self.posts[c][o] = NONE;
+                    moves -= 1;
+                } else {
+                    wanted -= 1;
+                }
+                self.posts[c][k] = i as u32;
+                self.units[i].post = (c * 4096 + k) as u32;
+            }
+        }
+    }
+
+    /// Way to a wall top: to the stairs, up and along the wall.
+    fn climb(&self, u: &Unit, deck: u32) -> [f32; 2] {
+        let t = &self.terrain;
+        if u.deck != NONE && t.along_wall(u.deck, u.deck).is_none() {
+            if let Some(q) = t.along_wall(u.deck, deck) {
+                let (dx, dz) = (q.0 - u.pos[0], q.1 - u.pos[2]);
+                let l = dx.hypot(dz).max(0.05);
+                return [dx / l, dz / l];
+            }
+        }
+        let mut r = t.ramp_at(u.pos[0], u.pos[2], u.pos[1]);
+        if r == NONE {
+            r = t.stairs_to(&u.pos, deck);
+            if r == NONE {
+                return [0.0; 2];
+            }
+            if t.cell(u.pos[0], u.pos[2]) as u32 != t.works.ramps[r as usize].entry {
+                return t.follow(&self.to_stairs[r as usize], &u.pos);
+            }
+        }
+        t.works.ramps[r as usize].lead(&u.pos, true).unwrap_or([0.0; 2])
+    }
+
+    /// The nearest enemy on the walls of a castle he is in.
+    fn prey(&self, u: &Unit) -> u32 {
+        for (c, castle) in self.terrain.works.castles.iter().enumerate().take(self.owners.len()) {
+            if self.owners[c] != u.team && (castle.centre.0 - u.pos[0]).abs().max((castle.centre.1 - u.pos[2]).abs()) < castle.half {
+                let far = |j: &u32| dist2(&self.units[*j as usize].pos, &u.pos);
+                return self.posts[c].iter().copied().filter(|j| *j != NONE && self.units[*j as usize].alive && self.units[*j as usize].deck != NONE).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(NONE);
+            }
+        }
+        NONE
+    }
+
+    /// Closed enemy gate within reach.
+    fn gate_near(&self, u: &Unit, reach: f32) -> Option<usize> {
+        let w = &self.terrain.works;
+        (0..self.gates.len()).find(|k| {
+            let (g, c) = (&w.gates[*k], w.gates[*k].cell as usize);
+            let (x, z) = ((c % self.terrain.n) as f32 * 4.0 + 2.0, (c / self.terrain.n) as f32 * 4.0 + 2.0);
+            self.shut[u.team as usize][*k] && (u.pos[1] - g.pos[1]).abs() < LEVEL && (x - u.pos[0]).hypot(z - u.pos[2]) < reach + 2.2
+        })
+    }
+
+    pub fn hurt_gate(&mut self, k: usize, damage: f32) {
+        let g = &mut self.gates[k];
+        if g.hp > 0.0 {
+            g.hp = (g.hp - damage).max(0.0);
+            if g.hp == 0.0 {
+                self.shut.iter_mut().for_each(|s| s[k] = false);
+            }
+            let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / GATE_HP);
+            self.tell(What::Gate, pos, k as f32, left);
         }
     }
 
@@ -557,7 +756,7 @@ impl Sim {
                     let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
                     let l = dx.hypot(dz).max(0.01);
                     let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
-                    if o.alive && o.team != u.team && l < reach + 0.4 * (DEFS[o.kind as usize].scale - 1.0) && (facing > 0.72 || l < 0.9 && facing > 0.2) {
+                    if o.alive && o.team != u.team && (o.pos[1] - u.pos[1]).abs() < LEVEL && l < reach + 0.4 * (DEFS[o.kind as usize].scale - 1.0) && (facing > 0.72 || l < 0.9 && facing > 0.2) {
                         blows.push((l * (2.0 - facing), j));
                     }
                 });
@@ -565,6 +764,14 @@ impl Sim {
             }
         }
 
+        let mut gate = None;
+        if u.strike < 0.0 && u.strike > -1.0 && !def.ranged && blows.is_empty() {
+            gate = self.gate_near(&u, def.range).filter(|k| {
+                let g = self.terrain.works.gates[*k].pos;
+                (g[0] - u.pos[0]) * u.yaw.sin() + (g[2] - u.pos[2]) * u.yaw.cos() > 0.0
+            });
+            u.strike = -1.0;
+        }
         let push = self.crowd(i, &u, 0.45 * def.scale);
         let grip = if self.player.air > 0.0 { 2.0 } else { 12.0 };
         for a in 0..2 {
@@ -575,17 +782,34 @@ impl Sim {
         }
         let terrain = self.terrain.clone();
         let walk = u.vel;
-        slide(&mut u, &terrain, walk);
-        self.player.fall -= GRAVITY * 1.3 * DT;
-        self.player.air = (self.player.air + self.player.fall * DT).max(0.0);
-        if self.player.air == 0.0 {
-            self.player.fall = 0.0;
+        let grounded = self.player.air <= 0.0 && self.player.fall <= 0.0;
+        let shut = &self.shut[u.team as usize];
+        slide(&mut u, &terrain, walk, true, shut);
+        let floor = terrain.floor(u.pos[0], u.pos[2], u.pos[1]);
+        let mut landing = 0.0;
+        if grounded && u.pos[1] - floor < 0.7 {
+            u.pos[1] = floor;
+        } else {
+            self.player.fall -= GRAVITY * 1.3 * DT;
+            u.pos[1] += self.player.fall * DT;
+            if u.pos[1] <= floor {
+                u.pos[1] = floor;
+                landing = (-self.player.fall - 9.0).max(0.0) * 9.0;
+                self.player.fall = 0.0;
+            }
         }
-        u.pos[1] = terrain.height(u.pos[0], u.pos[2]) + self.player.air;
+        self.player.air = u.pos[1] - floor;
+        u.deck = terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
         if u.anim >= ANIM_HIT && !stunned || u.anim < ANIM_HIT && (u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME) {
             u.anim = if u.vel[0].hypot(u.vel[1]) > 0.6 { ANIM_RUN } else { ANIM_IDLE };
         }
         self.units[i] = u;
+        if landing > 0.0 {
+            self.hurt(i, landing, None, NONE);
+        }
+        if let Some(k) = gate {
+            self.hurt_gate(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
+        }
         // A full-power blow cuts through up to three men, a quick one hits one.
         let p = self.player.power;
         for (n, (_, j)) in blows.into_iter().take(if p > 0.7 { 3 } else { 1 }).enumerate() {
@@ -597,10 +821,10 @@ impl Sim {
     fn crowd(&self, i: usize, u: &Unit, r: f32) -> [f32; 2] {
         let mut push = [0.0f32; 2];
         self.fine.each(u.pos[0], u.pos[2], r + 1.0, |j| {
-            if j == i {
+            let o = &self.units[j];
+            if j == i || (o.pos[1] - u.pos[1]).abs() > LEVEL {
                 return;
             }
-            let o = &self.units[j];
             let (dx, dz) = (u.pos[0] - o.pos[0], u.pos[2] - o.pos[2]);
             let min = r + 0.5 * DEFS[o.kind as usize].scale;
             let d2 = dx * dx + dz * dz;
@@ -615,11 +839,11 @@ impl Sim {
     }
 
     /// Walking direction from a place to a flag.
-    pub fn way(&self, x: f32, z: f32, flag: usize) -> (f32, f32) {
+    pub fn way(&self, p: [f32; 3], flag: usize) -> (f32, f32) {
         let Some(f) = self.game.as_ref().and_then(|m| m.flags.get(flag)) else { return (0.0, 0.0) };
-        match f.flow[self.terrain.cell(x, z)] {
-            0 => (f.pos.0 - x, f.pos.1 - z),
-            k => (NEIGHBOURS[k as usize - 1].0 as f32, NEIGHBOURS[k as usize - 1].1 as f32),
+        match self.terrain.follow(&f.flow, &p) {
+            [0.0, 0.0] => (f.pos.0 - p[0], f.pos.1 - p[2]),
+            v => (v[0], v[1]),
         }
     }
 
@@ -643,7 +867,7 @@ impl Sim {
     pub fn retarget(&self, team: usize, goal: (f32, f32)) {
         let (t, tx) = (self.terrain.clone(), self.flow_tx.clone());
         std::thread::spawn(move || {
-            let _ = tx.send((team, t.flow_field(goal)));
+            let _ = tx.send((team, t.flow_field(goal, f32::MAX)));
         });
     }
 
@@ -776,7 +1000,8 @@ impl Sim {
             u.anim_t += DT;
             u.flash = (u.flash - DT * 5.0).max(0.0);
             if !u.alive {
-                slide(&mut u, &terrain, [0.0; 2]); // bodies fly too
+                slide(&mut u, &terrain, [0.0; 2], true, &[]); // bodies fly too
+                settle(&mut u, &terrain);
                 self.units[i] = u;
                 continue;
             }
@@ -790,14 +1015,40 @@ impl Sim {
             u.stun -= DT;
             u.poise -= DT;
             let stunned = u.stun > 0.0;
+            let mut reach = def.range;
+            // Where to go on the walls: his shooting place, or after an enemy up there.
+            let mut up = None;
+            if !self.owners.is_empty() {
+                u.deck = terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
+                if def.ranged && u.deck != NONE {
+                    reach *= 1.25;
+                }
+                if u.post != NONE {
+                    let p = &terrain.works.castles[u.post as usize / 4096].posts[u.post as usize % 4096];
+                    up = Some((p.deck, p.at));
+                } else if (self.tick + i as u32) % 30 == 0 {
+                    let guard = self.game.as_ref().filter(|_| u.squad != NONE).is_none_or(|m| {
+                        let f = m.flags[m.squads[u.squad as usize].goal].pos;
+                        (f.0 - u.pos[0]).hypot(f.1 - u.pos[2]) < 22.0
+                    });
+                    u.hunt = if guard || u.seed % 4 == 0 { self.prey(&u) } else { NONE };
+                }
+                if u.post == NONE && u.hunt != NONE {
+                    let t = &self.units[u.hunt as usize];
+                    if t.alive && t.team != u.team && t.deck != NONE {
+                        up = Some((t.deck, (t.pos[0], t.pos[2])));
+                    }
+                }
+            }
+            let settled = u.post == NONE || up.is_some_and(|p| (p.1.0 - u.pos[0]).hypot(p.1.1 - u.pos[2]) < 1.5 && u.deck != NONE);
 
             let lost = u.target == NONE || {
                 let t = &self.units[u.target as usize];
                 !t.alive || t.team == u.team
             };
             if (self.tick + i as u32) % 6 == 0 {
-                u.target = self.find_target(&u, if def.ranged { def.range } else { 30.0 });
-                if u.target != NONE && !clear(&terrain, &u.pos, &self.units[u.target as usize].pos, &def) {
+                u.target = self.find_target(&u, if !settled { 10.0 } else if def.ranged { reach } else { 30.0 }, !def.ranged);
+                if u.target != NONE && !clear(&terrain, &u.pos, &self.units[u.target as usize].pos, &def, &self.shut[u.team as usize]) {
                     u.target = NONE; // go on along the route instead
                 }
             } else if lost {
@@ -806,11 +1057,12 @@ impl Sim {
 
             let mut want = [0.0f32; 2];
             let mut in_range = false;
+            let gate = if u.target == NONE && u.post == NONE { self.gate_near(&u, def.range.min(3.0)) } else { None };
             if u.target != NONE {
                 let t = self.units[u.target as usize];
                 let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
                 let dist = (dx * dx + dz * dz).sqrt().max(0.01);
-                in_range = dist <= def.range;
+                in_range = dist <= reach;
                 if in_range {
                     u.yaw = turn(u.yaw, dx.atan2(dz), 8.0 * DT);
                 } else {
@@ -825,37 +1077,59 @@ impl Sim {
                         self.events.push(Event { what: What::Swing, pos: u.pos, a: u.kind as f32, b: 0.0 });
                     }
                 }
+            } else if let Some(k) = gate {
+                let g = terrain.works.gates[k].pos;
+                in_range = true;
+                u.yaw = turn(u.yaw, (g[0] - u.pos[0]).atan2(g[2] - u.pos[2]), 8.0 * DT);
+                if !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
+                    u.cooldown = def.interval * (0.9 + 0.2 * self.rand());
+                    u.strike = CONTACT;
+                    u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
+                    u.anim_t = 0.0;
+                }
+            } else if let Some((deck, at)) = up {
+                if u.deck == deck {
+                    let (dx, dz) = (at.0 - u.pos[0], at.1 - u.pos[2]);
+                    let l = dx.hypot(dz);
+                    let k = if l < 0.3 { 0.0 } else { l.min(1.0) / l };
+                    want = [dx * k, dz * k];
+                } else {
+                    want = self.climb(&u, deck);
+                }
             } else {
                 let goal = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty()).map(|m| &m.flags[m.squads[u.squad as usize].goal]);
-                let k = goal.map_or(&*self.flow[u.team as usize], |f| &f.flow)[terrain.cell(u.pos[0], u.pos[2])];
                 // Near his flag every man has his own place on guard.
                 let post = goal.map(|f| {
                     let (a, d) = ((u.seed % 628) as f32 * 0.01, 2.5 + (u.seed / 628 % 80) as f32 * 0.1);
                     [f.pos.0 + a.sin() * d - u.pos[0], f.pos.1 + a.cos() * d - u.pos[2]]
                 });
                 let left = post.map_or(f32::MAX, |p| p[0].hypot(p[1]));
-                if left < 22.0 {
+                let level = goal.is_none_or(|f| (terrain.height(f.pos.0, f.pos.1) - u.pos[1]).abs() < 3.0);
+                if left < 22.0 && (level || self.owners.is_empty()) {
                     let p = post.unwrap();
                     let k = if left < 0.7 { 0.0 } else { (left / 2.0).min(1.0) * 0.8 / left };
                     want = [p[0] * k, p[1] * k];
-                } else if k > 0 {
-                    let (dx, dz) = NEIGHBOURS[k as usize - 1];
-                    let l = ((dx * dx + dz * dz) as f32).sqrt();
-                    // A small personal offset keeps columns from marching in one line.
-                    let a = ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7;
-                    let (x, z) = (dx as f32 / l, dz as f32 / l);
+                } else {
+                    let [x, z] = terrain.follow(goal.map_or(&self.flow[u.team as usize], |f| &f.flow), &u.pos);
+                    // A small personal offset keeps columns from marching in one line. On stairs and walls there is no room for it.
+                    let narrow = u.deck != NONE || terrain.is_blocked(u.pos[0], u.pos[2]);
+                    let a = if narrow { 0.0 } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
                     want = [x * a.cos() - z * a.sin(), x * a.sin() + z * a.cos()];
                 }
             }
 
             if u.strike >= 0.0 {
                 u.strike -= DT;
-                if u.strike < 0.0 && u.target != NONE {
+                if u.strike < 0.0 && u.target == NONE {
+                    if let Some(k) = gate {
+                        self.hurt_gate(k, def.damage * GATE_HARM);
+                    }
+                } else if u.strike < 0.0 {
                     let t = self.units[u.target as usize];
                     if def.ranged {
                         self.shoot(&u, &t, &def, i as u32);
                         self.tell(What::Shoot, u.pos, u.kind as f32, 0.0);
-                    } else if dist2(&u.pos, &t.pos) < (def.range + 0.6).powi(2) {
+                    } else if dist2(&u.pos, &t.pos) < (def.range + 0.6).powi(2) && (u.pos[1] - t.pos[1]).abs() < LEVEL + 0.4 {
                         hits.push((u.target as usize, def.damage, u.pos, i as u32));
                     }
                 }
@@ -870,7 +1144,9 @@ impl Sim {
                 u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
             }
             let walk = u.vel;
-            slide(&mut u, &terrain, walk);
+            let shut = &self.shut[u.team as usize];
+            slide(&mut u, &terrain, walk, false, shut);
+            settle(&mut u, &terrain);
             let moving = u.vel[0].hypot(u.vel[1]) > 0.6;
             if moving && !in_range && !stunned {
                 u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 8.0 * DT);
@@ -892,7 +1168,8 @@ impl Sim {
         self.step_arrows(&terrain);
     }
 
-    fn find_target(&self, u: &Unit, range: f32) -> u32 {
+    /// `touch`: only men he could walk up to without changing between ground and wall.
+    fn find_target(&self, u: &Unit, range: f32, touch: bool) -> u32 {
         // Growing search rings: most soldiers find someone close and stop early.
         let mut r = 8.0f32;
         loop {
@@ -900,7 +1177,8 @@ impl Sim {
             let (mut best, mut bd) = (NONE, r_now * r_now);
             self.coarse.each(u.pos[0], u.pos[2], r_now, |j| {
                 let o = &self.units[j];
-                if o.team != u.team {
+                let level = !touch || (o.deck == NONE) == (u.deck == NONE) || (o.pos[1] - u.pos[1]).abs() < LEVEL;
+                if o.team != u.team && level {
                     let d = dist2(&u.pos, &o.pos);
                     if d < bd {
                         bd = d;
@@ -956,12 +1234,17 @@ impl Sim {
                         hit = j as u32;
                     }
                 });
+                // Battlements stop every second arrow.
+                if hit != NONE && a.pos[1] > a.prev[1] - 0.3 && self.units[hit as usize].deck != NONE && self.rand() < 0.5 {
+                    self.tell(What::Block, a.pos, self.units[hit as usize].kind as f32, 0.0);
+                    return false;
+                }
                 if hit != NONE {
                     self.hurt(hit as usize, a.damage, Some(a.prev), a.by);
                     return false;
                 }
             }
-            a.life > 0.0 && a.pos[1] > terrain.height(a.pos[0], a.pos[2])
+            a.life > 0.0 && a.pos[1] > terrain.cover(a.pos[0], a.pos[2])
         });
         self.arrows = arrows;
     }
@@ -988,6 +1271,7 @@ fn turn(a: f32, b: f32, max: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::NEIGHBOURS;
 
     fn battle(n: usize) -> Sim {
         let mut s = Sim::new(Terrain::generate(2048.0, 7), [(1100.0, 1024.0), (1220.0, 1024.0)]);
@@ -1076,6 +1360,7 @@ mod tests {
         let run = |map: &'static str, seed: u32| {
             let m = crate::world::Map::load(map, seed);
             let mut s = Sim::new(m.terrain, m.bases);
+            s.hold(&m.owners);
             s.start(&m.flags, [30, 30], &[1.0, 1.0, 1.0, 0.0, 1.0], [10, 10], 1e9);
             let mut old = vec![];
             for t in 0..30 * 60 * 12 {
@@ -1092,11 +1377,11 @@ mod tests {
             let left: Vec<_> = s.units.iter().enumerate().filter(|(_, u)| u.alive).map(|(i, u)| {
                 let goal = g.squads[u.squad as usize].goal;
                 let f = &g.flags[goal];
-                (u.team, u.kind, [u.pos[0] as i32, u.pos[2] as i32], goal, (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) as i32, (u.pos[0] - old[i][0]).hypot(u.pos[2] - old[i][2]) as i32, f.flow[s.terrain.cell(u.pos[0], u.pos[2])], s.terrain.is_blocked(u.pos[0], u.pos[2]))
+                (u.team, u.kind, [u.pos[0] as i32, u.pos[2] as i32], goal, (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) as i32, (u.pos[0] - old[i][0]).hypot(u.pos[2] - old[i][2]) as i32, f.flow.ground[s.terrain.cell(u.pos[0], u.pos[2])], u.pos[1] as i32, u.deck as i32, u.post as i32, u.hunt as i32, s.terrain.is_blocked(u.pos[0], u.pos[2]))
             }).collect();
-            Some(format!("{map} seed {seed} flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, blocked: {left:?}", g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
+            Some(format!("{map} seed {seed} flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, height, deck, post, hunt, blocked: {left:?}", g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
         };
-        let jobs: Vec<_> = ["L01", "L02"].into_iter().flat_map(|m| (1..=8).map(move |s| (m, s))).collect();
+        let jobs: Vec<_> = ["L01", "L02", "L03", "L03D"].into_iter().flat_map(|m| (1..=8).map(move |s| (m, s))).collect();
         let bad: Vec<String> = std::thread::scope(|t| {
             let hands: Vec<_> = (0..8).map(|k| {
                 let mine: Vec<_> = jobs.iter().copied().skip(k).step_by(8).collect();
@@ -1105,6 +1390,72 @@ mod tests {
             hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
         });
         assert!(bad.is_empty(), "{} of {} stand-offs\n{}", bad.len(), jobs.len(), bad.join("\n"));
+    }
+
+    fn siege(id: &str, army: u32) -> Sim {
+        let m = crate::world::Map::load(id, 5);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        let mut pool = [400; 2];
+        if m.owners.len() == 1 {
+            pool[1 - m.owners[0] as usize] = 700;
+        }
+        s.start(&m.flags, [army; 2], &[0.35, 0.2, 0.3, 0.0, 0.15], pool, 1e9);
+        s
+    }
+
+    #[test]
+    fn archers_man_the_walls_and_gates_fall() {
+        for id in ["L03", "L03D", "L04"] {
+            let mut s = siege(id, 150);
+            let (mut manned, mut broken, mut taken) = (0, None, None);
+            for t in 0..30 * 60 * 9 {
+                s.step();
+                s.events.clear();
+                manned = manned.max(s.units.iter().filter(|u| u.alive && u.post != NONE && u.deck != NONE).count());
+                if broken.is_none() && s.gates.iter().any(|g| g.hp == 0.0) {
+                    broken = Some(t / 30);
+                }
+                let c = &s.terrain.works.castles[0];
+                if taken.is_none() && s.game.as_ref().unwrap().flags.iter().any(|f| f.pos == c.flag && f.owner == 1 - s.owners[0] as i8) {
+                    taken = Some(t / 30);
+                }
+            }
+            println!("{id}: {manned} archers on the walls, gate broken after {broken:?} s, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.kills, s.game.as_ref().unwrap().pool);
+            assert!(manned >= 12 && (id == "L04" || broken.is_some()), "{id}: {manned} {broken:?}");
+        }
+    }
+
+    #[test]
+    fn player_climbs_the_wall_and_jumps_down() {
+        let m = crate::world::Map::load("L03D", 5);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        assert!(s.enter(2, 0));
+        let id = s.player.id as usize;
+        for r in 0..s.terrain.works.ramps.len() {
+            let ramp = s.terrain.works.ramps[r].clone();
+            let y = s.terrain.height(ramp.foot.0, ramp.foot.1);
+            s.units[id].pos = [ramp.foot.0, y, ramp.foot.1];
+            s.units[id].hp = 80.0;
+            for _ in 0..30 * 12 {
+                match ramp.lead(&s.units[id].pos, true) {
+                    Some(v) => s.player.input.walk = v,
+                    None => break,
+                }
+                s.step();
+            }
+            assert!(s.units[id].deck != NONE && s.units[id].pos[1] > y + 5.5, "stairs {r}: stuck at {:?}, foot {y} {:?}", s.units[id].pos, ramp.foot);
+        }
+        // Off the inner edge: he falls and is hurt.
+        let c = s.terrain.works.castles[0].centre;
+        for _ in 0..60 {
+            let p = s.units[id].pos;
+            let (dx, dz) = (c.0 - p[0], c.1 - p[2]);
+            s.player.input.walk = if dx.abs() > dz.abs() { [dx.signum(), 0.0] } else { [0.0, dz.signum()] };
+            s.step();
+        }
+        assert!(s.units[id].deck == NONE && s.units[id].hp < 75.0 && s.units[id].alive, "{:?} hp {}", s.units[id].pos, s.units[id].hp);
     }
 
     #[test]
@@ -1153,7 +1504,7 @@ mod tests {
     #[test]
     fn flow_field_leads_to_goal() {
         let t = Terrain::generate(2048.0, 7);
-        let f = t.flow_field((1220.0, 1024.0));
+        let f = t.flow_field((1220.0, 1024.0), f32::MAX).ground;
         let (mut x, mut z) = (400.0f32, 1024.0f32); // other side of the river
         for _ in 0..5000 {
             let k = f[t.cell(x, z)];

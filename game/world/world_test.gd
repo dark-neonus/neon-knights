@@ -6,9 +6,12 @@ var sim := BattleSim.new()
 var screen := SubViewport.new() # full size even when the window is not
 
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args()
+	var a := Array(OS.get_cmdline_user_args())
+	var races := ["human", "human"] # own,enemy as races=elf,human
+	for t: String in a.duplicate():
+		if t.begins_with("races="): races = Array(t.trim_prefix("races=").split(",")); a.erase(t)
 	var arg := func(i: int, d: String) -> String: return a[i] if a.size() > i else d
-	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0).trim_suffix("-old"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7"))}
+	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0).trim_suffix("-old"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7")), races = races}
 	var dir: String = arg.call(3, "")
 	screen.size = Vector2i(1920, 1080); screen.msaa_3d = Viewport.MSAA_2X; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
 	sim.setup_map(opts.map, opts.seed)
@@ -29,6 +32,17 @@ func _ready() -> void:
 		"over": [mid + Vector3(0, s * .42, s * .62), mid + Vector3(0, 0, s * .06)],
 		"top": [mid + Vector3(0, s * .78, 1), mid],
 	}
+	var forts: Array = sim.castles()
+	if forts:
+		var c: Vector3 = forts[-1].centre; var o := Vector3(forts[-1].front.x, 0, forts[-1].front.y); var l := Vector3(o.z, 0, -o.x); var h: float = forts[-1].half
+		views.merge({
+			"castle": [eye.call(c + o * (h + 110) + l * 95, 16.0), c + Vector3(0, 16, 0)],
+			"foot": [eye.call(c + o * (h + 50) + l * 9, 1.7), c + o * h + Vector3(0, 11, 0)],
+			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 7.7, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],
+			"town": [eye.call(c + o * (h - 14) + l * 2, 1.7), c + Vector3(0, 22, 0)],
+			"court": [eye.call(c + o * 22 + l * 24, 1.7), c - o * 36 + Vector3(0, 24, 0)],
+			"sky": [c + o * (h + 60) + l * 100 + Vector3(0, 95, 0), c],
+		})
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
 	for w in (arg.call(1, "W01") as String).split(","):

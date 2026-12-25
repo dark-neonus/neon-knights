@@ -590,10 +590,112 @@ def bridge():
     return dict(parts=ps, kind="bridge", hp=5000, size=[16, 2.8, 6.3], walk=[walk(a[0], b[0], -w + .45, w - .45, (a[1] + b[1]) / 2) for a, b in zip(top, top[1:])], bites=[((1.5, 1.8, 2.8), 1.7), ((-4.5, 1.0, -2.8), 1.5)], stump=.25, piece=12, floor=-3)
 
 
+# --- gothic pieces ------------------------------------------------------------------------------------------------------------
+def turret(r, y0, y1, h, segs=8, wins=0):
+    """Slender tower with corbelled head, windows and a needle roof."""
+    k = by(1.0, 1.06, .98)
+    ps = [lathe([(r * .92, y0, "stone"), (r, y0 + .02), (r * .94 * k, y1 - r * 1.1, "trim"), (r * 1.2, y1 - r * .35), (r * 1.2, y1 + .25, "trim"), (0, y1 + .25)], segs, "stone", smooth=by(0, 0, 40))]
+    ps += spire(r * 1.22, y1 + .25, h, segs)
+    for i in range(wins):
+        for a in (0, 90, 180, 270):
+            ps += move(window(min(1.0, r * .42), min(2.6, r * 1.1)), *polar(r * .95, y0 + (y1 - y0) * (i + .55) / (wins + .35), a), yaw=a)
+    return ps
+
+
+def tower_spire():
+    """Slender tower on the edge of a terrace."""
+    r = 2.7
+    ps = [lathe([(r + .9, -6, "big"), (r + .5, 0, "big"), (r + .3, 1.6, "trim"), (r, 1.9)], 8, "stone", smooth=0)] + turret(r, 1.8, 24, by(15, 14, 14), 8, 3)
+    ps += [lathe([(r + .2, y, "trim"), (r + .2, y + .35)], 8, "trim", core="trim") for y in (7.4, 14.6)]
+    for a, y in ((45, 14), (225, 17)):  # hanging turrets
+        q = [lathe([(0, y - 2.6, "trim"), (1.0, y - .2, "trim"), (1.0, y)], 8, "stone", smooth=0)] + turret(1.0, y, y + 4.6, by(6.5, 5.5, 6), 8)
+        ps += move(q, *polar(r + .35, 0, a)) + move(slit(1.3), *polar(r + 1.3, y + 1.4, a), yaw=a)
+    for a in (0, 90, 180, 270):
+        ps.append(prism([(r - .2, -5), (r + 1.7, -5), (r + 1.1, 3.0), (r + .1, 6.6), (r - .2, 6.6)], -.4, .4, "x", ["big", "big", "stone", "trim", "stone"], "stone").move(yaw=a + 45))
+    if R == "N":
+        ps += [horn([polar(r, 20, a), polar(r + 1.9, 22.5, a), polar(r + 1.5, 27, a)], .36) for a in (45, 135, 225, 315)] + move(skull(1.5), 0, 11.6, r - .1)
+    elif R == "E":
+        for a0 in (20, 200):
+            ps += vine([polar(np.interp(t, [0, .15, 1], [4.4, 3.3, 2.9]), -.5 + 19 * t, a0 + 300 * t) for t in np.linspace(0, 1, 12)], .3, 7, 5)
+    else:
+        ps += move(banner(1.3, 4.4), 0, 13.4, r + .02)
+    return dict(parts=ps, kind="tower", hp=6000, size=[7, 39, 7], walk=[], bites=[((2.2, 20, 2.0), 2.4), ((-2.4, 9, 1.6), 1.8)], stump=3, piece=16)
+
+
+def cathedral():
+    """The landmark of a castle: a keep like a cathedral, the front towards +Z."""
+    ps = [box(-13, 13, -1, 1.2, -15.5, 13, "big", (.97, .97), top="floor")]
+    # nave, aisles and transept under steep roofs
+    ps += [box(-5.6, 5.6, 1, 20, -14, 11, "stone"), box(-9.8, 9.8, 1, 10.5, -13, 9.5, "stone"), box(-11.4, 11.4, 1, 17, -7, 1.4, "stone")]
+    ps += [box(-5.75, 5.75, 19.6, 20.1, -14.1, 11.1, "trim", core="trim"), box(-9.95, 9.95, 10.1, 10.6, -13.1, 9.6, "trim", core="trim"), box(-11.55, 11.55, 16.6, 17.1, -7.1, 1.5, "trim", core="trim")]
+    ps += move(gable(-11, 14, 5.6, 20, by(9.5, 9.5, 8.5), .5), 0, 0, 0, yaw=90) + move(gable(-11.4, 11.4, 4.2, 17, 7.5, .4), 0, 0, -2.8)
+    tri = [(-5.6, 20), (5.6, 20), (0, by(29, 29.5, 28))]
+    ps += [prism(tri, 10.4, 10.9, "z", "stone"), prism(tri, -13.8, -13.4, "z", "stone")] + [prism([(z * .72 - 2.8, 17 if z else 24) for z in (-5.6, 5.6, 0)], x - .2, x + .2, "x", "stone") for x in (-11, 11)]
+    for s in (-1, 1):
+        ps.append(prism([(s * 9.9, 10.5), (s * 5.5, 10.5), (s * 5.5, 14.5)], -13, 9.5, "z", "roof", "stone"))
+        for z in (-11.5, -8.6, 3.2, 6.4):
+            ps += move(window(1.5, 5.0), s * 9.8, 3.4, z, yaw=90 * s) + move(window(1.3, 3.2), s * 5.6, 15.2, z, yaw=90 * s)
+        for z in (-12.9, -10, 1.9, 4.8, 8.0):  # buttresses with pinnacles
+            q = [prism([(9.6, 0), (11.7, 0), (11.2, 7), (10.7, 11), (9.6, 12)], -.45, .45, "z", ["big", "stone", "trim", "trim", "stone"], "stone"), lathe([(.55, 11, "trim"), (.5, 13), (0, 16.2)], 4, "trim", smooth=0, core="trim").move(10.3)]
+            q += [tube([(10.2, 12.2, 0), (8.2, 15.6, 0), (5.5, 17.2, 0)], [.36, .32, .36], 4, "trim")]
+            ps += move(q, 0, 0, z * s, yaw=0 if s > 0 else 180)
+        ps += move(window(2.4, 7.0), s * 11.4, 5.0, -2.8, yaw=90 * s)
+    # towers
+    ps += [p for s in (-1, 1) for p in move([box(-3.1, 3.1, -1, 3, -3.1, 3.1, "big", (.93, .93))] + turret(2.9, 2.6, by(31, 30, 30), by(18, 17, 17), 8, 4), s * 8.9, 0, 10.0)]
+    ps += [p for s in (-1, 1) for p in move(turret(2.3, 0, 24, by(14, 13, 13), 8, 3), s * 9.2, 0, -13.0)]
+    ps += move(turret(4.3, 16, 39, by(21, 19, 20), 8, 2), 0, 0, -2.8)
+    for i, a in enumerate((45, 135, 225, 315)):
+        y = 25 + 2.2 * (i % 3)
+        ps += move([lathe([(0, y - 3, "trim"), (1.25, y - .2, "trim"), (1.25, y)], 8, "stone", smooth=0)] + turret(1.25, y, y + 7, by(9, 8, 8), 8, 1), polar(4.7, 0, a)[0], 0, polar(4.7, 0, a)[2] - 2.8)
+    # front: portal, great window, stairs
+    z = 11.0
+    ps += arch_ring(4.2, 1.2, 6.0, 9.4, z - .1, z + 1.3, .7) + arch_ring(3.0, 1.2, 5.4, 8.0, z - .1, z + .7, .5) + [arch(3.0, 1.2, 5.4, 8.0, z - .1, z + .14, "wood", 8)]
+    ps += [box(-1.5, 1.5, y - .13, y + .13, z + .1, z + .24, "metal") for y in (2.6, 4.6)] + [prism([(-3.4, 8.6), (3.4, 8.6), (0, 13.6)], z - .1, z + .9, "z", "trim", "trim")]
+    ps += arch_ring(3.6, 13.9, 17.2, 20.6, z - .1, z + .5, .5) + [arch(3.6, 13.9, 17.2, 20.6, z - .1, z + .16, by("glass", "glow", "glass"), 8)] + [box(x - .1, x + .1, 13.9, 19.2, z, z + .3, "trim", core="trim") for x in (-.7, .7)]
+    ps += [lathe([(0, -.2, "trim"), (1.4, -.2, "trim"), (1.4, .3, "trim"), (1.0, .3, by("glass", "glow", "accent")), (0, .3)], 12, "trim", core="trim").move(0, 23.6, z, r=rot((1, 0, 0), 90))]
+    ps += [box(-3.6 - .3 * i, 3.6 + .3 * i, -1, 1.2 - .24 * i, z + 1.2, z + 2.2 + .45 * i, "trim", top="floor", core="trim") for i in range(5)]
+    for x in (-3.4, 3.4):
+        ps += move(banner(1.5, 6.5), x * 1.28, 12.6, z + .1) + [box(x - .4, x + .4, 0, 2.6, z + 2.2, z + 3.0, "trim", core="trim"), flame(2.0).move(x, 2.8, z + 2.6)]
+    if R == "N":
+        ps += move(skull(3.4), 0, 10.6, z + .8) + [horn([(s * 6, 18, z - .5), (s * 8.4, 22, z + 3), (s * 6.4, 29, z + 2.2)], .7) for s in (-1, 1)]
+        ps += [horn([polar(4.6, 33, a), polar(8.0, 38, a), polar(6.4, 46, a)], .7).move(0, 0, -2.8) for a in (0, 90, 180, 270)]
+    elif R == "E":
+        for s in (-1, 1):
+            ps += vine([(s * 12.6, -.5, 12.6), (s * 11.6, 5, 12.7), (s * 7.6, 11, 13.0), (s * 6.0, 17, 11.8), (s * 8.4, 23, 13.0), (s * 9.6, 28, 12.6)], .6, 12, 6)
+            ps += vine([(s * 13, -.5, -9), (s * 11.8, 7, -7.4), (s * 11.7, 13, -2.2), (s * 8, 19, 1.4), (s * 4.6, 26, 1.4), (s * 3.2, 34, 1.4)], .7, 12, 6)
+        ps += [clump((s * u(5, 10), u(10, 20), u(-12, 8)), u(1.2, 2.0), rng=rng) for s in (-1, 1) for _ in range(7)]
+    return dict(parts=ps, kind="keep", hp=30000, size=[27, 60, 30], walk=[], bites=[((8, 26, 10), 4), ((-5, 20, 4), 4), ((0, 40, -3), 4)], stump=4, piece=26)
+
+
+def grand_stairs():
+    """Flight of 16 m that climbs 5.5 m towards -Z. Its sides hang down over the cliff."""
+    n, h, half = 32, 5.5, 6.05
+    pts = [(8, -1), (8, 0)]
+    for i in range(n):
+        z, y = 8 - 16 / n * i, h / n * (i + 1)
+        pts += [(z, y), (z - 16 / n, y)]
+    pts += [(-8, -1)]
+    ps = [prism(pts, -half, half, "x", ["big"] + ["big", "trim"] * n + ["big"] * 2, "big")]
+    for s in (-1, 1):
+        a, b = sorted((s * (half - .05), s * (half + .75)))
+        ps += [prism([(8.05, -7), (8.05, 1.0), (-8.05, h + 1.0), (-8.05, -7)], a, b, "x", ["big", "trim", "big", "big"], "big")]
+        for z, y in ((7.6, 0), (0, h / 2)):
+            x = (a + b) / 2
+            ps += [box(x - .55, x + .55, y - 7, y + 1.7, z - .55, z + .55, "trim", (.94, .94), core="trim"), lathe([(.5, 0, "trim"), (.4, .3), (0, 2.0)], 4, "trim", smooth=0, core="trim").move(x, y + 1.6, z)]
+            if R == "N" and z:
+                ps += [horn([(x, y + 1.2, z), (x + s * .9, y + 2.6, z), (x + s * .3, y + 4.4, z)], .25)]
+        for z in (-5.4, -2.7, 2.7, 5.4):
+            ps.append(prism([(half + .7, -7), (half + 1.9, -7), (half + 1.2, -1), (half + .7, (8 - z) / 16 * h + .4)], z - .4, z + .4, "z", ["big", "stone", "trim", "stone"], "stone").move(yaw=0 if s > 0 else 180))
+        if R == "E":
+            ps += vine([(s * 7.0, -3, 7), (s * 7.0, .6, 5), (s * 6.7, 3.0, 1), (s * 7.0, 3.2, -3), (s * 6.8, 6.2, -7)], .2, 8)
+    return dict(parts=ps, kind="stairs", hp=8000, size=[14, 7, 16], walk=[], bites=[((5, 4, -3), 2)], stump=1, piece=16, floor=-7)
+
+
 # id: names for Human, Necropolis, Elf, and the builder
 PIECES = {"B01": ("Stone wall", "Black wall", "Pale wall", wall), "B02": ("Buttressed wall", "Skull wall", "Banner wall", wall_banner), "B03": ("Wall corner", "Wall corner", "Wall corner", corner),
           "B04": ("Wall with stairs", "Wall with stairs", "Wall with stairs", stairs), "B05": ("Gatehouse", "Skull gatehouse", "Leaf gatehouse", gatehouse), "B06": ("Gate doors", "Gate doors", "Gate doors", gate),
           "B07": ("Round tower", "Spire tower", "Root tower", tower_round), "B08": ("Square tower", "Horned tower", "Vine tower", tower_square), "B09": ("Keep", "Citadel", "High hall", keep),
           "B10": ("Palisade", "Spiked palisade", "Thorn hedge", palisade), "B11": ("Cottage", "Hovel", "Leaf cottage", cottage), "B12": ("Townhouse", "Crooked house", "Tall house", townhouse),
           "B13": ("Longhouse", "Bone hall", "Long hall", longhouse), "B14": ("Tent", "Hide tent", "Pavilion", tent), "B15": ("Watchtower", "Bone watchtower", "Tree watchtower", watchtower),
-          "B16": ("Stone bridge", "Bone bridge", "Root bridge", bridge)}
+          "B16": ("Stone bridge", "Bone bridge", "Root bridge", bridge),
+          "B17": ("Spire tower", "Needle tower", "Leaf spire", tower_spire), "B18": ("Cathedral keep", "Black cathedral", "Tree cathedral", cathedral), "B19": ("Grand stairs", "Bone stairs", "Root stairs", grand_stairs)}
