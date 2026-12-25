@@ -1,4 +1,668 @@
 {
+ "E-F01": {
+  "name": "Elven horn",
+  "kind": "Effects",
+  "file": "E-F01.ogg",
+  "seconds": 3.85,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F11": {
+  "name": "Bark hit 1",
+  "kind": "Effects",
+  "file": "E-F11.ogg",
+  "seconds": 0.2,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F12": {
+  "name": "Bark hit 2",
+  "kind": "Effects",
+  "file": "E-F12.ogg",
+  "seconds": 0.21,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F13": {
+  "name": "Bark hit 3",
+  "kind": "Effects",
+  "file": "E-F13.ogg",
+  "seconds": 0.2,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T01": {
+  "name": "Battle: Wrath of the Wood",
+  "kind": "Music",
+  "file": "E-T01.ogg",
+  "seconds": 34.56,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T02": {
+  "name": "Elf sneaking",
+  "kind": "Music",
+  "file": "E-T02.ogg",
+  "seconds": 36.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T03": {
+  "name": "Elf war march",
+  "kind": "Music",
+  "file": "E-T03.ogg",
+  "seconds": 36.92,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T04": {
+  "name": "Living forest ambient",
+  "kind": "Music",
+  "file": "E-T04.ogg",
+  "seconds": 58.18,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-V1101": {
+  "name": "Elf man, greeting: The stars shine upon our meeting.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Elf man",
+  "file": "E-V1101.ogg",
+  "seconds": 2.46,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1102": {
+  "name": "Elf man, greeting: The forest walks with you, friend.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Elf man",
+  "file": "E-V1102.ogg",
+  "seconds": 2.41,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1103": {
+  "name": "Elf man, charge: For the ancient trees! Strike!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Elf man",
+  "file": "E-V1103.ogg",
+  "seconds": 2.56,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1104": {
+  "name": "Elf man, order: Bows ready! Let none pass!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Elf man",
+  "file": "E-V1104.ogg",
+  "seconds": 2.82,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1105": {
+  "name": "Elf man, rage: You will never burn this forest!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Elf man",
+  "file": "E-V1105.ogg",
+  "seconds": 3.96,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1106": {
+  "name": "Elf man, fear: They are too many! Into the trees!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Elf man",
+  "file": "E-V1106.ogg",
+  "seconds": 3.34,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1107": {
+  "name": "Elf man, pain: I am struck! The light is fading!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Elf man",
+  "file": "E-V1107.ogg",
+  "seconds": 2.63,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1108": {
+  "name": "Elf man, victory: The forest stands! Victory!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Elf man",
+  "file": "E-V1108.ogg",
+  "seconds": 3.46,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1121": {
+  "name": "Elf man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Elf man",
+  "file": "E-V1121.ogg",
+  "seconds": 0.49,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1122": {
+  "name": "Elf man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Elf man",
+  "file": "E-V1122.ogg",
+  "seconds": 0.43,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1131": {
+  "name": "Elf man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Elf man",
+  "file": "E-V1131.ogg",
+  "seconds": 0.78,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1132": {
+  "name": "Elf man, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Elf man",
+  "file": "E-V1132.ogg",
+  "seconds": 1.04,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1141": {
+  "name": "Elf man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Elf man",
+  "file": "E-V1141.ogg",
+  "seconds": 4.77,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1142": {
+  "name": "Elf man, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Elf man",
+  "file": "E-V1142.ogg",
+  "seconds": 2.55,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1151": {
+  "name": "Elf man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Elf man",
+  "file": "E-V1151.ogg",
+  "seconds": 4.69,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1201": {
+  "name": "Elf woman, greeting: Light upon your path, friend.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Elf woman",
+  "file": "E-V1201.ogg",
+  "seconds": 1.88,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1202": {
+  "name": "Elf woman, greeting: Listen. Even the leaves are waiting.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Elf woman",
+  "file": "E-V1202.ogg",
+  "seconds": 2.09,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1203": {
+  "name": "Elf woman, charge: For the living wood! Attack!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Elf woman",
+  "file": "E-V1203.ogg",
+  "seconds": 2.08,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1204": {
+  "name": "Elf woman, order: Loose your arrows! Now!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Elf woman",
+  "file": "E-V1204.ogg",
+  "seconds": 2.08,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1205": {
+  "name": "Elf woman, rage: Your blood will feed the roots!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Elf woman",
+  "file": "E-V1205.ogg",
+  "seconds": 2.0,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1206": {
+  "name": "Elf woman, fear: The shadow is upon us! Run!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Elf woman",
+  "file": "E-V1206.ogg",
+  "seconds": 3.0,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1207": {
+  "name": "Elf woman, pain: It burns! Sister, help me!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Elf woman",
+  "file": "E-V1207.ogg",
+  "seconds": 4.23,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1208": {
+  "name": "Elf woman, victory: The wood is saved! Sing, sing!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Elf woman",
+  "file": "E-V1208.ogg",
+  "seconds": 3.17,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1221": {
+  "name": "Elf woman, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Elf woman",
+  "file": "E-V1221.ogg",
+  "seconds": 0.36,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1222": {
+  "name": "Elf woman, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Elf woman",
+  "file": "E-V1222.ogg",
+  "seconds": 0.75,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1231": {
+  "name": "Elf woman, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Elf woman",
+  "file": "E-V1231.ogg",
+  "seconds": 0.55,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1232": {
+  "name": "Elf woman, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Elf woman",
+  "file": "E-V1232.ogg",
+  "seconds": 0.96,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1241": {
+  "name": "Elf woman, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Elf woman",
+  "file": "E-V1241.ogg",
+  "seconds": 2.12,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1242": {
+  "name": "Elf woman, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Elf woman",
+  "file": "E-V1242.ogg",
+  "seconds": 4.78,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V1251": {
+  "name": "Elf woman, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Elf woman",
+  "file": "E-V1251.ogg",
+  "seconds": 1.65,
+  "units": [
+   "E-U01",
+   "E-U02",
+   "E-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5101": {
+  "name": "Tree knight man, greeting: Walk softly, little one.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Tree knight man",
+  "file": "E-V5101.ogg",
+  "seconds": 1.98,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5102": {
+  "name": "Tree knight man, greeting: I was old when your kings were seeds.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Tree knight man",
+  "file": "E-V5102.ogg",
+  "seconds": 3.13,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5103": {
+  "name": "Tree knight man, charge: The forest goes to war!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Tree knight man",
+  "file": "E-V5103.ogg",
+  "seconds": 2.34,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5104": {
+  "name": "Tree knight man, order: Stand as the oak stands!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Tree knight man",
+  "file": "E-V5104.ogg",
+  "seconds": 1.82,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5105": {
+  "name": "Tree knight man, rage: I will bury you beneath my roots!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Tree knight man",
+  "file": "E-V5105.ogg",
+  "seconds": 3.64,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5106": {
+  "name": "Tree knight man, fear: Fire! Fire! Fall back!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Tree knight man",
+  "file": "E-V5106.ogg",
+  "seconds": 3.53,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5107": {
+  "name": "Tree knight man, pain: My bark is broken!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Tree knight man",
+  "file": "E-V5107.ogg",
+  "seconds": 1.88,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5108": {
+  "name": "Tree knight man, victory: The axes are silent. We have won.",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Tree knight man",
+  "file": "E-V5108.ogg",
+  "seconds": 4.74,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5121": {
+  "name": "Tree knight man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Tree knight man",
+  "file": "E-V5121.ogg",
+  "seconds": 0.86,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5122": {
+  "name": "Tree knight man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Tree knight man",
+  "file": "E-V5122.ogg",
+  "seconds": 0.83,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5131": {
+  "name": "Tree knight man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Tree knight man",
+  "file": "E-V5131.ogg",
+  "seconds": 0.79,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5132": {
+  "name": "Tree knight man, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Tree knight man",
+  "file": "E-V5132.ogg",
+  "seconds": 0.73,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5141": {
+  "name": "Tree knight man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Tree knight man",
+  "file": "E-V5141.ogg",
+  "seconds": 3.33,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5142": {
+  "name": "Tree knight man, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Tree knight man",
+  "file": "E-V5142.ogg",
+  "seconds": 4.74,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "E-V5151": {
+  "name": "Tree knight man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Tree knight man",
+  "file": "E-V5151.ogg",
+  "seconds": 1.19,
+  "units": [
+   "E-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
  "H-T01": {
   "name": "Battle: Iron Tide",
   "kind": "Music",
@@ -1695,6 +2359,670 @@
   ],
   "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
  },
+ "N-F01": {
+  "name": "Horn of the dead",
+  "kind": "Effects",
+  "file": "N-F01.ogg",
+  "seconds": 4.91,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F11": {
+  "name": "Bone hit 1",
+  "kind": "Effects",
+  "file": "N-F11.ogg",
+  "seconds": 0.26,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F12": {
+  "name": "Bone hit 2",
+  "kind": "Effects",
+  "file": "N-F12.ogg",
+  "seconds": 0.27,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F13": {
+  "name": "Bone hit 3",
+  "kind": "Effects",
+  "file": "N-F13.ogg",
+  "seconds": 0.24,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T01": {
+  "name": "Battle: The Black Mass",
+  "kind": "Music",
+  "file": "N-T01.ogg",
+  "seconds": 41.74,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T02": {
+  "name": "Necropolis sneaking",
+  "kind": "Music",
+  "file": "N-T02.ogg",
+  "seconds": 43.64,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T03": {
+  "name": "March of the dead",
+  "kind": "Music",
+  "file": "N-T03.ogg",
+  "seconds": 45.71,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T04": {
+  "name": "Graveyard ambient",
+  "kind": "Music",
+  "file": "N-T04.ogg",
+  "seconds": 64.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-V1101": {
+  "name": "Risen man, greeting: You smell of the grave, brother.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Risen man",
+  "file": "N-V1101.ogg",
+  "seconds": 3.07,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1102": {
+  "name": "Risen man, greeting: Death was only the beginning.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Risen man",
+  "file": "N-V1102.ogg",
+  "seconds": 1.98,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1103": {
+  "name": "Risen man, charge: Rise! Rise and kill them all!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Risen man",
+  "file": "N-V1103.ogg",
+  "seconds": 2.37,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1104": {
+  "name": "Risen man, order: Close the ranks. Leave none alive.",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Risen man",
+  "file": "N-V1104.ogg",
+  "seconds": 3.08,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1105": {
+  "name": "Risen man, rage: Your bones belong to us!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Risen man",
+  "file": "N-V1105.ogg",
+  "seconds": 2.61,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1106": {
+  "name": "Risen man, fear: The light! It burns! Back!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Risen man",
+  "file": "N-V1106.ogg",
+  "seconds": 4.08,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1107": {
+  "name": "Risen man, pain: My bones! They broke my bones!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Risen man",
+  "file": "N-V1107.ogg",
+  "seconds": 4.34,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1108": {
+  "name": "Risen man, victory: All is silent. All is ours.",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Risen man",
+  "file": "N-V1108.ogg",
+  "seconds": 3.65,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1121": {
+  "name": "Risen man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Risen man",
+  "file": "N-V1121.ogg",
+  "seconds": 0.63,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1122": {
+  "name": "Risen man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Risen man",
+  "file": "N-V1122.ogg",
+  "seconds": 0.58,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1131": {
+  "name": "Risen man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Risen man",
+  "file": "N-V1131.ogg",
+  "seconds": 2.21,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1132": {
+  "name": "Risen man, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Risen man",
+  "file": "N-V1132.ogg",
+  "seconds": 1.58,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1141": {
+  "name": "Risen man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Risen man",
+  "file": "N-V1141.ogg",
+  "seconds": 4.63,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1142": {
+  "name": "Risen man, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Risen man",
+  "file": "N-V1142.ogg",
+  "seconds": 4.78,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1151": {
+  "name": "Risen man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Risen man",
+  "file": "N-V1151.ogg",
+  "seconds": 3.24,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1201": {
+  "name": "Risen woman, greeting: I still remember my own funeral.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Risen woman",
+  "file": "N-V1201.ogg",
+  "seconds": 3.0,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1202": {
+  "name": "Risen woman, greeting: So cold. Come closer.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Risen woman",
+  "file": "N-V1202.ogg",
+  "seconds": 2.79,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1203": {
+  "name": "Risen woman, charge: Tear out their hearts!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Risen woman",
+  "file": "N-V1203.ogg",
+  "seconds": 1.87,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1204": {
+  "name": "Risen woman, order: Surround them! Let them scream!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Risen woman",
+  "file": "N-V1204.ogg",
+  "seconds": 2.56,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1205": {
+  "name": "Risen woman, rage: Join us in the dark!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Risen woman",
+  "file": "N-V1205.ogg",
+  "seconds": 2.23,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1206": {
+  "name": "Risen woman, fear: No! Not the grave again!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Risen woman",
+  "file": "N-V1206.ogg",
+  "seconds": 3.03,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1207": {
+  "name": "Risen woman, pain: I am coming apart! Help me!",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Risen woman",
+  "file": "N-V1207.ogg",
+  "seconds": 3.28,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1208": {
+  "name": "Risen woman, victory: Now they are dead, like us!",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Risen woman",
+  "file": "N-V1208.ogg",
+  "seconds": 2.47,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1221": {
+  "name": "Risen woman, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Risen woman",
+  "file": "N-V1221.ogg",
+  "seconds": 1.0,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1222": {
+  "name": "Risen woman, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Risen woman",
+  "file": "N-V1222.ogg",
+  "seconds": 2.06,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1231": {
+  "name": "Risen woman, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Risen woman",
+  "file": "N-V1231.ogg",
+  "seconds": 0.54,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1232": {
+  "name": "Risen woman, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Risen woman",
+  "file": "N-V1232.ogg",
+  "seconds": 3.95,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1241": {
+  "name": "Risen woman, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Risen woman",
+  "file": "N-V1241.ogg",
+  "seconds": 4.61,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1242": {
+  "name": "Risen woman, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Risen woman",
+  "file": "N-V1242.ogg",
+  "seconds": 4.76,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V1251": {
+  "name": "Risen woman, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Risen woman",
+  "file": "N-V1251.ogg",
+  "seconds": 1.2,
+  "units": [
+   "N-U01",
+   "N-U02",
+   "N-U03"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5101": {
+  "name": "Dread knight man, greeting: Kneel before me, or walk behind me.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Dread knight man",
+  "file": "N-V5101.ogg",
+  "seconds": 3.6,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5102": {
+  "name": "Dread knight man, greeting: I have died twice. It bored me.",
+  "kind": "Voices",
+  "mood": "Greeting",
+  "voice": "Dread knight man",
+  "file": "N-V5102.ogg",
+  "seconds": 4.3,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5103": {
+  "name": "Dread knight man, charge: Bring me their skulls! Forward!",
+  "kind": "Voices",
+  "mood": "Charge",
+  "voice": "Dread knight man",
+  "file": "N-V5103.ogg",
+  "seconds": 2.3,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5104": {
+  "name": "Dread knight man, order: Not one step back, or I take your soul!",
+  "kind": "Voices",
+  "mood": "Order",
+  "voice": "Dread knight man",
+  "file": "N-V5104.ogg",
+  "seconds": 3.54,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5105": {
+  "name": "Dread knight man, rage: I am your end!",
+  "kind": "Voices",
+  "mood": "Rage",
+  "voice": "Dread knight man",
+  "file": "N-V5105.ogg",
+  "seconds": 2.62,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5106": {
+  "name": "Dread knight man, fear: Impossible! Fall back to the crypt!",
+  "kind": "Voices",
+  "mood": "Fear",
+  "voice": "Dread knight man",
+  "file": "N-V5106.ogg",
+  "seconds": 3.21,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5107": {
+  "name": "Dread knight man, pain: You dare wound me?",
+  "kind": "Voices",
+  "mood": "Pain",
+  "voice": "Dread knight man",
+  "file": "N-V5107.ogg",
+  "seconds": 2.69,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5108": {
+  "name": "Dread knight man, victory: Their world is dead. Long live death.",
+  "kind": "Voices",
+  "mood": "Victory",
+  "voice": "Dread knight man",
+  "file": "N-V5108.ogg",
+  "seconds": 3.19,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5121": {
+  "name": "Dread knight man, hurt 1",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Dread knight man",
+  "file": "N-V5121.ogg",
+  "seconds": 0.67,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5122": {
+  "name": "Dread knight man, hurt 2",
+  "kind": "Voices",
+  "mood": "Hurt",
+  "voice": "Dread knight man",
+  "file": "N-V5122.ogg",
+  "seconds": 0.99,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5131": {
+  "name": "Dread knight man, attack 1",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Dread knight man",
+  "file": "N-V5131.ogg",
+  "seconds": 0.95,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5132": {
+  "name": "Dread knight man, attack 2",
+  "kind": "Voices",
+  "mood": "Attack",
+  "voice": "Dread knight man",
+  "file": "N-V5132.ogg",
+  "seconds": 0.67,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5141": {
+  "name": "Dread knight man, death 1",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Dread knight man",
+  "file": "N-V5141.ogg",
+  "seconds": 3.22,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5142": {
+  "name": "Dread knight man, death 2",
+  "kind": "Voices",
+  "mood": "Death",
+  "voice": "Dread knight man",
+  "file": "N-V5142.ogg",
+  "seconds": 4.71,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
+ "N-V5151": {
+  "name": "Dread knight man, war cry 1",
+  "kind": "Voices",
+  "mood": "War cry",
+  "voice": "Dread knight man",
+  "file": "N-V5151.ogg",
+  "seconds": 1.5,
+  "units": [
+   "N-U05"
+  ],
+  "source": "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)"
+ },
  "X-F01": {
   "name": "Blade swing 1",
   "kind": "Effects",
@@ -1813,6 +3141,96 @@
    "H-U05"
   ],
   "source": "Mixed from CC0 recordings on OpenGameArt"
+ },
+ "X-F100": {
+  "name": "Shockwave 1",
+  "kind": "Effects",
+  "file": "X-F100.ogg",
+  "seconds": 1.5,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F101": {
+  "name": "Shockwave 2",
+  "kind": "Effects",
+  "file": "X-F101.ogg",
+  "seconds": 1.5,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F102": {
+  "name": "Shockwave 3",
+  "kind": "Effects",
+  "file": "X-F102.ogg",
+  "seconds": 1.5,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F103": {
+  "name": "Fire throw 1",
+  "kind": "Effects",
+  "file": "X-F103.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F104": {
+  "name": "Fire throw 2",
+  "kind": "Effects",
+  "file": "X-F104.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F105": {
+  "name": "Fire throw 3",
+  "kind": "Effects",
+  "file": "X-F105.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F106": {
+  "name": "Fire burst 1",
+  "kind": "Effects",
+  "file": "X-F106.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F107": {
+  "name": "Fire burst 2",
+  "kind": "Effects",
+  "file": "X-F107.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F108": {
+  "name": "Fire burst 3",
+  "kind": "Effects",
+  "file": "X-F108.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
  },
  "X-F11": {
   "name": "Shield hit 2",
@@ -2394,94 +3812,6 @@
   ],
   "source": "Mixed from CC0 recordings on OpenGameArt"
  },
- "X-T04": {
-  "name": "Meadow ambient",
-  "kind": "Music",
-  "file": "X-T04.ogg",
-  "seconds": 54.86,
-  "units": [],
-  "source": "Generated"
- },
- "E-T01": {
-  "name": "Battle: Wrath of the Wood",
-  "kind": "Music",
-  "file": "E-T01.ogg",
-  "seconds": 34.56,
-  "units": [],
-  "source": "Generated"
- },
- "E-T02": {
-  "name": "Elf sneaking",
-  "kind": "Music",
-  "file": "E-T02.ogg",
-  "seconds": 36.0,
-  "units": [],
-  "source": "Generated"
- },
- "E-T03": {
-  "name": "Elf war march",
-  "kind": "Music",
-  "file": "E-T03.ogg",
-  "seconds": 36.92,
-  "units": [],
-  "source": "Generated"
- },
- "E-T04": {
-  "name": "Living forest ambient",
-  "kind": "Music",
-  "file": "E-T04.ogg",
-  "seconds": 58.18,
-  "units": [],
-  "source": "Generated"
- },
- "N-T01": {
-  "name": "Battle: The Black Mass",
-  "kind": "Music",
-  "file": "N-T01.ogg",
-  "seconds": 41.74,
-  "units": [],
-  "source": "Generated"
- },
- "N-T02": {
-  "name": "Necropolis sneaking",
-  "kind": "Music",
-  "file": "N-T02.ogg",
-  "seconds": 43.64,
-  "units": [],
-  "source": "Generated"
- },
- "N-T03": {
-  "name": "March of the dead",
-  "kind": "Music",
-  "file": "N-T03.ogg",
-  "seconds": 45.71,
-  "units": [],
-  "source": "Generated"
- },
- "N-T04": {
-  "name": "Graveyard ambient",
-  "kind": "Music",
-  "file": "N-T04.ogg",
-  "seconds": 64.0,
-  "units": [],
-  "source": "Generated"
- },
- "E-F01": {
-  "name": "Elven horn",
-  "kind": "Effects",
-  "file": "E-F01.ogg",
-  "seconds": 3.85,
-  "units": [],
-  "source": "Generated"
- },
- "N-F01": {
-  "name": "Horn of the dead",
-  "kind": "Effects",
-  "file": "N-F01.ogg",
-  "seconds": 4.91,
-  "units": [],
-  "source": "Generated"
- },
  "X-F90": {
   "name": "Ghost horse",
   "kind": "Effects",
@@ -2522,142 +3852,12 @@
   "units": [],
   "source": "Generated"
  },
- "E-F11": {
-  "name": "Bark hit 1",
-  "kind": "Effects",
-  "file": "E-F11.ogg",
-  "seconds": 0.2,
+ "X-T04": {
+  "name": "Meadow ambient",
+  "kind": "Music",
+  "file": "X-T04.ogg",
+  "seconds": 54.86,
   "units": [],
-  "source": "Generated"
- },
- "E-F12": {
-  "name": "Bark hit 2",
-  "kind": "Effects",
-  "file": "E-F12.ogg",
-  "seconds": 0.21,
-  "units": [],
-  "source": "Generated"
- },
- "E-F13": {
-  "name": "Bark hit 3",
-  "kind": "Effects",
-  "file": "E-F13.ogg",
-  "seconds": 0.2,
-  "units": [],
-  "source": "Generated"
- },
- "N-F11": {
-  "name": "Bone hit 1",
-  "kind": "Effects",
-  "file": "N-F11.ogg",
-  "seconds": 0.26,
-  "units": [],
-  "source": "Generated"
- },
- "N-F12": {
-  "name": "Bone hit 2",
-  "kind": "Effects",
-  "file": "N-F12.ogg",
-  "seconds": 0.27,
-  "units": [],
-  "source": "Generated"
- },
- "N-F13": {
-  "name": "Bone hit 3",
-  "kind": "Effects",
-  "file": "N-F13.ogg",
-  "seconds": 0.24,
-  "units": [],
-  "source": "Generated"
- },
- "X-F100": {
-  "name": "Shockwave 1",
-  "kind": "Effects",
-  "file": "X-F100.ogg",
-  "seconds": 1.5,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F103": {
-  "name": "Fire throw 1",
-  "kind": "Effects",
-  "file": "X-F103.ogg",
-  "seconds": 0.9,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F106": {
-  "name": "Fire burst 1",
-  "kind": "Effects",
-  "file": "X-F106.ogg",
-  "seconds": 1.6,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F101": {
-  "name": "Shockwave 2",
-  "kind": "Effects",
-  "file": "X-F101.ogg",
-  "seconds": 1.5,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F104": {
-  "name": "Fire throw 2",
-  "kind": "Effects",
-  "file": "X-F104.ogg",
-  "seconds": 0.9,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F107": {
-  "name": "Fire burst 2",
-  "kind": "Effects",
-  "file": "X-F107.ogg",
-  "seconds": 1.6,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F102": {
-  "name": "Shockwave 3",
-  "kind": "Effects",
-  "file": "X-F102.ogg",
-  "seconds": 1.5,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F105": {
-  "name": "Fire throw 3",
-  "kind": "Effects",
-  "file": "X-F105.ogg",
-  "seconds": 0.9,
-  "units": [
-   "H-U12"
-  ],
-  "source": "Generated"
- },
- "X-F108": {
-  "name": "Fire burst 3",
-  "kind": "Effects",
-  "file": "X-F108.ogg",
-  "seconds": 1.6,
-  "units": [
-   "H-U12"
-  ],
   "source": "Generated"
  }
 }
