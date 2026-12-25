@@ -44,14 +44,14 @@ func _items() -> Array:
 
 
 func _hud_state(mode: String) -> void:
-	s = {"hp": 74., "hp_max": 100., "stamina": .62, "charge": .7, "unit": "Archer", "items": _items(),
+	s = {"hp": 74., "hp_max": 100., "charge": .7, "unit": "Archer", "items": _items(),
 		"score": Vector2(312, 268), "limit": 500, "pool": Vector2i(640, 588), "alive": Vector2i(243, 217), "time": 754.,
 		"flags": [{"name": "A", "owner": 0, "progress": 1., "pos": Vector2(-120, 60), "contested": false},
 			{"name": "B", "owner": 0, "progress": .55, "pos": Vector2(20, 90), "contested": true},
 			{"name": "C", "owner": -1, "progress": -.4, "pos": Vector2(110, 140), "contested": false},
 			{"name": "D", "owner": 1, "progress": -1., "pos": Vector2(60, -160), "contested": false}],
-		"yaw": .25, "pos": Vector2(0, -20), "map_size": 500., "blocking": false, "packs": 2}
-	if mode == "low": s.merge({"hp": 14., "hp_max": 180., "stamina": .1, "charge": 0., "unit": "Knight", "blocking": true, "packs": 0,
+		"yaw": .25, "pos": Vector2(0, -20), "map_size": 500., "blocking": false, "packs": 2, "race": opt.get("race", "human")}
+	if mode == "low": s.merge({"hp": 14., "hp_max": 180., "charge": 0., "unit": "Knight", "blocking": true, "packs": 0,
 		"score": Vector2(441, 487), "pool": Vector2i(0, 36), "alive": Vector2i(61, 118),
 		"items": [{"name": "Sword", "ammo": -1, "active": true}, {"name": "Healing pack", "ammo": 0, "active": false}]}, true)
 

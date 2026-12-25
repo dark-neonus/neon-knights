@@ -2,6 +2,8 @@
 
 const Cfg := preload("settings.gd")
 const TEAM := [Color("5b9bf5"), Color("f0604a")]
+const DYE := [Color("1b459f"), Color("a11610")]     # the same sides as paint and cloth
+const BRUSH := preload("skins/shared/brush.png")
 const NEUTRAL := Color("d8d2c4")
 const GOLD := Color("e6bd6a")
 const PAPER := Color("f6ecd2")
@@ -20,15 +22,28 @@ const ICONS := {
 	"horse": preload("icons/horse.svg"),
 }
 # Words looked for in an item or unit name, first match wins.
-const WORDS := [["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "horse"], ["rider", "horse"],
-	["spear", "spear"], ["lance", "spear"], ["pike", "spear"], ["legion", "spear"], ["guard", "spear"], ["hammer", "hammer"], ["paladin", "hammer"],
-	["fire", "fire"], ["mage", "fire"], ["lich", "fire"], ["druid", "fire"], ["heal", "pack"], ["pack", "pack"], ["knight", "shield"], ["shield", "shield"],
-	["elephant", "helmet"], ["mammoth", "helmet"], ["hero", "helmet"]]
+const WORDS := [["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
+	["spear", "spear"], ["lance", "spear"], ["pike", "spear"], ["legion", "spear"], ["thorn guard", "spear"], ["hammer", "hammer"], ["paladin", "hammer"],
+	["fire", "fire"], ["mage", "fire"], ["lich", "fire"], ["druid", "fire"], ["dancer", "sword"], ["skeleton", "sword"], ["heal", "pack"], ["pack", "pack"], ["knight", "sword"], ["shield", "shield"],
+	["thorn", "spear"]]
+
+# What differs between the three skins apart from the pictures in skins/<race>/.
+# ink: text on paper, bark or bone; light: text on the dark main material; health: [dark, bright] of the filling.
+const SKINS := {
+	"human": {"kind": 0, "health": [Color("4a0406"), Color("e8281c")],
+		"ink": Color("2a160a"), "light": Color("f4e6c8"), "accent": Color("e9bd68"), "blood": Color("8c0a05")},
+	"elf": {"kind": 1, "health": [Color("8a3405"), Color("ffae2e")],
+		"ink": Color("1f2a10"), "light": Color("f3efd2"), "accent": Color("e6d38a"), "blood": Color("8c0a05")},
+	"necropolis": {"kind": 2, "health": [Color("02301a"), Color("3df08a")],
+		"ink": Color("1c1410"), "light": Color("e9e2cc"), "accent": Color("7df0a8"), "blood": Color("2c8a4e")},
+}
+const NOISE := preload("skins/shared/noise.png")
 
 static var title: Font = _title(700)
 static var body: Font = _body(preload("fonts/AlegreyaSans-Medium.ttf"))
 static var bold: Font = _body(preload("fonts/AlegreyaSans-Bold.ttf"))
 static var _theme: Theme
+static var _pics := {}
 static var _click: AudioStreamPlayer
 
 
@@ -69,6 +84,36 @@ static func click(node: Node) -> void:
 		_click.play()
 
 
+static func skin(race: String) -> Dictionary:
+	return SKINS.get(race, SKINS.human)
+
+
+## Picture of a skin; a piece that a skin lacks comes from the Human one.
+static func pic(race: String, piece: String) -> Texture2D:
+	var key := race + "/" + piece
+	if not _pics.has(key):
+		var file := "res://ui/skins/%s.png" % key
+		if not ResourceLoader.exists(file): file = "res://ui/skins/human/%s.png" % piece
+		_pics[key] = load(file) if ResourceLoader.exists(file) else null
+	return _pics[key]
+
+
+## Rendered picture of the weapon that an item or unit name speaks of.
+static func item_pic(race: String, item: String) -> Texture2D:
+	var lower := item.to_lower()
+	for pair: Array in WORDS:
+		if pair[0] in lower: return pic(race, "icon_" + pair[1])
+	return pic(race, "icon_sword")
+
+
+static func shader(file: String, values: Dictionary = {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://ui/shaders/%s.gdshader" % file)
+	if file != "strip" and file != "aim": m.set_shader_parameter("noise_tex", NOISE)
+	for key: String in values: m.set_shader_parameter(key, values[key])
+	return m
+
+
 static func icon_for(item: String) -> Texture2D:
 	var lower := item.to_lower()
 	for pair: Array in WORDS:
@@ -94,6 +139,20 @@ static func text(on: CanvasItem, font: Font, pos: Vector2, s: String, size: int,
 		var w := font.get_string_size(s, LEFT, -1, size).x
 		pos.x -= w if align == RIGHT else w * .5
 	if outline > 0: on.draw_string_outline(font, pos, s, LEFT, -1, size, outline, Color(INK, color.a * .85))
+	on.draw_string(font, pos, s, LEFT, -1, size, color)
+
+
+## Text cut into or painted on an object: a light rim below and a shade above, no outline.
+static func carved(on: CanvasItem, font: Font, pos: Vector2, s: String, size: int, color: Color, align := LEFT, raised := true) -> void:
+	if align != LEFT:
+		var w := font.get_string_size(s, LEFT, -1, size).x
+		pos.x -= w if align == RIGHT else w * .5
+	var d := maxf(1.5, size * .055)
+	if raised:
+		on.draw_string(font, pos + Vector2(d, d) * 1.3, s, LEFT, -1, size, Color(0, 0, 0, .75 * color.a))
+		on.draw_string(font, pos - Vector2(1, 1), s, LEFT, -1, size, color.lightened(.45))
+	else:
+		on.draw_string(font, pos + Vector2(1, 1.3), s, LEFT, -1, size, Color(1, .95, .8, .35 * color.a))
 	on.draw_string(font, pos, s, LEFT, -1, size, color)
 
 

@@ -1,31 +1,45 @@
 extends Control
-## In-battle display. Each part is one node that redraws only when its own values change.
-## The interface is described in docs/ARCHITECTURE.md.
+## In-battle display. Pictures of the race's skin with shaders for everything that moves; the few text layers
+## redraw only when their own values change. The interface is described in docs/ARCHITECTURE.md.
 
 const Kit := preload("kit.gd")
 const VIEW := deg_to_rad(75.)      # half of the angle the compass shows
-const COMPASS := Vector2(640, 56)
-const SIDE := Vector2(310, 104)
 const FEED_TIME := 6.
-const HURT_TIME := 1.2
+const HURT_TIME := 1.4
+const UNFURL := .45
 const LETTERS := "ABCDEFGHIJKLMNOP"
-const POINTS := [["S", 0.], ["SE", PI / 4], ["E", PI / 2], ["NE", PI * .75], ["N", PI], ["NW", -PI * .75], ["W", -PI / 2], ["SW", -PI / 4]]
+# Size of each picture on the screen; the openings below are the same in every skin.
+const VITALS := Vector2(490, 170)
+const SCORE := Vector2(310, 130)
+const COMPASS := Vector2(660, 110)
+const HEALTH := Rect2(130, 62, 310, 50)
+const SCORE_BAR := Rect2(42, 58, 246, 14)     # mirrored for the enemy
+const WINDOW := Rect2(38, 18, 584, 42)
+const FLAG := Vector2(60, 90)
+const BANNER := Vector2(1000, 150)
 
+var race := ""
+var skin := {}
 var state := {}
-var bars: Control      # health, stamina, unit, healing packs
+var fills := {}                    # name: ColorRect behind an opening of the frames
+var frames: Control
+var bars_text: Control             # unit, health, healing packs
 var items: Control
-var top: Control       # scores and flags
-var compass: Control
-var aim: Control       # crosshair, hit marker, damage direction
+var top_text: Control              # scores, time
+var strip: TextureRect
+var flags: Array[TextureRect] = []    # hanging banners under the compass
+var letters: Control
+var markers: Array[TextureRect] = []  # the same flags on the compass
+var aim: ColorRect                 # crosshair, hit marker, damage direction
+var slain: Control
 var log_box: Control
-var banner: Control
+var cloth: Control                 # announcement
+var cloth_text: Control
 var edge: ColorRect
 
 var bars_key := 0
 var items_key := 0
 var top_key := 0
-var compass_key := 0
-var aim_key := 0
 var edge_amount := 0.
 var trail := 1.        # health bar part that was just lost
 var hurt_flash := 0.
@@ -33,45 +47,79 @@ var hit_left := 0.
 var kill_left := 0.
 var streak := 0
 var streak_left := 0.
-var hurts: Array[Vector2] = []     # angle, time left
+var hurt_angles := Vector4.ZERO
+var hurt_left := Vector4.ZERO
+var next_hurt := 0
 var kills: Array[Dictionary] = []
 var messages: Array[Dictionary] = []
 var message := {}
 var message_time := 0.
-
-var panel := Kit.box(Color(Kit.INK, .66), Color(Kit.GOLD, .5), 2, 10)
-var groove := Kit.box(Color(.03, .025, .03, .85), Color(0, 0, 0, .9), 2, 4)
-var slot := Kit.box(Color(Kit.INK, .66), Color(Kit.GOLD, .35), 2, 9)
-var slot_on := Kit.box(Color(.36, .25, .1, .85), Color("ffdf9a"), 3, 9)
-var row := Kit.box(Color(Kit.INK, .6), Color.TRANSPARENT, 0, 6)
-var row_mine := Kit.box(Color(.3, .21, .08, .8), Kit.GOLD, 2, 6)
 
 
 func _ready() -> void:
 	Kit.fit(self)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	edge = ColorRect.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("edge.gdshader")
-	edge.material = mat
+	edge = _rect(Kit.shader("edge"))
 	edge.hide()
-	_add(edge)
-	bars = _layer(_draw_bars)
+	for part: String in ["health", "score0", "score1"]: fills[part] = _rect(Kit.shader("liquid"))
+	strip = TextureRect.new()
+	strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	strip.texture_repeat = TEXTURE_REPEAT_ENABLED
+	strip.material = Kit.shader("strip", {"half_view": VIEW})
+	_add(strip)
+	frames = _layer(_draw_frames)
+	bars_text = _layer(_draw_bars_text)
 	items = _layer(_draw_items)
-	top = _layer(_draw_top)
-	compass = _layer(_draw_compass)
-	aim = _layer(_draw_aim)
+	top_text = _layer(_draw_top_text)
+	letters = _layer(_draw_letters)
+	aim = _rect(Kit.shader("aim", {"claw": preload("skins/shared/claw.png")}))
+	aim.size = Vector2(480, 480)
+	slain = _layer(_draw_slain)
+	slain.hide()
 	log_box = _layer(_draw_log)
-	banner = _layer(_draw_banner)
-	banner.hide()
-	resized.connect(_redraw_all)
+	cloth = _layer(_draw_cloth)
+	cloth.material = Kit.shader("cloth")
+	cloth_text = _layer(_draw_cloth_text)
+	cloth.hide()
+	cloth_text.hide()
+	resized.connect(_place)
+	set_race("human")
 	if get_tree().current_scene == self: add_child(load("res://ui/demo.gd").new())
+
+
+func set_race(new_race: String) -> void:
+	if new_race == race: return
+	race = new_race if Kit.SKINS.has(new_race) else "human"
+	skin = Kit.skin(race)
+	strip.texture = Kit.pic(race, "strip")
+	_dye(fills.health, skin.health, skin.kind)
+	for team in 2: _dye(fills["score%d" % team], [Kit.DYE[team].darkened(.6), Kit.DYE[team].lightened(.25)], 3)
+	fills.score0.material.set_shader_parameter("flip", 1.)
+	aim.material.set_shader_parameter("blood", skin.blood)
+	aim.material.set_shader_parameter("full", skin.accent)
+	edge.material.set_shader_parameter("color", Color(skin.blood).darkened(.45))
+	for f in flags + markers: f.texture = Kit.pic(race, "flag")
+	_place()
+
+
+func _dye(on: ColorRect, colors: Array, kind: int) -> void:
+	on.material.set_shader_parameter("deep", colors[0])
+	on.material.set_shader_parameter("bright", colors[1])
+	on.material.set_shader_parameter("kind", kind)
 
 
 func _layer(draw_with: Callable) -> Control:
 	var c := Control.new()
 	c.draw.connect(draw_with)
+	_add(c)
+	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	return c
+
+
+func _rect(mat: ShaderMaterial) -> ColorRect:
+	var c := ColorRect.new()
+	c.material = mat
 	_add(c)
 	return c
 
@@ -79,40 +127,63 @@ func _layer(draw_with: Callable) -> Control:
 func _add(c: Control) -> void:
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(c)
-	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 
-func _redraw_all() -> void:
-	banner.pivot_offset = Vector2(size.x * .5, 236)
-	for c: Control in [bars, items, top, compass, aim, log_box, banner]: c.queue_redraw()
+func _vitals_at() -> Vector2: return Vector2(12, size.y - 178)
+func _compass_at() -> Vector2: return Vector2(size.x * .5 - COMPASS.x * .5, 6)
+func _score_at(team: int) -> Vector2: return Vector2(size.x * .5 + (COMPASS.x * .5 - 12 if team == 1 else -COMPASS.x * .5 + 12 - SCORE.x), 8)
+
+
+func _place() -> void:
+	edge.position = Vector2.ZERO
+	edge.size = size
+	_fit(fills.health, Rect2(_vitals_at() + HEALTH.position, HEALTH.size))
+	for team in 2:
+		var r := SCORE_BAR
+		if team == 1: r.position.x = SCORE.x - r.end.x
+		_fit(fills["score%d" % team], Rect2(_score_at(team) + r.position, r.size))
+	strip.position = _compass_at() + WINDOW.position
+	strip.size = WINDOW.size
+	aim.position = size * .5 - aim.size * .5
+	for i in flags.size(): flags[i].position = _flag_at(i)
+	for c: Control in [frames, bars_text, items, top_text, letters, slain, log_box, cloth, cloth_text]: c.queue_redraw()
+
+
+func _fit(on: ColorRect, r: Rect2) -> void:
+	on.position = r.position
+	on.size = r.size
+	on.material.set_shader_parameter("aspect", r.size.x / r.size.y)
 
 
 ## Called every frame with the battle state.
 func update(s: Dictionary) -> void:
 	state = s
+	set_race(s.get("race", "human"))
 	var share: float = clampf(s.hp / maxf(s.hp_max, 1.), 0., 1.)
-	trail = maxf(share, minf(trail, 1.) - get_process_delta_time() * .45) if trail > share else share
-	var key := hash([ceili(s.hp), s.hp_max, int(s.stamina * 200.), int(trail * 300.), s.unit, s.packs, s.blocking])
+	trail = maxf(share, trail - get_process_delta_time() * .45)
+	var mat: ShaderMaterial = fills.health.material
+	mat.set_shader_parameter("amount", share)
+	mat.set_shader_parameter("trail", trail)
+	strip.material.set_shader_parameter("yaw", s.yaw)
+	mat = aim.material
+	aim.visible = s.hp > 0.
+	mat.set_shader_parameter("charge", s.charge)
+	mat.set_shader_parameter("blocking", 1. if s.blocking else 0.)
+	var key := hash([ceili(s.hp), s.hp_max, s.unit, s.packs])
 	if key != bars_key:
 		bars_key = key
-		bars.queue_redraw()
+		bars_text.queue_redraw()
 	key = s.items.hash()
 	if key != items_key:
 		items_key = key
 		items.queue_redraw()
-	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time), s.flags.hash()])
+	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time)])
 	if key != top_key:
 		top_key = key
-		top.queue_redraw()
-	key = hash([snappedf(s.yaw, .001), s.pos.snappedf(.25), top_key])
-	if key != compass_key:
-		compass_key = key
-		compass.queue_redraw()
-	key = hash([int(s.charge * 100.), s.blocking, s.hp > 0.])
-	if key != aim_key:
-		aim_key = key
-		aim.queue_redraw()
-	var low := smoothstep(.4, .05, share) * .85 if s.hp > 0. else .85
+		top_text.queue_redraw()
+		for team in 2: fills["score%d" % team].material.set_shader_parameter("amount", minf(1., s.score[team] / maxf(s.limit, 1.)))
+	_update_flags()
+	var low := smoothstep(.4, .05, share) if s.hp > 0. else 1.
 	var amount := snappedf(maxf(low, hurt_flash), .01)
 	if amount != edge_amount:
 		edge_amount = amount
@@ -122,43 +193,48 @@ func update(s: Dictionary) -> void:
 
 func feed(killer: String, victim: String, team: int) -> void:
 	kills.push_front({"killer": _short(killer), "victim": _short(victim), "team": team, "left": FEED_TIME})
-	if kills.size() > 6: kills.resize(6)
+	if kills.size() > 5: kills.resize(5)
 	log_box.queue_redraw()
 
 
 func hit(kill: bool) -> void:
-	hit_left = .22
+	hit_left = .25
 	if kill:
 		kill_left = 1.4
 		streak = streak + 1 if streak_left > 0. else 1
 		streak_left = 5.
-	aim.queue_redraw()
+		slain.show()
+		slain.queue_redraw()
 
 
 ## angle in radians: 0 = from the front, positive = from the left.
 func hurt(angle: float) -> void:
-	if hurts.size() > 5: hurts.pop_front()
-	hurts.push_back(Vector2(angle, HURT_TIME))
-	hurt_flash = .55
-	aim.queue_redraw()
+	hurt_angles[next_hurt] = angle
+	hurt_left[next_hurt] = HURT_TIME
+	next_hurt = (next_hurt + 1) % 4
+	hurt_flash = .4
 
 
-## team 0 or 1 gives the colour, -1 is neutral.
+## team 0 or 1 gives the colour of the cloth, -1 leaves it undyed.
 func announce(text: String, team: int) -> void:
 	if messages.size() > 3: messages.pop_front()
 	messages.push_back({"text": text, "team": team})
 
 
 func _process(delta: float) -> void:
-	hurt_flash = maxf(0., hurt_flash - delta * 1.6)
+	hurt_flash = maxf(0., hurt_flash - delta)
 	streak_left = maxf(0., streak_left - delta)
-	if hit_left > 0. or kill_left > 0. or not hurts.is_empty():
-		hit_left = maxf(0., hit_left - delta)
-		kill_left = maxf(0., kill_left - delta)
-		for i in range(hurts.size() - 1, -1, -1):
-			hurts[i].y -= delta
-			if hurts[i].y <= 0.: hurts.remove_at(i)
-		aim.queue_redraw()
+	hit_left = maxf(0., hit_left - delta)
+	hurt_left = (hurt_left - Vector4.ONE * delta).max(Vector4.ZERO)
+	var mat: ShaderMaterial = aim.material
+	mat.set_shader_parameter("hit", minf(1., hit_left / .12))
+	mat.set_shader_parameter("kill", 1. if kill_left > 1. else 0.)
+	mat.set_shader_parameter("hurt_angles", hurt_angles)
+	mat.set_shader_parameter("hurt_alphas", (hurt_left / .7).min(Vector4.ONE))
+	if kill_left > 0.:
+		kill_left -= delta
+		slain.modulate.a = clampf(kill_left / .4, 0., 1.)
+		if kill_left <= 0.: slain.hide()
 	if not kills.is_empty():
 		var fading := false
 		for k in kills:
@@ -167,27 +243,33 @@ func _process(delta: float) -> void:
 		if fading:
 			while not kills.is_empty() and kills[-1].left <= 0.: kills.pop_back()
 			log_box.queue_redraw()
+	_announce(delta)
+
+
+func _announce(delta: float) -> void:
 	if message.is_empty():
 		if messages.is_empty(): return
 		message = messages.pop_front()
 		message_time = 0.
-		banner.show()
-		banner.queue_redraw()
+		cloth.material.set_shader_parameter("amount", 1. if message.team in [0, 1] else 0.)
+		if message.team in [0, 1]: cloth.material.set_shader_parameter("dye", Kit.DYE[message.team])
+		cloth.show()
+		cloth_text.show()
+		cloth_text.queue_redraw()
+	if message_time < UNFURL: cloth.queue_redraw()
 	message_time += delta
-	var length := 3.2 if messages.is_empty() else 1.8
-	banner.modulate.a = clampf(minf(message_time / .18, (length - message_time) / .4), 0., 1.)
-	banner.scale = Vector2.ONE * (1. + .12 * maxf(0., 1. - message_time / .18))
+	var length := 3.4 if messages.is_empty() else 2.
+	var fade := clampf((length - message_time) / .35, 0., 1.)
+	cloth.modulate.a = minf(message_time / .1, fade)
+	cloth_text.modulate.a = clampf((message_time - UNFURL * .6) / .25, 0., fade)
 	if message_time >= length:
 		message = {}
-		banner.hide()
+		cloth.hide()
+		cloth_text.hide()
 
 
 static func _short(s: String) -> String:
 	return s if s.length() <= 20 else s.left(19) + "…"
-
-
-func _team(owner_id: int) -> Color:
-	return Kit.TEAM[owner_id] if owner_id in [0, 1] else Kit.NEUTRAL
 
 
 func _letter(i: int) -> String:
@@ -195,217 +277,157 @@ func _letter(i: int) -> String:
 	return flag_name if flag_name.length() == 1 else LETTERS[i % LETTERS.length()]
 
 
-func _bar(on: Control, r: Rect2, share: float, color: Color, from_right := false) -> void:
-	on.draw_style_box(groove, r)
-	var inner := r.grow(-3)
-	var w := inner.size.x * clampf(share, 0., 1.)
-	if w < 1.: return
-	var x := inner.end.x - w if from_right else inner.position.x
-	on.draw_rect(Rect2(x, inner.position.y, w, inner.size.y), color)
-	on.draw_rect(Rect2(x, inner.position.y, w, inner.size.y * .4), Color(1, 1, 1, .22))
+func _flag_at(i: int) -> Vector2:
+	var step := minf(66., 330. / maxf(flags.size(), 1.))
+	return Vector2(size.x * .5 + (i - (flags.size() - 1) * .5) * step - FLAG.x * .5, 72)
 
 
-func _draw_bars() -> void:
+func _update_flags() -> void:
+	var list: Array = state.flags
+	if flags.size() != list.size():
+		for old in flags + markers: old.queue_free()
+		flags.clear()
+		markers.clear()
+		for i in list.size():
+			for group: Array[TextureRect] in [flags, markers]:
+				var f := TextureRect.new()
+				f.texture = Kit.pic(race, "flag")
+				f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				f.size = FLAG if group == flags else FLAG * .42
+				f.material = Kit.shader("cloth", {"top": .14, "sway": 1. if group == flags else 0.})
+				_add(f)
+				move_child(f, frames.get_index() + (0 if group == flags else 1))   # behind and in front of the compass
+				group.push_back(f)
+		for i in flags.size(): flags[i].position = _flag_at(i)
+		letters.queue_redraw()
+	var start := _compass_at() + WINDOW.position + Vector2(WINDOW.size.x * .5, 15)
+	var yaw: float = state.yaw
+	for i in list.size():
+		var f: Dictionary = list[i]
+		var p: float = f.progress
+		var team: int = 0 if p > 0. else 1
+		var mat: ShaderMaterial = flags[i].material
+		mat.set_shader_parameter("dye", Kit.DYE[team])
+		mat.set_shader_parameter("amount", absf(p))
+		mat.set_shader_parameter("glow", 1. if f.contested else 0.)
+		mat = markers[i].material
+		mat.set_shader_parameter("dye", Kit.DYE[maxi(0, f.owner)])
+		mat.set_shader_parameter("amount", 0. if f.owner < 0 else 1.)
+		# A greater yaw turns left, so what lies at a smaller yaw is on the right. The drum squeezes its sides.
+		var to: Vector2 = f.pos - state.pos
+		var rel := wrapf(yaw - atan2(to.x, to.y), -PI, PI)
+		var at := sin(clampf(rel / VIEW, -1., 1.) * PI * .5) * (WINDOW.size.x * .5 - 6.)
+		markers[i].position = start + Vector2(at - FLAG.x * .21, 0)
+		markers[i].modulate = Color.WHITE if absf(rel) < VIEW else Color(.6, .6, .6)
+
+
+func _draw_frames() -> void:
+	frames.draw_texture_rect(Kit.pic(race, "vitals"), Rect2(_vitals_at(), VITALS), false)
+	for team in 2: frames.draw_texture_rect(Kit.pic(race, "score_r" if team else "score_l"), Rect2(_score_at(team), SCORE), false)
+	frames.draw_texture_rect(Kit.pic(race, "compass"), Rect2(_compass_at(), COMPASS), false)
+
+
+func _draw_bars_text() -> void:
 	if state.is_empty(): return
-	var o := Vector2(32, size.y - 156)
-	bars.draw_style_box(panel, Rect2(o, Vector2(430, 124)))
-	var hp: float = state.hp
-	var full: float = maxf(state.hp_max, 1.)
-	Kit.text(bars, Kit.title, o + Vector2(20, 34), state.unit, 23, Kit.GOLD, Kit.LEFT, 4)
+	var o := _vitals_at()
+	Kit.carved(bars_text, Kit.title, o + Vector2(142, 50), state.unit, 22, skin.light)
+	Kit.text(bars_text, Kit.bold, o + Vector2(286, 98), "%d" % ceili(state.hp), 32, Color("fff6e4"), Kit.CENTER, 7)
 	for i: int in state.packs:
-		Kit.icon(bars, Kit.ICONS.pack, o + Vector2(402 - i * 32, 26), 24, Kit.GREEN)
-	if state.blocking: Kit.icon(bars, Kit.ICONS.shield, o + Vector2(394 - int(state.packs) * 32, 26), 26, Kit.PAPER)
-	var r := Rect2(o + Vector2(18, 48), Vector2(394, 34))
-	bars.draw_style_box(groove, r)
-	var inner := r.grow(-3)
-	if trail > hp / full: bars.draw_rect(Rect2(inner.position, Vector2(inner.size.x * trail, inner.size.y)), Color("f7d9a0"))
-	var w := inner.size.x * clampf(hp / full, 0., 1.)
-	bars.draw_rect(Rect2(inner.position, Vector2(w, inner.size.y)), Kit.RED if hp / full < .35 else Color("b93328"))
-	bars.draw_rect(Rect2(inner.position, Vector2(w, inner.size.y * .4)), Color(1, 1, 1, .16))
-	Kit.text(bars, Kit.bold, o + Vector2(215, 74), "%d / %d" % [ceili(hp), ceili(full)], 25, Color.WHITE, Kit.CENTER, 6)
-	_bar(bars, Rect2(o + Vector2(18, 90), Vector2(394, 18)), state.stamina, Color("e0b43f") if state.stamina > .2 else Color("a8763a"))
+		bars_text.draw_texture_rect(Kit.pic(race, "icon_pack"), Rect2(o + Vector2(140 + i * 42, 116), Vector2(52, 52)), false)
 
 
 func _draw_items() -> void:
-	if state.is_empty() or state.items.is_empty(): return
+	if state.is_empty(): return
 	var list: Array = state.items
-	var step := 92.
-	var x := size.x - 32. - step * list.size() + (step - 82.)
-	var y := size.y - 114.
 	for i in list.size():
 		var it: Dictionary = list[i]
-		var r := Rect2(x + i * step, y, 82, 82)
-		items.draw_style_box(slot_on if it.active else slot, r)
+		var side := 112. if it.active else 92.
+		var c := Vector2(size.x - 80. - (list.size() - 1 - i) * 98., size.y - (84. if it.active else 72.))
 		var empty: bool = it.ammo == 0
-		Kit.icon(items, Kit.icon_for(it.name), r.get_center() + Vector2(4, 0 if it.ammo < 0 else -4), 46,
-			Color(Kit.RED, .7) if empty else Color.WHITE if it.active else Color(Kit.PAPER, .75))
-		Kit.text(items, Kit.bold, r.position + Vector2(9, 23), str(i + 1), 20, Kit.GOLD, Kit.LEFT, 4)
-		if it.ammo >= 0:
-			Kit.text(items, Kit.bold, r.end - Vector2(8, 8), str(it.ammo), 24, Kit.RED if empty else Color.WHITE, Kit.RIGHT, 6)
-		if it.active: Kit.text(items, Kit.title, Vector2(size.x - 34, y - 14), it.name, 23, Kit.PAPER, Kit.RIGHT, 7)
+		var tone := Color.WHITE if it.active else Color(.82, .8, .78)
+		items.draw_texture_rect(Kit.pic(race, "slot_on" if it.active else "slot"), Rect2(c - Vector2(side, side) * .5, Vector2(side, side)), false, tone)
+		var pic := Kit.item_pic(race, it.name)
+		if pic:
+			var big := side * 1.08
+			items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
+		if list.size() > 1: Kit.text(items, Kit.bold, c + Vector2(-side * .47, side * .5), str(i + 1), 21, skin.accent, Kit.LEFT, 6)
+		if it.ammo >= 0: Kit.text(items, Kit.bold, c + Vector2(side * .5, side * .5), str(it.ammo), 28, Color("ff6a52") if empty else Color("fff6e4"), Kit.RIGHT, 8)
+		if it.active: Kit.text(items, Kit.title, c + Vector2(0, -side * .5 - 12), it.name, 22, skin.light, Kit.CENTER, 7)
 
 
-func _draw_top() -> void:
+func _draw_top_text() -> void:
 	if state.is_empty(): return
-	var mid := size.x * .5
 	for team in 2:
-		var right := team == 1
-		var x := mid + COMPASS.x * .5 + 12 if right else mid - COMPASS.x * .5 - 12 - SIDE.x
-		var color: Color = Kit.TEAM[team]
-		top.draw_style_box(panel, Rect2(x, 16, SIDE.x, SIDE.y))
-		var near := x + 18 if right else x + SIDE.x - 18      # side next to the compass
-		var far := x + SIDE.x - 18 if right else x + 18
-		var a := Kit.LEFT if right else Kit.RIGHT
-		var b := Kit.RIGHT if right else Kit.LEFT
-		Kit.text(top, Kit.bold, Vector2(near, 55), str(int(state.score[team])), 42, Color.WHITE, a, 6)
-		Kit.text(top, Kit.title, Vector2(far, 50), "Enemy" if right else "Allies", 22, color.lightened(.25), b, 5)
-		_bar(top, Rect2(x + 16, 64, SIDE.x - 32, 16), state.score[team] / maxf(state.limit, 1.), color, not right)
-		var at := x + 34.
-		Kit.icon(top, Kit.ICONS.helmet, Vector2(at, 101), 22, Kit.PAPER)
-		Kit.text(top, Kit.bold, Vector2(at + 18, 108), str(state.alive[team]), 23, Kit.PAPER, Kit.LEFT, 5)
-		at = x + 174.
-		Kit.icon(top, Kit.ICONS.banner, Vector2(at, 101), 22, Kit.PAPER)
-		Kit.text(top, Kit.bold, Vector2(at + 18, 108), "+%d" % state.pool[team], 23, Kit.RED.lightened(.2) if state.pool[team] <= 0 else Kit.PAPER, Kit.LEFT, 5)
-	Kit.text(top, Kit.bold, Vector2(mid - 314, 104), "First to %d" % state.limit, 22, Kit.PAPER, Kit.LEFT, 5)
-	Kit.text(top, Kit.bold, Vector2(mid + 314, 104), Kit.clock(state.time), 24, Kit.PAPER, Kit.RIGHT, 5)
-	var flags: Array = state.flags
-	var step := minf(92., 400. / maxf(flags.size(), 1.))
-	for i in flags.size():
-		_flag(top, Vector2(mid + (i - (flags.size() - 1) * .5) * step, 106), i, 19.)
+		var o := _score_at(team)
+		var near := 38. if team else SCORE.x - 38.     # side next to the compass
+		var far := SCORE.x - 54. if team else 54.
+		var a := Kit.LEFT if team else Kit.RIGHT
+		var b := Kit.RIGHT if team else Kit.LEFT
+		Kit.carved(top_text, Kit.title, o + Vector2(near, 46), str(int(state.score[team])), 36, skin.light, a)
+		Kit.carved(top_text, Kit.title, o + Vector2(far, 43), "Enemy" if team else "Allies", 22, Kit.DYE[team].lightened(.55), b)
+		# Living soldiers and those still to come, written on paper.
+		var left := 52. if team else 66.
+		for k in 2:
+			var at := o + Vector2(left + 12 + k * 98, 102)
+			Kit.icon(top_text, Kit.ICONS.banner if k else Kit.ICONS.helmet, at, 20, Color(skin.ink, .85), false)
+			Kit.carved(top_text, Kit.bold, at + Vector2(16, 8), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 23, skin.ink, Kit.LEFT, false)
+	var o := _compass_at()
+	Kit.carved(top_text, Kit.bold, o + Vector2(104, 89), "to %d" % state.limit, 21, skin.ink, Kit.CENTER, false)
+	Kit.carved(top_text, Kit.bold, o + Vector2(558, 89), Kit.clock(state.time), 21, skin.ink, Kit.CENTER, false)
 
 
-## Owner colour inside, capture progress as a ring in the colour of the side that is taking it.
-func _flag(on: Control, at: Vector2, i: int, r: float, alpha := 1.) -> void:
-	var f: Dictionary = state.flags[i]
-	var c := _team(f.owner)
-	on.draw_circle(at, r + 5, Color(Kit.INK, .85 * alpha), true, -1., true)
-	on.draw_circle(at, r - 1, Color(c.darkened(.42 if f.owner >= 0 else .62), alpha), true, -1., true)
-	on.draw_arc(at, r + 2, 0, TAU, 32, Color(Kit.GOLD if f.contested else c.darkened(.3), alpha), 3., true)
-	var p: float = f.progress
-	if absf(p) > .01 and absf(p) < .995:
-		on.draw_arc(at, r + 2, -PI / 2, -PI / 2 + TAU * absf(p), 32, Color(_team(0 if p > 0. else 1).lightened(.15), alpha), 5., true)
-	Kit.text(on, Kit.bold, at + Vector2(0, r * .42), _letter(i), int(r * 1.25), Color(1, 1, 1, alpha), Kit.CENTER, 4)
-
-
-func _draw_compass() -> void:
+func _draw_letters() -> void:
 	if state.is_empty(): return
-	var mid := size.x * .5
-	var half := COMPASS.x * .5
-	var o := Vector2(mid - half, 16)
-	compass.draw_style_box(panel, Rect2(o, COMPASS))
-	var yaw: float = state.yaw
-	var scale_x := (half - 20.) / VIEW
-	# A greater yaw turns left, so what lies at a smaller yaw is on the right.
-	for i in 24:
-		var rel := wrapf(yaw - i * PI / 12, -PI, PI)
-		if absf(rel) > VIEW or i % 3 == 0: continue
-		var x := mid + rel * scale_x
-		compass.draw_line(Vector2(x, 24), Vector2(x, 32), Color(Kit.PAPER, .55 * _fade(rel)), 2.)
-	for p: Array in POINTS:
-		var rel := wrapf(yaw - p[1], -PI, PI)
-		if absf(rel) > VIEW: continue
-		var main: bool = p[0].length() == 1
-		Kit.text(compass, Kit.title, Vector2(mid + rel * scale_x, 40), p[0], 24 if main else 18,
-			Color(Kit.GOLD if main else Kit.DIM, _fade(rel)), Kit.CENTER, 0)
-	var pos: Vector2 = state.pos
-	for i: int in state.flags.size():
-		var f: Dictionary = state.flags[i]
-		var to: Vector2 = f.pos - pos
-		var rel := wrapf(yaw - atan2(to.x, to.y), -PI, PI)
-		var inside := absf(rel) <= VIEW
-		var at := Vector2(mid + clampf(rel, -VIEW, VIEW) * scale_x, 57)
-		var c := _team(f.owner)
-		if inside:
-			compass.draw_colored_polygon([at + Vector2(-13, -9), at + Vector2(13, -9), at + Vector2(13, 5), at + Vector2(0, 12), at + Vector2(-13, 5)], c.darkened(.35))
-			Kit.text(compass, Kit.bold, at + Vector2(0, 5), _letter(i), 19, Color.WHITE, Kit.CENTER, 3)
-		else:
-			var d := signf(rel) * 8.
-			compass.draw_colored_polygon([at + Vector2(d, 0), at + Vector2(-d, -8), at + Vector2(-d, 8)], Color(c, .8))
-	compass.draw_colored_polygon([Vector2(mid - 8, 13), Vector2(mid + 8, 13), Vector2(mid, 23)], Color.WHITE)
+	for i in flags.size():
+		Kit.text(letters, Kit.title, _flag_at(i) + Vector2(FLAG.x * .5, 50), _letter(i), 25, Color("fff4dc"), Kit.CENTER, 5)
 
 
-func _fade(rel: float) -> float:
-	return clampf((VIEW - absf(rel)) / .25, 0., 1.)
-
-
-func _draw_aim() -> void:
-	if state.is_empty() or state.hp <= 0.: return
+func _draw_slain() -> void:
 	var c := size * .5
-	var ink := Color(0, 0, 0, .6)
-	var charge: float = state.charge
-	if state.blocking:
-		aim.draw_arc(c, 17, PI * .75, PI * 1.25, 12, ink, 6., true)
-		aim.draw_arc(c, 17, -PI * .25, PI * .25, 12, ink, 6., true)
-		aim.draw_arc(c, 17, PI * .75, PI * 1.25, 12, Color.WHITE, 3., true)
-		aim.draw_arc(c, 17, -PI * .25, PI * .25, 12, Color.WHITE, 3., true)
-	else:
-		# The marks close in while the bow is drawn.
-		var gap := lerpf(9., 4., charge)
-		var tint := Color.WHITE if charge < .99 else Kit.GOLD
-		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-			aim.draw_line(c + d * (gap - 1), c + d * (gap + 9), ink, 5.)
-			aim.draw_line(c + d * gap, c + d * (gap + 8), tint, 2.)
-	aim.draw_circle(c, 3.2, ink)
-	aim.draw_circle(c, 1.8, Color.WHITE)
-	if charge > .01:
-		aim.draw_arc(c, 27, 0, TAU, 40, Color(0, 0, 0, .35), 6., true)
-		aim.draw_arc(c, 27, -PI / 2, -PI / 2 + TAU * charge, 40, Kit.GOLD if charge > .99 else Kit.PAPER, 4., true)
-	if hit_left > 0.:
-		var a := minf(1., hit_left / .12)
-		var kill := kill_left > 1.
-		var reach := 28. if kill else 22.
-		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			var n := d.normalized()
-			aim.draw_line(c + n * 11., c + n * (reach + 1), Color(0, 0, 0, .6 * a), 6.)
-			aim.draw_line(c + n * 12., c + n * reach, Color(Kit.RED if kill else Color.WHITE, a), 3.)
-	if kill_left > 0.:
-		var a := minf(1., kill_left / .4)
-		var s := "Slain" if streak < 2 else "Slain x%d" % streak
-		var half := Kit.title.get_string_size(s, Kit.LEFT, -1, 24).x * .5
-		Kit.icon(aim, Kit.ICONS.skull, c + Vector2(-half - 4, 92), 26, Color(Kit.RED.lightened(.15), a))
-		Kit.text(aim, Kit.title, c + Vector2(18, 100), s, 24, Color(Kit.PAPER, a), Kit.CENTER, 7)
-	for h in hurts:
-		var a := minf(1., h.y / .6)
-		var at := -PI / 2 - h.x
-		aim.draw_arc(c, 170, at - .3, at + .3, 20, Color(0, 0, 0, .4 * a), 16., true)
-		aim.draw_arc(c, 170, at - .28, at + .28, 20, Color(Kit.RED, .9 * a), 9., true)
+	var s := "Slain" if streak < 2 else "Slain  x%d" % streak
+	var w := Kit.title.get_string_size(s, Kit.LEFT, -1, 25).x + 90.
+	slain.draw_texture_rect(Kit.BRUSH, Rect2(c + Vector2(-w * .5, 70), Vector2(w * 1.08, 42)), false, Color(.24, .01, .01, .85))
+	Kit.carved(slain, Kit.title, c + Vector2(0, 100), s, 25, Color("ffe9d0"), Kit.CENTER)
 
 
 func _draw_log() -> void:
-	var y := 140.
+	var y := 148.
 	for k in kills:
 		var a: float = clampf(k.left / .8, 0., 1.)
-		var c: Color = _team(k.team)
-		var v: Color = _team(1 - k.team)
-		var w1 := Kit.bold.get_string_size(k.killer, Kit.LEFT, -1, 22).x
-		var w2 := Kit.bold.get_string_size(k.victim, Kit.LEFT, -1, 22).x
-		var w := w1 + w2 + 68.
-		var x := size.x - 32. - w
-		var box: StyleBoxFlat = row_mine if k.killer == "You" or k.victim == "You" else row
-		log_box.draw_set_transform(Vector2.ZERO)
-		if a > .3: log_box.draw_style_box(box, Rect2(x, y, w, 34))
-		Kit.text(log_box, Kit.bold, Vector2(x + 14, y + 25), k.killer, 22, Color(c.lightened(.3), a), Kit.LEFT, 4)
-		Kit.icon(log_box, Kit.ICONS.sword, Vector2(x + w1 + 34, y + 17), 22, Color(Kit.PAPER, a))
-		Kit.text(log_box, Kit.bold, Vector2(x + w1 + 54, y + 25), k.victim, 22, Color(v.lightened(.3), a), Kit.LEFT, 4)
-		y += 40.
+		var mine: bool = k.killer == "You" or k.victim == "You"
+		var w1 := Kit.bold.get_string_size(k.killer, Kit.LEFT, -1, 23).x
+		var w := w1 + Kit.bold.get_string_size(k.victim, Kit.LEFT, -1, 23).x + 56.
+		var x := size.x - 40. - w
+		log_box.draw_texture_rect(Kit.BRUSH, Rect2(x - 34, y - 2, w + 96, 40), false, Color(.3, .16, .03, .92 * a) if mine else Color(.045, .035, .035, .82 * a))
+		log_box.draw_string(Kit.bold, Vector2(x, y + 26), k.killer, Kit.LEFT, -1, 23, Color(Kit.TEAM[k.team].lightened(.35), a))
+		var tool: String = k.killer
+		if k.killer == "You":
+			for it: Dictionary in state.get("items", []):
+				if it.active: tool = it.name
+		log_box.draw_texture_rect(Kit.item_pic(race, tool), Rect2(x + w1 + 8, y - 2, 40, 40), false, Color(1.25, 1.25, 1.25, a))
+		log_box.draw_string(Kit.bold, Vector2(x + w1 + 56, y + 26), k.victim, Kit.LEFT, -1, 23, Color(Kit.TEAM[1 - k.team].lightened(.35), a))
+		y += 41.
 
 
-func _draw_banner() -> void:
+## The cloth rolls out from its middle; the ends keep their shape.
+func _draw_cloth() -> void:
 	if message.is_empty(): return
-	var c: Color = Kit.TEAM[message.team] if message.team in [0, 1] else Kit.GOLD
-	var mid := size.x * .5
-	var font_size := 46
-	var w := Kit.title.get_string_size(message.text, Kit.LEFT, -1, font_size).x
-	if w > 1100.:
-		font_size = int(font_size * 1100. / w)
-		w = 1100.
-	var half := w * .5 + 130.
-	# Band that fades out to both ends.
-	for side: float in [-1., 1.]:
-		var ink := Color(Kit.INK, .66)
-		var none := Color(Kit.INK, 0)
-		var x := mid + side * half
-		banner.draw_polygon([Vector2(mid, 200), Vector2(x, 200), Vector2(x, 272), Vector2(mid, 272)], [ink, none, none, ink])
-		for y: float in [200., 270.]:
-			banner.draw_polygon([Vector2(mid, y), Vector2(x, y), Vector2(x, y + 3), Vector2(mid, y + 3)], [c, Color(c, 0), Color(c, 0), c])
-	Kit.text(banner, Kit.title, Vector2(mid, 236 + font_size * .36), message.text, font_size, c.lightened(.45), Kit.CENTER, 8)
+	var tex := Kit.pic(race, "banner")
+	var t := clampf(message_time / UNFURL, 0., 1.)
+	var end := 170.
+	var inner := maxf(180., Kit.title.get_string_size(message.text, Kit.LEFT, -1, _title_size()).x - 20.) * (1. - pow(1. - t, 3.))
+	var k := tex.get_width() / BANNER.x
+	var x := size.x * .5 - inner * .5
+	for part: Array in [[x - end, end, 0., end], [x, inner, end, BANNER.x - 2. * end], [x + inner, end, BANNER.x - end, end]]:
+		if part[1] > 0.: cloth.draw_texture_rect_region(tex, Rect2(part[0], 186, part[1], BANNER.y * .8), Rect2(part[2] * k, 0, part[3] * k, tex.get_height()))
+
+
+func _title_size() -> int:
+	var w := Kit.title.get_string_size(message.text, Kit.LEFT, -1, 44).x
+	return 44 if w < 900. else int(44. * 900. / w)
+
+
+func _draw_cloth_text() -> void:
+	if message.is_empty(): return
+	var s := _title_size()
+	Kit.carved(cloth_text, Kit.title, Vector2(size.x * .5, 246 + s * .35), message.text, s, Color("fdf0d2") if message.team in [0, 1] else skin.ink, Kit.CENTER, message.team in [0, 1])
