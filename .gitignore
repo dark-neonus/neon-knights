@@ -9,3 +9,4 @@
 /tools/blender/
 __pycache__/
 /tools/voice/
+/tools/.turn.lock

@@ -38,6 +38,34 @@ pub struct Terrain {
     pub n: usize, // cells per side; heights are (n + 1)^2
     pub h: Vec<f32>,
     pub blocked: Vec<bool>,
+    /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
+    pub trunks: Vec<Vec<[f32; 3]>>,
+}
+
+/// A battlefield with its key places.
+pub struct Map {
+    pub terrain: Terrain,
+    pub bases: [(f32, f32); 2],
+    pub flags: Vec<(f32, f32)>,
+}
+
+impl Map {
+    pub fn load(id: &str, seed: u32) -> Self {
+        let size = match id {
+            "L02" => 600.0,
+            "L03" => 1024.0,
+            "L04" => 2048.0,
+            _ => 512.0,
+        };
+        let at = |x: f32, z: f32| (x * size, z * size);
+        let (bases, flags) = ([at(0.18, 0.5), at(0.82, 0.5)], vec![at(0.5, 0.5), at(0.5, 0.24), at(0.5, 0.76)]);
+        let mut terrain = Terrain::generate(size, seed);
+        for (p, r) in bases.iter().map(|b| (b, 30.0)).chain(flags.iter().map(|f| (f, 16.0))) {
+            terrain.flatten(*p, r);
+        }
+        terrain.rebuild_blocked();
+        Map { terrain, bases, flags }
+    }
 }
 
 impl Terrain {
@@ -67,9 +95,26 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![] };
+        let mut t = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n] };
         t.rebuild_blocked();
         t
+    }
+
+    /// Levels a disc and blends it into the land around it.
+    pub fn flatten(&mut self, p: (f32, f32), r: f32) {
+        let level = self.height(p.0, p.1).max(4.0);
+        let w = self.n + 1;
+        for i in 0..self.h.len() {
+            let d = (((i % w) as f32 * CELL - p.0).hypot((i / w) as f32 * CELL - p.1) - r) / r;
+            let t = d.clamp(0.0, 1.0);
+            let t = t * t * (3.0 - 2.0 * t);
+            self.h[i] = level * (1.0 - t) + self.h[i] * t;
+        }
+    }
+
+    pub fn add_trunk(&mut self, x: f32, z: f32, r: f32) {
+        let c = self.cell(x, z);
+        self.trunks[c].push([x, z, r]);
     }
 
     pub fn rebuild_blocked(&mut self) {
