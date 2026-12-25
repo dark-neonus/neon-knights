@@ -237,7 +237,7 @@ def loincloth(lod, y0=.60, y1=1.0, mat="cloth", tint=1.0, seed=1, back=True, wid
             t = i / r
             rows.append([(sign * a * (wide + .03 * t), y1 + (y0 - y1) * t + (rng.uniform(-.02, .13) if i == r else 0),
                           sign * (.088 + .05 * t - .35 * (a * wide) ** 2 * 10 * (1 - .4 * t) + .008 * (k % 2)) - .03) for k, a in enumerate(np.linspace(-1, 1, n + 1))])
-        p = S.grid(np.array(rows)[::-1], mat, closed=False, double=True, tint=tint, smooth=60)
+        p = cloth(np.array(rows)[::-1], mat, tint=tint, smooth=60)
         out.append({**p, "w": legs_follow(p["v"], y0, y1, .9)})
     belt = S.lathe([(.128, -.018), (.135, 0), (.128, .018)], pick(lod, 12, 8, 5), "leather", rz=.80, center=(0, y1 + .005, -.034))
     out.append(S.rigid(belt, "pelvis"))
@@ -251,7 +251,7 @@ def tatters(lod, y0, y1, flare, mat="cloth", tint=1.0, seed=3, depth=.12):
     for i, (t, k) in enumerate(((0, 0), (.4, .45), (1, 1))):
         rows.append([((.142 + flare * k) * np.sin(a) * (1 + .06 * k * (-1) ** j), y1 + (y0 - y1) * t + (rng.uniform(-.03, 1) * depth if i == 2 else 0),
                       (.118 + flare * k) * np.cos(a) * (1 + .06 * k * (-1) ** j) - .03) for j, a in enumerate(np.arange(segs) * 2 * np.pi / segs)])
-    p = S.grid(np.array(rows)[::-1], mat, double=True, tint=tint, smooth=65)
+    p = cloth(np.array(rows)[::-1], mat, closed=True, tint=tint, smooth=65)
     return [{**p, "w": legs_follow(p["v"], y0, y1, .95)}]
 
 
@@ -262,7 +262,7 @@ def shawl(lod, drop=.17, tint=1.0, mat="cloth", seed=4, r=.20):
     for i, (rr, y) in enumerate(((r + .035, 1.475 - drop), (r * .93, 1.462), (.105, 1.535), (.078, 1.55))):
         rows.append([(rr * 1.08 * np.sin(a) * (1 + .05 * (-1) ** j * (i == 0)), y + (rng.uniform(-.4, 1) * .08 if i == 0 else .012 * (-1) ** j * (i < 3)) + .02 * np.cos(a) * (i < 2) * -1,
                       rr * (.72 if i < 2 else .95) * np.cos(a) - .022) for j, a in enumerate(np.arange(segs) * 2 * np.pi / segs)])
-    p = S.grid(np.array(rows), mat, double=True, tint=tint, smooth=60)
+    p = cloth(np.array(rows), mat, closed=True, tint=tint, smooth=60)
     return [skin(p, "spine_03")]
 
 
@@ -300,7 +300,7 @@ def helm(kind, lod):
         for s in (-1, 1):  # cheek plates
             ps.append(S.lathe([(.090, -.150), (.116, -.09), (.122, -.01)], pick(lod, 5, 4, 3), "darksteel", rz=1.15, center=c, arc=(s * 1.42 - .80, s * 1.42 + .80), double=True, smooth=35))
             horn = [c + np.array(q) * [s, 1, 1] for q in ((.095, .07, .0), (.165, .095, -.005), (.225, .150, .015), (.245, .235, .035), (.225, .325, .040))]
-            ps.append(sweep(horn if lod < 2 else horn[::2], [.032, .029, .023, .015, .003] if lod < 2 else [.032, .022, .003], pick(lod, 6, 5, 3), "bone", "Head"))
+            ps.append((keep if lod == 2 else dict)(sweep(horn if lod < 2 else horn[::2], [.032, .029, .023, .015, .003] if lod < 2 else [.032, .022, .003], pick(lod, 6, 5, 3), "bone", "Head")))
         ps.append(S.lathe([(.100, -.150), (.128, -.09), (.124, .0)], pick(lod, 7, 5, 4), "darksteel", rz=1.18, center=c, arc=(np.pi - 1.0, np.pi + 1.0), double=True, smooth=35))
         if lod < 2:
             ps += [S.lathe([(.125, .005), (.127, .032)], n, "gold", rz=1.18, center=c), S.box((.02, .11, .014), "gold", c + [0, -.01, .143])]
@@ -324,7 +324,7 @@ def hood(lod, tint=1.0):
 
 def boot(s, lod, mat="darksteel"):
     if lod == 2:
-        return [sweep([(B["foot_" + s][0], .35, -.05), (B["foot_" + s][0], .04, -.07)], [.07, .05], 4, mat, "calf_" + s, caps=False), *foot_block(s, mat)]
+        return foot_block(s, mat)
     ps = [p for i, (p, _) in enumerate(U.boots(mat)) if (i < 2) == (s == "l")]
     return ps if lod == 0 else [(p, 60) for p in ps]
 
@@ -401,13 +401,14 @@ def coffin(lod=0):
 
 def skull_shield(lod=0):
     """Round iron shield with a horned skull."""
-    n = pick(lod, 14, 10, 7)
+    n = pick(lod, 14, 10, 6)
     a = np.arange(n) * 2 * np.pi / n
     flat = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])
-    face = S.place(S.lathe([(0, -.03), (.36, -.03), (.375, -.01), (.36, .0)], n, "darksteel", smooth=30), flat)
-    front = S.place(S.lathe([(.335, .004), (.18, .035), (0, .05)], n, "cloth", tint=1, smooth=50), flat)
-    ps = [face, front, S.place(S.lathe([(.375, -.012), (.372, .018), (.325, .02)], n, "steel", smooth=25), flat)]
+    face = S.place(S.lathe([(0, -.03), (.36, -.03), (.375, -.01), (.36, .0)] if lod < 2 else [(0, -.03), (.375, -.02), (.33, .006)], n, "darksteel", smooth=30), flat)
+    front = S.place(S.lathe([(.335, .004), (.18, .035), (0, .05)] if lod < 2 else [(.335, .004), (0, .05)], n, "cloth", tint=1, smooth=50), flat)
+    ps = [face, front]
     if lod < 2:
+        ps.append(S.place(S.lathe([(.375, -.012), (.372, .018), (.325, .02)], n, "steel", smooth=25), flat))
         m = np.eye(4)
         m[:3, :3] *= 1.55
         m[:3, 3] = [0, -.02 - 1.69 * 1.55, .055]
@@ -438,7 +439,7 @@ def bone_quiver(lod):
 
 # --- units ----------------------------------------------------------------------------------------------------------------
 def n_u01(lod):
-    return skeleton(lod) + loincloth(lod) + sash(lod) + pauldron("l", lod, .100, layers=2) + [S.place(rusted_sword(lod), GR, "hand_r")]
+    return skeleton(lod) + loincloth(lod) + sash(lod) + pauldron("l", lod, .100, layers=2) + [keep(S.place(rusted_sword(lod), GR, "hand_r"))]
 
 
 def sash(lod):
@@ -453,7 +454,7 @@ def sash(lod):
             z = front * (.075 + .062 * np.sin(np.pi * np.clip(t * .9 + .08, 0, 1))) - .025
             r.append([(x - .035, y - .025, z), (x + .035, y + .028, z + front * .004)])
         rows.append(np.array(r)[::front])
-    p = S.grid(np.concatenate(rows), "cloth", closed=False, double=True, tint=1, smooth=60)
+    p = cloth(np.concatenate(rows), "cloth", tint=1, smooth=60)
     return [{**p, "w": trunk(p["v"])}]
 
 
@@ -494,18 +495,18 @@ def n_u02(lod):
     ps.append(S.rigid(S.lathe([(.150, -.03), (.156, 0), (.150, .03)], pick(lod, 12, 8, 5), "leather", rz=.84, center=(0, 1.0, -.03)), "pelvis"))
     for s in "lr":
         ps += greave(s, lod)
-    return ps + [S.place(bone_spear(lod), GR, "hand_r"), U.on_forearm(coffin(lod))]
+    return ps + [keep(S.place(bone_spear(lod), GR, "hand_r")), keep(U.on_forearm(coffin(lod)))]
 
 
 def greave(s, lod, mat="steel"):
     x, z = B["calf_" + s][0], B["calf_" + s][2]
-    return [S.rigid(S.lathe([(.046, .16), (.058, .38), (.052, .50), (.062, .56)], pick(lod, 8, 5, 4), mat, center=(x, 0, z), smooth=40), "calf_" + s)]
+    return [S.rigid(S.lathe([(.046, .16), (.058, .38), (.052, .50), (.062, .56)] if lod < 2 else [(.046, .08), (.062, .56)], pick(lod, 8, 5, 4), mat, center=(x, 0, z), smooth=40), "calf_" + s)]
 
 
 def n_u03(lod):
     ps = skeleton(lod) + big(hood(lod)) + shawl(lod, .19, seed=7) + loincloth(lod, .66, 1.0, seed=6)
     ps += cape_n(lod, .74, .24, seed=4)
-    return ps + bone_quiver(lod) + [S.place(bone_bow(lod), GL, "hand_l")]
+    return ps + bone_quiver(lod) + [keep(S.place(bone_bow(lod), GL, "hand_l"))]
 
 
 def cape_n(lod, y0, w0, seed=1, y1=1.47, w1=.17, tear=.16, z0=-.27, z1=-.15):
@@ -513,11 +514,13 @@ def cape_n(lod, y0, w0, seed=1, y1=1.47, w1=.17, tear=.16, z0=-.27, z1=-.15):
 
 
 def n_u05(lod):
-    ps = big(skull(lod) + helm("horned", lod)) + vertebrae(lod)
+    # Far away only the face shows under the helm.
+    ps = big((skull(lod) if lod < 2 else [S.rigid(S.box((.12, .16, .09), "bone", (0, 1.665, .06)), "Head")] + skull(2)[-2:]) + helm("horned", lod))
+    ps += vertebrae(lod) if lod < 2 else []
     n = pick(lod, 14, 9, 6)
     f = U.torso
     ps += [f([(.10, .040), (.32, .052), (.60, .072), (.84, .055), (1.0, .015)], n, "darksteel", smooth=35)]
-    ps += tatters(lod, .50, 1.03, .07, seed=9, depth=.14) + cape_n(lod, .30, .36, seed=2, w1=.23, tear=.22, z0=-.36, z1=-.19)
+    ps += tatters(lod, .50, 1.03, .07, seed=9, depth=.14) + cape_n(lod, .30, .36, seed=2, w1=.25, tear=.22, z0=-.37, z1=-.245)
     if lod < 2:
         # Ribs of iron over the breastplate, tassets, gorget.
         for y in ((.34, .50, .66) if lod == 0 else (.5,)):
@@ -530,14 +533,14 @@ def n_u05(lod):
         ps += [S.place(p, m, "pelvis") for p in skull(1, eyes=False, jaw=False)]
     for s in "lr":
         ps += pauldron(s, lod, .128, "darksteel", 3 if lod < 2 else 1, layers=3 if lod == 0 else 2, lift=.03)
-        ps += arm(s, lod, fore=False) + hand(s, lod) + leg(s, lod, shin=False) + greave(s, lod, "darksteel") + boot(s, lod)
+        ps += (arm(s, lod, fore=False) + leg(s, lod, shin=False) if lod == 0 else []) + hand(s, lod) + greave(s, lod, "darksteel") + boot(s, lod)
         ps.append(U.limb("lowerarm", "hand", ["lowerarm"], [(.0, .036), (.3, .022), (.75, .016), (1.0, .040)], pick(lod, 9, 6, 4), "darksteel", s, smooth=35))
         ps.append(U.limb("upperarm", "lowerarm", ["upperarm"], [(.2, .008), (.6, .006), (1.04, .010)], pick(lod, 8, 5, 3), "mail", s))
         ps.append(U.limb("thigh", "calf", ["thigh"], [(.25, .006), (.6, .01), (.95, .012)], pick(lod, 9, 6, 4), "mail", s))
         if lod < 2:
             k = B["calf_" + s]
             ps.append(spike(k + [0, 0, .05], k + [0, .03, .15], .040, "steel", "calf_" + s, pick(lod, 6, 4)))
-    return ps + [S.place(grave_blade(lod), GR, "hand_r"), U.on_forearm(skull_shield(lod), .02)]
+    return ps + [keep(S.place(grave_blade(lod), GR, "hand_r")), keep(U.on_forearm(skull_shield(lod), .02))]
 
 
 def tassets(lod):

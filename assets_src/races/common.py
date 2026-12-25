@@ -227,6 +227,16 @@ def trunk(v):
     return w
 
 
+def cloth(rows, mat, thick=.003, **k):
+    """Open sheet seen from both sides. The back lies a little behind the front, so that neither shades the other."""
+    a = S.grid(rows, mat, **{"closed": False, **k})
+    v, f = a["v"], a["f"]
+    n = np.zeros_like(v)
+    np.add.at(n, f.ravel(), np.repeat(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), 3, 0))
+    b = {**a, "v": v - thick * n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12), "f": f[:, ::-1], "uv": a["uv"][:, ::-1]}
+    return S.merge([a, b])
+
+
 # --- tubes and cloth ----------------------------------------------------------------------------------------------------
 def sweep(path, radius, segs, mat, w, flat=1.0, caps=True, up=(0, 0, 1), **k):
     """Tube along a path. radius: one per point (or a number); flat < 1 squeezes it along the second axis."""
@@ -278,7 +288,7 @@ def leaf(length, width, mat, bend=.25, tint=0.0, tip=.62, n=3):
         hw = width / 2 * (np.sin(np.pi * t ** tip) ** .8 if 0 < t < 1 else (.18 if t == 0 else .0))
         y, z = length * np.sin(t * bend * 2) / (bend * 2), length * (1 - np.cos(t * bend * 2)) / (bend * 2)
         rows.append([(-hw, y, z + hw * .25), (0, y, z), (hw, y, z + hw * .25)])
-    return S.grid(np.array(rows)[::-1], mat, closed=False, double=True, tint=tint, smooth=30)
+    return cloth(np.array(rows)[::-1], mat, tint=tint, smooth=30)
 
 
 def aim(origin, y, z):
@@ -330,7 +340,7 @@ def cape(y0, y1, w0, w1, z0, z1, segs, rows, mat="cloth", tint=0.0, tear=0.0, se
                 y += tear * rng.uniform(-.3, 1) * (1.6 if k % 2 else .4)
             r.append((a * hw, y, z + curl * hw * a * a * (1 - .5 * t) + f))
         out.append(r)
-    p = S.grid(np.array(out)[::-1], mat, closed=False, double=True, tint=tint, smooth=65)
+    p = cloth(np.array(out)[::-1], mat, tint=tint, smooth=65)
     w = legs_follow(p["v"], y0, .98, .55)
     top = np.clip((p["v"][:, 1] - 1.2) / .1, 0, 1)[:, None]
     w *= 1 - top
@@ -365,20 +375,40 @@ def slim(p, k, bones=("upperarm", "lowerarm", "thigh", "calf", "spine_01", "spin
 BUDGET = (4000, 1200, 300)
 
 
+def keep(p):
+    """Marks weapons and shields, whose thin symmetrical shapes break when collapsed."""
+    return {**p, "keep": True}
+
+
+def shrink(p, target):
+    """decimate, but corners that the collapse throws outside the piece return to its nearest corner."""
+    q = U.decimate(p, target)
+    v = q["v"].copy()
+    for i in np.flatnonzero(((v < p["v"].min(0) - .01) | (v > p["v"].max(0) + .01)).any(1)):
+        v[i] = p["v"][((p["v"] - v[i]) ** 2).sum(1).argmin()]
+    return {**q, "v": v}
+
+
 def fit_budget(ps, budget):
-    """Whole pieces may ask for a triangle count of their own: (piece, target). Over budget, all of them shrink together."""
-    ps = [U.decimate(p, t) for p, t in ((x if isinstance(x, tuple) else (x, 9999)) for x in ps)]
+    """Pack pieces come with a triangle target: (piece, target). Over budget those shrink first, because generated pieces are
+    already simple; then everything but the pieces marked keep."""
+    ps = [x if isinstance(x, tuple) else (x, 0) for x in ps]
+    soft = np.array([t > 0 for _, t in ps])
+    fixed = np.array(["keep" in p for p, _ in ps])
+    ps = [shrink(p, t) if t else p for p, t in ps]
     n = np.array([len(p["f"]) for p in ps], float)
     if n.sum() <= budget:
         return ps
-    share, goal = n ** .7, budget
-    for _ in range(10):
-        got = [U.decimate(p, max(4, int(g))) for p, g in zip(ps, np.minimum(share / share.sum() * goal, n))]
+    if n[~soft].sum() + .55 * n[soft].sum() > budget:
+        soft = ~fixed
+    share, goal = np.where(soft, n ** .75, 0), budget - n[~soft].sum()
+    for _ in range(14):
+        got = [shrink(p, max(4, int(g))) if s else p for p, g, s in zip(ps, np.minimum(share / share.sum() * goal, n), soft)]
         total = sum(len(p["f"]) for p in got)
         if total <= budget:
             return got
-        goal *= budget / total * .97
-    raise RuntimeError("over budget")
+        goal -= (total - budget) * 1.1
+    raise RuntimeError(f"over budget: {n[fixed].sum()} fixed of {n.sum()} for {budget}")
 
 
 def add_mesh(w, name, d):

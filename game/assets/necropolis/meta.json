@@ -4,9 +4,9 @@
    "name": "Skeleton",
    "race": "Necropolis",
    "tris": [
-    3571,
-    1118,
-    262
+    3757,
+    1157,
+    288
    ],
    "clips": [
     "sword_idle",
@@ -51,7 +51,7 @@
    "race": "Necropolis",
    "tris": [
     3342,
-    1031,
+    1169,
     293
    ],
    "clips": [
@@ -87,9 +87,9 @@
    "name": "Bone Spearman",
    "race": "Necropolis",
    "tris": [
-    3705,
-    1194,
-    296
+    3882,
+    1152,
+    298
    ],
    "clips": [
     "spear_idle",
@@ -131,9 +131,9 @@
    "name": "Skeleton Archer",
    "race": "Necropolis",
    "tris": [
-    3712,
-    1112,
-    289
+    3887,
+    1132,
+    296
    ],
    "clips": [
     "bow_idle",
@@ -174,9 +174,9 @@
    "name": "Grave Knight",
    "race": "Necropolis",
    "tris": [
-    3632,
-    1149,
-    296
+    3819,
+    1175,
+    297
    ],
    "clips": [
     "sword_idle",

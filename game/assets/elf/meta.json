@@ -1,0 +1,468 @@
+{
+ "units": {
+  "E-U01": {
+   "name": "Blade Dancer",
+   "race": "Elf",
+   "tris": [
+    3922,
+    1154,
+    275
+   ],
+   "clips": [
+    "sword_idle",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "sword_idle",
+    "run",
+    "attack_slash",
+    "attack_backhand",
+    "attack_finisher",
+    "attack_lunge"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U02": {
+   "name": "Thorn Guard",
+   "race": "Elf",
+   "tris": [
+    3970,
+    1167,
+    284
+   ],
+   "clips": [
+    "spear_idle",
+    "spear_run",
+    "block",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "spear_attack",
+    "spear_high",
+    "spear_low",
+    "attack_bash",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "spear_idle",
+    "spear_run",
+    "spear_attack",
+    "spear_high",
+    "spear_low",
+    "attack_bash"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U03": {
+   "name": "Elven Archer",
+   "race": "Elf",
+   "tris": [
+    3948,
+    1191,
+    271
+   ],
+   "clips": [
+    "bow_idle",
+    "bow_run",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "bow_shoot",
+    "bow_high",
+    "bow_snap",
+    "attack_punch",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "bow_idle",
+    "bow_run",
+    "bow_shoot",
+    "bow_shoot",
+    "bow_high",
+    "bow_snap"
+   ],
+   "source": "Quaternius (CC0) body, ranger outfit and animations; leaves, ears and bow generated"
+  },
+  "E-U05": {
+   "name": "Bark Knight",
+   "race": "Elf",
+   "tris": [
+    3716,
+    1158,
+    295
+   ],
+   "clips": [
+    "sword_idle",
+    "shield_run",
+    "block",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "attack_bash",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "block",
+    "shield_run",
+    "attack_chop",
+    "attack_overhead",
+    "attack_finisher",
+    "attack_bash"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  }
+ },
+ "weapons": {
+  "E-W01": {
+   "name": "Willow blade",
+   "race": "Elf",
+   "tris": [
+    144
+   ],
+   "source": "Generated"
+  },
+  "E-W02": {
+   "name": "Thorn spear",
+   "race": "Elf",
+   "tris": [
+    212
+   ],
+   "source": "Generated"
+  },
+  "E-W03": {
+   "name": "Golden recurve bow",
+   "race": "Elf",
+   "tris": [
+    308
+   ],
+   "source": "Generated"
+  },
+  "E-W05": {
+   "name": "Heartwood greatsword",
+   "race": "Elf",
+   "tris": [
+    156
+   ],
+   "source": "Generated"
+  },
+  "E-W06": {
+   "name": "Leaf shield",
+   "race": "Elf",
+   "tris": [
+    394
+   ],
+   "source": "Generated"
+  },
+  "E-W07": {
+   "name": "Stump shield",
+   "race": "Elf",
+   "tris": [
+    380
+   ],
+   "source": "Generated"
+  }
+ },
+ "clips": {
+  "idle": {
+   "start": 0,
+   "frames": 75,
+   "loop": true
+  },
+  "walk": {
+   "start": 75,
+   "frames": 40,
+   "loop": true
+  },
+  "run": {
+   "start": 115,
+   "frames": 24,
+   "loop": true
+  },
+  "sprint": {
+   "start": 139,
+   "frames": 20,
+   "loop": true
+  },
+  "crouch_idle": {
+   "start": 159,
+   "frames": 88,
+   "loop": true
+  },
+  "crouch_walk": {
+   "start": 247,
+   "frames": 60,
+   "loop": true
+  },
+  "sword_idle": {
+   "start": 307,
+   "frames": 50,
+   "loop": true
+  },
+  "attack_combo": {
+   "start": 357,
+   "frames": 91,
+   "loop": false
+  },
+  "block": {
+   "start": 448,
+   "frames": 75,
+   "loop": true
+  },
+  "cast": {
+   "start": 523,
+   "frames": 16,
+   "loop": false
+  },
+  "throw": {
+   "start": 539,
+   "frames": 41,
+   "loop": false
+  },
+  "jump": {
+   "start": 580,
+   "frames": 75,
+   "loop": true
+  },
+  "zombie_idle": {
+   "start": 655,
+   "frames": 40,
+   "loop": true
+  },
+  "zombie_walk": {
+   "start": 695,
+   "frames": 40,
+   "loop": true
+  },
+  "zombie_attack": {
+   "start": 735,
+   "frames": 55,
+   "loop": false
+  },
+  "bow_idle": {
+   "start": 790,
+   "frames": 75,
+   "loop": true
+  },
+  "bow_shoot": {
+   "start": 865,
+   "frames": 33,
+   "loop": false
+  },
+  "xbow_idle": {
+   "start": 898,
+   "frames": 75,
+   "loop": true
+  },
+  "xbow_shoot": {
+   "start": 973,
+   "frames": 60,
+   "loop": false
+  },
+  "spear_idle": {
+   "start": 1033,
+   "frames": 75,
+   "loop": true
+  },
+  "spear_attack": {
+   "start": 1108,
+   "frames": 33,
+   "loop": false
+  },
+  "spear_run": {
+   "start": 1141,
+   "frames": 24,
+   "loop": true
+  },
+  "bow_run": {
+   "start": 1165,
+   "frames": 24,
+   "loop": true
+  },
+  "shield_run": {
+   "start": 1189,
+   "frames": 24,
+   "loop": true
+  },
+  "attack_slash": {
+   "start": 1213,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_backhand": {
+   "start": 1246,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_overhead": {
+   "start": 1279,
+   "frames": 38,
+   "loop": false
+  },
+  "attack_chop": {
+   "start": 1317,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_lunge": {
+   "start": 1350,
+   "frames": 36,
+   "loop": false
+  },
+  "attack_finisher": {
+   "start": 1386,
+   "frames": 42,
+   "loop": false
+  },
+  "attack_bash": {
+   "start": 1428,
+   "frames": 28,
+   "loop": false
+  },
+  "attack_punch": {
+   "start": 1456,
+   "frames": 28,
+   "loop": false
+  },
+  "spear_high": {
+   "start": 1484,
+   "frames": 33,
+   "loop": false
+  },
+  "spear_low": {
+   "start": 1517,
+   "frames": 33,
+   "loop": false
+  },
+  "bow_high": {
+   "start": 1550,
+   "frames": 33,
+   "loop": false
+  },
+  "bow_snap": {
+   "start": 1583,
+   "frames": 33,
+   "loop": false
+  },
+  "hit_front": {
+   "start": 1616,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_head": {
+   "start": 1640,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_left": {
+   "start": 1664,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_right": {
+   "start": 1688,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_back": {
+   "start": 1712,
+   "frames": 24,
+   "loop": false
+  },
+  "knockdown": {
+   "start": 1736,
+   "frames": 72,
+   "loop": false
+  },
+  "death_forward": {
+   "start": 1808,
+   "frames": 73,
+   "loop": false
+  },
+  "death_twist": {
+   "start": 1881,
+   "frames": 73,
+   "loop": false
+  },
+  "death_thrown": {
+   "start": 1954,
+   "frames": 33,
+   "loop": false
+  },
+  "death_crumple": {
+   "start": 1987,
+   "frames": 30,
+   "loop": false
+  }
+ }
+}
