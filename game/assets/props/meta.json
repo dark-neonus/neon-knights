@@ -1,0 +1,146 @@
+{
+ "X-P01": {
+  "name": "Oak",
+  "race": "Shared",
+  "tris": [
+   1500
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): CommonTree_1"
+ },
+ "X-P02": {
+  "name": "Broad oak",
+  "race": "Shared",
+  "tris": [
+   1500
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): CommonTree_3"
+ },
+ "X-P03": {
+  "name": "Pine",
+  "race": "Shared",
+  "tris": [
+   1299
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Pine_1"
+ },
+ "X-P04": {
+  "name": "Tall pine",
+  "race": "Shared",
+  "tris": [
+   1299
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Pine_3"
+ },
+ "X-P05": {
+  "name": "Dead tree",
+  "race": "Shared",
+  "tris": [
+   900
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): DeadTree_1"
+ },
+ "X-P06": {
+  "name": "Bush",
+  "race": "Shared",
+  "tris": [
+   500
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Bush_Common"
+ },
+ "X-P07": {
+  "name": "Boulder",
+  "race": "Shared",
+  "tris": [
+   300
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Rock_Medium_1"
+ },
+ "X-P08": {
+  "name": "Flat rock",
+  "race": "Shared",
+  "tris": [
+   244
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Rock_Medium_2"
+ },
+ "X-P09": {
+  "name": "Fern",
+  "race": "Shared",
+  "tris": [
+   200
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Fern_1"
+ },
+ "X-P10": {
+  "name": "Grass",
+  "race": "Shared",
+  "tris": [
+   120
+  ],
+  "source": "Quaternius, stylized nature megakit (CC0): Grass_Common_Short"
+ },
+ "X-P11": {
+  "name": "Barrel",
+  "race": "Shared",
+  "tris": [
+   500
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): Barrel"
+ },
+ "X-P12": {
+  "name": "Wooden crate",
+  "race": "Shared",
+  "tris": [
+   499
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): Crate_Wooden"
+ },
+ "X-P13": {
+  "name": "Weapon stand",
+  "race": "Shared",
+  "tris": [
+   700
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): WeaponStand"
+ },
+ "X-P14": {
+  "name": "Wagon",
+  "race": "Shared",
+  "tris": [
+   1500
+  ],
+  "source": "Quaternius, medieval village megakit (CC0): Prop_Wagon"
+ },
+ "X-P15": {
+  "name": "Healing potion",
+  "race": "Shared",
+  "tris": [
+   400
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): Potion_1"
+ },
+ "X-P16": {
+  "name": "Anvil",
+  "race": "Shared",
+  "tris": [
+   497
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): Anvil_Log"
+ },
+ "X-P17": {
+  "name": "Training dummy",
+  "race": "Shared",
+  "tris": [
+   900
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): Dummy"
+ },
+ "X-P18": {
+  "name": "Banner",
+  "race": "Shared",
+  "tris": [
+   448
+  ],
+  "source": "Quaternius, fantasy props megakit (CC0): Banner_1"
+ }
+}

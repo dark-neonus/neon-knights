@@ -1,0 +1,328 @@
+"""Builds unit models. Run: tools/blender/blender -b --python-exit-code 1 -P assets_src/build_units.py -- <out dir>"""
+import json, os, sys
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import atlas, shapes as S
+from gltf import GlbWriter, Gltf
+from rig import BASE, IDX, OUTFIT, Rig, add_skeleton, write_clips, BONES
+
+OUT = sys.argv[sys.argv.index("--") + 1]
+PARTS = OUTFIT + "Exports/glTF (Godot-Unreal)/Modular Parts/"
+rig = Rig()
+TORSO = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "clavicle_l", "clavicle_r"]
+HEAD = np.array([0, 1.70, -0.01])
+
+
+def decimate(p, target):
+    """Collapses a piece to about `target` triangles, keeping UVs, weights and tint."""
+    if len(p["f"]) <= target:
+        return p
+    q = np.round(p["v"], 5)
+    uniq, inv = np.unique(q, axis=0, return_inverse=True)
+    inv = inv.ravel()
+    f = inv[p["f"]]
+    ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
+    first = np.zeros(len(uniq), int)
+    first[inv] = np.arange(len(inv))
+    me = bpy.data.meshes.new("t")
+    me.from_pydata(uniq.tolist(), [], f[ok].tolist())
+    me.uv_layers.new(name="uv").data.foreach_set("uv", p["uv"][ok].reshape(-1))
+    me.validate()  # drops duplicate faces, which make the modifier give up
+    ob = bpy.data.objects.new("t", me)
+    bpy.context.collection.objects.link(ob)
+    # The team tint travels as an extra vertex group so mixed pieces keep it.
+    vt = np.zeros(len(uniq))
+    np.maximum.at(vt, f[ok].ravel(), np.repeat(p["tint"][ok], 3))
+    w = np.c_[p["w"][first], vt]
+    for b in np.flatnonzero(w.any(0)):
+        g = ob.vertex_groups.new(name=str(b))
+        for i in np.flatnonzero(w[:, b] > 1e-3):
+            g.add([int(i)], float(w[i, b]), "REPLACE")
+    m = ob.modifiers.new("d", "DECIMATE")
+    m.ratio, m.use_collapse_triangulate = target / len(me.polygons), True
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    r = ev.to_mesh()
+    v = np.array([x.co for x in r.vertices])
+    fo = np.array([list(x.vertices) for x in r.polygons])
+    uv = np.zeros(len(r.loops) * 2)
+    r.uv_layers[0].data.foreach_get("uv", uv)
+    ow = np.zeros((len(v), len(BONES) + 1))
+    names = [int(g.name) for g in ob.vertex_groups]
+    for i, x in enumerate(r.vertices):
+        for g in x.groups:
+            ow[i, names[g.group]] = g.weight
+    tint = ow[:, -1][fo].min(1)
+    ow = ow[:, :-1]
+    ow /= np.maximum(ow.sum(1, keepdims=True), 1e-6)
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return {**p, "v": v, "f": fo, "uv": uv.reshape(-1, 3, 2), "w": ow, "tint": tint}
+
+
+def corners(p):
+    """Per-corner normals, smooth below the piece's crease angle."""
+    v, f = p["v"], p["f"]
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    area = np.linalg.norm(fn, axis=1, keepdims=True)
+    unit = fn / np.maximum(area, 1e-12)
+    _, inv = np.unique(np.round(v, 4), axis=0, return_inverse=True)
+    inv = inv.ravel()
+    around = {}
+    for i, t in enumerate(f):
+        for k in t:
+            around.setdefault(inv[k], []).append(i)
+    lim = np.cos(np.radians(p["smooth"]))
+    out = np.zeros((len(f), 3, 3))
+    for i, t in enumerate(f):
+        for c, k in enumerate(t):
+            nb = np.array(around[inv[k]])
+            nb = nb[unit[nb] @ unit[i] > lim]
+            n = fn[nb].sum(0) if len(nb) else unit[i]
+            out[i, c] = n / max(np.linalg.norm(n), 1e-12)
+    return out
+
+
+def pack(ps):
+    """Joins pieces into indexed vertex buffers with two bone weights."""
+    pos, nor, uv, tint, w = [], [], [], [], []
+    for p in ps:
+        f = p["f"].reshape(-1)
+        pos.append(p["v"][f]); nor.append(corners(p).reshape(-1, 3)); uv.append(p["uv"].reshape(-1, 2)); w.append(p["w"][f])
+        tint.append(np.repeat(p["tint"], 3))
+    pos, nor, uv, tint, w = map(np.concatenate, (pos, nor, uv, tint, w))
+    j = np.argsort(-w, axis=1)[:, :2]
+    ww = np.take_along_axis(w, j, 1)
+    ww /= ww.sum(1, keepdims=True)
+    key = np.round(np.c_[pos, nor * 0.5, uv, tint, j, ww], 4)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return {"pos": pos[first], "nor": nor[first], "uv": uv[first], "tint": tint[first], "j": j[first], "w": ww[first], "idx": inv.ravel()}
+
+
+def part(name, mat, tint=0.0, keep=None):
+    g = Gltf(PARTS + name + ".gltf")
+    bind = g.bind()
+    out = []
+    for p in g.prims():
+        v, w = rig.reduce(p, bind)
+        out.append({"v": v, "f": p["f"], "uv": atlas.remap(p["uv"], mat)[p["f"]], "w": w, "tint": np.full(len(p["f"]), tint), "smooth": 55})
+    return S.merge(out)
+
+
+def base_body():
+    body, bind = None, rig.bind
+    face = []
+    for p in rig.base.prims():
+        v, w = rig.reduce(p, bind)
+        big = len(v) > 3000
+        mat = "skin" if big else ("eye" if "Eyes" in p["mat"] else "hair")
+        uv = atlas.remap(p["uv"], mat)[p["f"]]
+        q = {"v": v, "f": p["f"], "uv": uv, "w": w, "tint": np.zeros(len(p["f"])), "smooth": 60}
+        if big:
+            body = q
+        else:
+            face.append(q)
+    return body, face
+
+
+def cut(p, keep):
+    """Keeps faces whose vertices all satisfy the mask."""
+    k = keep[p["f"]].all(1)
+    return {**p, "f": p["f"][k], "uv": p["uv"][k], "tint": p["tint"][k]}
+
+
+body, face = base_body()
+fit = S.Body(body["v"], body["w"])
+bw = body["w"]
+heads = cut(body, (bw[:, IDX["Head"]] + bw[:, IDX["neck_01"]] > 0.6) & (body["v"][:, 1] > 1.5))
+hands = cut(body, bw[:, IDX["hand_l"]] + bw[:, IDX["hand_r"]] > 0.3)
+GR, GL = rig.grip_matrix("r"), rig.grip_matrix("l")
+L = lambda b, s: rig.bind[f"{b}_{s}"][:3, 3]
+
+
+def limb(b0, b1, bones, prof, segs, mat, s, **k):
+    return fit.tube(L(b0, s), L(b1, s), [x + "_" + s for x in bones], prof, segs, mat, front=(0, 1, 0) if "arm" in b0 else (0, 0, 1), **k)
+
+
+def torso(prof, segs, mat, y0=0.98, y1=1.47, **k):
+    return fit.tube((0, y0, -0.02), (0, y1, -0.02), TORSO, prof, segs, mat, **k)
+
+
+def skirt(y0, y1, flare, mat, segs=14, tint=0.0, **k):
+    p = fit.tube((0, y1, -0.02), (0, y0, -0.02), ["pelvis", "thigh_l", "thigh_r"], [(0, .03), (.35, .045 + flare * .5), (1, .055 + flare)], segs, mat, squash=1, tint=tint, double=True, smooth=70, **k)
+    # Cloth follows the legs less than skin does, so it does not tear between them.
+    down = np.clip((y1 - p["v"][:, 1]) / (y1 - y0), 0, 1)
+    side = np.clip(p["v"][:, 0] / 0.07, -1, 1)
+    w = np.zeros_like(p["w"])
+    leg = np.clip(2.6 * down, 0, 0.97)
+    w[:, IDX["thigh_l"]], w[:, IDX["thigh_r"]] = leg * (0.5 + side / 2), leg * (0.5 - side / 2)
+    w[:, IDX["pelvis"]] = 1 - leg
+    p["w"] = w
+    return p
+
+
+def boots(mat="leather", top=0.12, trim=None):
+    """Clean low-poly boots: fitted shafts plus a lofted foot."""
+    out = []
+    for s in "lr":
+        out.append((limb("calf", "foot", ["calf", "foot"], [(top - .015, .012), (top, .032), (top + .1, .026), (.55, .018), (.85, .016), (1.02, .02)], 9, mat, s, smooth=70), 999))
+        if trim:
+            out.append((limb("calf", "foot", ["calf"], [(top + .02, .036), (top + .09, .034)], 9, trim, s), 999))
+        x = L("foot", s)[0]
+        rows = []
+        for z, hw, h, y0 in ((-.145, .025, .07, .01), (-.13, .042, .13, 0), (-.06, .047, .15, 0), (0, .048, .115, 0), (.07, .053, .078, 0), (.12, .047, .06, 0), (.155, .022, .04, .006)):
+            rows.append([(x + hw * np.sin(a), y0 + (h - y0) * (.5 - .5 * np.cos(a)) if abs(np.sin(a)) > .01 else (y0 if a < 1 else h), z) for a in np.arange(8) * np.pi / 4])
+        f = S.grid(rows, mat, cap=(True, True), smooth=60)
+        w = np.zeros((len(f["v"]), len(BONES)))
+        t = np.clip((f["v"][:, 2] - .03) / .05, 0, 1)
+        w[:, IDX["ball_" + s]], w[:, IDX["foot_" + s]] = t, 1 - t
+        out.append(({**f, "w": w}, 999))
+    return out
+
+
+def bracers(mat="leather"):
+    return [(limb("lowerarm", "hand", ["lowerarm"], [(.22, .02), (.3, .026), (.88, .016), (.96, .022)], 9, mat, s, smooth=50), 999) for s in "lr"] + [
+        (limb("lowerarm", "hand", ["lowerarm"], [(t, .028 - t * .006), (t + .07, .028 - t * .006)], 9, "darksteel", s, smooth=30), 0) for s in "lr" for t in (.38, .66)]
+
+
+def on_forearm(shield, drop=0.0):
+    a = (L("lowerarm", "l") + L("hand", "l")) / 2
+    m = np.eye(4)
+    # Outer side of the forearm is up in the T-pose, the thumb side points forward.
+    m[:3, 0], m[:3, 1], m[:3, 2] = (-1, 0, 0), (0, 0, 1), (0, 1, 0)
+    m[:3, 3] = a + [0.12, 0.115, drop]
+    return S.place(shield, m, "lowerarm_l")
+
+
+peasant_legs, ranger_legs = part("Male_Peasant_Legs", "peasant"), part("Male_Ranger_Legs", "ranger")
+peasant_body, peasant_arms = part("Male_Peasant_Body", "peasant", 1.0), part("Male_Peasant_Arms", "peasant")
+head_set = lambda n: [(heads, n)] + [(q, 60) for q in face]
+
+
+def swordsman():
+    return head_set(520) + [(peasant_body, 620), (peasant_legs, 460), (peasant_arms, 260), *bracers(), (hands, 400), *boots(trim="darksteel"),
+        (torso([(-.06, .024), (.25, .022), (.6, .024), (.92, .018)], 14, "quarter", smooth=70, vr=(0, .5)), 999),
+        (skirt(0.62, 1.0, .06, "quarter", vr=(.5, 1)), 999),
+        (torso([(.07, .034), (.15, .034)], 14, "leather"), 999),
+        (S.rigid(S.helmet("kettle", HEAD), "Head"), 999), (S.place(S.sword(), GR, "hand_r"), 999)]
+
+
+def legionary():
+    ps = head_set(420) + [(peasant_arms, 200), (hands, 420), (peasant_legs, 320)] + boots()
+    ps += [(torso([(-.02, .002), (.98, .002), (1.03, -.004)], 14, "leather", smooth=60), 999)]
+    for i in range(5):  # overlapping steel hoops
+        t = .1 + i * .15
+        ps.append((torso([(t, .062), (t + .17, .050)], 14, "steel", smooth=30), 999))
+    ps += [(skirt(0.60, 0.98, .05, "cloth", tint=1), 999), (skirt(0.72, 1.02, .07, "leather", segs=12), 999), (torso([(.02, .064), (.1, .064)], 14, "gold"), 999)]
+    for s in "lr":
+        for k in range(3):
+            ps.append((limb("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.12 + k * .16, .045 - k * .004), (.07 + k * .16, .04 - k * .004)], 8, "steel", s, smooth=30), 999))
+        ps.append((limb("calf", "foot", ["calf"], [(.02, .046), (.5, .040), (.86, .042)], 9, "steel", s), 999))
+        ps.append((limb("lowerarm", "hand", ["lowerarm"], [(.25, .016), (.9, .014)], 8, "leather", s), 999))
+    ps += [(S.rigid(S.helmet("galea", HEAD), "Head"), 999), (S.place(S.spear(), GR, "hand_r"), 999), (on_forearm(S.shield("scutum")), 999)]
+    return ps
+
+
+def archer():
+    m = np.eye(4)
+    c, s = np.cos(0.45), np.sin(0.45)
+    m[:3, :3] = [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+    m[:3, 3] = (-0.07, 1.32, -0.2)
+    under = cut(heads, ~((heads["v"][:, 1] > 1.735) | (heads["v"][:, 2] < 0.0)))  # hidden by the hood
+    return [(under, 420)] + [(q, 60) for q in face] + [(part("Male_Ranger_Head_Hood", "ranger", 1.0), 420), (part("Male_Ranger_Body", "ranger", 0.85), 720), (part("Male_Ranger_Arms", "ranger"), 420),
+        *bracers(), (part("Male_Ranger_Body_Belts", "ranger"), -160), (ranger_legs, 380), *boots(), (hands, 120),
+        (S.place(S.quiver(), m, "spine_03"), 999), (S.place(S.bow(), GL, "hand_l"), 999)]
+
+
+def knight():
+    ps = [(hands, 300), (torso([(-.02, .018), (.98, .018), (1.08, .012)], 12, "mail", smooth=70), 999),
+          (torso([(.12, .050), (.3, .056), (.62, .062), (.86, .044), (.98, .018)], 16, "steel", smooth=45), 999),
+          (skirt(0.60, 1.03, .06, "quarter"), 999), (torso([(.07, .046), (.16, .046)], 14, "leather"), 999),
+          (S.lathe([(0.115, -0.06), (0.10, 0.0), (0.105, 0.04)], 12, "steel", rz=1.1, center=(0, 1.52, -0.03)), 999)]
+    ps[-1] = (S.rigid(ps[-1][0], "spine_03"), 999)
+    for s in "lr":
+        ps += [(limb("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.2, .03), (-.1, .062), (.12, .066), (.34, .05)], 10, "steel", s, smooth=50), 999),
+               (limb("upperarm", "lowerarm", ["upperarm", "clavicle"], [(.28, .05), (.5, .036)], 10, "steel", s, smooth=30), 999),
+               (limb("upperarm", "lowerarm", ["upperarm"], [(.3, .016), (.98, .014)], 8, "mail", s, smooth=70), 999),
+               (limb("lowerarm", "hand", ["lowerarm"], [(-.04, .034), (.1, .03), (.6, .02), (1.0, .034)], 8, "steel", s), 999),
+               (limb("thigh", "calf", ["thigh"], [(.06, .016), (.45, .02), (.93, .018)], 9, "steel", s), 999),
+               (limb("calf", "foot", ["calf", "thigh"], [(-.1, .03), (0, .058), (.1, .046)], 9, "steel", s, smooth=30), 999),
+               (limb("calf", "foot", ["calf"], [(.04, .044), (.3, .044), (.9, .042)], 9, "steel", s), 999)]
+    ps += boots("darksteel")
+    ps += [(S.rigid(S.helmet("greathelm", HEAD), "Head"), 999), (S.place(S.sword(0.95, 0.06, 0.24, 0.19, True), GR, "hand_r"), 999), (on_forearm(S.shield("heater"), 0.04), 999)]
+    return ps
+
+
+MOVES = ["idle", "walk", "run", "sprint", "crouch_idle", "crouch_walk", "jump"]
+SWORD = MOVES + ["sword_idle", "melee1", "melee2", "heavy", "hit", "death"]
+CLIPS = {"H-U01": SWORD, "H-U02": ["spear_idle", "spear_run", "spear_attack", "block"] + MOVES + ["hit", "death"],
+         "H-U03": ["bow_idle", "bow_run", "bow_shoot"] + MOVES + ["hit", "death"], "H-U05": SWORD + ["shield_run", "block"]}
+UNITS = {"H-U01": ("Swordsman", swordsman), "H-U02": ("Legionary", legionary), "H-U03": ("Archer", archer), "H-U05": ("Knight", knight)}
+WEAPONS = {"H-W01": ("Arming sword", S.sword()), "H-W02": ("Legion spear", S.spear()), "H-W03": ("Longbow", S.bow()), "X-W01": ("Arrow", S.arrow()),
+           "H-W05": ("Knight's longsword", S.sword(0.95, 0.06, 0.24, 0.19, True)), "H-W06": ("Tower shield", S.shield("scutum")), "H-W07": ("Heater shield", S.shield("heater"))}
+
+
+def flag():
+    """Capture-point flag: 6 m pole with a team-coloured pennant."""
+    t = np.linspace(0, 1, 9)
+    rows = [[(0.05 + q * 2.0, y0 + (y1 - y0) * k + (0 if abs(k - .5) < .1 else (.5 - k) * .35 * q), .14 * np.sin(q * 7) * q) for q in t] for k, y0, y1 in ((0, 4.5, 5.8), (.5, 4.5, 5.8), (1, 4.5, 5.8))]
+    rows[1][-1] = (1.75, 5.15, .05)
+    return S.merge([S.rod((0, 0, 0), (0, 6, 0), .05, .035, "wood", 8), S.grid(rows, "cloth", closed=False, double=True, smooth=60),
+                    S.lathe([(0, -.02), (.07, .05), (0, .2)], 6, "gold", center=(0, 6, 0)), S.lathe([(.32, 0), (.22, .12), (.06, .16)], 8, "darksteel")])
+
+
+WEAPONS["X-P00"] = ("Capture flag", flag())
+
+
+def add_mesh(w, name, d):
+    a = {"POSITION": w.acc(d["pos"], "VEC3", minmax=True, target=34962), "NORMAL": w.acc(d["nor"], "VEC3", target=34962), "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962),
+         "TEXCOORD_1": w.acc(np.c_[d["tint"], 0 * d["tint"]], "VEC2", target=34962)}
+    if d.get("j") is not None:
+        z = np.zeros((len(d["pos"]), 2))
+        a["JOINTS_0"], a["WEIGHTS_0"] = w.acc(np.c_[d["j"], z], "VEC4", "u1", target=34962), w.acc(np.c_[d["w"], z], "VEC4", target=34962)
+    mat = 0 if w.j.get("materials") else w.add("materials", {"name": "atlas", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8}})
+    return w.add("meshes", {"name": name, "primitives": [{"attributes": a, "indices": w.acc(d["idx"], "SCALAR", "<u4", target=34963), "material": mat}]})
+
+
+os.makedirs(OUT, exist_ok=True)
+sources = atlas.build(OUT + "/atlas.png")
+meta = {"clips": write_clips(rig, OUT + "/clips.glb"), "units": {}, "weapons": {}}
+for uid, (title, fn) in UNITS.items():
+    ps = fn()
+    w = GlbWriter()
+    _, skin = add_skeleton(w, rig)
+    tris = []
+    # A budget of 0 or below marks small detail that disappears at the far level.
+    l0 = [decimate(p, abs(t) or 999) for p, t in ps]
+    detail = [t <= 0 for _, t in ps]
+    for lod, budget in enumerate((4000, 1200, 300)):
+        use = [p for p, small in zip(l0, detail) if lod < 2 or not small]
+        n = np.array([len(p["f"]) for p in use], float)
+        if n.sum() > budget:
+            # Small parts keep a larger share, otherwise limbs vanish before torsos do.
+            share = n ** (0.8 if lod == 1 else 0.55)
+            goal = budget
+            for _ in range(8):
+                got = [decimate(p, max(4, int(g))) for p, g in zip(use, np.minimum(share / share.sum() * goal, n))]
+                total = sum(len(p["f"]) for p in got)
+                if total <= budget:
+                    break
+                goal *= budget / total * 0.97
+            use = got
+        d = pack(use)
+        tris.append(len(d["idx"]) // 3)
+        w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=skin))
+    w.save(f"{OUT}/{uid}.glb")
+    meta["units"][uid] = {"name": title, "race": "Human", "tris": tris, "clips": CLIPS[uid], "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"}
+    print(uid, title, tris, flush=True)
+for wid, (title, p) in WEAPONS.items():
+    w = GlbWriter()
+    d = pack([S.rigid(p, "hand_r")])
+    tris = len(d["idx"]) // 3
+    d["j"] = None
+    w.j["scenes"][0]["nodes"].append(w.node(name=wid, mesh=add_mesh(w, wid, d)))
+    w.save(f"{OUT}/{wid}.glb")
+    meta["weapons"][wid] = {"name": title, "race": "Human" if wid[0] == "H" else "Shared", "tris": [tris], "source": "Generated"}
+json.dump(meta, open(OUT + "/meta.json", "w"), indent=1)
+print("sources", {k: os.path.basename(v) for k, v in sources.items()})

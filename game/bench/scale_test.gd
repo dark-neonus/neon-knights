@@ -125,17 +125,18 @@ func _trees() -> void:
 	print("trees: ", total)
 
 func _army() -> void:
-	var tex := Placeholder.bake(sim)
-	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/soldier.gdshader")
-	mat.set_shader_parameter("bones", tex)
+	# Units without a model yet borrow a similar one.
+	var use := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05"]
+	var lib := UnitLibrary.new()
 	for kind in 11:
+		var id: String = use[mini(kind, use.size() - 1)]
+		lib.set_clips(sim, kind, id)
 		for lod in 3:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-			mm.mesh = Placeholder.mesh(kind, lod)
+			mm.mesh = lib.mesh(id, lod)
 			mm.instance_count = 1300 if kind < 7 else 0
 			army.append(mm)
-			if kind == 0: print("lod", lod, " triangles: ", mm.mesh.get_faces().size() / 3)
-			_instance(mm, mat, lod < 2)
+			_instance(mm, lib.material, lod < 2)
 	arrows.transform_format = MultiMesh.TRANSFORM_3D
 	var b := BoxMesh.new(); b.size = Vector3(.03, .03, .8); arrows.mesh = b; arrows.instance_count = 1000
 	_instance(arrows, null, false)

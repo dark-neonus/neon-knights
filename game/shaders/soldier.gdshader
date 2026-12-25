@@ -3,9 +3,10 @@ shader_type spatial;
 // CUSTOM0 = bone A, bone B, weight A, weight B.
 // INSTANCE_CUSTOM = frame row, team, hit flash, dead.
 uniform sampler2D bones : filter_nearest, repeat_disable;
-uniform vec3 team_a : source_color = vec3(0.08, 0.2, 0.75);
-uniform vec3 team_b : source_color = vec3(0.7, 0.05, 0.05);
-varying flat vec3 tint;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform vec3 team_a : source_color = vec3(0.02, 0.1, 0.63);
+uniform vec3 team_b : source_color = vec3(0.52, 0.02, 0.02);
+varying flat vec3 team;
 varying flat float flash;
 
 mat4 bone(int b, int row) {
@@ -23,13 +24,16 @@ void vertex() {
 	}
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = mat3(m) * NORMAL;
-	tint = INSTANCE_CUSTOM.y < 0.5 ? team_a : team_b;
+	team = INSTANCE_CUSTOM.y < 0.5 ? team_a : team_b;
 	flash = INSTANCE_CUSTOM.z;
 }
 
 void fragment() {
-	// Vertex alpha marks team-coloured cloth.
-	vec3 c = mix(tint, COLOR.rgb, COLOR.a);
-	ALBEDO = mix(c, vec3(1.0, 0.25, 0.2), flash * 0.6);
+	// Team colour covers cloth: UV2.x marks whole parts, atlas alpha marks patterns (1 - 0.8 * tint).
+	vec4 t = texture(atlas, UV);
+	float k = max(UV2.x, (1.0 - t.a) / 0.8);
+	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
+	vec3 c = mix(t.rgb, team * (0.35 + 1.5 * l), k);
+	ALBEDO = mix(c, vec3(1.0, 0.25, 0.2), flash * 0.5);
 	ROUGHNESS = 0.8;
 }

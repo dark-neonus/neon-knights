@@ -6,7 +6,7 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 |---|---|---|---|
 | 0 | Spec and plan | Written | Done |
 | 1 | Scale test: 1000 placeholder soldiers fight on a 2 km map | SPEC section 2 performance targets measured on the target laptop | Done |
-| 2 | Asset pipeline and viewer; Human slice assets (U01 U02 U03 U05, weapons, flag, props, sounds) | User has looked at them in the viewer and accepted the style | In progress |
+| 2 | Asset pipeline and viewer; Human slice assets (U01 U02 U03 U05, weapons, flag, props, sounds) | User has looked at them in the viewer and accepted the style | Built, waiting for the user's verdict |
 | 3 | Playable slice: Humans v Humans, L01, Conquest, W01, HUD, respawn | A full match can be started, played and won | - |
 | 4 | All Human units, Hero, magic, mounts, in-battle skills | Each unit works for bots and player | - |
 | 5 | Castles, destruction, siege, L03, M04, M05 | A wall can be breached and bots use the breach | - |
@@ -38,3 +38,15 @@ Labelled pictures of test runs: `progress/` (numbered in order, made with `scrip
 
 Not covered yet: weather, magic, destruction, final assets, audio. Repeat: `./build.sh && tools/godot/godot --path game --fullscreen res://bench/scale_test.tscn -- 1000`.
 To fix in stage 3: melee fighters clump into tight blobs; ground noise shows seams.
+
+**Stage 2, Human slice assets.** 4 units with 3 detail levels, 28 animation clips, 8 weapon models, 19 props, 50 sounds. View them with `./viewer.sh`. Rebuild: `scripts/units.sh`, `assets_src/build_props.py`, `assets_src/build_audio.py`.
+Scale test repeated with the real models (U04, U06, U07 borrow a similar model), 15 s per view:
+
+| View | Average FPS | 1% low FPS | Worst frame ms |
+|---|---|---|---|
+| Inside the crowd | 131 | 58 | 25.5 |
+| Overview | 139 | 45 | 78.8 |
+| Whole map | 147 | 50 | 92.7 |
+
+Averages pass easily, but single frames of 80-90 ms appear and would be felt as a hitch: find the cause in stage 3.
+Known faults: thighs still show through skirts while running, the legionary's fist touches his shield, scene lighting is too bright.

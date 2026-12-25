@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Neon Knights assets</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#17181c;--panel:#212329;--line:#353842;--text:#e9e6dd;--dim:#a2a3a8;--hot:#e0a33a}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-columns:minmax(300px,420px) 1fr;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif}
+aside{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.top{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:10px}h1{font-size:18px;margin:0}
+input[type=search]{width:100%;padding:8px 10px;background:var(--panel);border:1px solid var(--line);color:inherit;border-radius:6px;font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}button{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--dim)}button.on{background:var(--hot);border-color:var(--hot);color:#1b1408}button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+#list{overflow:auto;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content;flex:1;min-height:0}
+.card{padding:0;text-align:left;overflow:hidden}.card.on{background:var(--panel);color:inherit;box-shadow:0 0 0 2px var(--hot)}.card img{width:100%;aspect-ratio:1;display:block;background:#2b2e36;object-fit:cover}
+.card .snd{aspect-ratio:1;display:grid;place-items:center;background:#2b2e36;color:var(--hot);font-size:30px}.card div.t{padding:6px 8px}.card b{display:block;font-size:13px;color:var(--hot)}.card span{font-size:13px}
+main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}#view{flex:1;min-height:0;overflow:hidden}canvas{display:block}#info{padding:14px 18px;border-top:1px solid var(--line);display:grid;gap:10px;height:240px;align-content:start;overflow:auto}
+#info h2{margin:0;font-size:20px}#info p{margin:0;color:var(--dim)}label{color:var(--dim)}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:45vh 55vh}aside{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script></head>
+<body><aside><div class="top"><h1>Neon Knights assets</h1><input id="q" type="search" placeholder="Search by ID or name" aria-label="Search"><div class="row" id="types"></div></div><div id="list"></div></aside>
+<main><div id="view"></div><div id="info"></div></main>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+const A='../game/assets/', P=new URLSearchParams(location.search), $=i=>document.getElementById(i), loader=new GLTFLoader();
+const TEAMS={Blue:'#1f4fd0',Red:'#c01f1f',Green:'#2f8a3a',Purple:'#6a2fa8'};
+const json=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+const meta=await json(A+'units/meta.json'), sounds=await json(A+'audio/meta.json')||{};
+const items=[...Object.entries(meta.units).map(([id,m])=>({id,type:'Units',file:A+`units/${id}.glb`,...m})),
+ ...Object.entries(meta.weapons).map(([id,m])=>({id,type:'Weapons',file:A+`units/${id}.glb`,...m})),
+ ...Object.entries((await json(A+'props/meta.json'))||{}).map(([id,m])=>({id,type:'Props',file:A+`props/${id}.glb`,...m})),
+ ...Object.entries(sounds).map(([id,m])=>({id,type:m.kind,sound:A+'audio/'+m.file,...m}))];
+const team={value:new THREE.Color(TEAMS.Blue)};
+const tex=await new THREE.TextureLoader().loadAsync(A+'units/atlas.png');tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.8});
+mat.onBeforeCompile=s=>{s.uniforms.team=team;
+ s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 uv1;varying float vTint;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTint=uv1.x;');
+ s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 team;varying float vTint;').replace('#include <map_fragment>',`#include <map_fragment>
+ {float k=max(vTint,(1.-sampledDiffuseColor.a)/.8);float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(diffuseColor.rgb,team*(.35+1.5*l),k);}`)};
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;$('view').append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#39404b');
+scene.add(new THREE.HemisphereLight('#dfe9ff','#6b5b45',1.6));
+const sun=new THREE.DirectionalLight('#fff1d6',3);sun.position.set(2.5,4.5,3.5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-6,right:6,top:4,bottom:-4});sun.shadow.normalBias=.02;scene.add(sun);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(30,48).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#5b6150',roughness:1}));floor.receiveShadow=true;scene.add(floor);
+const cam=new THREE.PerspectiveCamera(35,1,.05,200),orbit=new OrbitControls(cam,renderer.domElement);orbit.enableDamping=true;
+const tr=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});tr.setSize(256,256);tr.shadowMap.enabled=true;const ts=scene.clone(),tf=ts.children.find(c=>c.isMesh),tc=new THREE.PerspectiveCamera(35,1,.05,200);
+const clips=(await loader.loadAsync(A+'units/clips.glb')).animations, cache={};
+const load=f=>cache[f]??=loader.loadAsync(f).then(g=>g.scene);
+let cur=null,obj=null,mixer=null,state={type:'All',lod:+(P.get('lod')||0),clip:null,speed:1};
+async function make(it,lod=0){const o=clone(await load(it.file));o.traverse(m=>{if(m.isMesh){if(it.type!=='Props')m.material=mat;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;if(/^LOD/.test(m.name))m.visible=m.name==='LOD'+lod}});return o}
+function pose(o,name,t){const m=new THREE.AnimationMixer(o),c=clips.find(c=>c.name===name);if(c){m.clipAction(c).play();m.setTime(t??0)}return m}
+function frame(o,pad=1.15,dir=[.55,.18,1],c=cam){o.updateMatrixWorld(true);const b=new THREE.Box3();o.traverse(m=>{if(m.isMesh&&m.visible){if(m.isSkinnedMesh)m.computeBoundingBox();b.union((m.isSkinnedMesh?m.boundingBox:(m.geometry.computeBoundingBox(),m.geometry.boundingBox)).clone().applyMatrix4(m.matrixWorld))}});
+ const s=b.getBoundingSphere(new THREE.Sphere());const d=new THREE.Vector3(...dir).normalize().multiplyScalar(s.radius*pad/Math.sin(c.fov*Math.PI/360));c.position.copy(s.center).add(d);if(c===cam)orbit.target.copy(s.center);c.lookAt(s.center);return b}
+function size(w,h){renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+async function thumb(it){const o=await make(it);ts.add(o);if(it.type==='Units')pose(o,it.clips[0],.3);const b=frame(o,.95,undefined,tc);tf.position.y=b.min.y;tr.render(ts,tc);tr.render(ts,tc);const u=tr.domElement.toDataURL('image/jpeg',.85);ts.remove(o);return u}
+async function show(it){cur=it;document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on',c.dataset.id===it.id));if(obj)scene.remove(obj);obj=mixer=null;fit();info();
+ if(it.sound)return new Audio(it.sound).play().catch(()=>{});
+ obj=await make(it,state.lod);if(cur!==it)return;scene.add(obj);if(it.type==='Units')play(state.clip&&it.clips.includes(state.clip)?state.clip:it.clips[0]);const b=frame(obj,1.25);floor.position.y=b.min.y;info()}
+function play(n){state.clip=n;if(mixer)mixer.stopAllAction();mixer=pose(obj,n,0);info()}
+const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.className=on?'on':'';b.onclick=f;return b};
+function row(name,...b){const r=document.createElement('div');r.className='row';if(name){const l=document.createElement('label');l.textContent=name;r.append(l)}r.append(...b);return r}
+function info(){const i=$('info');i.replaceChildren();if(!cur)return;const h=document.createElement('h2');h.textContent=`${cur.id}  ${cur.name}`;const p=document.createElement('p');
+ p.textContent=[cur.race,cur.tris&&`${cur.tris[Math.min(state.lod,cur.tris.length-1)]} triangles`,`Source: ${cur.source||'unknown'}`].filter(Boolean).join('  |  ');i.append(h,p);
+ if(cur.sound){const a=document.createElement('audio');a.controls=true;a.src=cur.sound;i.append(a);return}
+ if(cur.clips)i.append(row('Animation',...cur.clips.map(c=>btn(c.replace('_',' '),state.clip===c,()=>play(c)))),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
+ if(cur.tris?.length>1)i.append(row('Detail',...cur.tris.map((t,k)=>btn('LOD'+k,state.lod===k,()=>{state.lod=k;show(cur)}))));
+ if(cur.type!=='Props')i.append(row('Team',...Object.entries(TEAMS).map(([n,c])=>btn(n,'#'+team.value.getHexString()===c,()=>{team.value.set(c);info()}))));
+ const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length)i.append(row('Sounds',...own.map(s=>btn(`${s.id} ${s.name}`,false,()=>new Audio(s.sound).play()))))}
+function fit(){const m=$('view');size(m.clientWidth,m.clientHeight)}
+async function list(){const L=$('list'),q=$('q').value.toLowerCase();$('types').replaceChildren(...['All',...new Set(items.map(i=>i.type))].map(t=>btn(t,state.type===t,()=>{state.type=t;list()})));
+ L.replaceChildren(...items.filter(i=>(state.type==='All'||i.type===state.type)&&(i.id+' '+i.name).toLowerCase().includes(q)).map(i=>{const b=btn('',cur===i,()=>show(i));b.classList.add('card');b.dataset.id=i.id;
+  const pic=i.sound?Object.assign(document.createElement('div'),{className:'snd',textContent:'♪'}):Object.assign(document.createElement('img'),{src:i.pic||'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=',alt:''});const t=document.createElement('div');t.className='t';t.innerHTML='<b></b><span></span>';t.children[0].textContent=i.id;t.children[1].textContent=i.name;b.append(pic,t);return b}))}
+// ?sheet=clip@time,clip@time&ids=A,B renders a contact sheet: one row per unit, one column per pose.
+if(P.get('sheet')){document.body.style.display='block';document.querySelector('aside').style.display='none';$('info').remove();document.querySelector('main').style.height='100vh';fit();
+ const ids=(P.get('ids')||Object.keys(meta.units).join()).split(','),cols=P.get('sheet').split(',');orbit.enabled=false;
+ for(const [r,id] of ids.entries())for(const [c,s] of cols.entries()){const it=items.find(i=>i.id===id),[n,t]=s.split('@');const o=await make(it,state.lod);o.position.set((c-(cols.length-1)/2)*2.1,0,-r*2.4);o.rotation.y=+(P.get('yaw')||.5);scene.add(o);if(n)it.clips&&pose(o,it.clips.includes(n)?n:it.clips[+c%it.clips.length],+t)}
+ const w=cols.length*2.1,back=(P.get('dist')||1.45)*w/cam.aspect;cam.position.set(0,1.6+ids.length*.75,back+(ids.length-1)*.8);cam.lookAt(0,.95,-(ids.length-1)*1.2);renderer.render(scene,cam);renderer.render(scene,cam);document.title='ready'}
+else{await list();$('q').oninput=list;addEventListener('resize',fit);fit();await show(items.find(i=>i.id===P.get('id'))||items[0]);if(P.get('clip'))play(P.get('clip'));const k=new THREE.Timer();
+ renderer.setAnimationLoop(()=>{k.update();mixer?.update(k.getDelta()*state.speed);orbit.update();if(obj)obj.visible=true;renderer.render(scene,cam)});
+ for(const i of items)if(!i.sound)try{i.pic=await thumb(i);const e=document.querySelector(`.card[data-id="${i.id}"] img`);if(e)e.src=i.pic}catch(e){console.error(i.id,e)}
+ document.title='ready'}
+</script></body></html>

@@ -1,0 +1,313 @@
+{
+ "clips": {
+  "idle": {
+   "start": 0,
+   "frames": 75,
+   "loop": true
+  },
+  "walk": {
+   "start": 75,
+   "frames": 40,
+   "loop": true
+  },
+  "run": {
+   "start": 115,
+   "frames": 28,
+   "loop": true
+  },
+  "sprint": {
+   "start": 143,
+   "frames": 20,
+   "loop": true
+  },
+  "crouch_idle": {
+   "start": 163,
+   "frames": 88,
+   "loop": true
+  },
+  "crouch_walk": {
+   "start": 251,
+   "frames": 60,
+   "loop": true
+  },
+  "sword_idle": {
+   "start": 311,
+   "frames": 50,
+   "loop": true
+  },
+  "melee1": {
+   "start": 361,
+   "frames": 14,
+   "loop": false
+  },
+  "melee2": {
+   "start": 375,
+   "frames": 17,
+   "loop": false
+  },
+  "heavy": {
+   "start": 392,
+   "frames": 61,
+   "loop": false
+  },
+  "block": {
+   "start": 453,
+   "frames": 75,
+   "loop": true
+  },
+  "hit": {
+   "start": 528,
+   "frames": 11,
+   "loop": false
+  },
+  "death": {
+   "start": 539,
+   "frames": 73,
+   "loop": false
+  },
+  "cast": {
+   "start": 612,
+   "frames": 16,
+   "loop": false
+  },
+  "throw": {
+   "start": 628,
+   "frames": 41,
+   "loop": false
+  },
+  "jump": {
+   "start": 669,
+   "frames": 75,
+   "loop": true
+  },
+  "zombie_idle": {
+   "start": 744,
+   "frames": 40,
+   "loop": true
+  },
+  "zombie_walk": {
+   "start": 784,
+   "frames": 40,
+   "loop": true
+  },
+  "zombie_attack": {
+   "start": 824,
+   "frames": 55,
+   "loop": false
+  },
+  "bow_idle": {
+   "start": 879,
+   "frames": 75,
+   "loop": true
+  },
+  "bow_shoot": {
+   "start": 954,
+   "frames": 36,
+   "loop": false
+  },
+  "xbow_idle": {
+   "start": 990,
+   "frames": 75,
+   "loop": true
+  },
+  "xbow_shoot": {
+   "start": 1065,
+   "frames": 60,
+   "loop": false
+  },
+  "spear_idle": {
+   "start": 1125,
+   "frames": 75,
+   "loop": true
+  },
+  "spear_attack": {
+   "start": 1200,
+   "frames": 30,
+   "loop": false
+  },
+  "spear_run": {
+   "start": 1230,
+   "frames": 28,
+   "loop": true
+  },
+  "bow_run": {
+   "start": 1258,
+   "frames": 28,
+   "loop": true
+  },
+  "shield_run": {
+   "start": 1286,
+   "frames": 28,
+   "loop": true
+  }
+ },
+ "units": {
+  "H-U01": {
+   "name": "Swordsman",
+   "race": "Human",
+   "tris": [
+    3530,
+    1188,
+    291
+   ],
+   "clips": [
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "sword_idle",
+    "melee1",
+    "melee2",
+    "heavy",
+    "hit",
+    "death"
+   ],
+   "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+  },
+  "H-U02": {
+   "name": "Legionary",
+   "race": "Human",
+   "tris": [
+    3159,
+    1173,
+    282
+   ],
+   "clips": [
+    "spear_idle",
+    "spear_run",
+    "spear_attack",
+    "block",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit",
+    "death"
+   ],
+   "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+  },
+  "H-U03": {
+   "name": "Archer",
+   "race": "Human",
+   "tris": [
+    3856,
+    1173,
+    295
+   ],
+   "clips": [
+    "bow_idle",
+    "bow_run",
+    "bow_shoot",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit",
+    "death"
+   ],
+   "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+  },
+  "H-U05": {
+   "name": "Knight",
+   "race": "Human",
+   "tris": [
+    2006,
+    1171,
+    282
+   ],
+   "clips": [
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "sword_idle",
+    "melee1",
+    "melee2",
+    "heavy",
+    "hit",
+    "death",
+    "shield_run",
+    "block"
+   ],
+   "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+  }
+ },
+ "weapons": {
+  "H-W01": {
+   "name": "Arming sword",
+   "race": "Human",
+   "tris": [
+    84
+   ],
+   "source": "Generated"
+  },
+  "H-W02": {
+   "name": "Legion spear",
+   "race": "Human",
+   "tris": [
+    88
+   ],
+   "source": "Generated"
+  },
+  "H-W03": {
+   "name": "Longbow",
+   "race": "Human",
+   "tris": [
+    140
+   ],
+   "source": "Generated"
+  },
+  "X-W01": {
+   "name": "Arrow",
+   "race": "Shared",
+   "tris": [
+    56
+   ],
+   "source": "Generated"
+  },
+  "H-W05": {
+   "name": "Knight's longsword",
+   "race": "Human",
+   "tris": [
+    84
+   ],
+   "source": "Generated"
+  },
+  "H-W06": {
+   "name": "Tower shield",
+   "race": "Human",
+   "tris": [
+    196
+   ],
+   "source": "Generated"
+  },
+  "H-W07": {
+   "name": "Heater shield",
+   "race": "Human",
+   "tris": [
+    100
+   ],
+   "source": "Generated"
+  },
+  "X-P00": {
+   "name": "Capture flag",
+   "race": "Shared",
+   "tris": [
+    152
+   ],
+   "source": "Generated"
+  }
+ }
+}

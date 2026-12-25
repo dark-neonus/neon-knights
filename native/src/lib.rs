@@ -28,7 +28,8 @@ struct Clip {
 #[class(base = RefCounted, init)]
 struct BattleSim {
     sim: Option<Sim>,
-    clips: [Clip; 8],
+    /// Clip per unit kind and animation state.
+    clips: [[Clip; 8]; DEFS.len()],
     /// Render buffers indexed by kind * 3 + lod.
     buffers: Vec<Vec<f32>>,
     arrow_buffer: Vec<f32>,
@@ -44,8 +45,8 @@ impl BattleSim {
     }
 
     #[func]
-    fn set_clip(&mut self, id: u32, start: f32, frames: f32, fps: f32, looped: bool) {
-        self.clips[id as usize] = Clip { start, frames, fps, looped };
+    fn set_clip(&mut self, kind: u32, id: u32, start: f32, frames: f32, fps: f32, looped: bool) {
+        self.clips[kind as usize][id as usize] = Clip { start, frames, fps, looped };
     }
 
     #[func]
@@ -129,7 +130,7 @@ impl BattleSim {
             let yaw = u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * f;
             let k = DEFS[u.kind as usize].scale;
             let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
-            let c = &self.clips[u.anim as usize];
+            let c = &self.clips[u.kind as usize][u.anim as usize];
             let t = (u.anim_t + f * sim::DT) * c.fps;
             let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
             let dead = if u.anim == ANIM_DEATH { 1.0 } else { 0.0 };
