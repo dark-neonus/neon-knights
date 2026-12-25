@@ -31,6 +31,9 @@ func _ready() -> void:
 		elif m.kind == "Voices" and m.has("mood"):
 			for u in m.units: _put(_voices, "%s/%s/%s" % [u, "woman" if m.voice.contains("woman") else "man", m.mood], id)
 	_music = {"battle": ["H-T01", "H-T08"], "sneak": ["H-T02"], "march": ["H-T03"], "ambient": ["X-T04"]}
+	for d: Dictionary in [_sets, _voices, _music]: # reading a file during the fight would hold up a frame
+		for list: Array in d.values():
+			for id: String in list: _stream(id)
 	for i in 44:
 		var p := AudioStreamPlayer3D.new(); p.max_distance = 130; p.unit_size = 7; p.max_db = 2
 		p.attenuation_filter_cutoff_hz = 9000; p.attenuation_filter_db = -14

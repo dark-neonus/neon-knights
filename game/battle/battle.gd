@@ -26,6 +26,7 @@ var _match := {}
 var _down := -1.0 # seconds since the player died
 var _ended := false
 var _size := 512.0
+var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame: player, simulation, events, drawing, sound and interface
 
 func _ready() -> void:
 	sim.setup_map(options.map, options.seed); _size = sim.map_size()
@@ -46,7 +47,8 @@ func _ready() -> void:
 	Settings.load(); _apply()
 	for i in int(options.get("skip", 0)) * 30: sim.step() # tests: start in the middle of the fight
 	sim.take_events()
-	sim.enter(KINDS[options.unit], int(options.get("point", 0))); player.spawned(); _capture(true)
+	if not sim.enter(KINDS[options.unit], int(options.get("point", 0))): sim.enter(KINDS[options.unit], 0)
+	player.spawned(); _capture(true)
 	sounds.own("horn", -6.0)
 
 func _ui(id: String) -> Node:
@@ -74,17 +76,24 @@ func _enter(unit: String, point: int) -> void:
 
 func _process(dt: float) -> void:
 	_acc = minf(_acc + dt, TICK * 4)
+	var t := [Time.get_ticks_usec()]
 	if bot: bot.play(self, dt)
 	else: player.update(dt, _acc / TICK)
+	t.append(Time.get_ticks_usec())
 	while _acc >= TICK: _acc -= TICK; sim.step()
+	t.append(Time.get_ticks_usec())
 	_events(sim.take_events())
+	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
 	army.draw(player.cam, _acc / TICK)
+	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
 	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0); sounds.words(dt, p, _near.x, _near.y)
 	_hud()
+	t.append(Time.get_ticks_usec())
+	for i in 5: spent[i] = t[i + 1] - t[i]
 	if _down >= 0.0 and not _ended:
 		_down += dt
 		if _down > 1.6 and not respawn.visible: _ask()

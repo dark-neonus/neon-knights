@@ -30,10 +30,14 @@ func build(s: BattleSim, kinds: Array, most: int) -> void:
 			_mm.append(mm)
 			_show(mm, lib.material, lod < 2, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
-	var b := BoxMesh.new(); b.size = Vector3(.035, .035, .85)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(.36, .25, .14); b.material = m
-	_arrows.mesh = b; _arrows.instance_count = 1200
-	_show(_arrows, null, false, size)
+	var scene: Node = (load("res://assets/units/X-W01.glb") as PackedScene).instantiate()
+	var src: ArrayMesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
+	scene.free()
+	# The model points along +Y, flying arrows along +Z.
+	var st := SurfaceTool.new(); st.append_from(src, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1.5, 1.5, 1.0)), Vector3.ZERO))
+	_arrows.mesh = st.commit(); _arrows.instance_count = 1200
+	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/units/atlas.png")
+	_show(_arrows, m, false, size)
 	for p: Vector3 in sim.places().flags: _flag(p)
 
 func _show(mm: MultiMesh, mat: Material, shadow: bool, size: float) -> void:

@@ -327,5 +327,36 @@ for wid, (title, p) in WEAPONS.items():
     w.j["scenes"][0]["nodes"].append(w.node(name=wid, mesh=add_mesh(w, wid, d)))
     w.save(f"{OUT}/{wid}.glb")
     meta["weapons"][wid] = {"name": title, "race": "Human" if wid[0] == "H" else "Shared", "tris": [tris], "source": "Generated"}
+
+
+def bare_arm(ps, bones, side, m):
+    """Faces of a unit that follow the given arm bones, moved into frame m; weapons and shields are left out."""
+    inv, keep = np.linalg.inv(m), []
+    for p, _ in ps:
+        k = p["w"][:, [IDX[f"{b}_{side}"] for b in bones]].sum(1) > 0.5
+        if k.any() and np.abs(p["v"][k] - (L("lowerarm", side) + L("hand", side)) / 2)[:, 1:].max() < 0.3:
+            q = cut(p, k)
+            if len(q["f"]):
+                keep.append({**q, "v": p["v"] @ inv[:3, :3].T + inv[:3, 3]})
+    d = pack(keep)
+    d["j"] = None
+    return d
+
+
+# First-person arms: the fist in its grip frame (like the weapons), the arm with the wrist at the origin and the elbow along +Z.
+for uid, (title, fn) in UNITS.items():
+    w = GlbWriter()
+    for s, grip in (("r", GR), ("l", GL)):
+        z = L("lowerarm", s) - L("hand", s)
+        z = z / np.linalg.norm(z)
+        x = np.cross(grip[:3, 1], z)
+        x = x / np.linalg.norm(x)
+        arm = np.eye(4)
+        arm[:3, 0], arm[:3, 1], arm[:3, 2], arm[:3, 3] = x, np.cross(z, x), z, L("hand", s)
+        ps = fn()
+        w.j["scenes"][0]["nodes"].append(w.node(name="hand_" + s, mesh=add_mesh(w, "hand_" + s, bare_arm(ps, ["hand"], s, grip))))
+        at = (np.linalg.inv(grip) @ np.append(L("hand", s), 1))[:3]
+        w.j["scenes"][0]["nodes"].append(w.node(name="arm_" + s, translation=at.tolist(), mesh=add_mesh(w, "arm_" + s, bare_arm(ps, ["lowerarm", "upperarm"], s, arm))))
+    w.save(f"{OUT}/{uid}-arms.glb")
 json.dump(meta, open(OUT + "/meta.json", "w"), indent=1)
 print("sources", {k: os.path.basename(v) for k, v in sources.items()})

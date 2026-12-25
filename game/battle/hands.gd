@@ -2,12 +2,12 @@ class_name Hands extends Node3D
 ## First-person arms and weapons, moved by code. Child of the camera.
 # Poses of the right hand: position, then rotation in degrees (weapon points along +Y of the hand).
 const POSES := {
-	"idle": [Vector3(.34, -.36, -.62), Vector3(-28, 12, 10)],
+	"idle": [Vector3(.27, -.27, -.52), Vector3(-34, 14, 12)],
 	"wind0": [Vector3(.50, -.10, -.46), Vector3(18, -10, -48)], "hit0": [Vector3(-.12, -.20, -.80), Vector3(-82, 30, 62)], "end0": [Vector3(-.44, -.44, -.58), Vector3(-70, 60, 96)],
 	"wind1": [Vector3(-.22, -.12, -.50), Vector3(4, 30, 62)], "hit1": [Vector3(.18, -.20, -.82), Vector3(-84, -20, -50)], "end1": [Vector3(.60, -.40, -.52), Vector3(-66, -50, -88)],
 	"wind2": [Vector3(.24, .20, -.42), Vector3(38, 0, 6)], "hit2": [Vector3(.10, -.12, -.86), Vector3(-78, 4, 8)], "end2": [Vector3(.04, -.55, -.66), Vector3(-122, 6, 10)],
 	"wind3": [Vector3(.36, -.24, -.30), Vector3(-78, 8, 0)], "hit3": [Vector3(.08, -.18, -1.10), Vector3(-90, 4, 0)], "end3": [Vector3(.16, -.26, -.86), Vector3(-84, 6, 0)],
-	"block": [Vector3(.10, -.20, -.52), Vector3(-6, 10, 66)], "run": [Vector3(.40, -.46, -.50), Vector3(-6, 20, -14)],
+	"block": [Vector3(.10, -.20, -.52), Vector3(-6, 10, 66)], "run": [Vector3(.33, -.36, -.46), Vector3(-16, 24, -16)],
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],
 }
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
@@ -24,6 +24,7 @@ void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) 
 var right := Node3D.new()
 var left := Node3D.new()
 var arrow: Node3D
+var _arms: Array[Node3D] = []
 var kind := 0
 var charge := 0.0
 var _combo := 0
@@ -42,17 +43,23 @@ func _ready() -> void:
 	_mat.set_shader_parameter("team", Army.TEAMS[0])
 
 func equip(k: int) -> void:
-	kind = k; charge = 0.0; _strike = -1.0
+	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null
-	var gear: Array = GEAR[k]
-	var bow := k == 2
-	_arm(right, 1.0); _arm(left, -1.0)
-	var w := _model(gear[0]); w.rotation.y = PI if bow else 0.0; (left if bow else right).add_child(w)
+	var gear: Array = GEAR[k]; var bow := k == 2
+	# Models look along +Z, the camera along -Z.
+	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
+	var l := Node3D.new(); l.rotation.y = PI; left.add_child(l)
+	var arms: Node3D = _model(Army.MODELS[k] + "-arms")
+	for part in ["hand_r", "arm_r", "hand_l", "arm_l"]:
+		var n: Node3D = arms.find_child(part, true, false)
+		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
+		if part.begins_with("arm"): _arms.append(n)
+	arms.queue_free()
+	(l if bow else r).add_child(_model(gear[0]))
 	if gear[1] != "":
-		var s := _model(gear[1]); s.position = Vector3(0, .04, -.07); s.rotation.y = PI; left.add_child(s)
-	if bow:
-		arrow = _model("X-W01"); left.add_child(arrow)
+		var s := _model(gear[1]); s.position = Vector3(0, .04, .09); l.add_child(s)
+	if bow: arrow = _model("X-W01"); left.add_child(arrow)
 	left.visible = bow or gear[1] != ""
 
 func _model(id: String) -> Node3D:
@@ -60,14 +67,6 @@ func _model(id: String) -> Node3D:
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
-
-func _arm(at: Node3D, side: float) -> void:
-	for part in [[Vector3(.085, .10, .10), Vector3.ZERO, Color(.30, .19, .11)], [Vector3(.10, .11, .30), Vector3(.02 * side, -.04, .20), Color(.36, .37, .40) if kind == 4 else Color(.27, .16, .09)], [Vector3(.13, .13, .40), Vector3(.06 * side, -.12, .50), Army.TEAMS[0].darkened(.35)]]:
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = part[0]
-		var mat := StandardMaterial3D.new(); mat.albedo_color = part[2]; mat.roughness = .8; b.material = mat
-		m.mesh = b; m.position = part[1]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# The arm always comes from below the view, however the hand turns.
-		var pivot := Node3D.new(); pivot.set_meta("arm", true); pivot.add_child(m); at.add_child(pivot)
 
 func release() -> void:
 	_strike = 0.0; _combo = 3 if kind == 1 else (_combo + 1) % 4
@@ -96,9 +95,12 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		_go(right, goal, rate, dt)
 		if charge > .95 and _strike < 0: right.position += Vector3(randf() - .5, randf() - .5, 0) * .004
 	if left.visible and kind != 2: _go(left, SHIELD["block" if blocking else "run" if running else "idle"], 16.0, dt)
-	for hand in [right, left]:
-		for n: Node3D in hand.get_children():
-			if n.has_meta("arm"): n.global_basis = global_basis * Basis.from_euler(Vector3(-.35, -.25 if hand == right else .25, 0))
+	# The forearm always comes from the shoulder, however the wrist turns.
+	for i in _arms.size():
+		var arm := _arms[i]; var side := 1.0 if i == 0 else -1.0
+		var z := (Vector3(.30 * side, -.52, .12) - global_transform.affine_inverse() * arm.global_position).normalized()
+		var x := Vector3.UP.cross(z).normalized()
+		arm.global_basis = global_basis * Basis(x, z.cross(x), z)
 
 func _bow(dt: float, running: bool) -> void:
 	if _strike >= 0.0:

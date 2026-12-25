@@ -593,6 +593,15 @@ impl Sim {
         push
     }
 
+    /// Walking direction from a place to a flag.
+    pub fn way(&self, x: f32, z: f32, flag: usize) -> (f32, f32) {
+        let Some(f) = self.game.as_ref().and_then(|m| m.flags.get(flag)) else { return (0.0, 0.0) };
+        match f.flow[self.terrain.cell(x, z)] {
+            0 => (f.pos.0 - x, f.pos.1 - z),
+            k => (NEIGHBOURS[k as usize - 1].0 as f32, NEIGHBOURS[k as usize - 1].1 as f32),
+        }
+    }
+
     /// Living soldiers of each team near a point.
     pub fn around(&self, x: f32, z: f32, r: f32) -> [u32; 2] {
         let mut n = [0; 2];

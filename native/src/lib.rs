@@ -155,6 +155,13 @@ impl BattleSim {
         Vector2i::new(n[0] as i32, n[1] as i32)
     }
 
+    /// Walking direction from a place to a flag.
+    #[func]
+    fn way(&self, x: f32, z: f32, flag: u32) -> Vector2 {
+        let d = self.sim.as_ref().map_or((0.0, 0.0), |s| s.way(x, z, flag as usize));
+        Vector2::new(d.0, d.1)
+    }
+
     /// Position of the closest living enemy of the player's team; w is 0 if there is none.
     #[func]
     fn nearest_enemy(&self, x: f32, z: f32, radius: f32) -> Vector4 {
