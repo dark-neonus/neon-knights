@@ -120,7 +120,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 - Seeded: height map, rivers with fords and bridges, trees, rocks, bushes, ruins, props. Flags, bases and castles get flattened ground and a guaranteed path between them.
 - Biome follows the race that owns the land: meadow, enchanted forest, dead land.
-- **Weather (W):** W01 sunny, W02 gloomy overcast, W03 heavy rain, W04 heavy snow, W05 blizzard. It changes sky, light, fog, particles, ground wetness or snow and ambient sound. Blizzard also cuts ranged bot sight to 50 m **(D)**.
+- **Weather (W):** W01 sunny, W02 gloomy overcast, W03 heavy rain, W04 heavy snow, W05 blizzard, W06 stormy dusk (dark slate sky), W07 grey autumn (muted, rust and gold leaves), W08 winter night (blue moonlight, mist). Fires at camps and flags give warm light in the dark ones. It changes sky, light, fog, particles, ground wetness or snow and ambient sound. Blizzard also cuts ranged bot sight to 50 m **(D)**.
 - **Light:** one shadowed sun, sky ambient, ambient occlusion, cheap glow for magic; no real-time global illumination.
 
 ## 9. Destruction and siege

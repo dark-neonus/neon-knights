@@ -9,7 +9,9 @@ func _ready() -> void:
 	elif args.size() > 0 and args[0] == "bot":
 		var b: RefCounted = load("res://battle/bot.gd").new(float(args[1]), args[2])
 		_battle(b.options(args.slice(3)), b)
-	else: _menu()
+	else:
+		_menu()
+		if args.size() > 0 and args[0] == "flow": load("res://battle/flow_test.gd").new().run(self, args[1])
 
 func _swap(n: Node) -> void:
 	if _scene: _scene.queue_free()

@@ -200,6 +200,22 @@ impl BattleSim {
         self.sim.as_ref().expect("setup first").retarget(team as usize, (goal.x, goal.y));
     }
 
+    /// Tests: wounds the player, or ends the match.
+    #[func]
+    fn hurt_player(&mut self, damage: f32) {
+        let s = self.sim.as_mut().expect("setup first");
+        if s.player.id != sim::NONE {
+            s.hurt(s.player.id as usize, damage, None, sim::NONE);
+        }
+    }
+
+    #[func]
+    fn end_match(&mut self, winner: i32) {
+        if let Some(m) = self.sim.as_mut().and_then(|s| s.game.as_mut()) {
+            m.winner = winner as i8;
+        }
+    }
+
     #[func]
     fn step(&mut self) {
         let t = Instant::now();

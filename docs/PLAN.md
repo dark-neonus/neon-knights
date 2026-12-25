@@ -6,11 +6,11 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 |---|---|---|---|
 | 0 | Spec and plan | Written | Done |
 | 1 | Scale test: 1000 placeholder soldiers fight on a 2 km map | SPEC section 2 performance targets measured on the target laptop | Done |
-| 2 | Asset pipeline and viewer; Human slice assets (U01 U02 U03 U05, weapons, flag, props, sounds) | User has looked at them in the viewer and accepted the style | Built, waiting for the user's verdict |
-| 3 | Playable slice: Humans v Humans, L01, Conquest, W01, HUD, respawn | A full match can be started, played and won | - |
+| 2 | Asset pipeline and viewer; Human slice assets (U01 U02 U03 U05, weapons, flag, props, sounds) | User has looked at them in the viewer and accepted the style | Models and music accepted; emotional voices being recorded |
+| 3 | Field battle: 3 races with 4 units each, L01 L02 L04, Conquest, 8 weathers, HUD, menu, respawn, results | A full match can be started, played and won | Plays from menu to results; left: voices, Elf and Necropolis interface art, 1000-soldier test |
 | 4 | All Human units, Hero, magic, mounts, in-battle skills | Each unit works for bots and player | - |
-| 5 | Castles, destruction, siege, L03, M04, M05 | A wall can be breached and bots use the breach | - |
-| 6 | Elf and Necropolis assets and rules | All 36 units in the viewer and in game | - |
+| 5 | Castles (next, before stage 4): bigger tiered castles, walkable walls, archers on the battlements, destruction, siege, L03, M04, M05 | A wall can be breached and bots use the breach; archers defend from the walls | Planned in SPEC section 9; first set of pieces built |
+| 6 | Remaining Elf and Necropolis units and rules | All 36 units in the viewer and in game | 4 of 12 units per new race |
 | 7 | L02, L04, remaining modes, all weather, difficulty | Every valid mode and map pair can finish | - |
 | 8 | Music, voices, menus, global progression, settings | Progress survives a restart | - |
 | 9 | Balance, optimisation, licence audit, export | Performance targets met with final assets; Linux build runs | - |
@@ -53,3 +53,11 @@ Known faults: thighs still show through skirts while running, the legionary's fi
 
 **Stage 2, second round after user review.** Attacks, hits and deaths now vary (4 attacks per unit, 4 directional hits, a knockdown, 4 deaths), and the simulation uses them: blows push back and stagger, heavy ones knock down. Real recordings replace the synthetic grunts, Chatterbox replaces the synthetic speech (`scripts/voices.sh`). Three battle tracks to choose from (H-T01, H-T08, H-T09).
 Scale test with the new combat: 131 / 47 / 61.4 (crowd), 142 / 73 / 23.8 (overview), 142 / 77 / 57.7 (whole map) as average FPS / 1% low FPS / worst frame ms. Hitches of about 60 ms remain.
+
+**Stage 3, field battle.** Any race fights any race with its own units, speed, health, bow range and first-person arms. No stamina (user's wish).
+- Automatic check of the whole game with real clicks and keys: `tools/godot/godot --path game --resolution 1600x900 -- flow <folder>`; all 11 steps pass.
+- Self-played battle with pictures and frame times: `-- bot <seconds> <folder> race=elf enemy_race=necropolis map=L02 weather=W08`.
+- Endless matches fixed: archers shot into hills and swordsmen pushed against blocked ground. Now they only engage with a clear shot or path. Test `no_stand_offs`: 16 fights to the last man, before 3 never ended, now all do.
+- The one-second freezes were the test saving pictures; sounds are now loaded before the battle.
+- Tests: `cd native && mise x rust@1.99.0 -- cargo test --profile quick` (about 35 s after the first build; `sim::` alone 7 s).
+- L03 stays locked in the menu until castles work, because its last flag is the enemy base.

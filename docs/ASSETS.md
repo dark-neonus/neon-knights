@@ -33,6 +33,10 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | IDs | Generator | Notes |
 |---|---|---|
 | H-U01 H-U02 H-U03 H-U05 | `assets_src/build_units.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
+| E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/races/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
+| E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
+| H-B, E-B, N-B 01 to 16, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Castle pieces and siege engines with their textures; no third-party parts |
+| Terrain, sky, water, grass, camps, weather | `native/src/world.rs`, `game/world/`, `game/shaders/` | Made by code |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |
 | H-T, X-T, X-F20 to X-F22 | `assets_src/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |

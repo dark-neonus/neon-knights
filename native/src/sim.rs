@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 pub const DT: f32 = 1.0 / 30.0;
 const COARSE: f32 = 16.0;
 const FINE: f32 = 2.0;
-const NONE: u32 = u32::MAX;
+pub const NONE: u32 = u32::MAX;
 const CORPSE_TICKS: u32 = 600;
 const MAX_CORPSES: usize = 300;
 const GRAVITY: f32 = 9.8;
@@ -216,6 +216,26 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2]) {
     }
     u.pos[1] = terrain.height(u.pos[0], u.pos[2]);
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
+}
+
+/// Can he shoot over, or walk straight to, that place?
+fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef) -> bool {
+    let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
+    let dist = dx.hypot(dz);
+    if dist <= def.range && !def.ranged {
+        return true;
+    }
+    let flight = dist / if def.interval > 3.0 { 60.0 } else { 38.0 };
+    let n = (dist / 2.0) as u32;
+    (1..n).all(|i| {
+        let s = i as f32 / n as f32;
+        let (x, z) = (a[0] + dx * s, a[2] + dz * s);
+        if def.ranged {
+            terrain.height(x, z) < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * flight * flight * s * (1.0 - s)
+        } else {
+            !terrain.is_blocked(x, z)
+        }
+    })
 }
 
 struct Grid {
@@ -627,7 +647,7 @@ impl Sim {
         });
     }
 
-    fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>, by: u32) {
+    pub fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>, by: u32) {
         if !self.units[i].alive {
             return;
         }
@@ -777,6 +797,9 @@ impl Sim {
             };
             if (self.tick + i as u32) % 6 == 0 {
                 u.target = self.find_target(&u, if def.ranged { def.range } else { 30.0 });
+                if u.target != NONE && !clear(&terrain, &u.pos, &self.units[u.target as usize].pos, &def) {
+                    u.target = NONE; // go on along the route instead
+                }
             } else if lost {
                 u.target = NONE;
             }
@@ -1045,6 +1068,43 @@ mod tests {
         }
         let m = s.game.as_ref().unwrap();
         assert!(m.winner >= 0 && !m.by_score, "alive {} pool {:?}", s.alive(), m.pool);
+    }
+
+    /// Many small fights to the last man on every open map: none may end in a stand-off.
+    #[test]
+    fn no_stand_offs() {
+        let run = |map: &'static str, seed: u32| {
+            let m = crate::world::Map::load(map, seed);
+            let mut s = Sim::new(m.terrain, m.bases);
+            s.start(&m.flags, [30, 30], &[1.0, 1.0, 1.0, 0.0, 1.0], [10, 10], 1e9);
+            let mut old = vec![];
+            for t in 0..30 * 60 * 12 {
+                s.step();
+                s.events.clear();
+                if s.game.as_ref().unwrap().winner >= 0 {
+                    return None;
+                }
+                if t == 30 * 60 * 12 - 300 {
+                    old = s.units.iter().map(|u| u.pos).collect();
+                }
+            }
+            let g = s.game.as_ref().unwrap();
+            let left: Vec<_> = s.units.iter().enumerate().filter(|(_, u)| u.alive).map(|(i, u)| {
+                let goal = g.squads[u.squad as usize].goal;
+                let f = &g.flags[goal];
+                (u.team, u.kind, [u.pos[0] as i32, u.pos[2] as i32], goal, (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) as i32, (u.pos[0] - old[i][0]).hypot(u.pos[2] - old[i][2]) as i32, f.flow[s.terrain.cell(u.pos[0], u.pos[2])], s.terrain.is_blocked(u.pos[0], u.pos[2]))
+            }).collect();
+            Some(format!("{map} seed {seed} flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, blocked: {left:?}", g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
+        };
+        let jobs: Vec<_> = ["L01", "L02"].into_iter().flat_map(|m| (1..=8).map(move |s| (m, s))).collect();
+        let bad: Vec<String> = std::thread::scope(|t| {
+            let hands: Vec<_> = (0..8).map(|k| {
+                let mine: Vec<_> = jobs.iter().copied().skip(k).step_by(8).collect();
+                t.spawn(move || mine.into_iter().filter_map(|(m, s)| run(m, s)).collect::<Vec<_>>())
+            }).collect();
+            hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        assert!(bad.is_empty(), "{} of {} stand-offs\n{}", bad.len(), jobs.len(), bad.join("\n"));
     }
 
     #[test]

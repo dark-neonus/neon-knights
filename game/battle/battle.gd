@@ -11,6 +11,7 @@ var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "lim
 var sim := BattleSim.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
 var army := Army.new()
+var world: Node3D
 var player := Player.new()
 var sounds := Sounds.new()
 var effects := Effects.new()
@@ -31,7 +32,7 @@ var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame:
 func _ready() -> void:
 	sim.setup_map(options.map, options.seed); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
-	var world: Node3D = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://battle/plain_world.gd").new(); add_child(world)
+	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://battle/plain_world.gd").new(); add_child(world)
 	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality})
 	var total: int = options.army; var share: float = options.balance
 	var sides := Vector2i(roundi(total * share), roundi(total * (1.0 - share)))
@@ -59,6 +60,7 @@ func _ui(id: String) -> Node:
 	return n
 
 func _apply() -> void:
+	if world.has_method("set_quality") and world.quality != Settings.quality: world.set_quality(Settings.quality)
 	player.sense = .0022 * Settings.sensitivity; player.fov = Settings.fov
 
 func _capture(on: bool) -> void:
@@ -67,7 +69,7 @@ func _capture(on: bool) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") and not _ended and not pause.visible:
-		pause.visible = true; _capture(false); get_tree().paused = true; get_viewport().set_input_as_handled()
+		pause.open(options.race); _capture(false); get_tree().paused = true; get_viewport().set_input_as_handled()
 
 func _resume() -> void:
 	get_tree().paused = false; pause.visible = false; _apply(); _capture(player.state.get("alive", false))
@@ -117,7 +119,7 @@ func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
-	if respawn.has_method("open"): respawn.open(KINDS.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, maxf(RESPAWN - _down, 0.0))
+	if respawn.has_method("open"): respawn.open(KINDS.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, maxf(RESPAWN - _down, 0.0), options.race)
 
 func _hud() -> void:
 	if _match.is_empty(): return

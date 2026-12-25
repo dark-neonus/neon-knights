@@ -4,10 +4,10 @@ extends "veil.gd"
 signal start(options: Dictionary)
 
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "W01", "M01", "U01", "U02", "U03", "U05"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Border Castle"], ["L04", "Two Kingdoms"]]
-const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"]]
+const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const UNITS := {
 	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "Hero"],
@@ -108,9 +108,9 @@ func _setup_page() -> void:
 		land.queue_redraw())
 	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 224, 116, 216, 208), "card", 23, sheet, func(id: String) -> Texture2D: return load("res://ui/skins/shared/map_%s.png" % id))
 	sheet.write("Weather", Vector2(70, 346), 30, Kit.title)
-	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + i * 179, 392, 172, 56), "token", 24, sheet, Callable())
-	sheet.write("Kind of battle", Vector2(70, 474), 30, Kit.title)
-	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 298, 520 + (i / 3) * 64, 290, 56), "token", 24, sheet, Callable())
+	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 4) * 224, 386 + (i / 4) * 58, 216, 52), "token", 24, sheet, Callable())
+	sheet.write("Kind of battle", Vector2(70, 508), 30, Kit.title)
+	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 298, 550 + (i / 3) * 58, 290, 52), "token", 24, sheet, Callable())
 	sheet.write("Armies", Vector2(70, 672), 30, Kit.title)
 	_slider("army", "Soldiers", 724, 20, 1000, 20, sheet, func(v: float) -> String: return "%d in all" % v)
 	_slider("balance", "Our share", 784, .1, .9, .05, sheet, func(v: float) -> String: return "%d against %d" % [roundi(options.army * v), options.army - roundi(options.army * v)])

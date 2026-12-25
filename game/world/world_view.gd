@@ -2,7 +2,7 @@ class_name WorldView extends Node3D
 ## Draws a battlefield from the simulation's height map: ground, water, plants, camps, sky and weather.
 const CELL := 4.0
 const WATER_EDGE := 1.5
-## sun: colour, energy, height in degrees. fog: colour, density. fall: weather cards.
+## sun: colour, energy, height in degrees. fog: colour, density. fall: weather cards. lamps: strength of firelight. grade: saturation, contrast. autumn: share of coloured leaves.
 const WEATHER := {
 	"W01": {sun = [Color(1, .83, .60), 1.75, 36.0], ambient = .46, zenith = Color(.085, .235, .50), horizon = Color(.60, .66, .66),
 		cloud = [Color(1, .93, .82), Color(.50, .57, .66)], cover = .46, glow = Color(1, .70, .38), fog = [Color(.58, .65, .70), .00075], shade = .30},
@@ -17,6 +17,16 @@ const WEATHER := {
 	"W05": {sun = [Color(.76, .84, 1), .28, 35.0], ambient = .82, zenith = Color(.42, .47, .545), horizon = Color(.56, .61, .67),
 		cloud = [Color(.58, .62, .68), Color(.42, .47, .54)], cover = 1.0, glow = Color(.02, .02, .02), fog = [Color(.57, .62, .68), .034], shade = .0, snow = 1.0,
 		fall = {count = 11000, box = Vector3(30, 16, 30), fall = Vector3(13, -4.5, 5), card = Vector2(.05, .26), swirl = .5, colour = Color(.93, .96, 1, .80)}},
+	# Dark dusk before a storm: black trees against a heavy slate sky.
+	"W06": {sun = [Color(.55, .68, .78), .20, 48.0], ambient = 1.0, zenith = Color(.050, .066, .076), horizon = Color(.125, .150, .160),
+		cloud = [Color(.135, .160, .172), Color(.045, .058, .066)], cover = 1.0, glow = Color(.01, .015, .02), fog = [Color(.085, .105, .115), .0045], shade = .0, wet = .55, storm = true, lamps = 1.0, grade = [.80, 1.08]},
+	# Grey autumn day: broken cloud, muted grass, rust and gold leaves.
+	"W07": {sun = [Color(.95, .90, .84), .55, 30.0], ambient = .72, zenith = Color(.215, .235, .265), horizon = Color(.52, .52, .51),
+		cloud = [Color(.62, .61, .60), Color(.20, .215, .24)], cover = .86, glow = Color(.16, .13, .10), fog = [Color(.40, .41, .42), .0022], shade = .25, wet = .15, lamps = .35, grade = [.78, 1.12], autumn = 1.0},
+	# Clear blue winter night: moonlight on snow, mist and fires.
+	"W08": {sun = [Color(.42, .60, 1), .42, 42.0], ambient = 1.0, zenith = Color(.010, .024, .066), horizon = Color(.075, .135, .260),
+		cloud = [Color(.070, .115, .205), Color(.018, .036, .085)], cover = .55, glow = Color(.10, .16, .28), fog = [Color(.070, .125, .235), .0085], shade = .0, snow = 1.0, lamps = 1.4, grade = [.82, 1.08],
+		fall = {count = 1800, box = Vector3(30, 16, 30), fall = Vector3(.4, -1.1, .2), card = Vector2(.04, .04), swirl = .3, colour = Color(.70, .82, 1, .55)}},
 }
 ## Kind: [asset, share in woods, share in the open, smallest and largest size, trunk radius]
 const TREES := [["X-P01", .34, .5, 1.1, 1.8, .32], ["X-P02", .22, .35, 1.05, 1.7, .36], ["X-P03", .28, .1, 1.15, 2.0, .30], ["X-P04", .16, .05, 1.2, 2.1, .28]]
@@ -39,6 +49,7 @@ var _water: MeshInstance3D
 var _fall: MultiMeshInstance3D
 var _sun_energy := 1.0
 var _bolt := 8.0
+var _lamps: Array[OmniLight3D] = []
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
 	_sim = sim; _opts = opts; _size = sim.map_size()
@@ -53,6 +64,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	for f: Vector3 in places.flags: _stamp(Vector2(f.x, f.z), 13, 2, .85)
 	_plants(places)
 	for team in 2: _camp(team, places.bases[team], places.bases[1 - team])
+	for f: Vector3 in places.flags: _watch_fires(f)
 	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGB8, _mask))
 	_terrain(); _grasses(); _sky()
 	set_quality(opts.get("quality", 1))
@@ -87,8 +99,11 @@ func set_weather(id: String) -> void:
 		sky.set_shader_parameter(k, Vector3(c.r, c.g, c.b) if c is Color else c)
 	for m in _kit.materials + _ground:
 		m.set_shader_parameter("wet", w.get("wet", 0.0)); m.set_shader_parameter("snow", w.get("snow", 0.0))
-		m.set_shader_parameter("cloud_shade", w.shade); m.set_shader_parameter("rain", w.get("wet", 0.0))
+		m.set_shader_parameter("cloud_shade", w.shade); m.set_shader_parameter("rain", w.get("wet", 0.0) if w.has("fall") else 0.0); m.set_shader_parameter("autumn", w.get("autumn", 0.0))
 		m.set_shader_parameter("sky_tint", Vector3(w.horizon.r, w.horizon.g, w.horizon.b) * .85)
+	var grade: Array = w.get("grade", [1.12, 1.10])
+	_env.adjustment_saturation = grade[0]; _env.adjustment_contrast = grade[1]
+	for l in _lamps: l.visible = w.has("lamps"); l.light_energy = 3.2 * w.get("lamps", 0.0)
 	if _fall: _fall.queue_free(); _fall = null
 	if w.has("fall"): _weather_cards(w.fall)
 	set_process(w.has("storm"))
@@ -368,6 +383,19 @@ func _scatter(id: String, all: Array, far := false) -> void:
 
 # --- Camps ---
 
+func _lamp(p: Vector3) -> void:
+	var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .58, .24); l.omni_range = 17; l.omni_attenuation = 1.3
+	l.distance_fade_enabled = true; l.distance_fade_begin = 130; l.distance_fade_length = 40
+	add_child(l); _lamps.append(l)
+
+## Two fires beside every flag, so that it can be found in the dark.
+func _watch_fires(f: Vector3) -> void:
+	for s in [-1, 1]:
+		var p := f + Vector3(4.5 * s, 0, 4.5 * s); p.y = _sim.height(p.x, p.z)
+		for mesh: Mesh in [_kit.campfire(), _kit.flame()]:
+			var m := MeshInstance3D.new(); m.mesh = mesh; m.position = p; m.visibility_range_end = 420; add_child(m)
+		_sim.add_obstacle(p.x, p.z, .6); _lamp(p + Vector3(0, 1.5, 0))
+
 func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 	var back := Vector3(base.x - enemy.x, 0, base.z - enemy.z).normalized(); var side := Vector3(-back.z, 0, back.x)
 	var rng := RandomNumberGenerator.new(); rng.seed = 40 # both camps are the same
@@ -393,6 +421,8 @@ func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 		put.call(stake, cos(a) * 34.0, sin(a) * 34.0, PI - a, .75)
 	put.call(_kit.campfire(), 13.0, 6.0, 0.0, .6); put.call(_kit.flame(), 13.0, 6.0, 0.0)
 	put.call(_kit.campfire(), 12.0, -9.0, 0.0, .6); put.call(_kit.flame(), 12.0, -9.0, 0.0)
+	for o: Vector2 in [Vector2(13, 6), Vector2(12, -9)]:
+		var p := base + back * o.x + side * o.y; _lamp(Vector3(p.x, _sim.height(p.x, p.z) + 1.5, p.z))
 	var goods := {}
 	for id in ["X-P11", "X-P12", "X-P13", "X-P14", "X-P16", "X-P17"]: goods[id] = _kit.levels(id)[0]
 	put.call(goods["X-P14"], 17.0, 9.5, .5, 1.4, 1.2)
