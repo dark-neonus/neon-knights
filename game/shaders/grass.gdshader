@@ -7,6 +7,7 @@ uniform float span = 40.0;
 uniform float hole = 0.0; // Nothing nearer than this: filled by the denser ring.
 uniform float height = 1.0;
 uniform float flower = 0.0;
+uniform float tips = 0.0; // sunlit tips
 varying vec3 tone;
 varying vec3 up;
 
@@ -17,7 +18,7 @@ void vertex() {
 	float far = distance(p, CAMERA_POSITION_WORLD.xz);
 	vec4 r = INSTANCE_CUSTOM;
 	float y = ground_height(p);
-	vec3 mask = ground_mask(p);
+	vec4 mask = ground_mask(p);
 	float a = noise(p / 190.0).r;
 	float b = noise(p / 31.0).g;
 	float c = noise(p / 6.1).b;
@@ -41,10 +42,11 @@ void vertex() {
 	}
 	up = n;
 	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
+	tone += tips * vec3(0.16, 0.17, 0.03) * UV.y * UV.y * UV.y;
 	vec3 petal = r.w < 0.4 ? vec3(0.85, 0.82, 0.70) : (r.w < 0.75 ? vec3(0.80, 0.55, 0.06) : vec3(0.42, 0.28, 0.66));
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
-	tone *= shade_of_clouds(p, TIME);
+	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.62 * mask.a);
 }
 
 void fragment() {

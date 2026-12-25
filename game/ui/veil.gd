@@ -130,6 +130,13 @@ func _settings(at: Vector2, back: Callable) -> void:
 		full.caption = "On" if on else "Off"
 		Cfg.write("fullscreen", on)
 		Cfg.apply())
+	sheet.write("Old weather look", Vector2(505, y + 10), 27, Kit.bold)
+	var old := _button("token", "On" if Cfg.old_weather else "Off", Rect2(715, y, 110, 54), Callable(), 25, sheet)
+	old.toggle_mode = true
+	old.button_pressed = Cfg.old_weather
+	old.toggled.connect(func(on: bool) -> void:
+		old.caption = "On" if on else "Off"
+		Cfg.write("old_weather", on))
 	_button("sign", "Back", Rect2(at + Vector2(290, 790), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)

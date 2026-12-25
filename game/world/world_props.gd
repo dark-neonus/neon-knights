@@ -54,6 +54,7 @@ func levels(id: String) -> Array[ArrayMesh]:
 			mat = _textured(src.albedo_texture, .75, Vector3(1.55, 1.42, 1.25), .35)
 		elif src.resource_name.begins_with("Bark"):
 			mat = _textured(src.albedo_texture, .6, Vector3(.62, .56, .48), .3)
+			mat.set_shader_parameter("trunk", 1.0)
 			trunk = a
 		else:
 			mat = _textured(src.albedo_texture, .35, Vector3(.85, .80, .72), .2)
@@ -142,7 +143,7 @@ func _blob(id: String, leaves: PackedVector3Array, trunk: PackedVector3Array) ->
 	tube(st, foot, mid, .24, .14, 4, Color(.13, .10, .07))
 	var m := st.commit()
 	var turn := Vector3(c[2].r / c[1].r, c[2].g / c[1].g, c[2].b / c[1].b)
-	m.surface_set_material(0, material("prop", {paint = 1.0, vary = .3, turn = turn}))
+	m.surface_set_material(0, material("prop", {paint = 1.0, vary = .3, turn = turn, leafy = 1.0}))
 	return m
 
 # --- Simple shapes, flat shaded, coloured by vertex ---
@@ -250,6 +251,12 @@ func campfire() -> ArrayMesh:
 	for k in 5:
 		var a := TAU * k / 5 + .3
 		tube(st, Vector3(cos(a) * .45, .05, sin(a) * .45), Vector3(0, .5, 0), .07, .05, 5, WOOD.darkened(.45))
+	return _done(st)
+
+func torch() -> ArrayMesh:
+	var st := _begin()
+	tube(st, Vector3(0, -.3, 0), Vector3(0, 2.0, 0), .06, .05, 6, WOOD.darkened(.3))
+	tube(st, Vector3(0, 1.9, 0), Vector3(0, 2.2, 0), .09, .16, 7, Color(.10, .09, .09))
 	return _done(st)
 
 func flame() -> ArrayMesh:

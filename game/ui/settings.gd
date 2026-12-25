@@ -2,7 +2,7 @@ class_name Settings
 ## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
 
 const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
-const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen"]
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather"]
 const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
 	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2]}
 
@@ -15,15 +15,16 @@ static var effects := .8
 static var voices := .8
 static var quality := 1        # 0 low, 1 medium, 2 high
 static var fullscreen := false
+static var old_weather := false # the weather look before the redesign
 
 
 static func load() -> void:
 	var file := ConfigFile.new()
 	if file.load(path) == OK:
 		for key: String in KEYS:
-			var value: Variant = file.get_value("settings", key, null)
-			if value == null: continue
-			if key == "fullscreen": fullscreen = value == true
+			if not file.has_section_key("settings", key): continue
+			var value: Variant = file.get_value("settings", key)
+			if key in ["fullscreen", "old_weather"]: write(key, value == true)
 			elif value is float or value is int: write(key, value)
 	apply()
 
@@ -61,6 +62,7 @@ static func read(key: String) -> Variant:
 		"voices": return voices
 		"quality": return quality
 		"fullscreen": return fullscreen
+		"old_weather": return old_weather
 	return null
 
 
@@ -75,3 +77,4 @@ static func write(key: String, value: Variant) -> void:
 		"voices": voices = value
 		"quality": quality = int(value)
 		"fullscreen": fullscreen = value
+		"old_weather": old_weather = value

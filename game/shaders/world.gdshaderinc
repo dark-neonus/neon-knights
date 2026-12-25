@@ -1,6 +1,6 @@
 // Shared by terrain, grass and water: height, paths and painted ground colour, all from world coordinates.
 uniform sampler2D height_map : filter_linear, repeat_disable;
-uniform sampler2D path_map : filter_linear, repeat_disable; // R path, G woods, B trampled camp ground
+uniform sampler2D path_map : filter_linear, repeat_disable; // R path, G woods, B trampled camp ground, A soft shadow under trees and tents
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float map_size = 512.0;
 uniform float wet = 0.0;
@@ -25,7 +25,7 @@ vec3 ground_normal(vec2 p) {
 		ground_height(p - vec2(0.0, e)) - ground_height(p + vec2(0.0, e))));
 }
 
-vec3 ground_mask(vec2 p) { return textureLod(path_map, p / map_size, 0.0).rgb; }
+vec4 ground_mask(vec2 p) { return textureLod(path_map, p / map_size, 0.0); }
 
 // a, b, c: noise at 190 m, 31 m and 6 m.
 vec3 meadow(float a, float b, float c, float woods) {

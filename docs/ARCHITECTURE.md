@@ -34,9 +34,15 @@ Requirements: [SPEC.md](SPEC.md). Several workers build at once, so each file ha
 class_name WorldView extends Node3D
 func build(sim: BattleSim, opts: Dictionary) -> void   # opts: map "L01", weather "W01", seed int, quality 0..2
 func set_quality(q: int) -> void
+func set_weather(id: String) -> void  # blends all values, see weather_presets.gd
+func set_classic(on: bool) -> void  # the look from before December 2026 (Settings.old_weather)
 var sun: DirectionalLight3D
 ```
 Reads `sim.heights()` (row by row, `(n+1)^2`, 4 m cells), `sim.map_size()`, `sim.height(x, z)`, `sim.blocked(x, z)`, `sim.places()` (`{bases: [Vector3], flags: [Vector3]}`). Calls `sim.add_obstacle(x, z, radius)` for each trunk and boulder it places, before the first step.
+
+## Weather look
+
+All values of a weather are in `game/world/weather_presets.gd` (`BASE` plus one entry per weather). `look_pass.gd` is one compute pass at the end of the frame: distance fog, ground mist, sun glow, filmic curve, contrast, colour, vignette, grain. Godot's fog, glow, SSAO and adjustments are off. Things drawn as transparent cards use `fog.gdshaderinc` to allow for the fog that is added after them. Photograph and time a look: `res://world/world_test.tscn -- L01 W06,W06-old 1 <folder> camp 7`.
 
 ## Interface (`game/ui/`)
 
@@ -48,13 +54,13 @@ hud.tscn      func update(s: Dictionary)  # every frame
               func hit(kill: bool)        # hit marker
               func hurt(angle: float)     # radians, 0 = from the front, positive = from the left
               func announce(text: String, team: int)
-respawn.tscn  func open(units: Array, points: Array, wait: float); signal chosen(unit: String, point: int)
+respawn.tscn  func open(units: Array, points: Array, wait: float, race := "human"); signal chosen(unit: String, point: int)
               units: [{id, name}], points: [{name, owner}]
-results.tscn  func open(r: Dictionary); signal again; signal menu   # won, reason, score, kills, deaths, time
-pause.tscn    signal resume; signal menu   # includes settings
+results.tscn  func open(r: Dictionary); signal again; signal menu   # won, reason, score, kills, deaths, time, race
+pause.tscn    func open(race := "human"); signal resume; signal menu   # includes settings
 settings.gd   autoload-free static class Settings: sensitivity, fov, master, music, effects, voices, quality, fullscreen; load() and save() to user://settings.cfg
 ```
-`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, ammo, active}], score Vector2, limit, pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, map_size, blocking, packs`.
+`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, ammo, active}], score Vector2, limit, pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, map_size, blocking, packs, race` (`human`, `elf` or `necropolis`: picks the skin).
 Each scene must also run alone with made-up data, for screenshots.
 
 ## Units

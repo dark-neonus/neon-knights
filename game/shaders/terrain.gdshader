@@ -1,5 +1,9 @@
 shader_type spatial;
 #include "world.gdshaderinc"
+#include "sky.gdshaderinc"
+uniform float puddles = 0.0;
+uniform float splash = 0.0;
+uniform float drift = 0.0; // snow blown along the ground
 // Flat grid chunks lifted by the height map. UV.x = 1 marks skirts that hide cracks between detail levels.
 varying vec3 pos;
 
@@ -19,7 +23,7 @@ void fragment() {
 	float c = texture(noise_map, p / 6.1).b;
 	float d = texture(noise_map, p.yx / 2.3).g;
 	float e = texture(noise_map, p / 0.83).b;
-	vec3 mask = ground_mask(p);
+	vec4 mask = ground_mask(p);
 	float rough = 0.95;
 
 	vec3 col = meadow(a, b, c, mask.g) * (0.9 + 0.2 * d);
@@ -52,17 +56,38 @@ void fragment() {
 
 	float damp = wet * smoothstep(-0.1, 0.1, y);
 	col *= 1.0 - 0.42 * damp;
-	rough = mix(rough, 0.55, damp);
-	float puddle = damp * smoothstep(0.55, 0.62, 1.0 - b + (path - 0.6) * 0.18) * smoothstep(0.985, 0.996, n.y);
-	rough = mix(rough, 0.08, puddle);
-	col *= 1.0 - 0.35 * puddle;
+	rough = mix(rough, 0.88, damp);
+	float puddle = damp * smoothstep(0.56, 0.60, 1.0 - b + (path - 0.6) * 0.18 + (c - 0.5) * 0.22 + (d - 0.5) * 0.16 + (puddles - 0.5) * 0.12) * smoothstep(0.985, 0.996, n.y);
+	puddle *= step(0.01, puddles);
+	rough = mix(rough, 0.42, puddle);
+	col *= 1.0 - 0.45 * puddle;
+	vec3 mirror = vec3(0.0);
+	if (puddle > 0.0) {
+		vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		vec3 r = reflect(-v, normalize(vec3((c - 0.5) * 0.04, 1.0, (d - 0.5) * 0.04)));
+		mirror = sky_colour(normalize(vec3(r.x, max(r.y, 0.03), r.z)), false) * puddle * (0.05 + 0.50 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0));
+	}
+	if (splash > 0.0) {
+		vec2 g = p * 6.0;
+		vec3 drop = texelFetch(noise_map, ivec2(mod(floor(g), 256.0)), 0).rgb;
+		float age = fract(TIME * 1.6 + drop.r * 7.0 + drop.b * 5.0);
+		float ring = abs(length(fract(g) - 0.5) - age * 0.42);
+		mirror += splash * 0.13 * step(drop.g, 0.46) * (1.0 - age) * (0.35 + 0.65 * puddle) * smoothstep(20.0, 5.0, length(VERTEX)) * (1.0 - smoothstep(0.02, 0.06, ring));
+	}
 
 	float white = snow * smoothstep(0.62, 0.80, up) * smoothstep(0.15, 0.7, shore) * (1.0 - path * smoothstep(0.75, 0.3, b * 0.5 + c * 0.5) * 0.9);
-	col = mix(col, mix(vec3(0.60, 0.68, 0.80), vec3(0.86, 0.89, 0.93), smoothstep(0.3, 0.6, b * 0.5 + c * 0.5)), white);
+	col = mix(col, mix(vec3(0.44, 0.54, 0.72), vec3(0.86, 0.89, 0.93), smoothstep(0.32, 0.56, b * 0.5 + c * 0.3 + d * 0.2)), white);
 	rough = mix(rough, 0.8, white);
+	if (drift > 0.0) {
+		vec2 g = vec2(dot(p, vec2(0.93, 0.36)), dot(p, vec2(-0.36, 0.93)));
+		float s = texture(noise_map, vec2(g.x / 46.0 - TIME * 0.32, g.y / 5.0 + b * 0.3)).g * 0.6 + texture(noise_map, vec2(g.x / 17.0 - TIME * 0.75, g.y / 1.9)).b * 0.4;
+		col = mix(col, vec3(0.88, 0.91, 0.96), drift * smoothstep(0.50, 0.64, s));
+	}
+	col *= 1.0 - 0.62 * mask.a;
 
 	ALBEDO = col * shade_of_clouds(p, TIME);
+	EMISSION = mirror;
 	ROUGHNESS = rough;
-	SPECULAR = mix(0.15, 0.5, damp);
+	SPECULAR = mix(0.12, 0.18, puddle);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }

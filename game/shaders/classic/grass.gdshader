@@ -1,0 +1,55 @@
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords, specular_disabled;
+#include "res://shaders/classic/world.gdshaderinc"
+// One still MultiMesh that wraps around the camera, so grass costs no processor time.
+// UV.y: 0 at the root, 1 at the tip. INSTANCE_CUSTOM: four random numbers.
+uniform float span = 40.0;
+uniform float hole = 0.0; // Nothing nearer than this: filled by the denser ring.
+uniform float height = 1.0;
+uniform float flower = 0.0;
+varying vec3 tone;
+varying vec3 up;
+
+void vertex() {
+	vec3 o = MODEL_MATRIX[3].xyz;
+	vec3 local = VERTEX - o;
+	vec2 p = o.xz + span * round((CAMERA_POSITION_WORLD.xz - o.xz) / span);
+	float far = distance(p, CAMERA_POSITION_WORLD.xz);
+	vec4 r = INSTANCE_CUSTOM;
+	float y = ground_height(p);
+	vec3 mask = ground_mask(p);
+	float a = noise(p / 190.0).r;
+	float b = noise(p / 31.0).g;
+	float c = noise(p / 6.1).b;
+	float worn = max(mask.r, mask.b * 0.8) + (b - 0.5) * 0.45 + (c - 0.5) * 0.35;
+	vec3 n = ground_normal(p);
+	float k = 1.0 - smoothstep(0.30 * span, 0.5 * span, far + r.x * 0.12 * span);
+	if (hole > 0.0) k *= smoothstep(hole * 0.8, hole, far);
+	k *= 1.0 - smoothstep(0.16, 0.42, worn + r.y * 0.1) * step(0.02, mask.r + mask.b);
+	k *= smoothstep(1.2, 1.9, y + (b - 0.5) * 1.4) * smoothstep(0.78, 0.86, n.y);
+	k *= 0.55 + 0.75 * smoothstep(0.35, 0.65, c * 0.5 + b * 0.5);
+	k *= mix(1.0, smoothstep(0.48, 0.6, b * 0.6 + a * 0.4), flower);
+	k *= 1.0 - 0.55 * snow;
+	if (k < 0.12) {
+		VERTEX = vec3(0.0, -1000.0, 0.0);
+	} else {
+		float gust = noise((p + TIME * vec2(7.0, 3.0)) / 47.0).r - 0.45;
+		float t = UV.y * UV.y;
+		local.y *= k * height;
+		local.xz += (vec2(0.9, 0.4) * gust + 0.05 * sin(TIME * 2.6 + r.x * 40.0 + p)) * t * height * k;
+		VERTEX = vec3(p.x, y - 0.03, p.y) + local;
+	}
+	up = n;
+	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
+	vec3 petal = r.w < 0.4 ? vec3(0.85, 0.82, 0.70) : (r.w < 0.75 ? vec3(0.80, 0.55, 0.06) : vec3(0.42, 0.28, 0.66));
+	tone = mix(tone, petal, flower * step(0.9, UV.y));
+	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
+	tone *= shade_of_clouds(p, TIME);
+}
+
+void fragment() {
+	ALBEDO = tone;
+	ROUGHNESS = 1.0;
+	// Lit like the ground it stands on, so it melts into the meadow.
+	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+}

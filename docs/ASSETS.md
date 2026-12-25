@@ -26,6 +26,8 @@ All from OpenGameArt, CC0 (licence shown on each page). `scripts/fetch_sounds.py
 - Bow and swings: [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects), [Swishes](https://opengameart.org/content/swishes-sound-pack)
 - Steps: [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), [Metal footsteps](https://opengameart.org/content/metal-footsteps-on-concrete), [Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor)
 
+Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `game/ui/fonts/`).
+
 Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by the viewer only.
 
 ## Generated
@@ -37,6 +39,7 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
 | H-B, E-B, N-B 01 to 16, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Castle pieces and siege engines with their textures; no third-party parts |
 | Terrain, sky, water, grass, camps, weather | `native/src/world.rs`, `game/world/`, `game/shaders/` | Made by code |
+| Interface frames, buttons, portraits, menu pictures | `game/ui/src/` | Rendered in Blender from the game's own models and finished with `tools/art` |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |
 | H-T, X-T, X-F20 to X-F22 | `assets_src/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |

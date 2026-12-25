@@ -61,6 +61,7 @@ func _ui(id: String) -> Node:
 
 func _apply() -> void:
 	if world.has_method("set_quality") and world.quality != Settings.quality: world.set_quality(Settings.quality)
+	if world.has_method("set_classic"): world.set_classic(Settings.old_weather)
 	player.sense = .0022 * Settings.sensitivity; player.fov = Settings.fov
 
 func _capture(on: bool) -> void:

@@ -2,32 +2,6 @@ class_name WorldView extends Node3D
 ## Draws a battlefield from the simulation's height map: ground, water, plants, camps, sky and weather.
 const CELL := 4.0
 const WATER_EDGE := 1.5
-## sun: colour, energy, height in degrees. fog: colour, density. fall: weather cards. lamps: strength of firelight. grade: saturation, contrast. autumn: share of coloured leaves.
-const WEATHER := {
-	"W01": {sun = [Color(1, .83, .60), 1.75, 36.0], ambient = .46, zenith = Color(.085, .235, .50), horizon = Color(.60, .66, .66),
-		cloud = [Color(1, .93, .82), Color(.50, .57, .66)], cover = .46, glow = Color(1, .70, .38), fog = [Color(.58, .65, .70), .00075], shade = .30},
-	"W02": {sun = [Color(.80, .84, .90), .62, 52.0], ambient = .85, zenith = Color(.235, .275, .325), horizon = Color(.46, .49, .51),
-		cloud = [Color(.55, .57, .60), Color(.255, .285, .33)], cover = .95, glow = Color(.10, .10, .09), fog = [Color(.44, .47, .50), .0035], shade = .12},
-	"W03": {sun = [Color(.66, .74, .86), .34, 55.0], ambient = .80, zenith = Color(.13, .155, .19), horizon = Color(.29, .325, .36),
-		cloud = [Color(.32, .35, .39), Color(.12, .14, .175)], cover = 1.0, glow = Color(.02, .02, .03), fog = [Color(.28, .315, .35), .0075], shade = .0, wet = 1.0, storm = true,
-		fall = {count = 5200, box = Vector3(34, 20, 34), fall = Vector3(2.5, -17, 1.2), card = Vector2(.014, .85), swirl = 0.0, colour = Color(.66, .74, .84, .34)}},
-	"W04": {sun = [Color(1, .93, .84), .75, 40.0], ambient = .60, zenith = Color(.40, .45, .52), horizon = Color(.62, .66, .71),
-		cloud = [Color(.68, .71, .76), Color(.43, .475, .54)], cover = .95, glow = Color(.08, .08, .08), fog = [Color(.58, .63, .70), .0065], shade = .0, snow = 1.0,
-		fall = {count = 7000, box = Vector3(30, 16, 30), fall = Vector3(.8, -1.9, .4), card = Vector2(.055, .055), swirl = .35, colour = Color(.95, .97, 1, .92)}},
-	"W05": {sun = [Color(.76, .84, 1), .28, 35.0], ambient = .82, zenith = Color(.42, .47, .545), horizon = Color(.56, .61, .67),
-		cloud = [Color(.58, .62, .68), Color(.42, .47, .54)], cover = 1.0, glow = Color(.02, .02, .02), fog = [Color(.57, .62, .68), .034], shade = .0, snow = 1.0,
-		fall = {count = 11000, box = Vector3(30, 16, 30), fall = Vector3(13, -4.5, 5), card = Vector2(.05, .26), swirl = .5, colour = Color(.93, .96, 1, .80)}},
-	# Dark dusk before a storm: black trees against a heavy slate sky.
-	"W06": {sun = [Color(.55, .68, .78), .20, 48.0], ambient = 1.0, zenith = Color(.050, .066, .076), horizon = Color(.125, .150, .160),
-		cloud = [Color(.135, .160, .172), Color(.045, .058, .066)], cover = 1.0, glow = Color(.01, .015, .02), fog = [Color(.085, .105, .115), .0045], shade = .0, wet = .55, storm = true, lamps = 1.0, grade = [.80, 1.08]},
-	# Grey autumn day: broken cloud, muted grass, rust and gold leaves.
-	"W07": {sun = [Color(.95, .90, .84), .55, 30.0], ambient = .72, zenith = Color(.215, .235, .265), horizon = Color(.52, .52, .51),
-		cloud = [Color(.62, .61, .60), Color(.20, .215, .24)], cover = .86, glow = Color(.16, .13, .10), fog = [Color(.40, .41, .42), .0022], shade = .25, wet = .15, lamps = .35, grade = [.78, 1.12], autumn = 1.0},
-	# Clear blue winter night: moonlight on snow, mist and fires.
-	"W08": {sun = [Color(.42, .60, 1), .42, 42.0], ambient = 1.0, zenith = Color(.010, .024, .066), horizon = Color(.075, .135, .260),
-		cloud = [Color(.070, .115, .205), Color(.018, .036, .085)], cover = .55, glow = Color(.10, .16, .28), fog = [Color(.070, .125, .235), .0085], shade = .0, snow = 1.0, lamps = 1.4, grade = [.82, 1.08],
-		fall = {count = 1800, box = Vector3(30, 16, 30), fall = Vector3(.4, -1.1, .2), card = Vector2(.04, .04), swirl = .3, colour = Color(.70, .82, 1, .55)}},
-}
 ## Kind: [asset, share in woods, share in the open, smallest and largest size, trunk radius]
 const TREES := [["X-P01", .34, .5, 1.1, 1.8, .32], ["X-P02", .22, .35, 1.05, 1.7, .36], ["X-P03", .28, .1, 1.15, 2.0, .30], ["X-P04", .16, .05, 1.2, 2.1, .28]]
 const RANGES := [[32., 95.], [50., 150.], [80., 230.]] # near and middle detail of trees per quality
@@ -49,14 +23,34 @@ var _water: MeshInstance3D
 var _fall: MultiMeshInstance3D
 var _sun_energy := 1.0
 var _bolt := 8.0
+var classic := false
+var blend_time := 5.0
+var _id := "W01"
+var _now := {} # the look on show, between _from and _to
+var _from := {}
+var _to := {}
+var _blend := 1.0
+var _pass := LookPass.new()
+var _extras: Array[Node3D] = [] # shown only with the new look
+var _old_falls: Array[MultiMeshInstance3D] = []
+var _halo := ShaderMaterial.new()
+var _smoke := ShaderMaterial.new()
+var _floor := 0.0 # height where ground mist lies
+var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
 	_sim = sim; _opts = opts; _size = sim.map_size()
 	var places: Dictionary = sim.places()
 	_mask_n = 1024 if _size > 700 else int(_size) * 2
-	_mask.resize(_mask_n * _mask_n * 3)
+	_mask.resize(_mask_n * _mask_n * 4)
 	_noise()
+	var way: Vector3 = places.bases[1] - places.bases[0]
+	_ahead = fposmod(rad_to_deg(atan2(way.x, way.z)) - 7.0, 360.0)
+	for f: Vector3 in places.flags: _floor += f.y / places.flags.size()
+	for k in 2:
+		var m: ShaderMaterial = [_halo, _smoke][k]; m.shader = load("res://shaders/glow.gdshader"); m.render_priority = 2 - k
+		m.set_shader_parameter("noise_map", _maps.noise_map); m.set_shader_parameter("smoke", float(k))
 	var h := sim.heights(); var w := int(_size / CELL) + 1
 	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
 	_paths(h, places)
@@ -65,10 +59,11 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	_plants(places)
 	for team in 2: _camp(team, places.bases[team], places.bases[1 - team])
 	for f: Vector3 in places.flags: _watch_fires(f)
-	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGB8, _mask))
+	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGBA8, _mask))
 	_terrain(); _grasses(); _sky()
 	set_quality(opts.get("quality", 1))
-	set_weather(opts.get("weather", "W01"))
+	_id = opts.get("weather", "W01"); set_weather(_id)
+	if opts.get("classic", false): set_classic(true)
 
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
@@ -78,13 +73,100 @@ func set_quality(q: int) -> void:
 		n.visibility_range_end = r[t[1]] if t[1] < 2 else 0.
 	for n in _shadows: n.visibility_range_end = [70., 120., 170.][quality]
 	for g in _grass: g.multimesh.visible_instance_count = int(g.multimesh.instance_count * [.3, .65, 1.][quality])
-	_env.ssao_enabled = quality == 2
-	_env.glow_enabled = quality > 0
+	_env.ssao_enabled = quality == 2 and classic
+	_env.glow_enabled = quality > 0 and classic
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][quality]
 	sun.directional_shadow_max_distance = [60., 110., 170.][quality]
 
+## Changes the weather, within `blend_time` seconds if the world is already on show.
 func set_weather(id: String) -> void:
-	var w: Dictionary = WEATHER[id]
+	_id = id
+	if classic: _classic_weather(id); return
+	var to := WeatherPresets.flat(id)
+	_to = to
+	if _now.is_empty() or not is_inside_tree() or blend_time <= 0: _now = to; _blend = 1.0; _look(_now)
+	else: _from = _now; _blend = 0.0
+	if _fall: _old_falls.append(_fall); _fall = null
+	if to.has("fall"): _weather_cards(to.fall)
+	if _blend >= 1.0:
+		for n in _old_falls: n.queue_free()
+		_old_falls.clear()
+		if _fall: _fall.material_override.set_shader_parameter("opacity", 1.0)
+
+## Swaps between the new look and the one before it.
+func set_classic(on: bool) -> void:
+	if on == classic: return
+	classic = on
+	for m in _kit.materials + _ground + [_env.sky.sky_material]: _swap_shader(m)
+	_env.fog_enabled = on; _env.adjustment_enabled = on; _env.glow_enabled = on and quality > 0
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC if on else Environment.TONE_MAPPER_LINEAR
+	_pass.enabled = not on
+	for n in _extras: n.visible = not on
+	for n in _old_falls: n.queue_free()
+	_old_falls.clear()
+	if _fall: _fall.queue_free(); _fall = null
+	for l in _lamps: l.light_color = Color(1, .58, .24); l.omni_range = 17; l.omni_attenuation = 1.3; l.light_specular = .5
+	_now = {}; _env.background_energy_multiplier = 1.0
+	set_weather(_id)
+
+func _swap_shader(m: ShaderMaterial) -> void:
+	var f := m.shader.resource_path.get_file()
+	m.shader = load("res://shaders/%s%s" % ["classic/" if classic else "", f])
+
+func _look(w: Dictionary) -> void:
+	sun.rotation_degrees = Vector3(-w.sun_height, w.sun_yaw if w.sun_yaw >= 0 else 215.0, 0)
+	if w.ahead > 0: sun.rotation_degrees.y = lerpf(215.0, _ahead, w.ahead)
+	sun.light_color = w.sun; _sun_energy = w.sun_energy; sun.light_energy = _sun_energy
+	_env.ambient_light_energy = w.ambient
+	var to_sun := sun.basis.z
+	var three := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
+	var fog := LookPass.undo(w.fog, w.contrast)
+	var thin := clampf(700.0 / _size, .45, 1.0)
+	var air := Vector4(w.air.x * thin, w.air.y, w.most, w.fog_sky); var mist := Vector4(w.mist.x * thin, w.mist.y, _floor, w.gust)
+	var glow: Vector3 = three.call(w.sun_fog)
+	_pass.values = PackedFloat32Array([air.x, air.y, air.z, air.w, mist.x, mist.y, mist.z, mist.w, fog.x, fog.y, fog.z, w.mist_noise,
+		to_sun.x, to_sun.y, to_sun.z, 0, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
+		w.cool.r, w.cool.g, w.cool.b, 1, w.warm.r, w.warm.g, w.warm.b, 1])
+	var sky := {zenith = three.call(w.zenith), horizon = three.call(w.horizon), cloud_light = three.call(w.cloud_light), cloud_dark = three.call(w.cloud_dark),
+		cover = w.cover, crisp = w.crisp, sun_glow = three.call(w.glow), sun_dir = to_sun}
+	for k in sky: _env.sky.sky_material.set_shader_parameter(k, sky[k])
+	_env.sky.sky_material.set_shader_parameter("disc", Vector4(w.disc.r, w.disc.g, w.disc.b, w.disc.a))
+	for m in _kit.materials + _ground:
+		for k in ["wet", "snow", "puddles", "splash", "drift", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
+		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
+	for m in _ground:
+		for k in sky: m.set_shader_parameter(k, sky[k])
+	for m: ShaderMaterial in [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
+		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog)
+	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
+	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
+	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5
+
+func _process(dt: float) -> void:
+	if not classic:
+		if _blend < 1.0:
+			_blend = minf(_blend + dt / blend_time, 1.0)
+			_now = WeatherPresets.mixed(_from, _to, smoothstep(0, 1, _blend)); _look(_now)
+			for n in _old_falls: n.material_override.set_shader_parameter("opacity", maxf(1 - _blend * 2, 0))
+			if _fall: _fall.material_override.set_shader_parameter("opacity", _blend)
+			if _blend >= 1.0:
+				for n in _old_falls: n.queue_free()
+				_old_falls.clear()
+		var t := Time.get_ticks_msec() * .001
+		for i in _lamps.size(): _lamps[i].light_energy = _now.lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
+	if not (WeatherClassic.WEATHER[_id].has("storm") if classic else _to.get("storm", false)):
+		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
+		return
+	# Lightning in a storm.
+	_bolt -= dt
+	var f := 0.0
+	if _bolt < 0: f = maxf(0, sin(_bolt * 34.0)) * (1.0 + _bolt / .45)
+	if _bolt < -.45: _bolt = randf_range(9, 24)
+	sun.light_energy = _sun_energy + 2.2 * f
+	_env.background_energy_multiplier = 1.0 + 1.3 * f
+
+func _classic_weather(id: String) -> void:
+	var w: Dictionary = WeatherClassic.WEATHER[id]
 	var yaw := 215.0
 	sun.rotation_degrees = Vector3(-w.sun[2], yaw, 0)
 	sun.light_color = w.sun[0]; sun.light_energy = w.sun[1]; _sun_energy = w.sun[1]
@@ -106,16 +188,6 @@ func set_weather(id: String) -> void:
 	for l in _lamps: l.visible = w.has("lamps"); l.light_energy = 3.2 * w.get("lamps", 0.0)
 	if _fall: _fall.queue_free(); _fall = null
 	if w.has("fall"): _weather_cards(w.fall)
-	set_process(w.has("storm"))
-
-## Lightning in a storm.
-func _process(dt: float) -> void:
-	_bolt -= dt
-	var f := 0.0
-	if _bolt < 0: f = maxf(0, sin(_bolt * 34.0)) * (1.0 + _bolt / .45)
-	if _bolt < -.45: _bolt = randf_range(9, 24)
-	sun.light_energy = _sun_energy + 2.2 * f
-	_env.background_energy_multiplier = 1.0 + 1.3 * f
 
 # --- Ground ---
 
@@ -132,6 +204,9 @@ func _noise() -> void:
 	var image := Image.create_from_data(256, 256, false, Image.FORMAT_RGB8, all)
 	image.generate_mipmaps()
 	_maps.noise_map = ImageTexture.create_from_image(image)
+	var f := FastNoiseLite.new(); f.seed = 5; f.frequency = .03; f.fractal_octaves = 3
+	var bumps := f.get_seamless_image(256, 256); bumps.convert(Image.FORMAT_RGBA8); bumps.bump_map_to_normal_map(5.0); bumps.generate_mipmaps()
+	_maps.ripple_map = ImageTexture.create_from_image(bumps)
 
 func _stamp(p: Vector2, r: float, channel: int, strength := 1.0) -> void:
 	var k := _mask_n / _size
@@ -139,12 +214,12 @@ func _stamp(p: Vector2, r: float, channel: int, strength := 1.0) -> void:
 	for z in range(maxi(int(c.y - pr), 0), mini(int(c.y + pr) + 2, _mask_n)):
 		for x in range(maxi(int(c.x - pr), 0), mini(int(c.x + pr) + 2, _mask_n)):
 			var v := int(255 * strength * clampf(1.6 * (1 - Vector2(x + .5, z + .5).distance_to(c) / pr), 0, 1))
-			var i := (z * _mask_n + x) * 3 + channel
+			var i := (z * _mask_n + x) * 4 + channel
 			if v > _mask[i]: _mask[i] = v
 
 func _masked(p: Vector2, channel: int) -> float:
 	var x := clampi(int(p.x / _size * _mask_n), 0, _mask_n - 1); var z := clampi(int(p.y / _size * _mask_n), 0, _mask_n - 1)
-	return _mask[(z * _mask_n + x) * 3 + channel] / 255.0
+	return _mask[(z * _mask_n + x) * 4 + channel] / 255.0
 
 ## Dirt roads from both bases to every flag. Later roads join earlier ones.
 func _paths(h: PackedFloat32Array, places: Dictionary) -> void:
@@ -253,12 +328,13 @@ func _sky() -> void:
 	mat.set_shader_parameter("noise_map", _maps.noise_map)
 	_env.background_mode = Environment.BG_SKY; _env.sky = Sky.new(); _env.sky.sky_material = mat; _env.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; _env.tonemap_white = 4.0
-	_env.fog_enabled = true; _env.fog_aerial_perspective = .35;
+	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; _env.tonemap_white = 4.0 # the tone curve is in look_pass.gd
+	_env.fog_enabled = false; _env.fog_aerial_perspective = .35;
 	_env.glow_intensity = .5; _env.glow_bloom = .03
 	_env.ssao_radius = 1.4; _env.ssao_intensity = 1.6
-	_env.adjustment_enabled = true; _env.adjustment_saturation = 1.12; _env.adjustment_contrast = 1.10
+	_env.adjustment_enabled = false; _env.adjustment_saturation = 1.12; _env.adjustment_contrast = 1.10
 	var w := WorldEnvironment.new(); w.environment = _env; add_child(w)
+	_pass.noise = _maps.noise_map; w.compositor = Compositor.new(); w.compositor.compositor_effects = [_pass]
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_blur = 1.2; sun.light_angular_distance = 0
 	add_child(sun)
 
@@ -271,9 +347,11 @@ func _weather_cards(f: Dictionary) -> void:
 		mm.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))
 	mm.visible_instance_count = int(mm.instance_count * [.4, .8, 1.][quality])
 	_fall = _spread(mm)
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/weather.gdshader")
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%sweather.gdshader" % ("classic/" if classic else ""))
 	for k in f: m.set_shader_parameter(k, f[k])
+	m.set_shader_parameter("opacity", 0.0)
 	_fall.material_override = m
+	if not classic: _look(_now)
 
 # --- Plants and stones ---
 
@@ -331,6 +409,8 @@ func _plants(places: Dictionary) -> void:
 				if not put.has(what): put[what] = []
 				put[what].append(Transform3D(b, Vector3(q.x, _sim.height(q.x, q.y) - .05 - slope * .3, q.y)))
 				if solid > 0: _sim.add_obstacle(q.x, q.y, solid)
+				if what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 2.6 * size, 3, .95)
+				elif solid > .5: _stamp(q, 1.5 * solid, 3, .7)
 	for id in put: _scatter(id, put[id])
 	_far_woods(rng, woods)
 
@@ -387,6 +467,18 @@ func _lamp(p: Vector3) -> void:
 	var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .58, .24); l.omni_range = 17; l.omni_attenuation = 1.3
 	l.distance_fade_enabled = true; l.distance_fade_begin = 130; l.distance_fade_length = 40
 	add_child(l); _lamps.append(l)
+	_card(p - Vector3(0, .75, 0), 6.0, 6.0, _halo); _card(p + Vector3(0, 2.6, 0), 2.6, 6.5, _smoke)
+
+func _card(p: Vector3, w: float, h: float, m: Material) -> void:
+	var n := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(w, h); n.mesh = q; n.material_override = m; n.position = p
+	n.extra_cull_margin = 2.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visibility_range_end = 260
+	add_child(n); _extras.append(n)
+
+func _torch(p: Vector3) -> void:
+	for k in 2:
+		var m := MeshInstance3D.new(); m.mesh = _kit.flame() if k else _kit.torch(); m.position = p + Vector3(0, 2.05 * k, 0); m.scale = Vector3.ONE * (.75 if k else 1.0)
+		m.visibility_range_end = 420; add_child(m); _extras.append(m)
+	_lamp(p + Vector3(0, 2.6, 0))
 
 ## Two fires beside every flag, so that it can be found in the dark.
 func _watch_fires(f: Vector3) -> void:
@@ -406,6 +498,7 @@ func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 		m.visibility_range_end = 420
 		add_child(m)
 		if solid > 0: _sim.add_obstacle(p.x, p.z, solid)
+		if solid > .4: _stamp(Vector2(p.x, p.z), solid * 1.75 if solid > 1.5 else solid * 2.2, 3, .9)
 	# Tents stand in an arc at the back and face the middle; the front stays open.
 	var big := _kit.pavilion(team); var small := _kit.tent(team)
 	put.call(big, 24.0, 0.0, 0.0, 2.7, 1.25)
@@ -423,6 +516,8 @@ func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 	put.call(_kit.campfire(), 12.0, -9.0, 0.0, .6); put.call(_kit.flame(), 12.0, -9.0, 0.0)
 	for o: Vector2 in [Vector2(13, 6), Vector2(12, -9)]:
 		var p := base + back * o.x + side * o.y; _lamp(Vector3(p.x, _sim.height(p.x, p.z) + 1.5, p.z))
+	for s in [-1, 1]:
+		var p: Vector3 = base - back * 21.0 + side * 13.5 * s; p.y = _sim.height(p.x, p.z); _torch(p)
 	var goods := {}
 	for id in ["X-P11", "X-P12", "X-P13", "X-P14", "X-P16", "X-P17"]: goods[id] = _kit.levels(id)[0]
 	put.call(goods["X-P14"], 17.0, 9.5, .5, 1.4, 1.2)

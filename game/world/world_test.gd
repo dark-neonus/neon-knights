@@ -8,7 +8,7 @@ var screen := SubViewport.new() # full size even when the window is not
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var arg := func(i: int, d: String) -> String: return a[i] if a.size() > i else d
-	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7"))}
+	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0).trim_suffix("-old"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7"))}
 	var dir: String = arg.call(3, "")
 	screen.size = Vector2i(1920, 1080); screen.msaa_3d = Viewport.MSAA_2X; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
 	sim.setup_map(opts.map, opts.seed)
@@ -32,7 +32,7 @@ func _ready() -> void:
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
 	for w in (arg.call(1, "W01") as String).split(","):
-		view.set_weather(w)
+		view.blend_time = 0; view.set_classic(w.ends_with("-old")); view.set_weather(w.trim_suffix("-old"))
 		for k in (arg.call(4, "camp,tents,flag,side,wood,hill,over,top") as String).split(","):
 			cam.position = views[k][0]; cam.look_at(views[k][1])
 			for i in 40: await get_tree().process_frame
