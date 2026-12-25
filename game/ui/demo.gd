@@ -17,8 +17,9 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var p := a.split("=")
 		opt[p[0]] = p[1] if p.size() > 1 else ""
-	if not host.has_method("show_page"): _backdrop()
+	if host.name != &"Menu": _backdrop()
 	var mode: String = opt.get("state", "")
+	var race: String = opt.get("race", "human")
 	match host.name:
 		&"Hud":
 			_hud_state(mode)
@@ -27,14 +28,16 @@ func _ready() -> void:
 				host.feed(k[0], k[1], k[2])
 		&"Respawn":
 			host.open([{"id": "U01", "name": "Swordsman"}, {"id": "U02", "name": "Spearman"}, {"id": "U03", "name": "Archer"}, {"id": "U05", "name": "Knight"}],
-				[{"name": "Base", "owner": 0}, {"name": "A", "owner": 0}, {"name": "B", "owner": -1}, {"name": "C", "owner": 1}], 5.)
+				[{"name": "Base", "owner": 0}, {"name": "A", "owner": 0}, {"name": "B", "owner": -1}, {"name": "C", "owner": 1}], 5., race)
 			host.chosen.connect(func(u: String, p: int) -> void: print("chosen ", u, " ", p))
 		&"Results":
-			host.open({"won": mode != "lost", "reason": "The enemy has no reinforcements left", "score": Vector2(500, 372), "kills": 23, "deaths": 4, "time": 754.})
-		&"Wheel":
-			host.open(_items())
-			host.picked.connect(func(i: int) -> void: print("picked ", i))
-	if host.has_method("demo"): host.demo(mode)
+			host.open({"won": mode != "lost", "reason": "The enemy has no reinforcements left", "score": Vector2(500, 372), "kills": 23, "deaths": 4, "time": 754., "race": race})
+		&"Pause":
+			host.open(race)
+			if mode == "settings": host._open_settings()
+		&"Menu":
+			host.demo(mode, race)
+			host.start.connect(func(o: Dictionary) -> void: print("chosen ", o))
 	if opt.has("cost"): _cost()
 
 

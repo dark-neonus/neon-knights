@@ -1,0 +1,130 @@
+extends Control
+## Base of the full-screen pages: dark painted edges over the battle, a centred 1920x1080 stage, one skin.
+
+const Kit := preload("kit.gd")
+const Plaque := preload("plaque.gd")
+const Rail := preload("rail.gd")
+const Board := preload("board.gd")
+const Cfg := preload("settings.gd")
+
+var race := "human"
+var stage: Control
+
+
+func _ready() -> void:
+	Kit.fit(self)
+	Cfg.load()
+	theme = Kit.theme()
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	resized.connect(_center)
+	_start()
+	if get_tree().current_scene == self and name != &"Menu": add_child(load("res://ui/demo.gd").new())
+
+
+func _start() -> void: pass
+
+
+func _set_race(new_race: String) -> void:
+	race = new_race if Kit.SKINS.has(new_race) else "human"
+
+
+## Empties the page for a new skin or new data.
+func _clear(shade := true) -> void:
+	for c in get_children():
+		if c is Control:
+			remove_child(c)
+			c.queue_free()
+	if shade:
+		var dark := ColorRect.new()
+		dark.material = Kit.shader("veil")
+		add_child(dark)
+		dark.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	stage = Control.new()
+	stage.mouse_filter = MOUSE_FILTER_PASS
+	add_child(stage)
+	_center()
+
+
+func _center() -> void:
+	if stage: stage.position = ((size - Vector2(1920, 1080)) * .5).round()
+
+
+## Later, and only if the page has not been rebuilt until then.
+func _focus(c: Control) -> void:
+	(func() -> void: if is_instance_valid(c) and c.is_visible_in_tree(): c.grab_focus()).call_deferred()
+
+
+func _put(c: Control, at: Vector2, on: Control = null) -> Control:
+	(on if on else stage).add_child(c)
+	c.position = at
+	return c
+
+
+func _button(style: String, caption: String, r: Rect2, action: Callable, font_size := 24, on: Control = null, pic: Texture2D = null) -> Button:
+	var b: Button = Plaque.make(style, race, caption, r.size, pic)
+	b.font_size = font_size
+	if action.is_valid(): b.pressed.connect(action)
+	_put(b, r.position, on)
+	return b
+
+
+func _rail(r: Rect2, low: float, high: float, step: float, value: float, on: Control) -> HSlider:
+	var s: HSlider = Rail.new()
+	s.race = race
+	s.min_value = low
+	s.max_value = high
+	s.step = step
+	s.value = value
+	s.size = r.size
+	_put(s, r.position, on)
+	return s
+
+
+func _board(r: Rect2) -> Control:
+	var b: Control = Board.new()
+	b.race = race
+	b.size = r.size
+	_put(b, r.position)
+	return b
+
+
+## Rows of the settings on a sheet of paper; used by the main menu and the pause.
+func _settings(at: Vector2, back: Callable) -> void:
+	var sheet := _board(Rect2(at, Vector2(900, 800)))
+	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
+	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
+		["effects", "Battle sounds", .01], ["voices", "Voices", .01]]
+	var y := 136.
+	var first: Control
+	for r: Array in rows:
+		sheet.write(r[1], Vector2(80, y), 27, Kit.bold)
+		var lim: Array = Cfg.LIMITS[r[0]]
+		var s := _rail(Rect2(330, y - 4, 390, 44), lim[0], lim[1], r[2], Cfg.read(r[0]), sheet)
+		var shown: Label = sheet.write("", Vector2(740, y), 27, Kit.bold)
+		var show_value := func(v: float) -> void: shown.text = "%.2f" % v if r[0] == "sensitivity" else "%d°" % v if r[0] == "fov" else "%d%%" % roundi(v * 100.)
+		show_value.call(s.value)
+		s.value_changed.connect(func(v: float) -> void:
+			Cfg.write(r[0], v)
+			show_value.call(v)
+			Cfg.apply())
+		if not first: first = s
+		y += 66.
+	sheet.write("Picture quality", Vector2(80, y + 10), 27, Kit.bold)
+	var group := ButtonGroup.new()
+	for q in 3:
+		var b := _button("token", ["Low", "Medium", "High"][q], Rect2(330 + q * 162, y, 154, 54), func() -> void: Cfg.write("quality", q), 25, sheet)
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = Cfg.quality == q
+	y += 72.
+	sheet.write("Whole screen", Vector2(80, y + 10), 27, Kit.bold)
+	var full := _button("token", "On" if Cfg.fullscreen else "Off", Rect2(330, y, 154, 54), Callable(), 25, sheet)
+	full.toggle_mode = true
+	full.button_pressed = Cfg.fullscreen
+	full.toggled.connect(func(on: bool) -> void:
+		full.caption = "On" if on else "Off"
+		Cfg.write("fullscreen", on)
+		Cfg.apply())
+	_button("sign", "Back", Rect2(at + Vector2(290, 790), Vector2(320, 107)), back, 32)
+	sheet.tree_exiting.connect(Cfg.save)
+	_focus(first)

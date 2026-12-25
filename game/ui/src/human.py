@@ -295,6 +295,15 @@ def knob():
     lion_cross(24, 24, 9, 20, brass())
 
 
+def seal():
+    """Wax seal that marks the chosen map."""
+    wax = plain((.3, .006, .004), .32)
+    n = lambda a: 1 + .1 * noise.noise(Vector((math.cos(a) * 1.8, math.sin(a) * 1.8, 2)))
+    plate([(32 + 27 * n(a) * math.cos(a), 32 + 27 * n(a) * math.sin(a)) for a in [i * math.tau / 40 for i in range(40)]], wax, 0, 10, 4.5)
+    ring(32, 32, 9, 19, 2.6, wax, 40)
+    lion_cross(32, 32, 14, 7, wax)
+
+
 def lock():
     tube([(17, 30, 12), (17, 17, 12), (30, 8, 12), (43, 17, 12), (43, 30, 12)], steel(), 4)
     plate(rough(rect(8, 27, 52, 56, 5), .6, 9, 3), iron(), 4, 15, 4)
@@ -303,12 +312,12 @@ def lock():
 
 def title():
     for m, d, b, z in ((iron(), 12, 5, 0), (brass(), 15, 1.6, 7)):
-        text("NEON", 480, 70, 128, m, depth=d, bevel=b, z=z)
-        text("KNIGHTS", 480, 190, 150, m, depth=d, bevel=b, z=z)
+        text("NEON", 480, 72, 160, m, depth=d, bevel=b, z=z)
+        text("KNIGHTS", 480, 198, 186, m, depth=d, bevel=b, z=z)
     for s in (-1, 1):
         for y in (70,):
-            plate([(480 + s * x, y + v) for x, v in ((235, -5), (400, -3), (440, 0), (400, 3), (235, 5))], brass(), 3, 9, 2)
-            ball(480 + s * 226, y, 8, 9, steel(), .7)
+            plate([(480 + s * x, y + v) for x, v in ((275, -5), (420, -3), (460, 0), (420, 3), (275, 5))], brass(), 3, 9, 2)
+            ball(480 + s * 264, y, 8, 9, steel(), .7)
 
 
 PIECES = {
@@ -319,7 +328,7 @@ PIECES = {
     "icon_pack": (icon_pack, 100, 100, .6), "banner": (banner, 1000, 150, .75),
     "sign": (sign, 420, 140, .8), "token": (token_off, 200, 60, .85), "token_on": (token_on, 200, 60, .85), "panel": (panel, 600, 600, .8),
     "frame": (frame_off, 130, 150), "frame_on": (frame_on, 130, 150), "crest": (crest, 150, 215), "trough": (trough, 300, 36), "knob": (knob, 48, 48),
-    "lock": (lock, 60, 64), "title": (title, 960, 280, .8),
+    "seal": (seal, 64, 64), "lock": (lock, 60, 64), "title": (title, 960, 280, .8),
 }
 
 if __name__ == "__main__":

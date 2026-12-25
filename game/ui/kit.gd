@@ -3,6 +3,7 @@
 const Cfg := preload("settings.gd")
 const TEAM := [Color("5b9bf5"), Color("f0604a")]
 const DYE := [Color("1b459f"), Color("a11610")]     # the same sides as paint and cloth
+const GLOW := preload("skins/shared/glow.png")
 const BRUSH := preload("skins/shared/brush.png")
 const NEUTRAL := Color("d8d2c4")
 const GOLD := Color("e6bd6a")
@@ -121,16 +122,20 @@ static func icon_for(item: String) -> Texture2D:
 	return ICONS.sword
 
 
-## Panel with cut corners and a thin edge.
-static func box(fill: Color, edge: Color, width := 2, corner := 10, pad := 0) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = fill
-	b.border_color = edge
-	b.set_border_width_all(width)
-	b.set_corner_radius_all(corner)
-	b.corner_detail = 1
-	b.set_content_margin_all(pad)
-	return b
+## Stretches only the middle of a picture. tex_side: border in the picture's pixels, side: the same on the screen;
+## with top the upper and lower borders are kept as well.
+static func nine(on: CanvasItem, tex: Texture2D, r: Rect2, tex_side: float, side: float, tone: Color, top := 0., tex_top := 0.) -> void:
+	if tex == null: return
+	var t := tex.get_size()
+	if tex_top == 0.: tex_top = tex_side if top > 0. else 0.
+	var xs := [0., side, r.size.x - side, r.size.x]
+	var us := [0., tex_side, t.x - tex_side, t.x]
+	var ys := [0., top, r.size.y - top, r.size.y] if top > 0. else [0., r.size.y]
+	var vs := [0., tex_top, t.y - tex_top, t.y] if top > 0. else [0., t.y]
+	for i in 3:
+		for j in ys.size() - 1:
+			on.draw_texture_rect_region(tex, Rect2(r.position + Vector2(xs[i], ys[j]), Vector2(xs[i + 1] - xs[i], ys[j + 1] - ys[j])),
+				Rect2(us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j]), tone)
 
 
 ## pos is the baseline; with CENTER or RIGHT it is the middle or the right end of the text.
@@ -173,56 +178,17 @@ static func theme() -> Theme:
 	t.default_font = body
 	t.default_font_size = 24
 	t.set_color("font_color", "Label", PAPER)
-	var normal := box(Color(.12, .1, .1, .88), Color(GOLD, .45), 2, 9, 12)
-	var hover := box(Color(.24, .18, .11, .95), GOLD, 2, 9, 12)
-	var pressed := box(Color(.42, .29, .12, .97), Color("ffdf9a"), 3, 9, 12)
-	var off := box(Color(.09, .08, .085, .7), Color(DIM, .18), 2, 9, 12)
-	var focus := box(Color.TRANSPARENT, Color("fff3cf"), 3, 11)
-	focus.draw_center = false
-	focus.set_expand_margin_all(4)
-	for type in ["Button", "CheckButton"]:
-		t.set_font("font", type, bold)
-		t.set_stylebox("normal", type, normal)
-		t.set_stylebox("hover", type, hover)
-		t.set_stylebox("pressed", type, pressed)
-		t.set_stylebox("hover_pressed", type, pressed)
-		t.set_stylebox("disabled", type, off)
-		t.set_stylebox("focus", type, focus)
-		t.set_color("font_color", type, PAPER)
-		t.set_color("font_hover_color", type, Color.WHITE)
-		t.set_color("font_focus_color", type, PAPER)
-		t.set_color("font_pressed_color", type, Color.WHITE)
-		t.set_color("font_hover_pressed_color", type, Color.WHITE)
-		t.set_color("font_disabled_color", type, Color(DIM, .6))
-	var groove := box(Color(.05, .045, .05, .95), Color(GOLD, .4), 2, 5)
-	groove.content_margin_top = 7
-	groove.content_margin_bottom = 7
-	t.set_stylebox("slider", "HSlider", groove)
-	t.set_stylebox("grabber_area", "HSlider", box(Color(GOLD, .75), Color.TRANSPARENT, 0, 5))
-	t.set_stylebox("grabber_area_highlight", "HSlider", box(GOLD, Color.TRANSPARENT, 0, 5))
-	t.set_stylebox("focus", "HSlider", focus)
-	t.set_icon("grabber", "HSlider", _knob(PAPER))
-	t.set_icon("grabber_highlight", "HSlider", _knob(Color.WHITE))
-	t.set_stylebox("panel", "PanelContainer", box(Color(INK, .86), Color(GOLD, .55), 2, 18, 32))
-	var field := box(Color(.05, .045, .05, .95), Color(GOLD, .4), 2, 7, 10)
-	t.set_stylebox("normal", "LineEdit", field)
-	t.set_stylebox("focus", "LineEdit", focus)
-	t.set_color("font_color", "LineEdit", PAPER)
-	t.set_stylebox("panel", "TooltipPanel", box(Color(INK, .97), Color(GOLD, .6), 2, 7, 10))
+	var tip := StyleBoxTexture.new()
+	tip.texture = BRUSH
+	tip.modulate_color = Color(.03, .025, .025, .95)
+	tip.set_content_margin_all(12)
+	tip.content_margin_left = 30
+	tip.content_margin_right = 50
+	t.set_stylebox("panel", "TooltipPanel", tip)
 	t.set_color("font_color", "TooltipLabel", PAPER)
 	t.set_font_size("font_size", "TooltipLabel", 22)
 	_theme = t
 	return t
-
-
-static func _knob(color: Color) -> Texture2D:
-	var img := Image.create_empty(26, 26, false, Image.FORMAT_RGBA8)
-	for y in 26:
-		for x in 26:
-			var d := absf(x - 12.5) + absf(y - 12.5)   # diamond
-			var c := color if d < 9. else Color(.2, .13, .06)
-			img.set_pixel(x, y, Color(c, clampf(13. - d, 0., 1.)))
-	return ImageTexture.create_from_image(img)
 
 
 static func label(s: String, size := 24, color := PAPER, font: Font = null) -> Label:
@@ -232,12 +198,3 @@ static func label(s: String, size := 24, color := PAPER, font: Font = null) -> L
 	l.add_theme_color_override("font_color", color)
 	if font: l.add_theme_font_override("font", font)
 	return l
-
-
-static func button(s: String, size := 26, min_size := Vector2.ZERO) -> Button:
-	var b := Button.new()
-	b.text = s
-	b.custom_minimum_size = min_size
-	b.add_theme_font_size_override("font_size", size)
-	b.pressed.connect(func() -> void: click(b))
-	return b

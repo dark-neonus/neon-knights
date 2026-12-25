@@ -1,0 +1,153 @@
+extends "veil.gd"
+## Title page, battle setup and settings. The whole page takes the skin of the player's race.
+
+signal start(options: Dictionary)
+
+# Everything that is built; all else is shown locked.
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "W01", "M01", "U01", "U02", "U03", "U05"]
+const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
+const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Border Castle"], ["L04", "Two Kingdoms"]]
+const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"]]
+const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
+const UNITS := {
+	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "Hero"],
+	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Elder Treant", "Stag Rider", "Sun Druid", "Frost Druid", "Ancient Mammoth", "Hero"],
+	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbow", "Grave Knight", "Dread Guard", "Abomination", "Death Rider", "Hellfire Lich", "Frost Lich", "Bone Elephant", "Hero"],
+}
+const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
+	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U05": "Heavy armour, hard blows, slow feet."}
+const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
+const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
+
+var options := {"map": "L01", "weather": "W01", "mode": "M01", "army": 300, "balance": .5, "limit": 500, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
+var page := "title"
+var keep := ""        # what was chosen last gets the focus again after a rebuild
+
+
+func _start() -> void:
+	options.seed = randi_range(1, 9999)
+	_open("title")
+
+
+func _open(new_page: String) -> void:
+	page = new_page
+	_set_race(options.race)
+	_clear(false)
+	var back := TextureRect.new()
+	back.texture = Kit.pic(race, "key")
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	back.material = Kit.shader("key", {"mist": MIST[race], "ember": EMBER[race], "shade": .0 if page == "title" else .5})
+	add_child(back)
+	move_child(back, 0)
+	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	match page:
+		"title": _title_page()
+		"setup": _setup_page()
+		"settings": _settings(Vector2(510, 90), _open.bind("title"))
+
+
+func _picture(piece: String, r: Rect2) -> void:
+	var t := TextureRect.new()
+	t.texture = Kit.pic(race, piece)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	_put(t, r.position)
+	t.size = r.size
+
+
+func _title_page() -> void:
+	_picture("title", Rect2(60, 60, 860, 251))
+	var y := 340.
+	var first: Button
+	for e: Array in [["Battle", _open.bind("setup")], ["Settings", _open.bind("settings")], ["Quit", func() -> void: get_tree().quit()]]:
+		var b := _button("sign", e[0], Rect2(260, y, 460, 153), e[1], 42)
+		if not first: first = b
+		y += 158.
+	_focus(first)
+
+
+## A row of choices of which one is taken.
+func _choice(key: String, list: Array, place: Callable, style: String, font_size: int, on: Control, pic: Callable, rebuild := false) -> void:
+	var group := ButtonGroup.new()
+	for i in list.size():
+		var id: String = list[i][0]
+		var b := _button(style, list[i][1], place.call(i), func() -> void:
+			options[key] = id
+			keep = key
+			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
+		b.toggle_mode = true
+		b.button_group = group
+		b.locked = not id in AVAILABLE
+		b.button_pressed = options[key] == id
+		if keep == key and options[key] == id: _focus(b)
+
+
+func _slider(key: String, caption: String, y: float, low: float, high: float, step: float, on: Control, show_value: Callable) -> void:
+	on.write(caption, Vector2(70, y + 4), 26, Kit.bold)
+	var s := _rail(Rect2(290, y, 440, 44), low, high, step, options[key], on)
+	var l: Label = on.write(show_value.call(options[key]), Vector2(750, y + 4), 26, Kit.bold)
+	s.value_changed.connect(func(v: float) -> void:
+		options[key] = v if key == "balance" else int(v)
+		for c: Callable in refresh: c.call())
+	refresh.push_back(func() -> void: l.text = show_value.call(options[key]))
+
+
+var refresh: Array[Callable] = []
+
+
+func _setup_page() -> void:
+	refresh.clear()
+	var sheet := _board(Rect2(30, 30, 1020, 1020))
+	sheet.write("Field of battle", Vector2(70, 48), 40, Kit.title)
+	var land := _button("token", "Land %d" % options.seed, Rect2(740, 48, 210, 52), Callable(), 24, sheet)
+	land.tooltip_text = "Every number is another valley. Press for a new one."
+	land.pressed.connect(func() -> void:
+		options.seed = randi_range(1, 9999)
+		land.caption = "Land %d" % options.seed
+		land.queue_redraw())
+	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 224, 116, 216, 208), "card", 23, sheet, func(id: String) -> Texture2D: return load("res://ui/skins/shared/map_%s.png" % id))
+	sheet.write("Weather", Vector2(70, 346), 30, Kit.title)
+	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + i * 179, 392, 172, 56), "token", 24, sheet, Callable())
+	sheet.write("Kind of battle", Vector2(70, 474), 30, Kit.title)
+	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 298, 520 + (i / 3) * 64, 290, 56), "token", 24, sheet, Callable())
+	sheet.write("Armies", Vector2(70, 672), 30, Kit.title)
+	_slider("army", "Soldiers", 724, 20, 1000, 20, sheet, func(v: float) -> String: return "%d in all" % v)
+	_slider("balance", "Our share", 784, .1, .9, .05, sheet, func(v: float) -> String: return "%d against %d" % [roundi(options.army * v), options.army - roundi(options.army * v)])
+	_slider("limit", "Score to win", 844, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
+
+	var crest := func(id: String) -> Texture2D: return Kit.pic(id, "crest")
+	_head("Our people", Vector2(1080, 62))
+	_choice("race", RACES, func(i: int) -> Rect2: return Rect2(1076 + i * 134, 84, 128, 183), "cloth", 22, null, crest, true)
+	_head("The enemy", Vector2(1500, 62))
+	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1496 + i * 134, 84, 128, 183), "cloth", 22, null, crest)
+	_head("You fight as", Vector2(1080, 330))
+	var units := []
+	for i in 12: units.push_back(["U%02d" % (i + 1), UNITS[race][i]])
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1080 + (i % 6) * 136, 350 + (i / 6) * 172, 128, 160), "portrait", 20, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	var about := Control.new()
+	about.draw.connect(func() -> void:
+		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 104), false, Color(.03, .022, .02, .9))
+		Kit.carved(about, Kit.title, Vector2(24, 44), UNITS[race][int(options.unit.right(2)) - 1], 32, Kit.skin(race).light)
+		Kit.carved(about, Kit.body, Vector2(24, 80), ABOUT[options.unit], 25, Kit.skin(race).light))
+	_put(about, Vector2(1080, 704))
+	_button("sign", "Back", Rect2(1080, 856, 320, 107), _open.bind("title"), 32)
+	var go := _button("sign", "To battle", Rect2(1420, 830, 470, 157), func() -> void: start.emit(options.duplicate()), 44)
+	if keep == "": _focus(go)
+
+
+func _head(s: String, at: Vector2) -> void:
+	var c := Control.new()
+	c.draw.connect(func() -> void: Kit.text(c, Kit.title, Vector2.ZERO, s, 32, Kit.skin(race).light, Kit.LEFT, 8))
+	_put(c, at)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and page != "title" and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_open("title")
+
+
+func demo(mode: String, new_race: String) -> void:
+	options.race = new_race
+	_open(mode if mode else "title")
