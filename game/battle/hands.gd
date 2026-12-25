@@ -67,6 +67,7 @@ var _tips: Array[Vector3] = []
 var _arms: Array[Node3D] = []
 var kind := 0
 var charge := 0.0
+var loaded := true # an arrow lies on the string
 var _combo := 0
 var _strike := -1.0 # time since release
 var _freeze := 0.0
@@ -166,7 +167,7 @@ func _bow(dt: float, running: bool) -> void:
 	for i in 2:
 		var d := nock - _tips[i]; var y := d.normalized(); var x := y.cross(Vector3.BACK).normalized()
 		_string[i].transform = Transform3D(Basis(x, d, x.cross(y)), (nock + _tips[i]) / 2)
-	arrow.visible = _strike < 0.0
+	arrow.visible = _strike < 0.0 and loaded
 	arrow.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), nock - Vector3(0, 0, .42))
 	_go(right, [left.transform * (nock + Vector3(.015, -.01, .035)), Vector3(0, 0, -14)] if up else [Vector3(.42, -.52, -.5), Vector3.ZERO], 30.0 if up else 12.0, dt)
 

@@ -23,7 +23,7 @@ const ICONS := {
 	"horse": preload("icons/horse.svg"),
 }
 # Words looked for in an item or unit name, first match wins.
-const WORDS := [["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
+const WORDS := [["ghost horse", "horse"], ["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
 	["spear", "spear"], ["lance", "spear"], ["pike", "spear"], ["legion", "spear"], ["thorn guard", "spear"], ["hammer", "hammer"], ["paladin", "hammer"],
 	["fire", "fire"], ["mage", "fire"], ["lich", "fire"], ["druid", "fire"], ["dancer", "sword"], ["skeleton", "sword"], ["heal", "pack"], ["pack", "pack"], ["knight", "sword"], ["shield", "shield"],
 	["thorn", "spear"]]

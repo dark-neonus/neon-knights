@@ -18,6 +18,14 @@ const CAPTURE_TIME: f32 = 8.0;
 /// Points per second for each flag held.
 const FLAG_POINTS: f32 = 0.4;
 const GATE_HP: f32 = 1500.0;
+/// Seconds the player needs to reload a bow and a crossbow. There is no limit of arrows.
+const RELOAD: [f32; 2] = [0.8, 2.0];
+/// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
+pub const REST: f32 = 4.0;
+const HEALING: f32 = 0.06;
+const HORSE_SPEED: f32 = 8.5;
+/// How much higher a rider sits.
+const SADDLE: f32 = 0.95;
 /// Share of a blow that a gate feels.
 const GATE_HARM: f32 = 0.3;
 /// Men this far above or below each other cannot touch.
@@ -125,7 +133,7 @@ pub struct Arrow {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum What {
     Swing,      // a: unit kind
-    Steel,      // a blow on heavy armour
+    Steel,      // a blow on heavy armour; a: kind of the victim, b: his team, the same for all hits
     Flesh,
     Block,
     Shoot,
@@ -194,6 +202,8 @@ pub struct Input {
     pub crouch: bool,
     pub jump: bool,
     pub block: bool,
+    /// Call or dismiss the ghost horse.
+    pub horse: bool,
     /// Strength of a blow or shot released since the last tick, 0 = none, 1 = full.
     pub attack: f32,
 }
@@ -207,6 +217,10 @@ pub struct Player {
     combo: u8,
     pub kills: u32,
     pub deaths: u32,
+    /// He rides the ghost horse.
+    pub horse: bool,
+    /// Seconds without walking, fighting or wounds.
+    pub calm: f32,
 }
 
 /// Moves a unit by its walking speed plus what is left of the last shove. `free`: he may go over an edge. The height is left to the caller.
@@ -372,7 +386,7 @@ impl Sim {
             events: vec![],
             game: None,
             defs: [DEFS; 2],
-            player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0 },
+            player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0, horse: false, calm: 0.0 },
         }
     }
 
@@ -709,7 +723,7 @@ impl Sim {
         let mid = self.terrain.size / 2.0;
         let yaw = (mid - p.0).atan2(mid - p.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
-        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths };
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, horse: false, calm: 0.0 };
         true
     }
 
@@ -719,14 +733,22 @@ impl Sim {
         let input = self.player.input;
         self.player.input.attack = 0.0;
         self.player.input.jump = false;
+        self.player.input.horse = false;
         u.cooldown -= DT;
         u.stun -= DT;
         u.poise -= DT;
         u.yaw = input.yaw;
         let stunned = u.stun > 0.0;
+        let busy = input.walk != [0.0; 2] || input.jump || input.attack > 0.0 || input.block || self.player.air > 0.0 || stunned || u.strike >= 0.0;
+        self.player.calm = if busy { 0.0 } else { self.player.calm + DT };
+        if self.player.calm > REST {
+            u.hp = (u.hp + def.hp * HEALING * DT).min(def.hp);
+        }
+        self.player.horse ^= input.horse;
+        let riding = self.player.horse;
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } * if stunned { 0.3 } else { 1.0 };
+        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if stunned { 0.3 } else { 1.0 };
 
         // Blow or shot.
         if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned {
@@ -734,11 +756,11 @@ impl Sim {
             self.player.combo = (self.player.combo + 1) % 4;
             u.anim = ANIM_ATTACK + self.player.combo;
             u.anim_t = 0.2;
-            u.cooldown = if def.ranged { 0.45 } else { def.interval * 0.6 };
+            u.cooldown = if def.ranged { RELOAD[(def.interval > 3.0) as usize] } else { def.interval * 0.6 };
             if def.ranged {
                 let (p, v) = (self.player.power, 26.0 + 32.0 * self.player.power);
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
-                let from = [u.pos[0] + sy * 0.5, u.pos[1] + 1.55, u.pos[2] + cy * 0.5];
+                let from = [u.pos[0] + sy * 0.5, u.pos[1] + 1.55 + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
                 self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * (0.5 + 1.3 * p), life: 6.0, by: i as u32 });
                 self.tell(What::Shoot, u.pos, u.kind as f32, 0.0);
             } else {
@@ -750,7 +772,7 @@ impl Sim {
         if u.strike >= 0.0 {
             u.strike -= DT;
             if u.strike < 0.0 {
-                let (reach, units) = (def.range + 0.7, &self.units);
+                let (reach, units) = (def.range + if riding { 1.2 } else { 0.7 }, &self.units);
                 self.fine.each(u.pos[0], u.pos[2], reach + 0.5, |j| {
                     let o = &units[j];
                     let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
@@ -773,7 +795,7 @@ impl Sim {
             u.strike = -1.0;
         }
         let push = self.crowd(i, &u, 0.45 * def.scale);
-        let grip = if self.player.air > 0.0 { 2.0 } else { 12.0 };
+        let grip = if self.player.air > 0.0 { 2.0 } else if riding { 4.0 } else { 12.0 };
         for a in 0..2 {
             u.vel[a] += (input.walk[a] * pace + push[a] * 3.0 - u.vel[a]) * (grip * DT);
         }
@@ -916,11 +938,12 @@ impl Sim {
         u.flash = 1.0;
         let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
         let arrow = from_arrow(from, pos);
-        self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32, b: 0.0 });
+        self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32, b: team as f32 });
         if !blocked && !dead && pick < 0.45 {
             self.events.push(Event { what: What::Hurt, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
         }
         if mine {
+            self.player.calm = 0.0;
             self.events.push(Event { what: What::PlayerHurt, pos, a: facing, b: dmg });
         }
         if by == self.player.id && by != NONE && team != 0 {
@@ -1424,6 +1447,59 @@ mod tests {
             println!("{id}: {manned} archers on the walls, gate broken after {broken:?} s, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.kills, s.game.as_ref().unwrap().pool);
             assert!(manned >= 12 && (id == "L04" || broken.is_some()), "{id}: {manned} {broken:?}");
         }
+    }
+
+    #[test]
+    fn ghost_horse_is_fast_and_stays_until_dismissed() {
+        let m = crate::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        assert!(s.enter(4, 0));
+        let id = s.player.id as usize;
+        let mut run = |horse: bool| {
+            let from = s.units[id].pos;
+            s.player.input = Input { walk: [1.0, 0.0], yaw: std::f32::consts::FRAC_PI_2, run: true, horse, ..Default::default() };
+            for _ in 0..90 {
+                s.step();
+            }
+            s.units[id].pos[0] - from[0]
+        };
+        let (foot, horse) = (run(false), run(true));
+        assert!(horse > foot * 2.0, "{foot} m on foot, {horse} m on the horse");
+        for _ in 0..30 * 90 {
+            s.player.input.walk = [0.0; 2];
+            s.step();
+        }
+        assert!(s.player.horse);
+        for on in [false, true, false] {
+            s.player.input.horse = true;
+            s.step();
+            assert!(s.player.horse == on);
+        }
+    }
+
+    #[test]
+    fn wounds_close_at_rest() {
+        let m = crate::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        assert!(s.enter(4, 0));
+        let id = s.player.id as usize;
+        let full = s.units[id].hp;
+        let mut wait = |s: &mut Sim, seconds: f32, walk: f32| {
+            let hp = s.units[id].hp;
+            for _ in 0..(seconds / DT) as usize {
+                s.player.input.walk = [walk, 0.0];
+                s.step();
+            }
+            s.units[id].hp - hp
+        };
+        s.hurt(id, 150.0, None, NONE);
+        assert_eq!(wait(&mut s, REST - 0.5, 0.0), 0.0);
+        assert!(wait(&mut s, 3.0, 0.0) > full * 0.1);
+        assert_eq!(wait(&mut s, 6.0, 1.0), 0.0, "not while walking");
+        s.hurt(id, 1.0, None, NONE);
+        assert_eq!(wait(&mut s, 3.0, 0.0), 0.0, "a wound starts the wait again");
+        wait(&mut s, 30.0, 0.0);
+        assert_eq!(s.units[id].hp, full);
     }
 
     #[test]

@@ -344,13 +344,13 @@ func _draw_items() -> void:
 		var side := 112. if it.active else 92.
 		var c := Vector2(size.x - 80. - (list.size() - 1 - i) * 98., size.y - (84. if it.active else 72.))
 		var empty: bool = it.ammo == 0
-		var tone := Color.WHITE if it.active else Color(.82, .8, .78)
-		items.draw_texture_rect(Kit.pic(race, "slot_on" if it.active else "slot"), Rect2(c - Vector2(side, side) * .5, Vector2(side, side)), false, tone)
+		var tone := Color.WHITE if it.active or it.get("on", false) else Color(.82, .8, .78)
+		items.draw_texture_rect(Kit.pic(race, "slot_on" if it.active or it.get("on", false) else "slot"), Rect2(c - Vector2(side, side) * .5, Vector2(side, side)), false, tone)
 		var pic := Kit.item_pic(race, it.name)
 		if pic:
 			var big := side * 1.08
 			items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
-		if list.size() > 1: Kit.text(items, Kit.bold, c + Vector2(-side * .47, side * .5), str(i + 1), 21, skin.accent, Kit.LEFT, 6)
+		if list.size() > 1: Kit.text(items, Kit.bold, c + Vector2(-side * .47, side * .5), it.get("key", str(i + 1)), 21, skin.accent, Kit.LEFT, 6)
 		if it.ammo >= 0: Kit.text(items, Kit.bold, c + Vector2(side * .5, side * .5), str(it.ammo), 28, Color("ff6a52") if empty else Color("fff6e4"), Kit.RIGHT, 8)
 		if it.active: Kit.text(items, Kit.title, c + Vector2(0, -side * .5 - 12), it.name, 22, skin.light, Kit.CENTER, 7)
 

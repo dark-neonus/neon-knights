@@ -56,7 +56,7 @@ Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee an
 |---|---|---|---|---|---|---|---|---|
 | U01 | Swordsman | 100 | 15% | 4.0 | 25 | 1.0 | 2.0 | - |
 | U02 | Spearman | 110 | 25% | 3.4 | 28 | 1.3 | 3.2 | Shield, x2 against mounted |
-| U03 | Archer | 70 | 5% | 4.0 | 22 | 1.8 | 80 | Arcing arrows |
+| U03 | Archer | 70 | 5% | 4.0 | 22 | 1.8 | 80 | Arcing arrows. The player has no arrow limit, only a reload: bow 0.8 s, crossbow 2 s |
 | U04 | Crossbowman | 80 | 10% | 3.4 | 45 | 3.5 | 110 | Flat shot, ignores half of armour |
 | U05 | Knight | 180 | 40% | 3.2 | 40 | 1.3 | 2.2 | Shield |
 | U06 | Heavy Knight | 260 | 50% | 2.8 | 65 | 1.8 | 2.6 | Scale 1.12, cleaves 3 targets |
@@ -67,7 +67,11 @@ Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee an
 | U11 | Elephant | 2500 | 30% | 2.6 | 80 | 2.5 | 4.0 | Stomp 3.5 m; driver and 4 archers, all die with it |
 | U12 | Hero | 220 | 30% | 4.4 | by weapon | - | - | See below |
 
-**Hero items:** 1 sword, 2 bow, 3 crossbow, 4 small hammer with shockwave, 5 fireball. Ghost horse on E (30 s, 45 s cooldown). Playable by the player only **(D)**.
+**Rest:** when the player has neither walked, fought nor been hit for 4 s, he regains 6% of his health per second.
+
+**Ghost horse:** the player can call and dismiss it with E as any unit, at any time and for as long as he likes. Trot 8.5 m/s, gallop with Shift 12.8 m/s; he fights from the saddle.
+
+**Hero items:** 1 sword, 2 bow, 3 crossbow, 4 small hammer with shockwave, 5 fireball. Ghost horse on E. Playable by the player only **(D)**.
 **Default army mix (D):** U01 28%, U02 18%, U03 16%, U04 8%, U05 10%, U06 5%, U07 3%, U08 7%, U09 2.5%, U10 2%, U11 0.5%.
 **Healing packs:** restore 50 HP over 3 s; carry 2; found at bases, flags and in the field.
 
@@ -128,16 +132,16 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 - Buildings are made of pieces (wall, tower, gate, stairs, roof), each with HP and three states: intact, damaged, rubble. Breaking shows prepared chunks and dust, opens the path and updates flow fields.
 - **Castle look:** in the spirit of the Heroes III towns: one steep, crowded silhouette that rises in tiers to a landmark. Own designs only; no names, pictures or models taken from that game.
 
-| | Human: cathedral city | Elf: living forest | Necropolis: black mountain |
+| | Human: cathedral city | Elf: city of giant trees | Necropolis: vampire's castle |
 |---|---|---|---|
-| Ground | Sheer rock, three straight terraces | Low green hill with a lake and streams, no cliffs | Jagged volcanic crag over a ravine of green mist |
-| Plan | Square, strict streets, avenue to the cathedral | Round, winding paths, no straight streets | Broken star, one zigzag road up to the top |
-| Outline | Many blue spires around one white cathedral | One giant tree, 80 m, with a wide crown; smaller trees around it | One needle tower, 90 m, thin as a thorn, bent spikes around it |
-| Outer wall | High pale stone, round towers, banners | Ring of huge woven roots; archers stand on boughs and on platforms in trees | Leaning black slabs held by giant ribs, skull bastions |
-| Way up | Stairs of stone | Root ramps and hanging bridges from tree to tree | Bone stairs and chain bridges |
-| Gate | Twin-tower gatehouse with portcullis | Two trees grown together, doors of thorn | Jaws of a giant skull |
-| Buildings | Timber town, chapel, market, stables | Houses in and around trunks, springs, glowing mushrooms; no human houses | Crypts, mausoleums, graves, bone heaps, dead trees; no human houses |
-| Light | Warm windows, torches | Blue and gold lanterns, fireflies | Green fire, red glow from cracks |
+| Ground | Sheer rock, three straight terraces | Low green mound with a pond, no cliffs | Black crag in a wide graveyard, red mist |
+| Plan | Square, strict streets, avenue to the cathedral | Rings: giant trees in the middle, wooden houses around them, spike wall outside | Broken star of dark wall, graves inside and outside it, compact castle on the crag |
+| Outline | Many blue spires around one white cathedral | One tree of 86 m with a wide crown, six of 45-55 m around it | Steep and crooked: one tall tower left of the middle, thin needles with bats, steep gables |
+| Outer wall | High pale stone, round towers, banners | Sharpened trunks, slanted stakes in front, wooden lookouts; archers on a boardwalk | Dark stone with iron thorns and thorn towers |
+| Way up | Stairs of stone | Winding stairs around trunks, hanging bridges from tree to tree | Two long arched bridges and a zigzag path |
+| Gate | Twin-tower gatehouse with portcullis | Heavy wooden gate between two lookouts | Pointed black gate under spikes |
+| Buildings | Timber town, chapel, market, stables | Wooden houses with curved roofs on the ground and on platforms with curled braces | Tombs, crosses, mausoleums, dead trees; no houses |
+| Light | Warm windows, torches | Amber windows in green shade | Red windows |
 
 - **Test for the look:** the three castles as black outlines on white, without colour, must be told apart at a glance, and no building piece is shared between races.
 - **Castle size:** border castle 160 m, capital 260 m (were 93 and 175). Three tiers: town, inner ward, keep, each 5 m above the last, joined by ramps. Outer wall 8 m high with a 4 m wide walk, so that two men can pass. At least 45 buildings in the border castle and 100 in the capital, in streets at least 4 m wide.
@@ -179,7 +183,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 ## 13. Interface
 
-HUD: health, score bars, flag states, items with ammo, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
+HUD: health, score bars, flag states, items with their key, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
 
 ## 14. Asset pipeline and viewer
 

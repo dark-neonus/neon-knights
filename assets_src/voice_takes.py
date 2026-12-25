@@ -28,7 +28,7 @@ if todo:
 for n, (vid, (tag, text, how)) in enumerate(todo.items(), 1):
     cool()
     torch.cuda.empty_cache()
-    torch.manual_seed(int(vid[3:]))
+    torch.manual_seed(int(vid[3:]) + ord(vid[0]) - 72)
     wavs, sr = model.generate_voice_design(text=[text] * TAKES, language=["English"] * TAKES, instruct=[how] * TAKES, max_new_tokens=60)
     for k, w in enumerate(wavs):
         sf.write(f"{OUT}/{vid}_{tag}_{k}.wav", w, sr)

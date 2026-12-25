@@ -45,7 +45,8 @@ func _ready() -> void:
 	army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); sounds.ear = player.cam
-	player.stepped.connect(func(): sounds.own("plate" if player.state.kind in [1, 4] else "step", -15.0))
+	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4] else "step", -15.0))
+	player.mounted.connect(func(): sounds.own("neigh", -5.0))
 	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
 	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	if respawn.has_signal("chosen"): respawn.connect("chosen", _enter)
@@ -129,7 +130,8 @@ func _hud() -> void:
 	if _match.is_empty(): return
 	var s := player.state; var alive: bool = s.get("alive", false)
 	var flags: Array = _match.flags
-	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "", "Longsword"][s.kind], "ammo": player.ammo if s.ranged else -1, "active": true}]
+	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "", "Longsword"][s.kind], "ammo": -1, "active": true, "key": ""}]
+	if alive: item.push_front({"name": "Ghost Horse", "ammo": -1, "active": false, "on": s.horse, "key": "E"})
 	var pos := player.cam.position
 	hud.update({"race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
@@ -164,11 +166,11 @@ func _events(e: PackedFloat32Array) -> void:
 		var mid := pos + Vector3(0, 1.2, 0)
 		match what:
 			SWING: if far < 25: sounds.at(mid, "swing", -9.0)
-			STEEL: sounds.at(mid, "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid)
-			FLESH: sounds.at(mid, "flesh", -4.0); if far < 50: effects.burst("blood", mid)
+			STEEL: sounds.at(mid, "bark" if sounds.races[int(b)] == "elf" else "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid)
+			FLESH: sounds.at(mid, "bone" if sounds.races[int(b)] == "necropolis" else "flesh", -4.0); if far < 50: effects.burst("dust" if sounds.races[int(b)] == "necropolis" else "blood", mid)
 			BLOCK: sounds.at(mid, "block" if a < 4 else "steel", -3.0); if far < 50: effects.burst("wood" if a < 4 else "spark", mid)
 			SHOOT: sounds.at(mid, "bow", -6.0)
-			ARROW_HIT: sounds.at(mid, "arrow", -5.0); if far < 50: effects.burst("blood", mid)
+			ARROW_HIT: sounds.at(mid, "arrow", -5.0); if far < 50: effects.burst("dust" if sounds.races[int(b)] == "necropolis" else "blood", mid)
 			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0)
 			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
 			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)

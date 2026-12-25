@@ -2401,5 +2401,173 @@
   "seconds": 54.86,
   "units": [],
   "source": "Generated"
+ },
+ "E-T01": {
+  "name": "Battle: Wrath of the Wood",
+  "kind": "Music",
+  "file": "E-T01.ogg",
+  "seconds": 34.56,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T02": {
+  "name": "Elf sneaking",
+  "kind": "Music",
+  "file": "E-T02.ogg",
+  "seconds": 36.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T03": {
+  "name": "Elf war march",
+  "kind": "Music",
+  "file": "E-T03.ogg",
+  "seconds": 36.92,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-T04": {
+  "name": "Living forest ambient",
+  "kind": "Music",
+  "file": "E-T04.ogg",
+  "seconds": 58.18,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T01": {
+  "name": "Battle: The Black Mass",
+  "kind": "Music",
+  "file": "N-T01.ogg",
+  "seconds": 41.74,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T02": {
+  "name": "Necropolis sneaking",
+  "kind": "Music",
+  "file": "N-T02.ogg",
+  "seconds": 43.64,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T03": {
+  "name": "March of the dead",
+  "kind": "Music",
+  "file": "N-T03.ogg",
+  "seconds": 45.71,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-T04": {
+  "name": "Graveyard ambient",
+  "kind": "Music",
+  "file": "N-T04.ogg",
+  "seconds": 64.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F01": {
+  "name": "Elven horn",
+  "kind": "Effects",
+  "file": "E-F01.ogg",
+  "seconds": 3.85,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F01": {
+  "name": "Horn of the dead",
+  "kind": "Effects",
+  "file": "N-F01.ogg",
+  "seconds": 4.91,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F90": {
+  "name": "Ghost horse",
+  "kind": "Effects",
+  "file": "X-F90.ogg",
+  "seconds": 2.96,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F91": {
+  "name": "Hoof 1",
+  "kind": "Effects",
+  "file": "X-F91.ogg",
+  "seconds": 0.18,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F92": {
+  "name": "Hoof 2",
+  "kind": "Effects",
+  "file": "X-F92.ogg",
+  "seconds": 0.18,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F93": {
+  "name": "Hoof 3",
+  "kind": "Effects",
+  "file": "X-F93.ogg",
+  "seconds": 0.18,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F94": {
+  "name": "Hoof 4",
+  "kind": "Effects",
+  "file": "X-F94.ogg",
+  "seconds": 0.18,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F11": {
+  "name": "Bark hit 1",
+  "kind": "Effects",
+  "file": "E-F11.ogg",
+  "seconds": 0.2,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F12": {
+  "name": "Bark hit 2",
+  "kind": "Effects",
+  "file": "E-F12.ogg",
+  "seconds": 0.21,
+  "units": [],
+  "source": "Generated"
+ },
+ "E-F13": {
+  "name": "Bark hit 3",
+  "kind": "Effects",
+  "file": "E-F13.ogg",
+  "seconds": 0.2,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F11": {
+  "name": "Bone hit 1",
+  "kind": "Effects",
+  "file": "N-F11.ogg",
+  "seconds": 0.26,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F12": {
+  "name": "Bone hit 2",
+  "kind": "Effects",
+  "file": "N-F12.ogg",
+  "seconds": 0.27,
+  "units": [],
+  "source": "Generated"
+ },
+ "N-F13": {
+  "name": "Bone hit 3",
+  "kind": "Effects",
+  "file": "N-F13.ogg",
+  "seconds": 0.24,
+  "units": [],
+  "source": "Generated"
  }
 }

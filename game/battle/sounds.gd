@@ -2,13 +2,14 @@ class_name Sounds extends Node3D
 ## Battle sound: nearest events first, voices by character and mood, music by what happens around the player.
 const DIR := "res://assets/audio/"
 const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hit", "block": "Shield hit", "bow": "Bow shot", "arrow": "Arrow hit", "step": "Step grass",
-	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured"}
+	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured",
+	"hoof": "Hoof", "neigh": "Ghost horse", "bone": "Bone hit", "bark": "Bark hit", "horn_elf": "Elven horn", "horn_necropolis": "Horn of the dead"}
 const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05"]
 const FADE := 2.0
 const HOLD := 8.0
 var ear: Camera3D
 var races := ["human", "human"] # own and enemy
-const PITCH := {"human": 1.0, "elf": 1.07, "necropolis": .74} # the other races borrow human voices for now
+const FOLDER := {"human": "H", "elf": "E", "necropolis": "N"}
 var _sets := {}   # effect -> streams
 var _voices := {} # "unit/sex/mood" -> streams
 var _music := {}  # state -> stream names
@@ -32,7 +33,9 @@ func _ready() -> void:
 			for k in EFFECT: if m.name.begins_with(EFFECT[k]): _put(_sets, k, id)
 		elif m.kind == "Voices" and m.has("mood"):
 			for u in m.units: _put(_voices, "%s/%s/%s" % [u, "woman" if m.voice.contains("woman") else "man", m.mood], id)
-	_music = {"battle": ["H-T01", "H-T08"], "sneak": ["H-T02"], "march": ["H-T03"], "ambient": ["X-T04"]}
+	# The player hears the music of his own people.
+	var r: String = FOLDER[races[0]]
+	_music = {"battle": ["H-T01", "H-T08"] if r == "H" else [r + "-T01"], "sneak": [r + "-T02"], "march": [r + "-T03"], "ambient": ["X-T04" if r == "H" else r + "-T04"]}
 	for d: Dictionary in [_sets, _voices, _music]: # reading a file during the fight would hold up a frame
 		for list: Array in d.values():
 			for id: String in list: _stream(id)
@@ -58,6 +61,7 @@ func at(pos: Vector3, set_name: String, db := 0.0, pitch := 1.0) -> void:
 
 ## At the player's own ears.
 func own(set_name: String, db := 0.0, pitch := 1.0) -> void:
+	if set_name == "horn" and _sets.has("horn_" + races[0]): set_name = "horn_" + races[0]
 	if not _sets.has(set_name): return
 	for p in _flat:
 		if not p.playing:
@@ -65,10 +69,11 @@ func own(set_name: String, db := 0.0, pitch := 1.0) -> void:
 
 ## `kind` is the unit kind, plus 100 for the enemy.
 func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
-	var u: String = UNIT[clampi(kind % 100, 0, 10)]
+	var u: String = FOLDER[races[kind / 100]] + UNIT[clampi(kind % 100, 0, 10)].substr(1)
 	# One soldier in four is a woman; everyone keeps his own pitch.
 	var list: Array = _voices.get("%s/%s/%s" % [u, "woman" if who % 4 == 0 else "man", mood], _voices.get("%s/man/%s" % [u, mood], []))
-	if not list.is_empty(): _play(pos + Vector3(0, 1.6, 0), list.pick_random(), db, (.94 + (who % 13) * .01) * PITCH[races[kind / 100]], "Voices")
+	if list.is_empty() and not u.begins_with("H"): list = _voices.get("H%s/man/%s" % [u.substr(1), mood], []) # not recorded yet
+	if not list.is_empty(): _play(pos + Vector3(0, 1.6, 0), list.pick_random(), db, .94 + (who % 13) * .01, "Voices")
 
 func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> void:
 	if ear and pos.distance_to(ear.global_position) > 110: return

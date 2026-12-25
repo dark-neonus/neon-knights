@@ -52,7 +52,7 @@ func play(b: Battle, dt: float) -> void:
 			if not p._held and p.state.ready: p.press(true); _hold = randf_range(.1, .9)
 			_hold -= dt
 			if _hold < 0 and p._held: p.press(false)
-		p.order(dt, walk, 1 if not fight else 0, fight and fmod(clock, 3.0) > 2.4)
+		p.order(dt, walk, (1 | (0 if p.state.horse else 16)) if not fight else 0, fight and fmod(clock, 3.0) > 2.4)
 	if _t > seconds / 6.0 and _shots < 6:
 		_t = 0.0; _shots += 1; _shot(b)
 	if clock > seconds: _report(b)

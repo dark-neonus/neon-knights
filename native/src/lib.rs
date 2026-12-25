@@ -128,7 +128,7 @@ impl BattleSim {
         self.sim.as_mut().expect("setup first").enter(kind, point as usize)
     }
 
-    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block. `attack` is the strength of a released blow, 0 for none.
+    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block, 16 ghost horse. `attack` is the strength of a released blow, 0 for none.
     #[func]
     fn player_input(&mut self, walk: Vector2, yaw: f32, pitch: f32, keys: u32, attack: f32) {
         let Some(s) = &mut self.sim else { return };
@@ -141,6 +141,7 @@ impl BattleSim {
             crouch: keys & 2 != 0,
             jump: old.jump || keys & 4 != 0,
             block: keys & 8 != 0,
+            horse: old.horse || keys & 16 != 0,
             attack: old.attack.max(attack),
         };
     }
@@ -157,7 +158,7 @@ impl BattleSim {
         vdict! {
             "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged,
+            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }
 

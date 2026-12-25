@@ -5,15 +5,18 @@ A take wins if all words are understood (Whisper), it sounds like the same perso
 import glob, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-from cast import CAST, NAMES, scripts
+from cast import CAST, NAMES, SPEAKS_FOR, scripts
 from sound import SR, level, read, write
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT, TAKES = sys.argv[1], sys.argv[2]
-UNIT = lambda c: [f"H-U{c // 10:02d}"]
+RACES = sys.argv[3] if len(sys.argv) > 3 else "HEN"  # the voices of other races are kept as they are
+CAST = {c: w for c, w in CAST.items() if "HEN"[c // 1000] in RACES}
+UNIT = lambda c: SPEAKS_FOR.get(c // 10, [f"H-U{c // 10:02d}"])
 WHO = lambda c: f"{NAMES[c // 10]} {'man' if c % 10 == 1 else 'woman'}"
 # How loud and strained each mood should be: weight of vocal effort in the choice of a take.
-STRAIN = {"Greeting": 0, "Charge": 1, "Order": .9, "Rage": 1, "Fear": 1.2, "Pain": .7, "Victory": .9, "Death": .7, "War cry": 1}
+STRAIN = {"Greeting": 0, "Charge": 1, "Order": .9, "Rage": 1, "Fear": 1.2, "Pain": .7, "Victory": .9, "Death": .7, "War cry": 1, "Hurt": .5, "Attack": .8}
+QUICK = {"Hurt": .55, "Attack": .6}  # seconds a short shout should last
 
 
 def trim(x, sr, floor=.03):
@@ -32,6 +35,27 @@ def master(x, sr):
     fx = "highpass=f=80,equalizer=f=300:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1.2:g=3,acompressor=threshold=-20dB:ratio=3:attack=4:release=90:makeup=2"
     raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", fx, "-ar", str(SR), "-f", "f32le", "-"], input=(x / np.abs(x).max() * .8).astype("<f4").tobytes(), capture_output=True, check=True).stdout
     return level(np.frombuffer(raw, "<f4").astype(float))
+
+
+def colour(y, c):
+    """What the bodies add: the dead sound from an empty chest with loose bones, elves carry a little air, the tree creaks."""
+    if c < 1000:
+        return y
+    if c < 2000:
+        fx = "asubboost=boost=3:cutoff=90,aecho=0.9:0.5:23|41:0.25|0.16" if c == 1051 else "equalizer=f=9000:t=q:w=1:g=3,aecho=0.9:0.4:31|67:0.16|0.10"
+    else:
+        low = .74 if c == 2051 else .80
+        fx = f"asplit=3[a][b][c];[b]asetrate={int(SR * low)},aresample={SR},atempo={1 / low:.4f},volume=0.75[l];[c]highpass=f=1800,aphaser=speed=1.3:decay=0.5,volume=0.8[h];[a][l][h]amix=inputs=3:normalize=0,aecho=0.9:0.6:17|29|53:0.35|0.25|0.18"
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-filter_complex", fx, "-ar", str(SR), "-ac", "1", "-f", "f32le", "-"], input=(y / np.abs(y).max() * .6).astype("<f4").tobytes(), capture_output=True, check=True).stdout
+    y = np.frombuffer(raw, "<f4").astype(float)
+    if c // 1000 == 2 or c == 1051:  # rattle of bones, creak of wood
+        r, t = np.random.default_rng(c + len(y)), np.arange(int(.035 * SR)) / SR
+        for at in np.cumsum(r.exponential(.10 if c != 1051 else .22, 60)):
+            i = int(at * SR)
+            if i + len(t) >= len(y): break
+            f = r.uniform(900, 2300) if c != 1051 else r.uniform(180, 420)
+            y[i:i + len(t)] += .10 * r.uniform(.3, 1) * np.abs(y).max() * np.sin(2 * np.pi * f * t) * np.exp(-t * 170)
+    return level(y)
 
 
 def pitch(x, sr=16000):
@@ -84,7 +108,7 @@ def spoken():
     ve.load_state_dict(load_file(hf_hub_download("ResembleAI/chatterbox", "ve.safetensors")))
     ve.eval()
     listener = pipeline("automatic-speech-recognition", "openai/whisper-base.en", device=0 if torch.cuda.is_available() else -1)
-    lines = scripts()
+    lines = {v: q for v, q in scripts().items() if q[0] in CAST}
     takes = {}
     for vid in lines:
         files = sorted(glob.glob(f"{TAKES}/{vid}_*.wav"), key=os.path.getmtime)[-6:]
@@ -105,18 +129,18 @@ def spoken():
         print(f"\n{WHO(c)}: normal pitch {anchor['f0']:.0f} Hz")
         for vid, ts in mine.items():
             _, kind, text, _ = lines[vid]
-            speech = kind not in ("Death", "War cry")
+            speech = kind not in ("Death", "War cry", "Hurt", "Attack")
             for t in ts:
                 up = 12 * np.log2(t["f0"] / anchor["f0"]) if t["f0"] and anchor["f0"] else 0
                 t["up"] = up
                 bad = errors(words(text), words(t["heard"])) / len(words(text)) if speech else 0
-                long = abs(np.log(t["sec"] / (len(text) * .075 + .2))) if speech else abs(np.log(t["sec"] / 1.5))
+                long = abs(np.log(t["sec"] / (len(text) * .075 + .2))) if speech else abs(np.log(t["sec"] / QUICK.get(kind, 1.5)))
                 same = t["id"] @ anchor["id"] / np.linalg.norm(t["id"]) / np.linalg.norm(anchor["id"])
                 t["bad"], t["same"] = bad, same
                 t["score"] = -4 * bad + 5 * same - .7 * max(long - .3, 0) + STRAIN[kind] * (.12 * np.clip(up, -4, 14) + .08 * np.clip(t["effort"], -12, 8))
             b = max(ts, key=lambda t: t["score"])
             x = trim(read(b["file"], 24000), 24000)
-            add(vid, c, kind, f"{WHO(c)}, {kind.lower()}: {text}" if speech else f"{WHO(c)}, {kind.lower()} {int(vid[-1])}", master(x, 24000), "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)")
+            add(vid, c, kind, f"{WHO(c)}, {kind.lower()}: {text}" if speech else f"{WHO(c)}, {kind.lower()} {int(vid[-1])}", colour(master(x, 24000), c), "Generated with Qwen3-TTS VoiceDesign (Apache-2.0)")
             print(f"  {vid} {kind:8} {b['sec']:.1f}s {b['up']:+5.1f} semitones, effort {b['effort']:+5.1f} dB, same voice {b['same']:.2f} | {text} | {'ok' if not b['bad'] else 'HEARD: ' + b['heard']}")
 
 
@@ -163,12 +187,13 @@ def recorded():
         add(f"H-V22{first + i % 3}", 22, kind, f"{WHO(22)}, {kind.lower()} {i % 3 + 1}", master(trim(x, SR), SR), credit + "Female Hurt Grunts & Groans")
 
 
-recorded()
+if "H" in RACES:
+    recorded()
 spoken()
 path = OUT + "/meta.json"
-m = {k: v for k, v in json.load(open(path)).items() if v["kind"] != "Voices"}
-for f in glob.glob(OUT + "/H-V*.ogg*"):  # voices that are no longer in the cast
-    if os.path.basename(f).split(".")[0] not in meta:
+m = {k: v for k, v in json.load(open(path)).items() if v["kind"] != "Voices" or k[0] not in RACES}
+for f in glob.glob(OUT + "/?-V*.ogg*"):  # voices that are no longer in the cast
+    if os.path.basename(f)[0] in RACES and os.path.basename(f).split(".")[0] not in meta:
         os.remove(f)
 json.dump(dict(sorted({**m, **meta}.items())), open(path, "w"), indent=1)
 print(len(meta), "voices")
