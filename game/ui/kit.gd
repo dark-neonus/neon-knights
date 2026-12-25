@@ -93,9 +93,11 @@ static func skin(race: String) -> Dictionary:
 static func pic(race: String, piece: String) -> Texture2D:
 	var key := race + "/" + piece
 	if not _pics.has(key):
-		var file := "res://ui/skins/%s.png" % key
-		if not ResourceLoader.exists(file): file = "res://ui/skins/human/%s.png" % piece
-		_pics[key] = load(file) if ResourceLoader.exists(file) else null
+		_pics[key] = null
+		for file: String in [key + ".png", key + ".jpg", "human/" + piece + ".png", "human/" + piece + ".jpg"]:
+			if ResourceLoader.exists("res://ui/skins/" + file):
+				_pics[key] = load("res://ui/skins/" + file)
+				break
 	return _pics[key]
 
 

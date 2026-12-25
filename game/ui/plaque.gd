@@ -75,8 +75,7 @@ func _draw() -> void:
 				draw_texture_rect(Kit.BRUSH, Rect2(-2, size.y - 30, size.x + 8, 32), false, Color(.02, .015, .015, .92))
 				Kit.carved(self, Kit.bold, Vector2(size.x * .5, size.y - 7), caption, _fit_size(caption, size.x - 8), ink, Kit.CENTER)
 		"card":
-			if on: Kit.nine(self, Kit.GLOW, r.grow(16), 40, 40, Color(.35, .06, .02, .8))
-			draw_texture_rect(picture, r.grow_side(SIDE_BOTTOM, -30), false, Color(1, 1, 1, .4 if locked else 1.) * (Color.WHITE if on or locked else Color(1, 1, 1, .8)))
+			draw_texture_rect(picture, r.grow_side(SIDE_BOTTOM, -30), false, Color(1, 1, 1, .4 if locked else 1.) * (Color.WHITE if on or locked else Color(1, 1, 1, .75)))
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size.x * .5 - 22, size.y * .5 - 40, 44, 47), false)
 			if on: draw_texture_rect(Kit.pic(race, "seal"), Rect2(size.x - 62, size.y - 92, 64, 64), false)
 			Kit.carved(self, Kit.bold, Vector2(size.x * .5, size.y - 6), caption, 23, Color(skin.ink, .55 if locked else 1.), Kit.CENTER, false)
@@ -86,7 +85,7 @@ func _draw() -> void:
 			if locked: tone = Color(.36, .35, .37)
 			draw_texture_rect(picture, c, false, tone)
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size * .5 - Vector2(20, 22), Vector2(40, 43)), false)
-			if caption: Kit.text(self, Kit.title, Vector2(size.x * .5, size.y * .55), caption, _fit_size(caption, size.x - 14), skin.light if not locked else Kit.DIM, Kit.CENTER, 6)
+			if caption: Kit.text(self, Kit.title, Vector2(size.x * .5, size.y * .55 if material else size.y + 16.), caption, _fit_size(caption, size.x - 14), skin.light if not locked else Kit.DIM, Kit.CENTER, 6)
 
 
 func _fit_size(s: String, width: float) -> int:

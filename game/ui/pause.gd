@@ -22,7 +22,7 @@ func _main() -> void:
 	var y := 250.
 	var first: Button
 	for e: Array in [["Return to battle", func() -> void: resume.emit()], ["Settings", _open_settings], ["Leave the battle", func() -> void: menu.emit()]]:
-		var b := _button("sign", e[0], Rect2(700, y, 520, 172), e[1], 38)
+		var b := _button("sign", e[0], Rect2(700, y, 520, 172), e[1], 34)
 		if not first: first = b
 		y += 176.
 	if is_visible_in_tree(): _focus(first)

@@ -432,3 +432,150 @@ def run(pieces, light=None):
         f()
         shoot(f"{out}/{name}.png", w, h, float(scale) * k)
         print("DONE", name, flush=True)
+
+
+# ---------- shared by the grown and the dead skins ----------
+@material
+def stone(n, a=(.022, .022, .027), b=(.085, .085, .1), glow=None):
+    big, fine = n.noise(2.4, 9, .66), n.noise(24, 6, .7)
+    crack = n("TexVoronoi", {"Vector": n("VectorMath", {0: n.co, 1: n("TexNoise", {"Vector": n.co, "Scale": 2.0, "Detail": 5.0}).outputs["Color"]}, operation="ADD").outputs[0], "Scale": 1.5}, feature="DISTANCE_TO_EDGE").outputs["Distance"]
+    split = n.math("MULTIPLY", n.ramp(crack, .035, .008), n.ramp(big, .42, .55))
+    c = n.mix(n.ramp(big, .3, .72), a, b)
+    c = n.mix(n.math("MULTIPLY", n.edge(.05), n.ramp(fine, .3, .55)), c, (.3, .3, .33))
+    c = n.mix(n.math("MAXIMUM", split, n.math("MULTIPLY", n.dirt(.2), .8)), c, (.004, .004, .005))
+    nor = n.bump(n.math("SUBTRACT", n.math("ADD", n.math("MULTIPLY", big, .5), n.math("MULTIPLY", fine, .25)), split, False), .7, .05)
+    i = dict(Base_Color=c, Roughness=n.ramp(big, .3, .7, .45, .8), Normal=nor)
+    if glow:
+        i.update(Emission_Color=glow, Emission_Strength=n.math("MULTIPLY", split, .7, False))
+    return n.done(**i)
+
+
+@material
+def bone(n, color=(.58, .47, .29), dark=(.13, .075, .03)):
+    big, fine = n.noise(3, 8, .65), n.noise(28, 6, .7)
+    c = n.mix(n.ramp(big, .42, .75), color, tuple(p * .55 + q * .45 for p, q in zip(color, dark)))
+    c = n.mix(n.math("MULTIPLY", n.ramp(fine, .55, .72), .5), c, dark)
+    c = n.mix(n.dirt(.22), c, (.03, .016, .008))
+    return n.done(Base_Color=c, Roughness=.55, Subsurface_Weight=.08, Subsurface_Scale=.05, Normal=n.bump(fine, .3, .02, n.bump(big, .4, .05)))
+
+
+@material
+def leafy(n, a=(.03, .1, .012), b=(.19, .3, .04)):
+    big = n.noise(3.5, 6, .6)
+    c = n.mix(n.ramp(big, .3, .7), a, b)
+    c = n.mix(n.math("MULTIPLY", n.dirt(.12), .6), c, (.008, .018, .004))
+    return n.done(Base_Color=c, Roughness=.42, Normal=n.bump(n.noise(18, 4), .3, .02))
+
+
+def leaf(x, y, angle, length, m, z=14, wide=.36, bend=5):
+    """Leaf with a raised middle rib; angle in degrees, 0 to the right, 90 upwards."""
+    c, s = math.cos(math.radians(angle)), -math.sin(math.radians(angle))
+    vs, fs, k = [], [], 12
+    for i in range(k + 1):
+        t = i / k
+        w = length * wide * math.sin(math.pi * t ** .75) ** .85 * (1 - .15 * t)
+        lift = z + bend * math.sin(math.pi * t) - bend * .8 * t * t
+        for j, h in ((-1, -2.2), (-.5, 1.2), (0, -.4), (.5, 1.2), (1, -2.2)):
+            a, b = t * length, j * w * .5
+            vs.append(((x + a * c - b * s) / U, -(y + a * s + b * c) / U, (lift + h * min(1, w / 6)) / U))
+    for i in range(k):
+        for j in range(4):
+            p = i * 5 + j
+            fs.append((p, p + 5, p + 6, p + 1))
+    me = bpy.data.meshes.new("l")
+    me.from_pydata(vs, [], fs)
+    ob = link(bpy.data.objects.new("l", me), m, True)
+    so = ob.modifiers.new("t", "SOLIDIFY")
+    so.thickness = .9 / U
+    ob.modifiers.new("s", "SUBSURF").render_levels = 1
+    return ob
+
+
+def vine(points, m, r=5, seed=0, wild=1.5, z=12, ends=.25):
+    """Living branch through (x, y) points: knots, uneven thickness, thin tips."""
+    pts = rough(points, wild, 12, seed, False)
+    n = len(pts)
+    taper = [(ends + (1 - ends) * min(1, min(i, n - 1 - i) / (n * .22))) * (1 + .22 * noise.noise(Vector((i * .55, seed, 1)))) for i in range(n)]
+    return tube([(x, y, z + 3 * noise.noise(Vector((x * .03, y * .03, seed)))) for x, y in pts], m, r, taper, res=5)
+
+
+def twist(points, m, r=4, seed=0, amp=6, z=12, turns=.05):
+    """Two branches wound around each other."""
+    dense = rough(points, 0, 9, seed, False)
+    for k in (0, math.pi):
+        out = []
+        for i, (x, y) in enumerate(dense):
+            q = dense[min(i + 1, len(dense) - 1)] if i < len(dense) - 1 else dense[i - 1]
+            a = math.atan2(q[1] - y, q[0] - x)
+            p = i * 9 * turns + k + seed
+            out.append((x - math.sin(a) * math.cos(p) * amp, y + math.cos(a) * math.cos(p) * amp, z + math.sin(p) * amp * .7))
+        tube(out, m, r, [.5 + .5 * min(1, min(i, len(out) - 1 - i) / 5) for i in range(len(out))], res=5)
+
+
+def curl(x, y, r, a0, turns, m, w=2.2, z=14, way=1):
+    """Spiral of thin metal wire."""
+    k = int(20 * turns)
+    pts = [(x + r * (1 - i / k * .82) * math.cos(a0 + way * i / 20 * math.tau), y + r * (1 - i / k * .82) * math.sin(a0 + way * i / 20 * math.tau), z) for i in range(k + 1)]
+    tube(pts, m, w, [1 - .5 * i / k for i in range(k + 1)])
+    ball(*pts[-1], w * 1.7, m)
+
+
+def long_bone(x0, y0, x1, y1, r, m, z=14):
+    dx, dy = x1 - x0, y1 - y0
+    n = math.hypot(dx, dy)
+    nx, ny = -dy / n, dx / n
+    tube([(x0 + dx * t, y0 + dy * t, z) for t in (0, .12, .3, .5, .7, .88, 1)], m, r, [1.25, 1.05, .8, .74, .8, 1.05, 1.25])
+    for ex, ey in ((x0, y0), (x1, y1)):
+        for s in (-1, 1):
+            ball(ex + nx * r * .75 * s, ey + ny * r * .75 * s, z, r * 1.05, m)
+
+
+def spine(points, m, size=8, z=14):
+    """Row of vertebrae along (x, y) points."""
+    dense = rough(points, 0, size * 1.75, 0, False)
+    for i, (x, y) in enumerate(dense[:-1]):
+        q = dense[i + 1]
+        a = math.atan2(q[1] - y, q[0] - x)
+        c, s = math.cos(a), math.sin(a)
+        f = lambda px, py: (x + px * c - py * s, y + px * s + py * c)
+        k = size * random.uniform(.9, 1.08)
+        plate([f(-k * .62, -k * .8), f(k * .62, -k * .62), f(k * .5, 0), f(k * .62, k * .62), f(-k * .62, k * .8), f(-k * .45, 0)], m, z - k * .6, k * 1.2, k * .26)
+        for s_ in (-1, 1):
+            tube([(*f(0, s_ * k * .5), z), (*f(-k * .35, s_ * k * 1.35), z - 2)], m, k * .27, [1, .45], smooth=False)
+        ball(*f(0, 0), z + k * .55, k * .34, m)
+
+
+def skull(x, y, r, m, z=10, glow=None):
+    """Front view, joined from soft balls."""
+    mb = bpy.data.metaballs.new("k")
+    mb.resolution = mb.render_resolution = r / U / 11
+    mb.threshold = .35
+    def add(px, py, pz, rad, neg=False, sx=1, sy=1, sz=1):
+        e = mb.elements.new(type="ELLIPSOID")
+        e.co, e.radius, e.use_negative = (px * r / U, -py * r / U, pz * r / U), rad * r / U * 1.35, neg
+        e.size_x, e.size_y, e.size_z = sx, sy, sz
+    add(0, -.28, .3, .95, sy=.95)
+    add(-.45, .22, .5, .36); add(.45, .22, .5, .36)
+    add(0, .3, .5, .46, sy=1.1)
+    add(0, .78, .42, .42, sx=1.05, sy=.62)
+    for s in (-1, 1):
+        add(.36 * s, .04, 1.14, .36, True)
+    add(0, .4, 1.1, .2, True, sy=1.25)
+    ob = bpy.data.objects.new("k", mb)
+    link(ob)
+    ob.location = (x / U, -y / U, z / U)
+    mb.materials.append(m)
+    for i in range(-2, 3):   # teeth
+        plate(rect(x + i * r * .15 - r * .06, y + r * .62, x + i * r * .15 + r * .06, y + r * .84, 1), m, z + r * .72, r * .16, r * .04)
+    # Sockets and nose lie on the surface, wherever the balls have put it.
+    def top(px, py):
+        hit = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector(((x + px * r) / U, -(y + py * r) / U, 15)), Vector((0, 0, -1)))
+        return hit[1].z * U if hit[0] else z + r
+    hollow = plain((.006, .004, .003), .95)
+    spots = [(s, top(.38 * s, .04)) for s in (-1, 1)]
+    nose = top(0, .4)
+    for s, h in spots:
+        ball(x + .38 * s * r, y + .04 * r, h, r * .235, hollow, .25, (1.08, 1))
+        if glow:
+            ball(x + .38 * s * r, y + .06 * r, h + r * .06, r * .115, plain(glow, .4, 0, 1.6), .5)
+    plate([(x, y + .27 * r), (x + .11 * r, y + .47 * r), (x + .02 * r, y + .44 * r), (x - .02 * r, y + .44 * r), (x - .11 * r, y + .47 * r)], hollow, nose, r * .05, r * .01)

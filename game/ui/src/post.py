@@ -213,4 +213,14 @@ if __name__ == "__main__":
         os.makedirs(out, exist_ok=True)
         for f in sorted(glob.glob(sys.argv[1] + "/*.png")):
             name = os.path.basename(f)[:-4]
-            finish(f, f"{out}/{name}.png", 0 if name in NO_PAINT else 2)
+            if name == "key":      # broad strokes, then a little of the detail back
+                a = np.asarray(Image.open(f).convert("RGB"), float) / 255
+                k = kuwahara(a, 6) * .55 + kuwahara(a, 3) * .3 + a * .15
+                grain = nd.gaussian_filter(np.random.default_rng(1).random(a.shape[:2]), (.7, 5)) - .5
+                k = np.clip(k + grain[..., None] * .12 * (.3 + k), 0, 1)
+                Image.fromarray((k * 255).astype(np.uint8)).save(f"{out}/{name}.jpg", quality=90)
+            elif name.startswith("unit_"):
+                a = np.asarray(Image.open(f).convert("RGB"), float) / 255
+                Image.fromarray((np.clip(kuwahara(a, 2) * .6 + a * .4, 0, 1) * 255).astype(np.uint8)).save(f"{out}/{name}.jpg", quality=92)
+            else:
+                finish(f, f"{out}/{name}.png", 0 if name in NO_PAINT else 2)
