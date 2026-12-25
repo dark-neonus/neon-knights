@@ -50,3 +50,6 @@ Scale test repeated with the real models (U04, U06, U07 borrow a similar model),
 
 Averages pass easily, but single frames of 80-90 ms appear and would be felt as a hitch: find the cause in stage 3.
 Known faults: thighs still show through skirts while running, the legionary's fist touches his shield, scene lighting is too bright.
+
+**Stage 2, second round after user review.** Attacks, hits and deaths now vary (4 attacks per unit, 4 directional hits, a knockdown, 4 deaths), and the simulation uses them: blows push back and stagger, heavy ones knock down. Real recordings replace the synthetic grunts, Chatterbox replaces the synthetic speech (`scripts/voices.sh`). Three battle tracks to choose from (H-T01, H-T08, H-T09).
+Scale test with the new combat: 131 / 47 / 61.4 (crowd), 142 / 73 / 23.8 (overview), 142 / 77 / 57.7 (whole map) as average FPS / 1% low FPS / worst frame ms. Hitches of about 60 ms remain.

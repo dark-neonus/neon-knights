@@ -16,6 +16,8 @@ All packs are by Quaternius, licence CC0 1.0 (checked in each pack's licence fil
 | Medieval Village MegaKit | https://quaternius.itch.io/medieval-village-megakit | X-P14; buildings later |
 | Fantasy Props MegaKit | https://quaternius.itch.io/fantasy-props-megakit | X-P11 to X-P13, X-P15 to X-P18 |
 
+Voices: [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds) from OpenGameArt, licence CC0 (also offered as OGA-BY 3.0). Raw files belong in `assets_src/packs/oga-male-grunts/x/`.
+
 Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by the viewer only.
 
 ## Generated
@@ -25,4 +27,6 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | H-U01 H-U02 H-U03 H-U05 | `assets_src/build_units.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |
-| H-T, X-T, X-F, H-V | `assets_src/build_audio.py` | Synthesised; spoken lines use eSpeak NG |
+| H-T, X-T, X-F | `assets_src/build_audio.py` | Synthesised music and effects |
+| H-V01 to H-V10, H-V41 to H-V50 | `scripts/voices.sh spoken` | Spoken lines. Acted by Chatterbox (MIT) in voices made by Kokoro (Apache-2.0); no real person is imitated. Chatterbox adds an inaudible watermark |
+| H-V11 to H-V40 | `scripts/voices.sh recorded` | Death, war cry, hurt, attack: cut from the recordings below |

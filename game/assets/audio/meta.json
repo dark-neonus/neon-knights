@@ -376,84 +376,6 @@
   ],
   "source": "Generated"
  },
- "H-V01": {
-  "name": "Good day, my friend!",
-  "kind": "Voices",
-  "file": "H-V01.ogg",
-  "seconds": 1.62,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated (eSpeak NG speech, processed)"
- },
- "H-V02": {
-  "name": "For the king!",
-  "kind": "Voices",
-  "file": "H-V02.ogg",
-  "seconds": 0.97,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated (eSpeak NG speech, processed)"
- },
- "H-V03": {
-  "name": "Stay sharp.",
-  "kind": "Voices",
-  "file": "H-V03.ogg",
-  "seconds": 0.95,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated (eSpeak NG speech, processed)"
- },
- "H-V04": {
-  "name": "Hold the line!",
-  "kind": "Voices",
-  "file": "H-V04.ogg",
-  "seconds": 1.29,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated (eSpeak NG speech, processed)"
- },
- "H-V05": {
-  "name": "Charge!",
-  "kind": "Voices",
-  "file": "H-V05.ogg",
-  "seconds": 0.77,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated (eSpeak NG speech, processed)"
- },
- "H-V06": {
-  "name": "Stand with me, brother!",
-  "kind": "Voices",
-  "file": "H-V06.ogg",
-  "seconds": 1.76,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated (eSpeak NG speech, processed)"
- },
  "H-V11": {
   "name": "Death 1",
   "kind": "Voices",
@@ -843,5 +765,136 @@
    "H-U05"
   ],
   "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell15"
+ },
+ "H-V01": {
+  "name": "Greeting: Well met, friend.",
+  "kind": "Voices",
+  "file": "H-V01.ogg",
+  "seconds": 1.38,
+  "units": [
+   "H-U01",
+   "H-U02"
+  ],
+  "source": "Generated with Chatterbox (MIT), veteran voice"
+ },
+ "H-V02": {
+  "name": "Greeting: Good to see you still standing.",
+  "kind": "Voices",
+  "file": "H-V02.ogg",
+  "seconds": 1.62,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), soldier voice"
+ },
+ "H-V03": {
+  "name": "Greeting: Keep your eyes open out there.",
+  "kind": "Voices",
+  "file": "H-V03.ogg",
+  "seconds": 1.72,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), scout voice"
+ },
+ "H-V04": {
+  "name": "Greeting: May your blade stay sharp.",
+  "kind": "Voices",
+  "file": "H-V04.ogg",
+  "seconds": 1.76,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Chatterbox (MIT), knight voice"
+ },
+ "H-V05": {
+  "name": "Battle: Hold the line! Hold!",
+  "kind": "Voices",
+  "file": "H-V05.ogg",
+  "seconds": 1.54,
+  "units": [
+   "H-U01",
+   "H-U02"
+  ],
+  "source": "Generated with Chatterbox (MIT), veteran voice"
+ },
+ "H-V06": {
+  "name": "Battle: For the king! Charge!",
+  "kind": "Voices",
+  "file": "H-V06.ogg",
+  "seconds": 1.26,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Chatterbox (MIT), knight voice"
+ },
+ "H-V07": {
+  "name": "Battle: Shields up! Here they come!",
+  "kind": "Voices",
+  "file": "H-V07.ogg",
+  "seconds": 2.07,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), soldier voice"
+ },
+ "H-V08": {
+  "name": "Battle: Archers! Loose!",
+  "kind": "Voices",
+  "file": "H-V08.ogg",
+  "seconds": 1.62,
+  "units": [
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), scout voice"
+ },
+ "H-V09": {
+  "name": "Battle: Push them back! Push!",
+  "kind": "Voices",
+  "file": "H-V09.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U01",
+   "H-U02"
+  ],
+  "source": "Generated with Chatterbox (MIT), veteran voice"
+ },
+ "H-V10": {
+  "name": "Fear: There are too many of them!",
+  "kind": "Voices",
+  "file": "H-V10.ogg",
+  "seconds": 2.17,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), soldier voice"
+ },
+ "H-V41": {
+  "name": "Victory: The field is ours!",
+  "kind": "Voices",
+  "file": "H-V41.ogg",
+  "seconds": 1.41,
+  "units": [
+   "H-U05"
+  ],
+  "source": "Generated with Chatterbox (MIT), knight voice"
+ },
+ "H-V42": {
+  "name": "Hurt: I need help over here!",
+  "kind": "Voices",
+  "file": "H-V42.ogg",
+  "seconds": 1.72,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03"
+  ],
+  "source": "Generated with Chatterbox (MIT), soldier voice"
  }
 }
