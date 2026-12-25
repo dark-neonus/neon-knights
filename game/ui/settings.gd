@@ -1,0 +1,77 @@
+class_name Settings
+## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
+
+const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen"]
+const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
+	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2]}
+
+static var path := "user://settings.cfg"
+static var sensitivity := 1.   # multiplier
+static var fov := 80.          # degrees
+static var master := .8        # volumes: 0..1
+static var music := .6
+static var effects := .8
+static var voices := .8
+static var quality := 1        # 0 low, 1 medium, 2 high
+static var fullscreen := false
+
+
+static func load() -> void:
+	var file := ConfigFile.new()
+	if file.load(path) == OK:
+		for key: String in KEYS:
+			var value: Variant = file.get_value("settings", key, null)
+			if value == null: continue
+			if key == "fullscreen": fullscreen = value == true
+			elif value is float or value is int: write(key, value)
+	apply()
+
+
+static func save() -> void:
+	var file := ConfigFile.new()
+	for key: String in KEYS: file.set_value("settings", key, read(key))
+	var err := file.save(path)
+	if err != OK: push_warning("Settings not saved: " + error_string(err))
+
+
+static func apply() -> void:
+	for bus: String in BUSES:
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0:
+			i = AudioServer.bus_count
+			AudioServer.add_bus(i)
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Master")
+		var volume: float = read(BUSES[bus])
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(volume, .0001)))
+		AudioServer.set_bus_mute(i, volume <= 0.)
+	var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if full != fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+static func read(key: String) -> Variant:
+	match key:
+		"sensitivity": return sensitivity
+		"fov": return fov
+		"master": return master
+		"music": return music
+		"effects": return effects
+		"voices": return voices
+		"quality": return quality
+		"fullscreen": return fullscreen
+	return null
+
+
+static func write(key: String, value: Variant) -> void:
+	if LIMITS.has(key): value = clampf(value, LIMITS[key][0], LIMITS[key][1])
+	match key:
+		"sensitivity": sensitivity = value
+		"fov": fov = value
+		"master": master = value
+		"music": music = value
+		"effects": effects = value
+		"voices": voices = value
+		"quality": quality = int(value)
+		"fullscreen": fullscreen = value
