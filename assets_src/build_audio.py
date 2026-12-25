@@ -1,5 +1,5 @@
-"""Generates music, effects and voices. Run: python3 assets_src/build_audio.py game/assets/audio [id prefix]"""
-import json, os, subprocess, sys, tempfile
+"""Generates music and effects (voices: build_voices.py). Run: python3 assets_src/build_audio.py game/assets/audio [id prefix]"""
+import json, os, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
@@ -399,26 +399,6 @@ def capture():
     return reverb(np.concatenate([brass(62, .16), brass(66, .16), brass(69, .8)]), 1.2, .3)
 
 
-# --- voices ----------------------------------------------------------------------------------------------------------------
-def say(text, voice, pitch, speed, down=1.0):
-    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
-        subprocess.run(["espeak-ng", "-v", voice, "-p", str(pitch), "-s", str(speed), "-a", "180", "-w", f.name, text], check=True)
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    x = np.frombuffer(raw, "<f4").astype(float)
-    x = np.interp(np.arange(0, len(x), down), np.arange(len(x)), x)
-    x = np.tanh(3 * filt(x, 110, 6500, 1, [(180, 1.5, .5), (2800, 1.4, .5)]) / max(np.abs(x).max(), 1e-6))
-    return reverb(x, .5, .12)
-
-
-def grunt(d, f0, f1, vowel, rough=.35):
-    t = T(d)
-    f = f0 + (f1 - f0) * (t / d) ** .7
-    f = f * (1 + rough * .12 * filt(noise(d), None, 60) * 6)
-    x = saw(f, d) + .5 * filt(noise(d), 500, 5000)
-    form = {"a": [(720, 10, .25), (1200, 7, .22), (2600, 3, .3)], "u": [(420, 10, .3), (950, 5, .25), (2300, 2, .3)]}[vowel]
-    return reverb(np.tanh(1.5 * filt(x, 140, 4500, 2, form) * .3) * env(len(t), .015, d * .55), .4, .12)
-
-
 # --- catalogue: id -> (name, kind, function, units that use it) --------------------------------------------------------------
 ALL = ["H-U01", "H-U02", "H-U03", "H-U05"]
 CAT = {
@@ -432,14 +412,6 @@ for v in range(3):
         CAT[f"X-F{i * 3 + v + 1:02d}"] = (f"{n} {v + 1}", "Effects", (fn, v), us)
     for i, (k, us) in enumerate((("grass", ["H-U01", "H-U03"]), ("stone", ["H-U01"]), ("armour", ["H-U05", "H-U02"]))):
         CAT[f"X-F{23 + i * 3 + v}"] = (f"Step {k} {v + 1}", "Effects", (step, v, k), us)
-LINES = ["Good day, my friend!", "For the king!", "Stay sharp.", "Hold the line!", "Charge!", "Stand with me, brother!"]
-VOICES = [("en-gb", 32, 165, .92), ("en-gb-scotland", 25, 160, .9), ("en-us", 38, 170, .95)]
-for i, l in enumerate(LINES):
-    CAT[f"H-V{i + 1:02d}"] = (l, "Voices", (say, l, *VOICES[i % 3]), ALL)
-for i in range(3):
-    CAT[f"H-V{i + 11}"] = (f"Hurt {i + 1}", "Voices", (grunt, .3 + .05 * i, 190 - 15 * i, 130, "ua"[i % 2]), ALL)
-    CAT[f"H-V{i + 14}"] = (f"Death {i + 1}", "Voices", (grunt, .8 + .15 * i, 230 - 20 * i, 75, "a"), ALL)
-    CAT[f"H-V{i + 17}"] = (f"Attack shout {i + 1}", "Voices", (grunt, .35 + .06 * i, 170, 240 - 20 * i, "a"), ALL)
 
 
 def make(job):
@@ -455,8 +427,7 @@ def make(job):
         x = x / np.abs(x).max() * .85
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-"] + ([] if kind == "Music" else ["-ac", "1"])
                    + ["-c:a", "libvorbis", "-q:a", "5", f"{out}/{i}.ogg"], input=x.astype("<f4").tobytes(), check=True)
-    src = "Generated (eSpeak NG speech, processed)" if fn is not None and isinstance(fn, tuple) and fn[0] is say else "Generated"
-    return i, {"name": name, "kind": kind, "file": i + ".ogg", "seconds": round(len(x) / SR, 2), "units": units, "source": src}
+    return i, {"name": name, "kind": kind, "file": i + ".ogg", "seconds": round(len(x) / SR, 2), "units": units, "source": "Generated"}
 
 
 if __name__ == "__main__":
@@ -466,5 +437,5 @@ if __name__ == "__main__":
     meta = json.load(open(f)) if os.path.exists(f) else {}
     with ProcessPoolExecutor(6) as ex:
         meta.update(ex.map(make, [(i, out) for i in CAT if i.startswith(pre)]))
-    json.dump({k: meta[k] for k in CAT if k in meta}, open(f, "w"), indent=1)
+    json.dump({k: v for k, v in meta.items() if k in CAT or v["kind"] == "Voices"}, open(f, "w"), indent=1)
     print(len(meta), "sounds,", sum(m["seconds"] for m in meta.values()), "seconds")

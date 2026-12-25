@@ -455,74 +455,269 @@
   "source": "Generated (eSpeak NG speech, processed)"
  },
  "H-V11": {
-  "name": "Hurt 1",
-  "kind": "Voices",
-  "file": "H-V11.ogg",
-  "seconds": 0.48,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated"
- },
- "H-V14": {
   "name": "Death 1",
   "kind": "Voices",
-  "file": "H-V14.ogg",
-  "seconds": 0.88,
+  "file": "H-V11.ogg",
+  "seconds": 1.03,
   "units": [
    "H-U01",
    "H-U02",
    "H-U03",
    "H-U05"
   ],
-  "source": "Generated"
- },
- "H-V17": {
-  "name": "Attack shout 1",
-  "kind": "Voices",
-  "file": "H-V17.ogg",
-  "seconds": 0.52,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated"
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell12"
  },
  "H-V12": {
-  "name": "Hurt 2",
-  "kind": "Voices",
-  "file": "H-V12.ogg",
-  "seconds": 0.51,
-  "units": [
-   "H-U01",
-   "H-U02",
-   "H-U03",
-   "H-U05"
-  ],
-  "source": "Generated"
- },
- "H-V15": {
   "name": "Death 2",
   "kind": "Voices",
-  "file": "H-V15.ogg",
-  "seconds": 1.02,
+  "file": "H-V12.ogg",
+  "seconds": 1.71,
   "units": [
    "H-U01",
    "H-U02",
    "H-U03",
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell5"
+ },
+ "H-V13": {
+  "name": "Death 3",
+  "kind": "Voices",
+  "file": "H-V13.ogg",
+  "seconds": 1.09,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt6"
+ },
+ "H-V14": {
+  "name": "Death 4",
+  "kind": "Voices",
+  "file": "H-V14.ogg",
+  "seconds": 0.8,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell3"
+ },
+ "H-V15": {
+  "name": "Death 5",
+  "kind": "Voices",
+  "file": "H-V15.ogg",
+  "seconds": 0.84,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell8"
+ },
+ "H-V16": {
+  "name": "Death 6",
+  "kind": "Voices",
+  "file": "H-V16.ogg",
+  "seconds": 0.79,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell2"
+ },
+ "H-V17": {
+  "name": "Death 7",
+  "kind": "Voices",
+  "file": "H-V17.ogg",
+  "seconds": 0.76,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell3"
  },
  "H-V18": {
-  "name": "Attack shout 2",
+  "name": "Death 8",
   "kind": "Voices",
   "file": "H-V18.ogg",
+  "seconds": 0.83,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell8"
+ },
+ "H-V19": {
+  "name": "War cry 1",
+  "kind": "Voices",
+  "file": "H-V19.ogg",
+  "seconds": 1.28,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell2"
+ },
+ "H-V20": {
+  "name": "War cry 2",
+  "kind": "Voices",
+  "file": "H-V20.ogg",
+  "seconds": 1.18,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell8"
+ },
+ "H-V21": {
+  "name": "War cry 3",
+  "kind": "Voices",
+  "file": "H-V21.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell10"
+ },
+ "H-V22": {
+  "name": "War cry 4",
+  "kind": "Voices",
+  "file": "H-V22.ogg",
+  "seconds": 1.65,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell9"
+ },
+ "H-V23": {
+  "name": "War cry 5",
+  "kind": "Voices",
+  "file": "H-V23.ogg",
+  "seconds": 1.37,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell2"
+ },
+ "H-V24": {
+  "name": "War cry 6",
+  "kind": "Voices",
+  "file": "H-V24.ogg",
+  "seconds": 1.36,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell4"
+ },
+ "H-V25": {
+  "name": "Hurt 1",
+  "kind": "Voices",
+  "file": "H-V25.ogg",
+  "seconds": 0.26,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt4"
+ },
+ "H-V26": {
+  "name": "Hurt 2",
+  "kind": "Voices",
+  "file": "H-V26.ogg",
+  "seconds": 0.36,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell9"
+ },
+ "H-V27": {
+  "name": "Hurt 3",
+  "kind": "Voices",
+  "file": "H-V27.ogg",
+  "seconds": 0.46,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell1"
+ },
+ "H-V28": {
+  "name": "Hurt 4",
+  "kind": "Voices",
+  "file": "H-V28.ogg",
+  "seconds": 0.55,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell13"
+ },
+ "H-V29": {
+  "name": "Hurt 5",
+  "kind": "Voices",
+  "file": "H-V29.ogg",
+  "seconds": 0.38,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt5"
+ },
+ "H-V30": {
+  "name": "Hurt 6",
+  "kind": "Voices",
+  "file": "H-V30.ogg",
+  "seconds": 0.4,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell1"
+ },
+ "H-V31": {
+  "name": "Hurt 7",
+  "kind": "Voices",
+  "file": "H-V31.ogg",
   "seconds": 0.57,
   "units": [
    "H-U01",
@@ -530,45 +725,123 @@
    "H-U03",
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell12"
  },
- "H-V13": {
-  "name": "Hurt 3",
+ "H-V32": {
+  "name": "Hurt 8",
   "kind": "Voices",
-  "file": "H-V13.ogg",
-  "seconds": 0.52,
+  "file": "H-V32.ogg",
+  "seconds": 0.38,
   "units": [
    "H-U01",
    "H-U02",
    "H-U03",
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell3"
  },
- "H-V16": {
-  "name": "Death 3",
+ "H-V33": {
+  "name": "Attack shout 1",
   "kind": "Voices",
-  "file": "H-V16.ogg",
-  "seconds": 1.14,
+  "file": "H-V33.ogg",
+  "seconds": 0.5,
   "units": [
    "H-U01",
    "H-U02",
    "H-U03",
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3grunt3"
  },
- "H-V19": {
+ "H-V34": {
+  "name": "Attack shout 2",
+  "kind": "Voices",
+  "file": "H-V34.ogg",
+  "seconds": 0.76,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell9"
+ },
+ "H-V35": {
   "name": "Attack shout 3",
   "kind": "Voices",
-  "file": "H-V19.ogg",
-  "seconds": 0.59,
+  "file": "H-V35.ogg",
+  "seconds": 0.66,
   "units": [
    "H-U01",
    "H-U02",
    "H-U03",
    "H-U05"
   ],
-  "source": "Generated"
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell11"
+ },
+ "H-V36": {
+  "name": "Attack shout 4",
+  "kind": "Voices",
+  "file": "H-V36.ogg",
+  "seconds": 0.69,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): yell7"
+ },
+ "H-V37": {
+  "name": "Attack shout 5",
+  "kind": "Voices",
+  "file": "H-V37.ogg",
+  "seconds": 0.95,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell14"
+ },
+ "H-V38": {
+  "name": "Attack shout 6",
+  "kind": "Voices",
+  "file": "H-V38.ogg",
+  "seconds": 0.68,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 2yell10"
+ },
+ "H-V39": {
+  "name": "Attack shout 7",
+  "kind": "Voices",
+  "file": "H-V39.ogg",
+  "seconds": 0.67,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 1yell5"
+ },
+ "H-V40": {
+  "name": "Attack shout 8",
+  "kind": "Voices",
+  "file": "H-V40.ogg",
+  "seconds": 0.95,
+  "units": [
+   "H-U01",
+   "H-U02",
+   "H-U03",
+   "H-U05"
+  ],
+  "source": "OpenGameArt, Male Grunt/Yelling sounds (CC0): 3yell15"
  }
 }

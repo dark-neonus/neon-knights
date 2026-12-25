@@ -77,7 +77,7 @@ function info(){const i=$('info');i.replaceChildren();if(!cur)return;const h=doc
   .map(([n,f])=>row(n,...cur.clips.filter(f).map(c=>btn(c.replace(/_/g,' '),state.clip===c,()=>play(c))))).filter(r=>r.children.length>1),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
  if(cur.tris?.length>1)i.append(row('Detail',...cur.tris.map((t,k)=>btn('LOD'+k,state.lod===k,()=>{state.lod=k;show(cur)}))));
  if(cur.type!=='Props')i.append(row('Team',...Object.entries(TEAMS).map(([n,c])=>btn(n,'#'+team.value.getHexString()===c,()=>{team.value.set(c);info()}))));
- const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length)i.append(row('Sounds',...own.map(s=>btn(`${s.id} ${s.name}`,false,()=>listen(s)))))}
+ const own=items.filter(s=>s.sound&&s.units?.includes(cur.id));if(own.length)i.append(row('Sounds',player,...own.map(s=>btn(`${s.id} ${s.name}`,false,()=>listen(s)))))}
 function fit(){const m=$('view');size(m.clientWidth,m.clientHeight)}
 async function list(){const L=$('list'),q=$('q').value.toLowerCase();$('types').replaceChildren(...['All',...new Set(items.map(i=>i.type))].map(t=>btn(t,state.type===t,()=>{state.type=t;list()})));
  L.replaceChildren(...items.filter(i=>(state.type==='All'||i.type===state.type)&&(i.id+' '+i.name).toLowerCase().includes(q)).map(i=>{const b=btn('',cur===i,()=>show(i));b.classList.add('card');b.dataset.id=i.id;
