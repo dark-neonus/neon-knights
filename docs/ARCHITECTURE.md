@@ -67,6 +67,8 @@ Each scene must also run alone with made-up data, for screenshots.
 
 A race folder holds the same files as `game/assets/units/`: `<ID>.glb` (LOD0 to LOD2, 23-bone skeleton, CUSTOM data as made by `assets_src/build_units.py`), `atlas.png`, `clips.bin`, `clips.glb`, `meta.json`. Clip names used by the simulation are in `game/units/unit_library.gd`.
 
+The player's own arms and gear come from `game/assets/first_person/` (run `scripts/first_person.sh` after `units.sh` or `races.sh`); surfaces are shaded in `game/battle/hands.gd`. Photograph them: `res://battle/hands_test.tscn -- <folder>`.
+
 ## Buildings
 
 `game/assets/buildings/<ID>.glb` with nodes `intact`, `damaged`, `rubble`, plus `chunks` (separate pieces that fly off when it breaks). Pieces sit on a 4 m grid, origin at the centre of the base. `meta.json`: per ID `name, race, kind (wall, gate, tower, stairs, roof, keep, house), hp, size [x, y, z], tris, source` and `walk` (list of walkable boxes `[x, y, z, sx, sy, sz]`).

@@ -124,6 +124,7 @@ func _look(w: Dictionary) -> void:
 	var thin := clampf(700.0 / _size, .45, 1.0)
 	var air := Vector4(w.air.x * thin, w.air.y, w.most, w.fog_sky); var mist := Vector4(w.mist.x * thin, w.mist.y, _floor, w.gust)
 	var glow: Vector3 = three.call(w.sun_fog)
+	_pass.leaves = w.autumn
 	_pass.values = PackedFloat32Array([air.x, air.y, air.z, air.w, mist.x, mist.y, mist.z, mist.w, fog.x, fog.y, fog.z, w.mist_noise,
 		to_sun.x, to_sun.y, to_sun.z, 0, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
 		w.cool.r, w.cool.g, w.cool.b, 1, w.warm.r, w.warm.g, w.warm.b, 1])

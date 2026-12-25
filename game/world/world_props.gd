@@ -143,7 +143,7 @@ func _blob(id: String, leaves: PackedVector3Array, trunk: PackedVector3Array) ->
 	tube(st, foot, mid, .24, .14, 4, Color(.13, .10, .07))
 	var m := st.commit()
 	var turn := Vector3(c[2].r / c[1].r, c[2].g / c[1].g, c[2].b / c[1].b)
-	m.surface_set_material(0, material("prop", {paint = 1.0, vary = .3, turn = turn, leafy = 1.0}))
+	m.surface_set_material(0, material("prop", {paint = 1.0, vary = .3, turn = turn, leafy = 1.0, broad = 1.0 if c[1].r - c[1].b * .5 > .05 else 0.0}))
 	return m
 
 # --- Simple shapes, flat shaded, coloured by vertex ---

@@ -13,17 +13,57 @@ const POSES := {
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
 const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 4: ["W05", "W07"]}
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
+## The atlas tile says what a surface is made of; grain and small bumps are added by position. COLOR.r: shade, COLOR.g: worn edges (assets_src/first_person.py).
 const SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
-uniform sampler2D atlas : source_color;
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 team : source_color;
-void vertex() { POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION.z = mix(POSITION.w, POSITION.z, 0.25); }
-void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) / 0.8); ALBEDO = mix(t.rgb, team * (0.4 + 1.3 * dot(t.rgb, vec3(0.33))), k); ROUGHNESS = 0.55; METALLIC = 0.2; }
+varying vec3 at;
+varying vec3 side;
+void vertex() {
+	at = VERTEX; side = abs(NORMAL);
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION.z = mix(POSITION.w, POSITION.z, 0.25);
+}
+float noise(vec3 s) { vec3 w = side * side; return dot(vec3(texture(grain, at.zy * s.zy).r, texture(grain, at.xz * s.xz).r, texture(grain, at.xy * s.xy).r), w / (w.x + w.y + w.z)); }
+void fragment() {
+	vec4 t = texture(atlas, UV);
+	vec2 p = UV * 8.0 - 4.0; // tiles of 256 pixels in the lower right quarter
+	int id = p.y < 0.0 ? 4 : p.x < 0.0 ? 16 : int(p.y) * 4 + int(p.x);
+	bool metal = id == 0 || id == 1 || id == 7 || id == 11;
+	// scale of the grain, its strength in colour, height of the bumps, roughness, worn edge
+	vec3 scale = vec3(9.0); float tint = 0.25; float bump = 0.0005; float rough = 0.80; float worn = 0.35;
+	if (metal) { scale = vec3(14.0, 1.6, 14.0); tint = 0.22; bump = 0.00010; rough = 0.46; worn = 0.55; }
+	else if (id == 2) { scale = vec3(11.0); tint = 0.38; bump = 0.0009; rough = 0.72; worn = 0.55; }
+	else if (id == 3 || id == 9) { scale = vec3(16.0, 1.1, 16.0); tint = 0.60; bump = 0.0009; rough = 0.82; worn = 0.45; }
+	else if (id == 16) { scale = vec3(13.0); tint = 0.10; bump = 0.00035; rough = 0.62; worn = 0.0; }
+	else if (id == 8) { scale = vec3(7.0, 3.0, 7.0); tint = 0.40; bump = 0.0007; rough = 0.75; worn = 0.25; }
+	float n = noise(scale);
+	float big = noise(vec3(1.7));
+	float k = max(UV2.x, (1.0 - t.a) / 0.8);
+	vec3 c = mix(t.rgb, team * (0.4 + 1.3 * dot(t.rgb, vec3(0.33))), k);
+	c *= (1.0 + tint * (n - 0.5) * 2.0) * (0.86 + 0.28 * big);
+	c = mix(c, c * 1.5 + 0.03, clamp(COLOR.g * (0.6 + 0.8 * n), 0.0, 1.0) * worn);
+	if (id == 16) c = mix(c, c * vec3(1.10, 0.86, 0.80), smoothstep(0.35, 0.75, big) * 0.6);
+	float shade = mix(0.28, 1.0, smoothstep(0.05, 0.95, COLOR.r));
+	c *= mix(vec3(shade), vec3(1.0), 0.25 * vec3(1.0, 0.8, 0.7));
+	// Bumps from the change of the grain between neighbouring pixels.
+	vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX);
+	vec3 r1 = cross(dy, NORMAL); vec3 r2 = cross(NORMAL, dx); float det = dot(dx, r1);
+	vec3 slope = sign(det) * (dFdx(n) * r1 + dFdy(n) * r2) * bump;
+	NORMAL = normalize(abs(det) * NORMAL - slope);
+	ALBEDO = c; AO = shade; AO_LIGHT_AFFECT = 0.35;
+	ROUGHNESS = clamp(rough + 0.25 * (n - 0.5) - 0.10 * COLOR.g * float(metal), 0.2, 1.0);
+	METALLIC = metal ? 0.30 : 0.0; SPECULAR = metal ? 0.5 : 0.3;
+	EMISSION = t.rgb * UV2.y * 0.45;
+}
 """
 var right := Node3D.new()
 var left := Node3D.new()
 var arrow: Node3D
+var _string: Array[MeshInstance3D] = [] # two halves of the bowstring
+var _tips: Array[Vector3] = []
 var _arms: Array[Node3D] = []
 var kind := 0
 var charge := 0.0
@@ -39,15 +79,17 @@ var race := "human"
 func _ready() -> void:
 	add_child(right); add_child(left)
 	var shader := Shader.new(); shader.code = SHADER
+	var f := FastNoiseLite.new(); f.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; f.frequency = .03; f.fractal_octaves = 4
+	var grain := NoiseTexture2D.new(); grain.width = 256; grain.height = 256; grain.seamless = true; grain.generate_mipmaps = true; grain.noise = f
 	for r: Array in UnitLibrary.RACES.values():
-		var m := ShaderMaterial.new(); m.shader = shader
+		var m := ShaderMaterial.new(); m.shader = shader; m.set_shader_parameter("grain", grain)
 		m.set_shader_parameter("atlas", load("res://assets/%s/atlas.png" % r[0])); m.set_shader_parameter("team", Army.TEAMS[0])
 		_mats[r[0]] = m
 
 func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
 	for n in right.get_children() + left.get_children(): n.queue_free()
-	arrow = null
+	arrow = null; _string.clear(); _tips.clear()
 	var gear: Array = GEAR[k]; var bow := k == 2
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
@@ -58,15 +100,22 @@ func equip(k: int) -> void:
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
 		if part.begins_with("arm"): _arms.append(n)
 	arms.queue_free()
-	(l if bow else r).add_child(_model(gear[0]))
+	var weapon := _model(gear[0]); (l if bow else r).add_child(weapon)
+	if bow:
+		var cord := CylinderMesh.new(); cord.top_radius = .0016; cord.bottom_radius = .0016; cord.height = 1.0; cord.radial_segments = 6; cord.rings = 0
+		var pale := StandardMaterial3D.new(); pale.albedo_color = Color(.80, .74, .60); pale.roughness = .9
+		for n in ["string_top", "string_bottom"]:
+			var tip: Node3D = weapon.find_child(n, true, false); _tips.append(tip.position * Vector3(-1, 1, -1))
+			var c := MeshInstance3D.new(); c.mesh = cord; c.material_override = pale; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			left.add_child(c); _string.append(c)
 	if gear[1] != "":
 		var s := _model(gear[1]); s.position = Vector3(0, .04, .09); l.add_child(s)
 	if bow: arrow = _model("X-W01"); left.add_child(arrow)
 	left.visible = bow or gear[1] != ""
 
 func _model(id: String) -> Node3D:
-	var r: Array = UnitLibrary.RACES[race]; var path := "res://assets/%s/%s-%s.glb" % [r[0], r[1], id]
-	if not ResourceLoader.exists(path): r = UnitLibrary.RACES.human; path = "res://assets/units/%s.glb" % (id if id.begins_with("X-") else "H-" + id)
+	var r: Array = UnitLibrary.RACES[race]; var path := "res://assets/first_person/%s-%s.glb" % [r[1], id]
+	if not ResourceLoader.exists(path): r = UnitLibrary.RACES.human; path = "res://assets/first_person/%s.glb" % (id if id.begins_with("X-") else "H-" + id)
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = _mats[r[0]]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -111,11 +160,15 @@ func _bow(dt: float, running: bool) -> void:
 		_strike += dt
 		if _strike > .35: _strike = -1.0
 	var up := charge > 0.0 or _strike >= 0.0
-	_go(left, [Vector3(-.12, -.10, -.72), Vector3(0, 0, -14)] if up else [Vector3(-.36, -.42, -.58), Vector3(-20, 20, -50 if running else -34)], 14.0, dt)
-	var pull := charge * .42
+	_go(left, [Vector3(-.10, -.13, -.76), Vector3(0, 0, -14)] if up else [Vector3(-.36, -.42, -.58), Vector3(-20, 20, -50 if running else -34)], 14.0, dt)
+	# The string is drawn back to the hand, and snaps to its rest when released.
+	var rest := (_tips[0] + _tips[1]) / 2; var nock := rest + Vector3(.012, .015 - rest.y, charge * .27)
+	for i in 2:
+		var d := nock - _tips[i]; var y := d.normalized(); var x := y.cross(Vector3.BACK).normalized()
+		_string[i].transform = Transform3D(Basis(x, d, x.cross(y)), (nock + _tips[i]) / 2)
 	arrow.visible = _strike < 0.0
-	arrow.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), Vector3(.03, .02, -.18 + pull))
-	_go(right, [left.position + Vector3(.05, .0, .22 + pull), Vector3(0, 0, 0)] if up else [Vector3(.42, -.52, -.5), Vector3.ZERO], 30.0 if up else 12.0, dt)
+	arrow.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2, 0, 0)), nock - Vector3(0, 0, .42))
+	_go(right, [left.transform * (nock + Vector3(.015, -.01, .035)), Vector3(0, 0, -14)] if up else [Vector3(.42, -.52, -.5), Vector3.ZERO], 30.0 if up else 12.0, dt)
 
 func _go(n: Node3D, pose: Array, rate: float, dt: float) -> void:
 	var k := 1 - exp(-rate * dt); var d: Vector3 = pose[1]

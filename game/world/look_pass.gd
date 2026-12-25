@@ -8,7 +8,7 @@ layout(set = 0, binding = 2) uniform sampler2D noise_map;
 layout(set = 0, binding = 3, std140) uniform P {
 	mat4 cam;
 	vec4 lens; // half width and height at distance 1, two depth numbers of the projection
-	vec4 size; // pixels, time, -
+	vec4 size; // pixels, time, how much rust and gold leaves keep their colour
 	vec4 air; vec4 mist; vec4 fog; // fog.a: noise in the mist
 	vec4 sun; vec4 sun_fog; // direction; colour and sharpness
 	vec4 grade; // saturation, contrast, vignette, grain
@@ -48,7 +48,8 @@ void main() {
 	float top = max(max(c.r, c.g), max(c.b, 0.04));
 	float flag = max(smoothstep(0.30, 0.55, (c.b - max(c.r, c.g)) / top), smoothstep(0.42, 0.65, (c.r - max(c.g, c.b)) / top) * (1.0 - smoothstep(0.10, 0.24, (c.g - c.b) / top)));
 	float fire = smoothstep(0.35, 0.7, (c.r - c.b) / top) * smoothstep(0.62, 0.88, c.r);
-	float sat = mix(grade.x, 1.0, max(flag * 0.65, fire * 0.9));
+	float leaf = smoothstep(0.50, 0.74, (c.r - c.b) / top) * smoothstep(0.02, 0.14, (c.r - c.g) / top) * smoothstep(0.20, 0.38, c.r) * size.w;
+	float sat = mix(grade.x, 1.0, max(max(flag * 0.65, fire * 0.9), leaf));
 	float l = dot(c, vec3(0.30, 0.55, 0.15));
 	c = mix(vec3(l), c, sat);
 	c *= mix(mix(cool.rgb, vec3(1.0), smoothstep(0.0, 0.5, l)), warm.rgb, smoothstep(0.45, 1.0, l));
@@ -61,6 +62,7 @@ void main() {
 }
 """
 var values := PackedFloat32Array() # air to warm, 32 numbers
+var leaves := 0.0 # autumn
 var noise: Texture2D
 var _rd: RenderingDevice
 var _shader: RID
@@ -101,7 +103,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var c := scene.get_cam_transform(); var p := scene.get_cam_projection()
 	var b := c.basis; var o := c.origin
 	var all := PackedFloat32Array([b.x.x, b.x.y, b.x.z, 0, b.y.x, b.y.y, b.y.z, 0, b.z.x, b.z.y, b.z.z, 0, o.x, o.y, o.z, 1,
-		1.0 / absf(p.x.x), 1.0 / absf(p.y.y), p.z.z, p.w.z, n.x, n.y, fmod(Time.get_ticks_msec() * .001, 4000.0), 0])
+		1.0 / absf(p.x.x), 1.0 / absf(p.y.y), p.z.z, p.w.z, n.x, n.y, fmod(Time.get_ticks_msec() * .001, 4000.0), leaves])
 	all.append_array(values)
 	_rd.buffer_update(_box, 0, all.size() * 4, all.to_byte_array())
 	for view in buf.get_view_count():

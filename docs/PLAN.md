@@ -65,3 +65,5 @@ Scale test with the new combat: 131 / 47 / 61.4 (crowd), 142 / 73 / 23.8 (overvi
 **Weather look.** All 9 looks redone with one cheap pass (fog, mist, sun glow, colour) and new skies, puddles, firelight and water; values in `game/world/weather_presets.gd`. "Old weather look" in the settings brings the former look back.
 GPU ms at 1920x1080 on L01, old to new: sunny 5.59 to 5.31, sunny camp 4.53 to 4.23, gloomy 4.48 to 4.91, rain 4.54 to 5.21, snow 5.46 to 5.43, blizzard 4.52 to 5.04, dusk 5.19 to 5.19, autumn 5.31 to 5.16, night 5.13 to 5.02. Limit was +1.5.
 Left out: clouds moving in the sky (only their shadows move), trees reflected in water.
+
+**First-person arms.** Close-up models with closed wrists, round sleeves, new swords, shield backs with planks and grip, a bowstring that bends, and separate surfaces for skin, leather, wood and steel. Autumn trees are orange again.

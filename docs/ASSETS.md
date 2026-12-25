@@ -39,6 +39,7 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
 | H-B, E-B, N-B 01 to 16, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Castle pieces and siege engines with their textures; no third-party parts |
 | Terrain, sky, water, grass, camps, weather | `native/src/world.rs`, `game/world/`, `game/shaders/` | Made by code |
+| `game/assets/first_person/` | `assets_src/first_person.py` (`scripts/first_person.sh`) | Close-up arms, weapons and shields made from the unit models above |
 | Interface frames, buttons, portraits, menu pictures | `game/ui/src/` | Rendered in Blender from the game's own models and finished with `tools/art` |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |

@@ -12,6 +12,8 @@ uniform float snow = 0.0;
 uniform float wet = 0.0;
 uniform float glow = 0.0;
 uniform float leafy = 0.0; // far tree: snow lies on the whole crown
+uniform float broad = 0.0; // far tree that turns to rust and gold in autumn, like foliage.gdshader
+uniform float autumn = 0.0;
 uniform float trunk = 0.0; // bark: darker towards the root
 uniform float trunk_dark = 0.0;
 varying vec3 tone;
@@ -21,6 +23,8 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float r = fract(sin(dot(floor(o.xz), vec2(12.9, 78.2))) * 437.5);
 	tone = tint * mix(vec3(1.0), COLOR.rgb, paint) * mix(vec3(1.0), turn, r * r * 0.8) * (1.0 + vary * (fract(r * 7.0) - 0.5));
+	vec3 fall = mix(vec3(0.46, 0.085, 0.015), vec3(0.62, 0.30, 0.025), fract(r * 13.0)) * clamp(COLOR.g * 3.2, 0.35, 1.2);
+	tone = mix(tone, fall, broad * autumn * smoothstep(0.12, 0.24, r) * step(COLOR.r * 1.02, COLOR.g));
 	tone *= mix(1.0, (0.45 + 0.55 * smoothstep(0.0, 2.2, VERTEX.y)) * (1.0 - trunk_dark), trunk);
 	float t = TIME * 3.0 + o.x + o.z;
 	VERTEX.z += UV2.x * (0.30 * sin(t - VERTEX.x * 2.6) + 0.10 * sin(t * 2.3 - VERTEX.x * 5.0 + VERTEX.y * 2.0));
