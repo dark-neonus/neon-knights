@@ -31,6 +31,8 @@ Kept: wall walking, stairs, gates, archers' posts, routes and tests in `native/s
 
 Until their voices are recorded both races borrow human ones.
 
+**Next, in order:** 1. finish the recording (`assets_src/voice_takes.py`, then `build_voices.py ... EN`), import, commit; 2. hero (U12); 3. speed test with 1000 soldiers.
+
 ## Risks
 
 | Risk | Answer |
