@@ -117,6 +117,19 @@ impl BattleSim {
         s.start(&self.flags, [army.x as u32, army.y as u32], mix.as_slice(), [pool.x, pool.y], limit);
     }
 
+    /// The whole battle, packed, for a file.
+    #[func]
+    fn save_battle(&mut self) -> PackedByteArray {
+        self.sim.as_mut().map_or(PackedByteArray::new(), |s| PackedByteArray::from(s.save().into_bytes()))
+    }
+
+    /// Goes on with a saved battle. Call instead of `start`, after `set_races` and all obstacles.
+    #[func]
+    fn load_battle(&mut self, data: PackedByteArray) -> bool {
+        let s = self.sim.as_mut().expect("setup first");
+        std::str::from_utf8(data.as_slice()).is_ok_and(|t| s.restore(t, &self.flags))
+    }
+
     /// Races of both teams: 0 Human, 1 Elf, 2 Necropolis. Call before `start`.
     #[func]
     fn set_races(&mut self, own: u32, enemy: u32) {

@@ -2,6 +2,7 @@ class_name Battle extends Node3D
 ## One match: world, armies, player, interface and sound around a BattleSim.
 signal over(result: Dictionary)
 signal left
+signal load_file(file: String)
 const TICK := 1.0 / 30.0
 const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U05": 4}
 const MIX := [.36, .24, .22, 0.0, .18]
@@ -26,6 +27,7 @@ var _near_far := Vector2i.ZERO
 var _match := {}
 var _down := -1.0 # seconds since the player died
 var _ended := false
+var _view: Image # what the player saw before the pause, for the list of saves
 var _size := 512.0
 var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame: player, simulation, events, drawing, sound and interface
 
@@ -41,7 +43,9 @@ func _ready() -> void:
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
-	sim.start(sides, PackedFloat32Array(MIX), pools, options.limit)
+	var saved: Dictionary = options.get("saved", {}); options.erase("saved")
+	if saved and not sim.load_battle(saved.sim): push_warning("save does not fit"); saved = {}
+	if not saved: sim.start(sides, PackedFloat32Array(MIX), pools, options.limit)
 	army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); sounds.ear = player.cam
@@ -50,8 +54,14 @@ func _ready() -> void:
 	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
 	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	if respawn.has_signal("chosen"): respawn.connect("chosen", _enter)
-	if pause.has_signal("resume"): pause.connect("resume", _resume); pause.connect("menu", func(): _resume(); left.emit())
+	if pause.has_signal("resume"): pause.connect("resume", _resume); pause.connect("menu", func(): save(_view, true); _resume(); left.emit())
+	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
 	Settings.load(); _apply()
+	if saved:
+		_look()
+		if sim.player_state(1.0).alive: player.spawned(); player.yaw = saved.look.x; player.pitch = saved.look.y; _capture(true)
+		else: _down = 0.0; player.state = sim.player_state(1.0); _capture(false)
+		return
 	for i in int(options.get("skip", 0)) * 30: sim.step() # tests: start in the middle of the fight
 	sim.take_events()
 	if not sim.enter(KINDS[options.unit], int(options.get("point", 0))): sim.enter(KINDS[options.unit], 0)
@@ -72,8 +82,35 @@ func _capture(on: bool) -> void:
 	player.active = on
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and bot == null else Input.MOUSE_MODE_VISIBLE
 
+## Writes the battle as it is now. `auto`: the one file that is kept on leaving.
+func save(view: Image = null, auto := false) -> String:
+	if _ended or _match.is_empty(): return ""
+	var pages: GDScript = load("res://ui/menu.gd")
+	var name_in := func(all: Array, id: String) -> String:
+		for e: Array in all:
+			if e[0] == id: return e[1]
+		return id
+	var s := sim.player_state(1.0); var m := sim.match_state()
+	var about := {"title": name_in.call(pages.MAPS, options.map), "sides": "%s against %s, %s" % [name_in.call(pages.RACES, options.race), name_in.call(pages.RACES, options.enemy_race), name_in.call(pages.WEATHERS, options.weather).to_lower()],
+		"state": "Score %d : %d,  %d and %d soldiers stand,  %d min fought%s" % [m.score.x, m.score.y, m.alive.x, m.alive.y, int(m.time / 60), ",  as " + libs[0].name_of(s.kind) if s.alive else ""]}
+	return Saves.write(about, view if view else get_viewport().get_texture().get_image(), options, sim.save_battle(), Vector2(player.yaw, player.pitch), auto)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and bot == null and is_node_ready(): save(_view if pause.visible else null, true)
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and not _ended and not pause.visible:
+		if e.physical_keycode == KEY_F5:
+			if save(): hud.announce("Battle saved", 0)
+			else: hud.announce("The battle could not be saved", 1)
+			return
+		if e.physical_keycode == KEY_F9:
+			var file := Saves.newest()
+			if file: load_file.emit(file)
+			else: hud.announce("No saved battle yet", 1)
+			return
 	if e.is_action_pressed("ui_cancel") and not _ended and not pause.visible:
+		_view = get_viewport().get_texture().get_image()
 		pause.open(options.race); _capture(false); get_tree().paused = true; get_viewport().set_input_as_handled()
 
 func _resume() -> void:

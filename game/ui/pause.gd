@@ -3,11 +3,18 @@ extends "veil.gd"
 
 signal resume
 signal menu
+signal save
+signal load_file(file: String)
+
+var page := "main"
+var saved := false # since the pause began
 
 
 func _start() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	visibility_changed.connect(func() -> void: if is_visible_in_tree(): _main())
+	visibility_changed.connect(func() -> void:
+		saved = false
+		if is_visible_in_tree(): _main())
 	_main()
 
 
@@ -17,18 +24,35 @@ func open(new_race := "human") -> void:
 	else: show()
 
 
+## Called when the battle has been written.
+func done(ok: bool) -> void:
+	saved = ok
+	_main()
+
+
 func _main() -> void:
+	page = "main"
 	_clear()
-	var y := 250.
+	var y := 110.
 	var first: Button
-	for e: Array in [["Return to battle", func() -> void: resume.emit()], ["Settings", _open_settings], ["Leave the battle", func() -> void: menu.emit()]]:
+	for e: Array in [["Return to battle", func() -> void: resume.emit()], ["Battle saved" if saved else "Save the battle", func() -> void: if not saved: save.emit()], ["Load a battle", _open_saves], ["Settings", _open_settings], ["Leave the battle", func() -> void: menu.emit()]]:
 		var b := _button("sign", e[0], Rect2(700, y, 520, 172), e[1], 34)
 		if not first: first = b
-		y += 176.
+		y += 166.
+	var hint := Control.new()
+	hint.draw.connect(func() -> void: Kit.text(hint, Kit.body, Vector2.ZERO, "In battle: F5 saves, F9 loads the newest save", 26, Kit.skin(race).light, Kit.CENTER, 8))
+	_put(hint, Vector2(960, 990))
 	if is_visible_in_tree(): _focus(first)
 
 
+func _open_saves() -> void:
+	page = "saves"
+	_clear()
+	_saves(_main, func(file: String) -> void: load_file.emit(file))
+
+
 func _open_settings() -> void:
+	page = "settings"
 	_clear()
 	_settings(Vector2(510, 90), _main)
 
@@ -36,4 +60,5 @@ func _open_settings() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		resume.emit()
+		if page == "main": resume.emit()
+		else: _main()

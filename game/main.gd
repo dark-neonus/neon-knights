@@ -20,12 +20,18 @@ func _swap(n: Node) -> void:
 func _menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var m: Node = (load("res://ui/menu.tscn") as PackedScene).instantiate()
-	m.start.connect(func(o: Dictionary): _battle(o)); _swap(m)
+	m.start.connect(func(o: Dictionary): _battle(o)); m.load_file.connect(_load); _swap(m)
+
+## Goes on with a saved battle.
+func _load(file: String) -> void:
+	var o := Saves.read(file)
+	if o: _battle(o)
+	else: OS.alert("This save cannot be read: " + file, "Neon Knights")
 
 func _battle(o: Dictionary, bot: RefCounted = null) -> void:
 	var b := Battle.new(); b.options.merge(o, true); b.bot = bot
-	b.left.connect(_menu)
+	b.left.connect(_menu); b.load_file.connect(_load)
 	b.over.connect(func(r: Dictionary):
 		var s: Node = (load("res://ui/results.tscn") as PackedScene).instantiate()
-		s.again.connect(func(): _battle(o)); s.menu.connect(_menu); _swap(s); s.open(r))
+		s.again.connect(func(): var fresh := o.duplicate(); fresh.erase("saved"); _battle(fresh)); s.menu.connect(_menu); _swap(s); s.open(r))
 	_swap(b)

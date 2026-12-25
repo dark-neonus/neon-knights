@@ -1,4 +1,5 @@
 //! Battle simulation: fixed 30 Hz tick, no engine dependency.
+use serde::{Deserialize, Serialize};
 use crate::castle::Flow;
 use crate::world::Terrain;
 use std::sync::Arc;
@@ -87,7 +88,8 @@ const SHOVE_DRAG: f32 = 5.0;
 /// Unarmoured damage of one blow that throws a man off his feet.
 const KNOCKDOWN_DAMAGE: f32 = 65.0;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Unit {
     pub kind: u8,
     pub team: u8,
@@ -118,7 +120,8 @@ pub struct Unit {
     hunt: u32,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Arrow {
     pub pos: [f32; 3],
     pub prev: [f32; 3],
@@ -159,15 +162,20 @@ pub struct Event {
     pub b: f32,
 }
 
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Flag {
     pub pos: (f32, f32),
     pub owner: i8, // -1 nobody
     /// 1 = team 0 holds it fully, -1 = team 1.
     pub progress: f32,
     pub count: [u32; 2],
+    #[serde(skip)]
     flow: Flow,
 }
 
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Gate {
     pub hp: f32,
     pub team: u8,
@@ -175,12 +183,16 @@ pub struct Gate {
     pub open: bool,
 }
 
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
 struct Squad {
     team: u8,
     goal: usize,
 }
 
 /// Conquest: flags give points, the dead return from a shared pool.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Match {
     pub flags: Vec<Flag>,
     pub score: [f32; 2],
@@ -193,7 +205,8 @@ pub struct Match {
 }
 
 /// What the player's hands and feet do this tick.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Input {
     pub walk: [f32; 2], // world direction, length <= 1
     pub yaw: f32,
@@ -208,6 +221,8 @@ pub struct Input {
     pub attack: f32,
 }
 
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Player {
     pub id: u32, // NONE while dead
     pub input: Input,
@@ -326,6 +341,24 @@ impl Grid {
     }
 }
 
+/// A battle in the middle of the fight. The land is not in it: it is built again from the map and its seed.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Saved {
+    land: u64,
+    units: Vec<Unit>,
+    arrows: Vec<Arrow>,
+    kills: [u32; 2],
+    tick: u32,
+    free: Vec<u32>,
+    corpses: std::collections::VecDeque<u32>,
+    posts: Vec<Vec<u32>>,
+    gates: Vec<Gate>,
+    rng: u32,
+    game: Option<Match>,
+    player: Player,
+}
+
 pub struct Sim {
     /// Unit values per team, changed by its race.
     pub defs: [[UnitDef; 11]; 2],
@@ -402,6 +435,66 @@ impl Sim {
         self.posts = w.castles.iter().map(|c| vec![NONE; c.posts.len()]).collect();
         self.gates = w.gates.iter().map(|g| Gate { hp: GATE_HP, team: owners[g.castle as usize], open: false }).collect();
         self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t).collect());
+    }
+
+    /// Tells one land from another, in case a map was changed after a battle had been saved.
+    fn land(&self) -> u64 {
+        let t = &self.terrain;
+        let bits = t.h.iter().map(|h| h.to_bits() as u64).chain(t.built.iter().map(|b| *b as u64)).chain([t.works.decks.len() as u64, t.works.ramps.len() as u64]);
+        bits.fold(0xcbf2_9ce4_8422_2325, |a, b| (a ^ b).wrapping_mul(0x100_0000_01b3))
+    }
+
+    /// The whole battle as text.
+    pub fn save(&mut self) -> String {
+        let game = self.game.take();
+        let mut saved = Saved {
+            land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
+            posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(),
+        };
+        let text = serde_json::to_string(&saved).unwrap_or_default();
+        self.game = saved.game.take();
+        text
+    }
+
+    /// Goes on with a saved battle, instead of `start`. `flags` are the places of the flags on this land. False if the text is damaged.
+    pub fn restore(&mut self, text: &str, flags: &[(f32, f32)]) -> bool {
+        let Ok(mut s) = serde_json::from_str::<Saved>(text) else { return false };
+        let Some(mut game) = s.game.take() else { return false };
+        let (n, squads) = (s.units.len() as u32, game.squads.len() as u32);
+        let known = |id: u32| id == NONE || id < n;
+        if game.flags.len() != flags.len() || s.rng == 0 || !known(s.player.id) || !s.free.iter().chain(&s.corpses).all(|i| *i < n)
+            || !s.units.iter().all(|u| ((u.kind as usize) < DEFS.len() || u.kind == u8::MAX && !u.alive) && u.team < 2 && (u.anim as usize) < ANIMS && (u.squad == NONE || u.squad < squads) && u.pos.iter().all(|v| v.is_finite()))
+            || !game.squads.iter().all(|q| q.goal < flags.len() && q.team < 2) {
+            return false;
+        }
+        for (f, pos) in game.flags.iter_mut().zip(flags) {
+            (f.pos, f.flow) = (*pos, self.terrain.flow_field(*pos, f32::MAX));
+        }
+        for u in s.units.iter_mut().filter(|u| !known(u.target) || !known(u.hunt)) {
+            (u.target, u.hunt) = (NONE, NONE);
+        }
+        if s.land == self.land() && s.gates.len() == self.gates.len() && s.posts.len() == self.posts.len() {
+            (self.gates, self.posts) = (s.gates, s.posts);
+        } else {
+            // The map looks different now: whoever would stand inside something returns to his base.
+            let t = &self.terrain;
+            for u in &mut s.units {
+                (u.deck, u.post, u.hunt) = (NONE, NONE, NONE);
+                if u.alive && t.is_blocked(u.pos[0], u.pos[2]) {
+                    let b = self.base[u.team as usize];
+                    let k = u.seed as f32;
+                    (u.pos[0], u.pos[2]) = (b.0 + 5.0 * k.sin(), b.1 + 5.0 * k.cos());
+                }
+                u.pos[1] = t.height(u.pos[0], u.pos[2]);
+                u.prev = u.pos;
+            }
+        }
+        (self.units, self.arrows, self.kills, self.tick, self.free, self.corpses, self.rng) = (s.units, s.arrows, s.kills, s.tick, s.free, s.corpses, s.rng);
+        self.player = s.player;
+        self.player.input = Input { yaw: self.player.input.yaw, pitch: self.player.input.pitch, ..Default::default() };
+        self.game = Some(game);
+        self.events.clear();
+        true
     }
 
     fn rand(&mut self) -> f32 {
@@ -1478,13 +1571,46 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_battle_goes_on_the_same() {
+        for id in ["L01", "L03D"] {
+            let mut a = siege(id, 150);
+            assert!(a.enter(2, 0));
+            for _ in 0..30 * 60 {
+                a.step();
+            }
+            a.player.input = Input::default();
+            let text = a.save();
+            let m = crate::world::Map::load(id, 5);
+            let mut b = Sim::new(m.terrain, m.bases);
+            b.hold(&m.owners);
+            assert!(!b.restore("{}", &m.flags) && !b.restore(&text[..text.len() / 2], &m.flags));
+            assert!(b.restore(&text, &m.flags), "{id}");
+            assert!(b.save() == text, "{id}: not the same battle");
+            for _ in 0..30 * 60 {
+                a.step();
+                b.step();
+            }
+            assert!(a.save() == b.save(), "{id}: goes on differently");
+            println!("{id}: {} kB for {} soldiers", text.len() / 1024, a.units.len());
+            // On another land it still loads and runs.
+            let m = crate::world::Map::load(id, 6);
+            let mut c = Sim::new(m.terrain, m.bases);
+            c.hold(&m.owners);
+            assert!(c.restore(&text, &m.flags));
+            for _ in 0..30 * 20 {
+                c.step();
+            }
+        }
+    }
+
+    #[test]
     fn wounds_close_at_rest() {
         let m = crate::world::Map::load("L01", 3);
         let mut s = Sim::new(m.terrain, m.bases);
         assert!(s.enter(4, 0));
         let id = s.player.id as usize;
         let full = s.units[id].hp;
-        let mut wait = |s: &mut Sim, seconds: f32, walk: f32| {
+        let wait = |s: &mut Sim, seconds: f32, walk: f32| {
             let hp = s.units[id].hp;
             for _ in 0..(seconds / DT) as usize {
                 s.player.input.walk = [walk, 0.0];

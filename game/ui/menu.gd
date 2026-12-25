@@ -2,6 +2,7 @@ extends "veil.gd"
 ## Title page, battle setup and settings. The whole page takes the skin of the player's race.
 
 signal start(options: Dictionary)
+signal load_file(file: String)
 
 # Everything that is built; all else is shown locked.
 const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05"]
@@ -44,6 +45,7 @@ func _open(new_page: String) -> void:
 	match page:
 		"title": _title_page()
 		"setup": _setup_page()
+		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
 		"settings": _settings(Vector2(510, 90), _open.bind("title"))
 
 
@@ -58,12 +60,18 @@ func _picture(piece: String, r: Rect2) -> void:
 
 func _title_page() -> void:
 	_picture("title", Rect2(60, 60, 860, 251))
-	var y := 340.
+	var y := 330.
 	var first: Button
-	for e: Array in [["Battle", _open.bind("setup")], ["Settings", _open.bind("settings")], ["Quit", func() -> void: get_tree().quit()]]:
-		var b := _button("sign", e[0], Rect2(260, y, 460, 153), e[1], 42)
+	var last := Saves.newest()
+	var list: Array = [["Battle", _open.bind("setup")], ["Settings", _open.bind("settings")], ["Quit", func() -> void: get_tree().quit()]]
+	if last: # goes on where the player stopped
+		list.insert(1, ["Load a battle", _open.bind("saves")])
+		list.push_front(["Continue", func() -> void: load_file.emit(last)])
+	var high := 153. if list.size() < 4 else 138.
+	for e: Array in list:
+		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], 42 if list.size() < 4 else 37)
 		if not first: first = b
-		y += 158.
+		y += high + 5.
 	_focus(first)
 
 

@@ -111,6 +111,7 @@ pub struct Works {
 
 /// Which way to go from every ground cell and every wall top.
 /// 0 nothing, 1..=8 neighbour on the same level, 9 take the stairs, 11..=18 step over to the other level.
+#[derive(Default)]
 pub struct Flow {
     pub ground: Vec<u8>,
     pub deck: Vec<u8>,

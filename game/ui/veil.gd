@@ -6,6 +6,7 @@ const Plaque := preload("plaque.gd")
 const Rail := preload("rail.gd")
 const Board := preload("board.gd")
 const Cfg := preload("settings.gd")
+const SaveRow := preload("save_row.gd")
 
 var race := "human"
 var stage: Control
@@ -140,3 +141,61 @@ func _settings(at: Vector2, back: Callable) -> void:
 	_button("sign", "Back", Rect2(at + Vector2(290, 790), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)
+
+
+## List of all saved battles; a click goes on with one. Used by the main menu and the pause.
+func _saves(back: Callable, pick: Callable) -> void:
+	var sheet := _board(Rect2(330, 40, 1260, 860))
+	sheet.write("Saved battles", Vector2(80, 48), 46, Kit.title)
+	var all := Saves.list()
+	var count: Label = sheet.write("", Vector2(780, 66), 26, Kit.bold)
+	count.size.x = 400
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var tell := func(n: int) -> void: count.text = "None yet. F5 saves a battle." if n == 0 else "1 battle" if n == 1 else "%d battles" % n
+	tell.call(all.size())
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size = Vector2(1130, 670)
+	_put(scroll, Vector2(66, 120), sheet)
+	var pad := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_" + side, 14)
+	scroll.add_child(pad)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	pad.add_child(column)
+	var look := func(_v := 0.) -> void:
+		for line in column.get_children(): line.get_child(0).look(scroll.get_global_rect())
+	var leave := _button("sign", "Back", Rect2(800, 905, 320, 107), back, 32)
+	for about: Dictionary in all:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		var row: Button = SaveRow.new()
+		row.race = race
+		row.about = about
+		row.custom_minimum_size = Vector2(950, 122)
+		row.disabled = about.has("bad")
+		row.pressed.connect(func() -> void: pick.call(about.file))
+		line.add_child(row)
+		var drop: Button = Plaque.make("token", race, "Delete", Vector2(130, 56))
+		drop.size_flags_vertical = SIZE_SHRINK_CENTER
+		drop.focus_exited.connect(func() -> void:
+			drop.caption = "Delete"
+			drop.queue_redraw())
+		drop.pressed.connect(func() -> void:
+			if drop.caption == "Delete": # the second press does it
+				drop.caption = "Sure?"
+				drop.queue_redraw()
+				return
+			Saves.remove(about.file)
+			var i := line.get_index()
+			column.remove_child(line)
+			line.queue_free()
+			tell.call(column.get_child_count())
+			_focus(leave if column.get_child_count() == 0 else column.get_child(mini(i, column.get_child_count() - 1)).get_child(0))
+			look.call_deferred())
+		line.add_child(drop)
+		column.add_child(line)
+	scroll.get_v_scroll_bar().value_changed.connect(look)
+	get_tree().process_frame.connect(func() -> void: if is_instance_valid(scroll): look.call(), CONNECT_ONE_SHOT)
+	_focus(column.get_child(0).get_child(0) if not all.is_empty() else leave)

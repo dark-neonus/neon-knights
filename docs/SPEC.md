@@ -185,6 +185,8 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 HUD: health, score bars, flag states, items with their key, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
 
+**Saves:** a battle can be saved at any moment, as often as wished, each in its own file (`user://saves`), with no limit. F5 saves, F9 loads the newest; the pause and the title page have a list with picture, sides, score and date; the title page offers Continue. Leaving a battle saves it by itself in one extra file. A loaded battle goes on exactly as it would have. Saves survive new versions of the game: unknown values get defaults, and if the land has changed, men who would stand in a wall return to their base.
+
 ## 14. Asset pipeline and viewer
 
 - Every asset has a permanent ID: `<race>-<type><nn>`, for example `H-U01`, `N-T01`, `X-S02` (X = shared). Types: U unit, W weapon, B building, P prop, T music, F effect sound, V voice, S siege, L map.

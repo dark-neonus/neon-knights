@@ -7,6 +7,8 @@ var _bad := 0
 
 func run(main: Node, folder: String) -> void:
 	_main = main; _folder = folder; main.add_child(self)
+	Saves.dir = "user://saves_test/" # never the player's own
+	for s in Saves.list(): Saves.remove(s.file)
 	await _wait(1.5)
 	await _shot("title"); await _click("Battle"); await _wait(.6)
 	await _click("Elf"); await _wait(.5); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
@@ -22,7 +24,18 @@ func run(main: Node, folder: String) -> void:
 	await _shot("battle")
 	await _press(KEY_ESCAPE); await _wait(.5); _check("Escape pauses", get_tree().paused and b.pause.visible); await _shot("pause")
 	await _click("Settings"); await _wait(.4); await _shot("settings")
-	await _press(KEY_ESCAPE); await _wait(.4); _check("Escape resumes", not get_tree().paused and not b.pause.visible)
+	await _press(KEY_ESCAPE); await _wait(.4); await _press(KEY_ESCAPE); await _wait(.4); _check("Escape resumes", not get_tree().paused and not b.pause.visible)
+	# Saving: by key, from the pause, any number of times; then loading from the list.
+	var at := b.sim.match_state(); var here: Vector3 = b.player.state.pos
+	await _press(KEY_F5); await _wait(.2); await _press(KEY_F5); await _wait(.2)
+	await _press(KEY_ESCAPE); await _wait(.4); await _click("Save the battle"); await _wait(.5)
+	_check("three saves", Saves.list().size() == 3); await _shot("saved")
+	await _press(KEY_ESCAPE); await _wait(6.0); await _press(KEY_ESCAPE); await _wait(.4); await _click("Load a battle"); await _wait(.6); await _shot("saves")
+	await _click("", get_viewport().gui_get_focus_owner()); await _wait(3.0)
+	_check("a loaded battle runs", _main._scene is Battle and _main._scene != b and not get_tree().paused)
+	b = _main._scene as Battle
+	_check("place and time are back", b.player.state.pos.distance_to(here) < 3.0 and absf(b.sim.match_state().time - at.time) < 6.0 and b.options.race == "elf" and b.options.map == "L02")
+	await _shot("loaded")
 	b.sim.hurt_player(999.0); await _wait(2.5); _check("respawn page opens", b.respawn.visible); await _shot("respawn")
 	await _click("Elven Archer"); await _click(b.respawn.go.caption, b.respawn.go); await _wait(5.0)
 	_check("back as an archer", b.player.state.get("alive", false) and b.player.state.get("kind", -1) == 2); await _shot("again")
@@ -31,6 +44,12 @@ func run(main: Node, folder: String) -> void:
 	await _click("Fight again"); await _wait(4.0); _check("fight again starts a battle", _main._scene is Battle)
 	await _press(KEY_ESCAPE); await _wait(.5); await _click("Leave the battle"); await _wait(1.0)
 	_check("back in the menu", not _main._scene is Battle and not get_tree().paused)
+	_check("leaving saves by itself", Saves.list().size() == 4 and Saves.list()[0].auto); await _shot("continue")
+	await _click("Continue"); await _wait(4.0); _check("Continue goes on", _main._scene is Battle and _main._scene.sim.match_state().time > 3.0)
+	await _press(KEY_ESCAPE); await _wait(.5); await _click("Leave the battle"); await _wait(1.0)
+	await _click("Load a battle"); await _wait(.5); await _click("Delete"); await _wait(.2); await _click("Sure?"); await _wait(.3)
+	_check("a save can be deleted", Saves.list().size() == 3)
+	for s in Saves.list(): Saves.remove(s.file)
 	_end()
 
 func _end() -> void:
