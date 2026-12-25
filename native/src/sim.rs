@@ -180,6 +180,7 @@ pub struct Player {
     fall: f32,
     power: f32,
     combo: u8,
+    tired: bool, // out of breath: no running until rested
     pub kills: u32,
     pub deaths: u32,
 }
@@ -295,7 +296,7 @@ impl Sim {
             rng: 0x1234_5678,
             events: vec![],
             game: None,
-            player: Player { id: NONE, input: Input::default(), stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0 },
+            player: Player { id: NONE, input: Input::default(), stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, tired: false, kills: 0, deaths: 0 },
         }
     }
 
@@ -482,7 +483,7 @@ impl Sim {
         let mid = self.terrain.size / 2.0;
         let yaw = (mid - p.0).atan2(mid - p.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
-        self.player = Player { id, input: Input { yaw, ..Default::default() }, stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths };
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, tired: false, kills: self.player.kills, deaths: self.player.deaths };
         true
     }
 
@@ -499,10 +500,11 @@ impl Sim {
         let stunned = u.stun > 0.0;
         let speed = input.walk[0].hypot(input.walk[1]);
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
-        let run = input.run && !input.block && !input.crouch && ahead > 0.3 && self.player.stamina > 0.02;
+        let run = input.run && !input.block && !input.crouch && ahead > 0.3 && !self.player.tired;
         let pace = def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } * if stunned { 0.3 } else { 1.0 };
         let use_up = if run && speed > 0.1 { 0.10 } else if input.block { 0.0 } else { -0.16 };
         self.player.stamina = (self.player.stamina - use_up * DT).clamp(0.0, 1.0);
+        self.player.tired = self.player.stamina < if self.player.tired { 0.3 } else { 0.01 };
 
         // Blow or shot.
         if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned && self.player.stamina > 0.05 {

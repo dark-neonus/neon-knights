@@ -1,0 +1,90 @@
+class_name Player extends Node3D
+## The player's eyes and hands: turns input into orders for the simulation and moves the camera.
+const EYE := 1.64
+const ARROWS := 40
+var sim: BattleSim
+var cam := Camera3D.new()
+var hands := Hands.new()
+var state := {}
+var sense := .0022
+var fov := 80.0
+var ammo := ARROWS
+var active := true
+var yaw := 0.0
+var pitch := 0.0
+var _held := false
+var _attack := 0.0
+var _shake := 0.0
+var _roll := 0.0
+var _drop := 0.0
+var _eye := EYE
+var _dead := 0.0
+var _jump := false
+signal stepped
+
+func _ready() -> void:
+	add_child(cam); cam.add_child(hands); cam.near = .04; cam.far = 3000
+
+func spawned() -> void:
+	state = sim.player_state(1.0); yaw = state.yaw; pitch = 0.0; _dead = 0.0; ammo = ARROWS; _held = false; _attack = 0.0
+	hands.equip(state.kind); hands.visible = true
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not active or not state.get("alive", false): return
+	if e is InputEventMouseMotion:
+		var k := sense * cam.fov / 80.0
+		yaw -= e.relative.x * k; pitch = clampf(pitch - e.relative.y * k, -1.45, 1.45); hands.look(e.relative)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: press(e.pressed)
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _jump = true
+
+func press(down: bool) -> void:
+	if down: _held = true
+	elif _held:
+		_held = false
+		if hands.charge > 0.0 and state.get("ready", false) and state.stamina > .05:
+			_attack = maxf(hands.charge, .02); hands.release(); _shake += .15 * hands.charge
+			if state.ranged: ammo -= 1
+		hands.charge = 0.0
+
+func update(dt: float, f: float) -> void:
+	state = sim.player_state(f)
+	if not state.alive: _fall(dt); return
+	var walk := Vector2.ZERO; var keys := 0; var on := active
+	if on:
+		walk = Vector2(int(_down(KEY_D, KEY_RIGHT)) - int(_down(KEY_A, KEY_LEFT)), int(_down(KEY_W, KEY_UP)) - int(_down(KEY_S, KEY_DOWN))).limit_length()
+		keys = int(_down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump) << 2
+	var block := on and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	order(dt, walk, keys, block)
+
+## Also used by the self-playing test.
+func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
+	_jump = false
+	var guard: bool = block and not state.ranged and not _held
+	if _held and state.ready and (not state.ranged or ammo > 0): hands.charge = minf(hands.charge + dt / (.9 if state.ranged else .65), 1.0)
+	# The simulation looks along +Z at yaw 0, the camera along -Z.
+	var ahead := Vector2(sin(yaw), cos(yaw)); var side := Vector2(-cos(yaw), sin(yaw))
+	sim.player_input(ahead * walk.y + side * walk.x, yaw, pitch, keys | int(guard) << 3, _attack); _attack = 0.0
+	var v: Vector2 = state.vel; var speed := v.length() if state.air <= 0.0 else 0.0
+	var running: bool = keys & 1 != 0 and walk.y > .3 and state.stamina > .03
+	_eye = lerpf(_eye, 1.05 if keys & 2 else EYE, 1 - exp(-12 * dt))
+	var before := sin(hands._bob)
+	hands.update(dt, speed, running, guard)
+	if speed > .5 and signf(before) != signf(sin(hands._bob)): stepped.emit()
+	_shake = move_toward(_shake * exp(-7 * dt), 0, dt * .05); _roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
+	cam.position = state.pos + Vector3(0, _eye - _drop - absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5), 0)
+	cam.rotation = Vector3(pitch + (randf() - .5) * _shake * .12, yaw + PI + (randf() - .5) * _shake * .12, _roll + (randf() - .5) * _shake * .1)
+	var zoom: float = .72 if state.ranged and (block or hands.charge > .5) else 1.07 if running else 1.0
+	cam.fov = lerpf(cam.fov, fov * zoom, 1 - exp(-8 * dt))
+
+func hurt(angle: float, damage: float) -> void:
+	_shake += clampf(damage / 45.0, .15, .9); _roll += .10 * signf(angle) * minf(absf(angle), 1.0); _drop += minf(damage * .004, .16)
+	hands.kick(Vector3(signf(angle) * .05, -.05, .08))
+
+func _fall(dt: float) -> void:
+	hands.visible = false; _dead += dt
+	var k := 1 - exp(-5 * _dead)
+	cam.position.y = lerpf(cam.position.y, sim.height(cam.position.x, cam.position.z) + .28, k * .2)
+	cam.rotation.z = lerpf(cam.rotation.z, 1.2, k * .12); cam.rotation.x = lerpf(cam.rotation.x, .15, k * .1)
+
+func _down(a: Key, b: Key = KEY_NONE) -> bool:
+	return Input.is_physical_key_pressed(a) or b != KEY_NONE and Input.is_physical_key_pressed(b)

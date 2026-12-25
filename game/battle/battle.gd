@@ -1,0 +1,152 @@
+class_name Battle extends Node3D
+## One match: world, armies, player, interface and sound around a BattleSim.
+signal over(result: Dictionary)
+signal left
+const TICK := 1.0 / 30.0
+const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U05": 4}
+const NAMES := ["Swordsman", "Spearman", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "Elephant"]
+const MIX := [.36, .24, .22, 0.0, .18]
+const RESPAWN := 5.0
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL } # order of `What` in sim.rs
+var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
+var sim := BattleSim.new()
+var army := Army.new()
+var player := Player.new()
+var sounds := Sounds.new()
+var effects := Effects.new()
+var bot: RefCounted # plays by itself in tests
+var hud: Node
+var respawn: Node
+var pause: Node
+var _acc := 0.0
+var _slow := 0.0
+var _near := Vector2i.ZERO
+var _near_far := Vector2i.ZERO
+var _match := {}
+var _down := -1.0 # seconds since the player died
+var _ended := false
+var _size := 512.0
+
+func _ready() -> void:
+	sim.setup_map(options.map, options.seed); _size = sim.map_size()
+	var view := "res://world/world_view.gd"
+	var world: Node3D = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://battle/plain_world.gd").new(); add_child(world)
+	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality})
+	var total: int = options.army; var share: float = options.balance
+	var sides := Vector2i(roundi(total * share), roundi(total * (1.0 - share)))
+	sim.start(sides, PackedFloat32Array(MIX), sides * 3 + Vector2i(20, 0), options.limit)
+	army.build(sim, KINDS.values(), total + 350); add_child(army)
+	player.sim = sim; add_child(player)
+	add_child(sounds); add_child(effects); sounds.ear = player.cam
+	player.stepped.connect(func(): sounds.own("plate" if player.state.kind in [1, 4] else "step", -15.0))
+	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
+	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS
+	if respawn.has_signal("chosen"): respawn.connect("chosen", _enter)
+	if pause.has_signal("resume"): pause.connect("resume", _resume); pause.connect("menu", func(): _resume(); left.emit())
+	Settings.load(); _apply()
+	for i in int(options.get("skip", 0)) * 30: sim.step() # tests: start in the middle of the fight
+	sim.take_events()
+	sim.enter(KINDS[options.unit], int(options.get("point", 0))); player.spawned(); _capture(true)
+	sounds.own("horn", -6.0)
+
+func _ui(id: String) -> Node:
+	var layer := CanvasLayer.new(); add_child(layer)
+	var n: Node = (load("res://ui/%s.tscn" % id) as PackedScene).instantiate(); layer.add_child(n)
+	return n
+
+func _apply() -> void:
+	player.sense = .0022 * Settings.sensitivity; player.fov = Settings.fov
+
+func _capture(on: bool) -> void:
+	player.active = on
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and bot == null else Input.MOUSE_MODE_VISIBLE
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel") and not _ended and not pause.visible:
+		pause.visible = true; _capture(false); get_tree().paused = true; get_viewport().set_input_as_handled()
+
+func _resume() -> void:
+	get_tree().paused = false; pause.visible = false; _apply(); _capture(player.state.get("alive", false))
+
+func _enter(unit: String, point: int) -> void:
+	if not sim.enter(KINDS.get(unit, 0), point) and not sim.enter(KINDS.get(unit, 0), 0): return # no reinforcements left
+	options.unit = unit; respawn.visible = false; _down = -1.0; player.spawned(); _capture(true); sounds.own("draw", -10.0)
+
+func _process(dt: float) -> void:
+	_acc = minf(_acc + dt, TICK * 4)
+	if bot: bot.play(self, dt)
+	else: player.update(dt, _acc / TICK)
+	while _acc >= TICK: _acc -= TICK; sim.step()
+	_events(sim.take_events())
+	_slow -= dt
+	if _slow <= 0.0: _slow = .1; _look()
+	army.draw(player.cam, _acc / TICK)
+	var p := player.cam.position
+	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
+	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0); sounds.words(dt, p, _near.x, _near.y)
+	_hud()
+	if _down >= 0.0 and not _ended:
+		_down += dt
+		if _down > 1.6 and not respawn.visible: _ask()
+
+## Ten times a second is enough for what the interface and the music need to know.
+func _look() -> void:
+	_match = sim.match_state()
+	army.show_flags(_match.flags)
+	var p := player.cam.position
+	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
+	if _match.winner >= 0 and not _ended:
+		_ended = true; _capture(false); respawn.visible = false
+		sounds.own("flag", -3.0); hud.announce("Victory" if _match.winner == 0 else "Defeat", _match.winner)
+		var s := player.state
+		await get_tree().create_timer(3.0).timeout
+		over.emit({"won": _match.winner == 0, "reason": "Score reached" if _match.by_score else "No soldiers left", "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
+
+func _ask() -> void:
+	var points := [{"name": "Base", "owner": 0}]
+	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
+	respawn.visible = true; _capture(false)
+	if respawn.has_method("open"): respawn.open([{"id": "U01", "name": "Swordsman"}, {"id": "U02", "name": "Spearman"}, {"id": "U03", "name": "Archer"}, {"id": "U05", "name": "Knight"}], points, maxf(RESPAWN - _down, 0.0))
+
+func _hud() -> void:
+	if _match.is_empty(): return
+	var s := player.state; var alive: bool = s.get("alive", false)
+	var flags: Array = _match.flags
+	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "", "Longsword"][s.kind], "ammo": player.ammo if s.ranged else -1, "active": true}]
+	var pos := player.cam.position
+	hud.update({"race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "stamina": s.get("stamina", 0.0), "charge": player.hands.charge, "unit": NAMES[s.kind] if alive else "",
+		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
+		"map_size": _size, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged, "packs": 0})
+
+func _events(e: PackedFloat32Array) -> void:
+	var ear := player.cam.position; var heard := 0
+	for i in range(0, e.size(), 6):
+		var pos := Vector3(e[i + 1], e[i + 2], e[i + 3]); var a := e[i + 4]; var b := e[i + 5]
+		var far := pos.distance_to(ear); var what := int(e[i])
+		match what:
+			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); continue
+			PLAYER_HURT: hud.hurt(a); player.hurt(a, b); continue
+			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue
+			KILL:
+				var victim := int(b); var side := victim / 100
+				if far < 45 or randf() < .06: hud.feed(NAMES[int(a)] if a >= 0 else "", NAMES[victim % 100], 1 - side)
+				continue
+			FLAG:
+				var f: String = _match.flags[int(a)].name if _match else ""
+				if b >= 0: hud.announce("Flag %s captured" % f if b == 0 else "Flag %s lost" % f, int(b)); sounds.own("flag" if b == 0 else "horn", -7.0)
+				if b == 0: sounds.say(pos, randi() % 3, randi() % 100, "Victory")
+				continue
+		if far > 90 or heard > 14: continue
+		heard += 1
+		var mid := pos + Vector3(0, 1.2, 0)
+		match what:
+			SWING: if far < 25: sounds.at(mid, "swing", -9.0)
+			STEEL: sounds.at(mid, "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid)
+			FLESH: sounds.at(mid, "flesh", -4.0); if far < 50: effects.burst("blood", mid)
+			BLOCK: sounds.at(mid, "block" if a < 4 else "steel", -3.0); if far < 50: effects.burst("wood" if a < 4 else "spark", mid)
+			SHOOT: sounds.at(mid, "bow", -6.0)
+			ARROW_HIT: sounds.at(mid, "arrow", -5.0); if far < 50: effects.burst("blood", mid)
+			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0)
+			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
+			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)
+			CRY: sounds.say(pos, [0, 1, 4].pick_random(), randi() % 100, "Charge" if randf() < .6 else "Order", 1.0)

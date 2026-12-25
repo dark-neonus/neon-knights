@@ -155,6 +155,15 @@ impl BattleSim {
         Vector2i::new(n[0] as i32, n[1] as i32)
     }
 
+    /// Position of the closest living enemy of the player's team; w is 0 if there is none.
+    #[func]
+    fn nearest_enemy(&self, x: f32, z: f32, radius: f32) -> Vector4 {
+        let Some(s) = &self.sim else { return Vector4::ZERO };
+        let far = |u: &sim::Unit| (u.pos[0] - x).hypot(u.pos[2] - z);
+        let best = s.units.iter().filter(|u| u.alive && u.team == 1 && far(u) < radius).min_by(|a, b| far(a).total_cmp(&far(b)));
+        best.map_or(Vector4::ZERO, |u| Vector4::new(u.pos[0], u.pos[1], u.pos[2], 1.0))
+    }
+
     #[func]
     fn set_clip(&mut self, kind: u32, id: u32, start: f32, frames: f32, fps: f32, looped: bool) {
         self.clips[kind as usize][id as usize] = Clip { start, frames, fps, looped };

@@ -1,0 +1,92 @@
+class_name Sounds extends Node3D
+## Battle sound: nearest events first, voices by character and mood, music by what happens around the player.
+const DIR := "res://assets/audio/"
+const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hit", "block": "Shield hit", "bow": "Bow shot", "arrow": "Arrow hit", "step": "Step grass",
+	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured"}
+const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05"]
+const FADE := 2.0
+const HOLD := 8.0
+var ear: Camera3D
+var _sets := {}   # effect -> streams
+var _voices := {} # "unit/sex/mood" -> streams
+var _music := {}  # state -> stream names
+var _cache := {}
+var _free: Array[AudioStreamPlayer3D] = []
+var _flat: Array[AudioStreamPlayer] = []
+var _tracks: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
+var _on := 0
+var _state := ""
+var _held := HOLD
+var _next_word := 3.0
+var _battle := randi() % 2
+
+func _ready() -> void:
+	for b in ["Music", "Effects", "Voices"]:
+		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "meta.json"))
+	for id: String in meta:
+		var m: Dictionary = meta[id]
+		if m.kind == "Effects":
+			for k in EFFECT: if m.name.begins_with(EFFECT[k]): _put(_sets, k, id)
+		elif m.kind == "Voices" and m.has("mood"):
+			for u in m.units: _put(_voices, "%s/%s/%s" % [u, "woman" if m.voice.contains("woman") else "man", m.mood], id)
+	_music = {"battle": ["H-T01", "H-T08"], "sneak": ["H-T02"], "march": ["H-T03"], "ambient": ["X-T04"]}
+	for i in 44:
+		var p := AudioStreamPlayer3D.new(); p.max_distance = 130; p.unit_size = 7; p.max_db = 2
+		p.attenuation_filter_cutoff_hz = 9000; p.attenuation_filter_db = -14
+		add_child(p); _free.append(p)
+	for i in 6:
+		var p := AudioStreamPlayer.new(); add_child(p); _flat.append(p)
+	for t in _tracks: t.bus = "Music"; t.volume_db = -60; add_child(t)
+
+func _put(d: Dictionary, k: String, id: String) -> void:
+	if not d.has(k): d[k] = []
+	d[k].append(id)
+
+func _stream(id: String) -> AudioStream:
+	if not _cache.has(id): _cache[id] = load(DIR + id + ".ogg")
+	return _cache[id]
+
+## In the world, for example an enemy being hit.
+func at(pos: Vector3, set_name: String, db := 0.0, pitch := 1.0) -> void:
+	if _sets.has(set_name): _play(pos, _sets[set_name].pick_random(), db, pitch * randf_range(.93, 1.07), "Effects")
+
+## At the player's own ears.
+func own(set_name: String, db := 0.0, pitch := 1.0) -> void:
+	if not _sets.has(set_name): return
+	for p in _flat:
+		if not p.playing:
+			p.stream = _stream(_sets[set_name].pick_random()); p.volume_db = db; p.pitch_scale = pitch * randf_range(.95, 1.05); p.bus = "Effects"; p.play(); return
+
+func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
+	var u: String = UNIT[clampi(kind, 0, 10)]
+	# One soldier in four is a woman; everyone keeps his own pitch.
+	var list: Array = _voices.get("%s/%s/%s" % [u, "woman" if who % 4 == 0 else "man", mood], _voices.get("%s/man/%s" % [u, mood], []))
+	if not list.is_empty(): _play(pos + Vector3(0, 1.6, 0), list.pick_random(), db, .94 + (who % 13) * .01, "Voices")
+
+func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> void:
+	if ear and pos.distance_to(ear.global_position) > 110: return
+	for p in _free:
+		if not p.playing:
+			p.stream = _stream(id); p.position = pos; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; p.play(); return
+
+## Friends and enemies are counts near the player.
+func update(dt: float, friends: int, enemies: int, far_enemies: int, moving: bool) -> void:
+	_held += dt
+	var want := "battle" if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "ambient"
+	if want != _state and (_held > HOLD or want == "battle" and _held > 3.0): music(want)
+	for i in 2: _tracks[i].volume_db = linear_to_db(maxf(move_toward(db_to_linear(_tracks[i].volume_db), .7 if i == _on else 0.0, dt / FADE), .0005))
+
+func music(state: String) -> void:
+	_state = state; _held = 0.0; _on = 1 - _on
+	var list: Array = _music[state]
+	if state == "battle": _battle += 1
+	var s: AudioStreamOggVorbis = _stream(list[_battle % list.size()]); s.loop = true
+	_tracks[_on].stream = s; _tracks[_on].play()
+
+func words(dt: float, pos: Vector3, friends: int, enemies: int) -> void:
+	_next_word -= dt
+	if _next_word <= 0.0 and friends > 1:
+		_next_word = randf_range(7, 14)
+		var a := randf() * TAU
+		say(pos + Vector3(cos(a), 0, sin(a)) * 3.0, [0, 1, 2, 4].pick_random(), randi() % 1000, "Greeting" if enemies == 0 else ["Order", "Rage", "Fear"].pick_random())
