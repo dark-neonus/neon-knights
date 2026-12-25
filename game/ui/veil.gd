@@ -51,7 +51,12 @@ func _center() -> void:
 
 ## Later, and only if the page has not been rebuilt until then.
 func _focus(c: Control) -> void:
-	(func() -> void: if is_instance_valid(c) and c.is_visible_in_tree(): c.grab_focus()).call_deferred()
+	_focus_now.call_deferred(c.get_instance_id())
+
+
+func _focus_now(id: int) -> void:
+	var c := instance_from_id(id) as Control
+	if c and c.is_visible_in_tree(): c.grab_focus()
 
 
 func _put(c: Control, at: Vector2, on: Control = null) -> Control:
