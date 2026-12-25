@@ -1,0 +1,402 @@
+class_name WorldView extends Node3D
+## Draws a battlefield from the simulation's height map: ground, water, plants, camps, sky and weather.
+const CELL := 4.0
+const WATER_EDGE := 1.5
+## sun: colour, energy, height in degrees. fog: colour, density. fall: weather cards.
+const WEATHER := {
+	"W01": {sun = [Color(1, .83, .60), 1.75, 36.0], ambient = .46, zenith = Color(.085, .235, .50), horizon = Color(.60, .66, .66),
+		cloud = [Color(1, .93, .82), Color(.50, .57, .66)], cover = .46, glow = Color(1, .70, .38), fog = [Color(.58, .65, .70), .00075], shade = .30},
+	"W02": {sun = [Color(.80, .84, .90), .62, 52.0], ambient = .85, zenith = Color(.235, .275, .325), horizon = Color(.46, .49, .51),
+		cloud = [Color(.55, .57, .60), Color(.255, .285, .33)], cover = .95, glow = Color(.10, .10, .09), fog = [Color(.44, .47, .50), .0035], shade = .12},
+	"W03": {sun = [Color(.66, .74, .86), .34, 55.0], ambient = .80, zenith = Color(.13, .155, .19), horizon = Color(.29, .325, .36),
+		cloud = [Color(.32, .35, .39), Color(.12, .14, .175)], cover = 1.0, glow = Color(.02, .02, .03), fog = [Color(.28, .315, .35), .0075], shade = .0, wet = 1.0, storm = true,
+		fall = {count = 5200, box = Vector3(34, 20, 34), fall = Vector3(2.5, -17, 1.2), card = Vector2(.014, .85), swirl = 0.0, colour = Color(.66, .74, .84, .34)}},
+	"W04": {sun = [Color(.86, .90, 1), .55, 40.0], ambient = .80, zenith = Color(.40, .45, .52), horizon = Color(.62, .66, .71),
+		cloud = [Color(.68, .71, .76), Color(.43, .475, .54)], cover = .95, glow = Color(.08, .08, .08), fog = [Color(.62, .66, .72), .0085], shade = .0, snow = 1.0,
+		fall = {count = 7000, box = Vector3(30, 16, 30), fall = Vector3(.8, -1.9, .4), card = Vector2(.055, .055), swirl = .35, colour = Color(.95, .97, 1, .92)}},
+	"W05": {sun = [Color(.76, .84, 1), .28, 35.0], ambient = .82, zenith = Color(.42, .47, .545), horizon = Color(.56, .61, .67),
+		cloud = [Color(.58, .62, .68), Color(.42, .47, .54)], cover = 1.0, glow = Color(.02, .02, .02), fog = [Color(.57, .62, .68), .034], shade = .0, snow = 1.0,
+		fall = {count = 11000, box = Vector3(30, 16, 30), fall = Vector3(13, -4.5, 5), card = Vector2(.05, .26), swirl = .5, colour = Color(.93, .96, 1, .80)}},
+}
+## Kind: [asset, share in woods, share in the open, smallest and largest size, trunk radius]
+const TREES := [["X-P01", .34, .5, 1.1, 1.8, .32], ["X-P02", .22, .35, 1.05, 1.7, .36], ["X-P03", .28, .1, 1.15, 2.0, .30], ["X-P04", .16, .05, 1.2, 2.1, .28]]
+const RANGES := [[32., 95.], [50., 150.], [80., 230.]] # near and middle detail of trees per quality
+var sun: DirectionalLight3D
+var quality := 1
+var _sim: BattleSim
+var _size := 512.0
+var _opts := {}
+var _kit := WorldProps.new()
+var _env := Environment.new()
+var _ground: Array[ShaderMaterial] = [] # materials that need the maps
+var _maps := {}
+var _mask: PackedByteArray # RGB: path, woods, camp
+var _mask_n := 512
+var _trees: Array = [] # [node, level]
+var _shadows: Array[MultiMeshInstance3D] = []
+var _grass: Array[MultiMeshInstance3D] = []
+var _fall: MultiMeshInstance3D
+var _sun_energy := 1.0
+var _bolt := 8.0
+
+func build(sim: BattleSim, opts: Dictionary) -> void:
+	_sim = sim; _opts = opts; _size = sim.map_size()
+	var places: Dictionary = sim.places()
+	_mask_n = 1024 if _size > 700 else int(_size) * 2
+	_mask.resize(_mask_n * _mask_n * 3)
+	_noise()
+	var h := sim.heights(); var w := int(_size / CELL) + 1
+	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
+	_paths(h, places)
+	for b: Vector3 in places.bases: _stamp(Vector2(b.x, b.z), 34, 2, 1.0)
+	for f: Vector3 in places.flags: _stamp(Vector2(f.x, f.z), 13, 2, .85)
+	_plants(places)
+	for team in 2: _camp(team, places.bases[team], places.bases[1 - team])
+	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGB8, _mask))
+	_terrain(); _grasses(); _sky()
+	set_quality(opts.get("quality", 1))
+	set_weather(opts.get("weather", "W01"))
+
+func set_quality(q: int) -> void:
+	quality = clampi(q, 0, 2)
+	for t in _trees:
+		var n: GeometryInstance3D = t[0]; var r: Array = RANGES[quality]
+		n.visibility_range_begin = 0. if t[1] == 0 else r[t[1] - 1]
+		n.visibility_range_end = r[t[1]] if t[1] < 2 else 0.
+	for n in _shadows: n.visibility_range_end = [70., 120., 170.][quality]
+	for g in _grass: g.multimesh.visible_instance_count = int(g.multimesh.instance_count * [.3, .65, 1.][quality])
+	_env.ssao_enabled = quality == 2
+	_env.glow_enabled = quality > 0
+	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][quality]
+	sun.directional_shadow_max_distance = [60., 110., 170.][quality]
+
+func set_weather(id: String) -> void:
+	var w: Dictionary = WEATHER[id]
+	var yaw := 215.0
+	sun.rotation_degrees = Vector3(-w.sun[2], yaw, 0)
+	sun.light_color = w.sun[0]; sun.light_energy = w.sun[1]; _sun_energy = w.sun[1]
+	_env.ambient_light_energy = w.ambient
+	_env.fog_light_color = w.fog[0]; _env.fog_density = w.fog[1] * clampf(700.0 / _size, .45, 1.0)
+	_env.fog_sun_scatter = .15 if id == "W01" else 0.0
+	var sky := _env.sky.sky_material as ShaderMaterial
+	for k in {zenith = w.zenith, horizon = w.horizon, cloud_light = w.cloud[0], cloud_dark = w.cloud[1], cover = w.cover, sun_glow = w.glow}.keys():
+		var c = {zenith = w.zenith, horizon = w.horizon, cloud_light = w.cloud[0], cloud_dark = w.cloud[1], cover = w.cover, sun_glow = w.glow}[k]
+		sky.set_shader_parameter(k, Vector3(c.r, c.g, c.b) if c is Color else c)
+	for m in _kit.materials + _ground:
+		m.set_shader_parameter("wet", w.get("wet", 0.0)); m.set_shader_parameter("snow", w.get("snow", 0.0))
+		m.set_shader_parameter("cloud_shade", w.shade); m.set_shader_parameter("rain", w.get("wet", 0.0))
+		m.set_shader_parameter("sky_tint", Vector3(w.horizon.r, w.horizon.g, w.horizon.b) * .85)
+	if _fall: _fall.queue_free(); _fall = null
+	if w.has("fall"): _weather_cards(w.fall)
+	set_process(w.has("storm"))
+
+## Lightning in a storm.
+func _process(dt: float) -> void:
+	_bolt -= dt
+	var f := 0.0
+	if _bolt < 0: f = maxf(0, sin(_bolt * 34.0)) * (1.0 + _bolt / .45)
+	if _bolt < -.45: _bolt = randf_range(9, 24)
+	sun.light_energy = _sun_energy + 2.2 * f
+	_env.background_energy_multiplier = 1.0 + 1.3 * f
+
+# --- Ground ---
+
+func _noise() -> void:
+	var out: Array[PackedByteArray] = []
+	for k in 3:
+		var f := FastNoiseLite.new(); f.seed = 11 + k; f.fractal_octaves = [5, 4, 3][k]; f.frequency = [.010, .016, .022][k]
+		if k == 1: f.domain_warp_enabled = true; f.domain_warp_amplitude = 26; f.domain_warp_frequency = .012
+		var img := f.get_seamless_image(256, 256); img.convert(Image.FORMAT_L8)
+		out.append(img.get_data())
+	var all := PackedByteArray(); all.resize(256 * 256 * 3)
+	for i in 256 * 256:
+		for k in 3: all[i * 3 + k] = out[k][i]
+	var image := Image.create_from_data(256, 256, false, Image.FORMAT_RGB8, all)
+	image.generate_mipmaps()
+	_maps.noise_map = ImageTexture.create_from_image(image)
+
+func _stamp(p: Vector2, r: float, channel: int, strength := 1.0) -> void:
+	var k := _mask_n / _size
+	var c := p * k; var pr := r * k
+	for z in range(maxi(int(c.y - pr), 0), mini(int(c.y + pr) + 2, _mask_n)):
+		for x in range(maxi(int(c.x - pr), 0), mini(int(c.x + pr) + 2, _mask_n)):
+			var v := int(255 * strength * clampf(1.6 * (1 - Vector2(x + .5, z + .5).distance_to(c) / pr), 0, 1))
+			var i := (z * _mask_n + x) * 3 + channel
+			if v > _mask[i]: _mask[i] = v
+
+func _masked(p: Vector2, channel: int) -> float:
+	var x := clampi(int(p.x / _size * _mask_n), 0, _mask_n - 1); var z := clampi(int(p.y / _size * _mask_n), 0, _mask_n - 1)
+	return _mask[(z * _mask_n + x) * 3 + channel] / 255.0
+
+## Dirt roads from both bases to every flag. Later roads join earlier ones.
+func _paths(h: PackedFloat32Array, places: Dictionary) -> void:
+	var n := int(_size / CELL); var w := n + 1
+	var g := AStarGrid2D.new(); g.region = Rect2i(0, 0, n, n); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	for z in n:
+		for x in n:
+			var i := z * w + x
+			var a := h[i]; var b := h[i + 1]; var c := h[i + w]; var d := h[i + w + 1]
+			var lo := minf(minf(a, b), minf(c, d)); var up := maxf(maxf(a, b), maxf(c, d)) - lo
+			var at := Vector2i(x, z)
+			if up > 4.2 or lo < -1.1 or x < 3 or z < 3 or x > n - 4 or z > n - 4: g.set_point_solid(at)
+			else: g.set_point_weight_scale(at, 1.5 + up * 2.0 + (4.0 if lo < .4 else 0.0))
+	for f: Vector3 in places.flags:
+		for b: Vector3 in places.bases:
+			if Vector2(f.x - b.x, f.z - b.z).length() < 60: continue
+			var ids := g.get_id_path(Vector2i(int(b.x / CELL), int(b.z / CELL)), Vector2i(int(f.x / CELL), int(f.z / CELL)))
+			var line := PackedVector2Array()
+			for id in ids:
+				line.append((Vector2(id) + Vector2(.5, .5)) * CELL)
+				if not g.is_point_solid(id): g.set_point_weight_scale(id, 1.0)
+			for k in 6:
+				var s := line.duplicate()
+				for i in range(1, line.size() - 1): s[i] = (line[i - 1] + line[i] * 2 + line[i + 1]) / 4
+				line = s
+			for i in range(1, line.size()):
+				for t in [0., .5]: _stamp(line[i - 1].lerp(line[i], t), 5.2 if _size < 700 else 6.5, 0)
+
+func _ground_material(shader: String, values := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % shader)
+	for k in _maps: m.set_shader_parameter(k, _maps[k])
+	for k in values: m.set_shader_parameter(k, values[k])
+	m.set_shader_parameter("map_size", _size)
+	_ground.append(m)
+	return m
+
+## Flat square of cells with a skirt around it (UV.x = 1).
+func _grid(side: float, cell: float) -> ArrayMesh:
+	var n := int(side / cell); var w := n + 3
+	var v := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	for z in w:
+		for x in w:
+			var skirt := x == 0 or z == 0 or x == w - 1 or z == w - 1
+			v.append(Vector3(clampi(x - 1, 0, n) * cell - side / 2, 0, clampi(z - 1, 0, n) * cell - side / 2)); uv.append(Vector2(1 if skirt else 0, 0))
+	for z in w - 1:
+		for x in w - 1:
+			var i := z * w + x
+			idx.append_array([i, i + 1, i + w, i + 1, i + w + 1, i + w])
+	return _kit._raw(v, uv, idx)
+
+func _terrain() -> void:
+	var mat := _ground_material("terrain")
+	var inner := ceilf(_size / 256.0) * 256.0; var lo := (_size - inner) / 2
+	var side := 64.0 if _size < 700 else 128.0
+	var cells := [[2., 0., side + 40], [4., side + 40, 260.], [8., 260., 0.]]
+	for c in cells:
+		var mesh := _grid(side, c[0])
+		for z in int(inner / side):
+			for x in int(inner / side):
+				_chunk(mesh, mat, lo + (x + .5) * side, lo + (z + .5) * side, side, c[1], c[2])
+	var outer := _grid(256, 16); var k := int(inner / 256)
+	for z in range(-3, k + 3):
+		for x in range(-3, k + 3):
+			if x < 0 or z < 0 or x >= k or z >= k: _chunk(outer, mat, lo + (x + .5) * 256, lo + (z + .5) * 256, 256, 0, 0)
+	var water := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2.ONE * (_size + 1900)
+	water.mesh = pm; water.material_override = _ground_material("water")
+	water.position = Vector3(_size / 2, 0, _size / 2); water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+func _chunk(mesh: Mesh, mat: Material, x: float, z: float, side: float, from: float, to: float) -> void:
+	var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = mat; m.position = Vector3(x, 0, z)
+	var top := 0.0; var low := 0.0
+	for i in 5:
+		for j in 5:
+			var y := _sim.height(x + (i / 4.0 - .5) * side, z + (j / 4.0 - .5) * side)
+			top = maxf(top, y); low = minf(low, y)
+	var out := x < 0 or z < 0 or x > _size or z > _size
+	m.custom_aabb = AABB(Vector3(-side / 2, low - 6, -side / 2), Vector3(side, top - low + (260 if out else 16), side))
+	m.visibility_range_begin = from; m.visibility_range_end = to
+	if from > 0 or out: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+func _grasses() -> void:
+	# span, instances, height, hole, width, flowers
+	for r in [[34., 13000, .95, 0., 1.0, 0.], [110., 24000, 1.15, 13., 2.1, 0.], [60., 2200, 1.25, 0., 1.4, 1.]]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+		mm.mesh = _kit.blossom() if r[5] > 0 else _kit.tuft(); mm.instance_count = r[1]
+		var rng := RandomNumberGenerator.new(); rng.seed = 3
+		for i in mm.instance_count:
+			var s := rng.randf_range(.8, 1.25) * float(r[4])
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s, rng.randf_range(.75, 1.25), s)), Vector3(rng.randf() * r[0], 0, rng.randf() * r[0])))
+			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
+		var n := _spread(mm); n.material_override = _ground_material("grass", {span = r[0], height = r[2], hole = r[3], flower = r[5]})
+		_grass.append(n)
+
+## A MultiMesh that follows the camera in its shader and is never culled.
+func _spread(mm: MultiMesh) -> MultiMeshInstance3D:
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(9000, 1500, 9000))
+	add_child(n)
+	return n
+
+func _sky() -> void:
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/sky.gdshader")
+	mat.set_shader_parameter("noise_map", _maps.noise_map)
+	_env.background_mode = Environment.BG_SKY; _env.sky = Sky.new(); _env.sky.sky_material = mat; _env.sky.radiance_size = Sky.RADIANCE_SIZE_64
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; _env.tonemap_white = 4.0
+	_env.fog_enabled = true; _env.fog_aerial_perspective = .35; _env.fog_sky_affect = .25
+	_env.glow_intensity = .5; _env.glow_bloom = .03
+	_env.ssao_radius = 1.4; _env.ssao_intensity = 1.6
+	_env.adjustment_enabled = true; _env.adjustment_saturation = 1.12; _env.adjustment_contrast = 1.10
+	var w := WorldEnvironment.new(); w.environment = _env; add_child(w)
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_blur = 1.2; sun.light_angular_distance = 0
+	add_child(sun)
+
+func _weather_cards(f: Dictionary) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+	mm.mesh = _kit._raw([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO], [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)], [0, 1, 2, 0, 2, 3])
+	mm.instance_count = f.count
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(randf(), randf(), randf()) * f.box))
+		mm.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))
+	mm.visible_instance_count = int(mm.instance_count * [.4, .8, 1.][quality])
+	_fall = _spread(mm)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/weather.gdshader")
+	for k in f: m.set_shader_parameter(k, f[k])
+	_fall.material_override = m
+
+# --- Plants and stones ---
+
+func _plants(places: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 17
+	var woods := FastNoiseLite.new(); woods.seed = rng.seed; woods.frequency = .009; woods.fractal_octaves = 3
+	var mirror: bool = _opts.get("map", "L01") != "L03" # these maps are equal for both teams, so cover must be too
+	var open: Array = [] # places to keep free: x, z, radius
+	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
+	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
+	var put := {} # asset -> [Transform3D]
+	var gap := 5.4 if _size < 700 else (7.5 if _size < 1500 else 9.5)
+	var mid := Vector2.ONE * _size / 2
+	var n := int(_size / gap)
+	for iz in n:
+		for ix in n:
+			var p := Vector2(ix + rng.randf(), iz + rng.randf()) * gap
+			if mirror and p.y > mid.y: continue
+			var y := _sim.height(p.x, p.y)
+			if y < .5: continue
+			var near := false
+			for o in open: near = near or p.distance_to(o[0]) < o[1]
+			if near or _masked(p, 0) > 0: continue
+			var slope := Vector2(_sim.height(p.x + 2, p.y) - _sim.height(p.x - 2, p.y), _sim.height(p.x, p.y + 2) - _sim.height(p.x, p.y - 2)).length() / 4
+			var r := (p - mid).abs() / mid
+			var edge := smoothstep(.70, .86, pow(pow(r.x, 4) + pow(r.y, 4), .25))
+			if _opts.get("map", "") == "L02": edge *= .0
+			var dense := smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y)
+			var t := rng.randf(); var what := ""; var size := rng.randf(); var solid := 0.0
+			if slope > .75:
+				if t < .10: what = "X-P07"; size = lerpf(.7, 1.7, size * size); solid = 1.25 * size
+			elif t < dense * .85:
+				var pick := rng.randf(); var pines := smoothstep(10, 26, y) * .5
+				for k in TREES:
+					pick -= k[1] * (1 - pines if k[0] < "X-P03" else 1 + pines * 1.2)
+					if pick <= 0 or k == TREES[-1]:
+						what = k[0]; size = lerpf(k[3], k[4], size); solid = k[5] * size
+						break
+				_stamp(p, 6.5, 1, .8)
+			elif y < WATER_EDGE:
+				if t < .10: what = "X-P08"; size = lerpf(.25, .7, size); solid = .8 * size if size > .5 else 0.0
+			elif t < dense * .85 + .012 and y > 2:
+				what = "X-P01" if rng.randf() < .6 else "X-P02"; size = lerpf(1.3, 1.9, size); solid = .34 * size
+			elif t < dense + .035: what = "X-P06"; size = lerpf(.7, 1.5, size)
+			elif t < dense * 1.1 + .055 and dense > .1: what = "X-P09"; size = lerpf(.7, 1.3, size)
+			elif t > .990: what = "X-P07" if rng.randf() < .5 else "X-P08"; size = lerpf(.35, 1.15, size * size); solid = 1.25 * size if size > .5 else 0.0
+			if what == "": continue
+			var all := [p, mid * 2 - p] if mirror else [p]
+			var yaw := rng.randf() * TAU
+			for k in all.size():
+				var q: Vector2 = all[k]
+				if k == 1 and what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 6.5, 1, .8)
+				if k == 1 and _masked(q, 0) > .3: continue
+				var b := Basis(Vector3.UP, yaw + PI * k).scaled(Vector3(size, size, size))
+				if not put.has(what): put[what] = []
+				put[what].append(Transform3D(b, Vector3(q.x, _sim.height(q.x, q.y) - .05 - slope * .3, q.y)))
+				if solid > 0: _sim.add_obstacle(q.x, q.y, solid)
+	for id in put: _scatter(id, put[id])
+	_far_woods(rng, woods)
+
+## Woods on the hills beyond the edge, so the world does not end with the map. Far detail only.
+func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
+	var noise := (_maps.noise_map as ImageTexture).get_image()
+	var at := func(p: Vector2, scale: float) -> float: return noise.get_pixel(posmod(int(p.x / scale * 256), 256), posmod(int(p.y / scale * 256), 256)).r
+	var put := {}
+	var gap := 11.0; var reach := 300.0; var n := int((_size + 2 * reach) / gap)
+	for iz in n:
+		for ix in n:
+			var p := Vector2(ix + rng.randf(), iz + rng.randf()) * gap - Vector2(reach, reach)
+			var d := Vector2(maxf(maxf(-p.x, p.x - _size), 0), maxf(maxf(-p.y, p.y - _size), 0)).length()
+			if d < 1 or woods.get_noise_2dv(p) < -.12 or rng.randf() < .25: continue
+			var y := _sim.height(p.x, p.y)
+			if y < 3: continue
+			# Same sum as ground_height() in world.gdshaderinc.
+			y += smoothstep(.5, 30, y) * smoothstep(0, 160, d) * (15 + .05 * d + 120 * (at.call(p, 900.0) - .35) + 60 * (at.call(p, 310.0) - .5))
+			var id: String = "X-P03" if rng.randf() < .6 else "X-P02"
+			var s := rng.randf_range(1.3, 2.3)
+			if not put.has(id): put[id] = []
+			put[id].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, y - .8, p.y)))
+	for id in put: _scatter(id, put[id], true)
+
+## Puts one kind of plant in chunks, each with its detail levels.
+func _scatter(id: String, all: Array, far := false) -> void:
+	var levels := _kit.levels(id); var side := 256.0 if far else (64.0 if _size < 700 else 128.0)
+	if far: levels = [levels[2]]
+	var chunks := {}
+	for t: Transform3D in all:
+		var key := Vector2i(floori(t.origin.x / side), floori(t.origin.z / side))
+		if not chunks.has(key): chunks[key] = []
+		chunks[key].append(t)
+	for key in chunks:
+		var at := Vector3((key.x + .5) * side, 0, (key.y + .5) * side)
+		for lod in levels.size():
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = levels[lod]; mm.instance_count = chunks[key].size()
+			for i in mm.instance_count: mm.set_instance_transform(i, (chunks[key][i] as Transform3D).translated(-at))
+			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = at
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(n)
+			if levels.size() == 3:
+				_trees.append([n, lod])
+				if lod == 1:
+					var s := n.duplicate() as MultiMeshInstance3D; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+					add_child(s); _shadows.append(s)
+			elif not far:
+				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else (200.0 if id == "X-P06" else 320.0)
+				if id != "X-P09": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+# --- Camps ---
+
+func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
+	var back := Vector3(base.x - enemy.x, 0, base.z - enemy.z).normalized(); var side := Vector3(-back.z, 0, back.x)
+	var rng := RandomNumberGenerator.new(); rng.seed = 40 # both camps are the same
+	var put := func(mesh: Mesh, along: float, across: float, turn: float, solid := 0.0, scale := 1.0) -> void:
+		var p := base + back * along + side * across; p.y = _sim.height(p.x, p.z)
+		var m := MeshInstance3D.new(); m.mesh = mesh; m.position = p
+		m.rotation.y = atan2(-back.x, -back.z) + turn; m.scale = Vector3.ONE * scale
+		m.visibility_range_end = 420
+		add_child(m)
+		if solid > 0: _sim.add_obstacle(p.x, p.z, solid)
+	# Tents stand in an arc at the back and face the middle; the front stays open.
+	var big := _kit.pavilion(team); var small := _kit.tent(team)
+	put.call(big, 24.0, 0.0, 0.0, 2.7, 1.25)
+	for s in [-1, 1]:
+		put.call(small, 24.5, 9.0 * s, -.35 * s, 2.0); put.call(small, 21.0, 16.0 * s, -.65 * s, 2.0)
+		put.call(big, 14.5, 22.5 * s, -1.0 * s, 2.7); put.call(small, 6.5, 26.0 * s, -1.3 * s, 2.0)
+	var cloth := _kit.banner(team)
+	for s in [-1, 1]:
+		put.call(cloth, -24.0, 11.0 * s, 0.0, .15); put.call(cloth, 19.5, 5.0 * s, 0.0, .15); put.call(cloth, -8.0, 28.0 * s, 0.0, .15)
+	var stake := _kit.stakes()
+	for k in 25:
+		var a := (k - 12) * .105
+		put.call(stake, cos(a) * 34.0, sin(a) * 34.0, PI - a, .75)
+	put.call(_kit.campfire(), 13.0, 6.0, 0.0, .6); put.call(_kit.flame(), 13.0, 6.0, 0.0)
+	put.call(_kit.campfire(), 12.0, -9.0, 0.0, .6); put.call(_kit.flame(), 12.0, -9.0, 0.0)
+	var goods := {}
+	for id in ["X-P11", "X-P12", "X-P13", "X-P14", "X-P16", "X-P17"]: goods[id] = _kit.levels(id)[0]
+	put.call(goods["X-P14"], 17.0, 9.5, .5, 1.4, 1.2)
+	put.call(goods["X-P16"], 17.0, -5.0, .4, .5, 1.1)
+	for s in [-1, 1]:
+		put.call(goods["X-P13"], 9.5, 21.0 * s, -1.4 * s, .7, 1.2); put.call(goods["X-P13"], 12.0, 17.5 * s, -1.1 * s, .7, 1.2)
+		put.call(goods["X-P17"], -3.0, 25.0 * s, -1.5 * s, .4, 1.1); put.call(goods["X-P17"], -6.0, 24.0 * s, -1.5 * s, .4, 1.1)
+		for k in 5:
+			var o := Vector2(20.0 - rng.randf() * 3, (4.0 + 1.0 * k + rng.randf()) * s)
+			put.call(goods["X-P11" if k % 2 else "X-P12"], o.x + 1.0, o.y, rng.randf() * TAU, .45, 1.1)

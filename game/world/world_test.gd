@@ -1,0 +1,45 @@
+extends Node3D
+## Looks at a map without an army. Usage: godot --path game res://world/world_test.tscn -- map weather quality folder [view,view...] [seed]
+var cam := Camera3D.new()
+var view := WorldView.new()
+var sim := BattleSim.new()
+var screen := SubViewport.new() # full size even when the window is not
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	var arg := func(i: int, d: String) -> String: return a[i] if a.size() > i else d
+	var opts := {map = arg.call(0, "L01"), weather = arg.call(1, "W01"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7"))}
+	var dir: String = arg.call(3, "")
+	screen.size = Vector2i(1920, 1080); screen.msaa_3d = Viewport.MSAA_2X; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
+	sim.setup_map(opts.map, opts.seed)
+	var t := Time.get_ticks_msec()
+	view.build(sim, opts); screen.add_child(view)
+	print("%s built in %d ms" % [opts.map, Time.get_ticks_msec() - t])
+	cam.far = 4000; cam.fov = 75; screen.add_child(cam)
+	var p: Dictionary = sim.places(); var s := sim.map_size(); var mid := Vector3(s / 2, 0, s / 2)
+	var eye := func(at: Vector3, up: float) -> Vector3: return Vector3(at.x, maxf(sim.height(at.x, at.z), 0) + up, at.z)
+	var b: Vector3 = p.bases[0]; var f: Vector3 = p.flags[0]; var g: Vector3 = p.flags[1]
+	var views := {
+		"camp": [eye.call(b + Vector3(-14, 0, 2), 1.7), eye.call(f, 3.0)],
+		"tents": [eye.call(b + Vector3(12, 0, -14), 2.2), eye.call(b + Vector3(-24, 0, 3), 1.5)],
+		"flag": [eye.call(f + Vector3(-30, 0, 24), 1.7), eye.call(f + Vector3(20, 0, -8), 1.0)],
+		"side": [eye.call(g + Vector3(-26, 0, 20), 1.7), eye.call(g + Vector3(30, 0, -16), 2.0)],
+		"wood": [eye.call(Vector3(s * .5 + 60, 0, s * .12), 1.7), eye.call(Vector3(s * .5, 0, s * .3), 0.0)],
+		"hill": [eye.call(b.lerp(f, .3) + Vector3(0, 0, 90), 30.0), eye.call(f, 0.0)],
+		"over": [mid + Vector3(0, s * .42, s * .62), mid + Vector3(0, 0, s * .06)],
+		"top": [mid + Vector3(0, s * .78, 1), mid],
+	}
+	var id := screen.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(id, true)
+	for k in (arg.call(4, "camp,tents,flag,side,wood,hill,over,top") as String).split(","):
+		cam.position = views[k][0]; cam.look_at(views[k][1])
+		for i in 40: await get_tree().process_frame
+		var gpu := 0.0; var cpu := 0.0
+		for i in 60:
+			await get_tree().process_frame
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(id); cpu += RenderingServer.viewport_get_measured_render_time_cpu(id)
+		print("%-6s GPU %.2f ms, CPU %.2f ms, draws %d, tris %.2fM" % [k, gpu / 60, cpu / 60, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
+		if dir != "":
+			await RenderingServer.frame_post_draw
+			screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, opts.weather, k])
+	get_tree().quit()
