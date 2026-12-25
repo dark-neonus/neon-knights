@@ -24,7 +24,7 @@ func open(r: Dictionary) -> void:
 	_put(cloth, Vector2(340, 60))
 	cloth.size = Vector2(1240, 210)
 	var title := Control.new()
-	title.draw.connect(func() -> void: Kit.carved(title, Kit.title, Vector2.ZERO, "Victory" if won else "Defeat", 84, Color("fdf0d2"), Kit.CENTER))
+	title.draw.connect(func() -> void: Kit.carved(title, Kit.title, Vector2.ZERO, "A draw" if r.get("draw", false) else "Victory" if won else "Defeat", 84, Color("fdf0d2"), Kit.CENTER))
 	_put(title, Vector2(960, 194))
 	var why: Label = sheet.write(r.get("reason", ""), Vector2(70, 104), 29, Kit.bold)
 	why.size.x = 760

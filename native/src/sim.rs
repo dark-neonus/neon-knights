@@ -1,6 +1,6 @@
 //! Battle simulation: fixed 30 Hz tick, no engine dependency.
 use serde::{Deserialize, Serialize};
-use crate::castle::Flow;
+use crate::castle::{Flow, STEP};
 use crate::world::Terrain;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -53,11 +53,17 @@ const fn d(hp: f32, armour: f32, speed: f32, damage: f32, interval: f32, range: 
 pub const HERO: u8 = 11;
 /// Radius of a fully charged shockwave, and of a fireball's blast.
 const WAVE: f32 = 6.5;
-const BLAST: f32 = 4.5;
+const BLAST: f32 = 9.0;
+/// Fire clings to whoever a fireball hits: seconds, and strength lost per second.
+const BURN: f32 = 6.0;
+const BURN_HARM: f32 = 14.0;
+/// The player's arrows: harm against those of the soldiers, and what a hit on the head multiplies it by.
+const PLAYER_ARROW: f32 = 1.5;
+const HEADSHOT: f32 = 5.0;
 
 /// The hero's arms: 0 sword, 1 bow, 2 hammer, 3 fireball.
-fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
-    let (damage, interval, range, ranged) = [(50.0, 0.9, 2.5, false), (42.0, 1.0, 100.0, true), (60.0, 3.0, 2.2, false), (85.0, 2.0, 60.0, true)][item as usize % 4];
+pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
+    let (damage, interval, range, ranged) = [(50.0, 0.9, 2.5, false), (42.0, 1.0, 100.0, true), (110.0, 1.5, 2.2, false), (255.0, 2.0, 60.0, true)][item as usize % 4];
     UnitDef { damage, interval, range, ranged, ..def }
 }
 
@@ -75,6 +81,31 @@ pub const DEFS: [UnitDef; 12] = [
     d(60.0, 0.0, 3.6, 20.0, 5.0, 20.0, true, 0.0, 1.0),
     d(2500.0, 0.30, 2.6, 80.0, 2.5, 4.0, false, 0.0, 2.2),
     d(220.0, 0.30, 4.4, 50.0, 0.9, 2.5, false, 0.0, 1.0),
+];
+
+/// What a level of difficulty changes about the enemy.
+pub struct Skill {
+    /// Scatter of his arrows.
+    scatter: f32,
+    /// How much of a running man's way he aims ahead.
+    lead: f32,
+    /// How far he notices someone to fight hand to hand, and share of the bow's reach he uses.
+    sight: f32,
+    reach: f32,
+    /// Time between his blows.
+    pace: f32,
+    /// Share of his blows that miss.
+    miss: f32,
+    /// How often his shield is in the right place.
+    guard: f32,
+}
+
+pub const SKILLS: [Skill; 5] = [
+    Skill { scatter: 3.0, lead: 0.0, sight: 15.0, reach: 0.55, pace: 1.4, miss: 0.35, guard: 0.4 },
+    Skill { scatter: 1.8, lead: 0.6, sight: 22.0, reach: 0.8, pace: 1.15, miss: 0.15, guard: 0.75 },
+    Skill { scatter: 1.0, lead: 1.0, sight: 30.0, reach: 1.0, pace: 1.0, miss: 0.0, guard: 1.0 },
+    Skill { scatter: 0.55, lead: 1.0, sight: 42.0, reach: 1.15, pace: 0.9, miss: 0.0, guard: 1.35 },
+    Skill { scatter: 0.25, lead: 1.0, sight: 60.0, reach: 1.3, pace: 0.8, miss: 0.0, guard: 1.7 },
 ];
 
 /// SPEC section 6: 0 Human, 1 Elf, 2 Necropolis.
@@ -95,6 +126,8 @@ pub const ANIMS: usize = 16;
 const CONTACT: f32 = 0.4;
 const ATTACK_TIME: f32 = 1.05;
 const KNOCKDOWN_TIME: f32 = 2.2;
+/// Speed a man lands at without harm, m/s: about 28 m of free fall.
+const SAFE_FALL: f32 = 27.0;
 const STAGGER_TIME: f32 = 0.6;
 /// How fast a shove dies out, 1/s. A shove of speed v carries a man v / SHOVE_DRAG metres. The stagger clips step at this pace.
 const SHOVE_DRAG: f32 = 5.0;
@@ -113,7 +146,7 @@ pub struct Unit {
     pub yaw: f32,
     pub prev_yaw: f32,
     pub vel: [f32; 2],
-    shove: [f32; 2], // speed given by blows, on top of walking
+    pub shove: [f32; 2], // speed given by blows, on top of walking
     pub hp: f32,
     pub flash: f32,
     pub anim_t: f32,
@@ -131,6 +164,11 @@ pub struct Unit {
     pub post: u32,
     /// Enemy on a wall whom he climbs after.
     hunt: u32,
+    /// Way to an enemy close by whom he cannot get at from here.
+    seek: [f32; 2],
+    /// Seconds he still burns, and who set him on fire.
+    pub burn: f32,
+    burnt_by: u32,
 }
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
@@ -170,6 +208,7 @@ pub enum What {
     Wave,       // the hero's hammer hits the ground; a: radius
     Blast,      // a fireball bursts; a: radius
     Cast,       // a fireball is thrown
+    Head,       // the player's arrow hit a head
 }
 
 #[derive(Clone, Copy)]
@@ -208,6 +247,25 @@ struct Squad {
     goal: usize,
 }
 
+/// How the squads of one side go about one flag: they march, form up out of reach, storm it together, and draw back if too few are left.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Front {
+    stage: u8,
+    /// Ticks since the stage began or, while forming, since the first men arrived.
+    time: u32,
+    /// Where they form up, and the direction to the flag.
+    at: (f32, f32),
+    face: (f32, f32),
+    men: u32,
+}
+const MARCH: u8 = 0;
+const FORM: u8 = 1;
+const STORM: u8 = 2;
+const DRAW_BACK: u8 = 3;
+/// Distance from the flag at which they form up.
+const MUSTER: f32 = 46.0;
+
 /// Conquest: flags give points, the dead return from a shared pool.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -219,6 +277,12 @@ pub struct Match {
     pub winner: i8, // -1 while fighting
     pub by_score: bool,
     squads: Vec<Squad>,
+    /// By team, then flag.
+    fronts: Vec<Front>,
+    /// Rules, see `Sim::mode`.
+    pub mode: u8,
+    /// Seconds the match may last, 0 for no end.
+    pub length: f32,
     queue: std::collections::VecDeque<(u32, u8, u8, u32)>, // tick, team, kind, squad
 }
 
@@ -245,7 +309,7 @@ pub struct Player {
     pub id: u32, // NONE while dead
     pub input: Input,
     pub air: f32,
-    fall: f32,
+    pub fall: f32,
     power: f32,
     combo: u8,
     pub kills: u32,
@@ -273,18 +337,7 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
     if terrain.passable(u.pos[0], nz, u.pos[1], free, shut) {
         u.pos[2] = nz;
     }
-    let c = terrain.cell(u.pos[0], u.pos[2]) as i32;
-    let n = terrain.n as i32;
-    for k in [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n] {
-        for t in terrain.trunks.get((c + k) as usize).into_iter().flatten() {
-            let (dx, dz) = (u.pos[0] - t[0], u.pos[2] - t[1]);
-            let (l, min) = (dx.hypot(dz).max(0.01), t[2] + 0.35);
-            if l < min {
-                u.pos[0] = t[0] + dx / l * min;
-                u.pos[2] = t[1] + dz / l * min;
-            }
-        }
-    }
+    terrain.trunks_push(&mut u.pos);
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
 }
 
@@ -384,6 +437,12 @@ struct Saved {
 pub struct Sim {
     /// Unit values per team, changed by its race.
     pub defs: [[UnitDef; 12]; 2],
+    /// How good the enemy is, 1 to 5.
+    pub level: u8,
+    /// Rules of the next match, 1 to 6 as in SPEC section 7.
+    pub mode: u8,
+    /// The buildings as the player sees them.
+    pub solid: Arc<crate::solid::Solid>,
     pub terrain: Arc<Terrain>,
     pub units: Vec<Unit>,
     pub arrows: Vec<Arrow>,
@@ -441,6 +500,9 @@ impl Sim {
             events: vec![],
             game: None,
             defs: [DEFS; 2],
+            solid: Default::default(),
+            level: 3,
+            mode: 1,
             player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0, horse: false, calm: 0.0, item: 0, wait: [0.0; 4] },
         }
     }
@@ -542,7 +604,7 @@ impl Sim {
         let u = Unit {
             kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
             hp: self.defs[team as usize][kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
-            target: NONE, died: 0, seed, squad: NONE, deck: NONE, post: NONE, hunt: NONE,
+            target: NONE, died: 0, seed, squad: NONE, deck: NONE, post: NONE, hunt: NONE, seek: [0.0; 2], burn: 0.0, burnt_by: NONE,
         };
         match self.free.pop() {
             Some(i) => {
@@ -554,6 +616,11 @@ impl Sim {
                 self.units.len() as u32 - 1
             }
         }
+    }
+
+    /// The own side always fights at the middle level.
+    fn skill(&self, team: u8) -> &'static Skill {
+        &SKILLS[if team == 1 { self.level.clamp(1, 5) as usize - 1 } else { 2 }]
     }
 
     fn tell(&mut self, what: What, pos: [f32; 3], a: f32, b: f32) {
@@ -583,7 +650,7 @@ impl Sim {
                 }
             }
         }
-        self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, queue: Default::default() });
+        self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
     }
@@ -618,6 +685,8 @@ impl Sim {
                 for (k, f) in m.flags.iter().enumerate() {
                     let ours = f.owner == team as i8;
                     let need = if ready && theirs == Some(k) && !ours { 3.5 } else if !ours { 1.5 } else if f.count[1 - team] > 0 { 1.4 } else { 0.35 };
+                    // With no one to come after them, only living enemies matter.
+                    let need = if m.mode == 2 { if self.around(f.pos.0, f.pos.1, 70.0)[1 - team] > 0 { 6.0 } else { need * 0.5 } } else { need };
                     let dist = (f.pos.0 - p.0).hypot(f.pos.1 - p.1);
                     let stay = if k == q.goal && c.1 > 0.0 { 1.25 } else { 1.0 };
                     let v = need * stay * (0.85 + 0.3 * self.rand()) / (1.0 + 0.45 * sent[k]) / (1.0 + dist / 150.0);
@@ -636,8 +705,136 @@ impl Sim {
         self.game = Some(m);
     }
 
+    /// Lets the squads that share a goal act as one. Castles have their own ways, see `climb` and `gate_near`.
+    fn plan(&mut self, m: &mut Match) {
+        const EVERY: u32 = 15;
+        let flags = m.flags.len();
+        m.fronts.resize(2 * flags, Front::default());
+        let mut men = vec![[0u32; 4]; 2 * flags]; // all, near the flag, at the place of assembly, waiting elsewhere
+        let mut first = vec![(f32::MAX, [0.0f32; 3]); 2 * flags];
+        for u in self.units.iter().filter(|u| u.alive && u.squad != NONE && u.post == NONE) {
+            let goal = m.squads[u.squad as usize].goal;
+            let (k, f) = (u.team as usize * flags + goal, m.flags[goal].pos);
+            let d = (u.pos[0] - f.0).hypot(u.pos[2] - f.1);
+            let a = m.fronts[k].at;
+            men[k][0] += 1;
+            men[k][1] += (d < MUSTER) as u32;
+            men[k][3] += (d < MUSTER + 12.0) as u32;
+            men[k][2] += ((u.pos[0] - a.0).hypot(u.pos[2] - a.1) < 24.0) as u32;
+            if d < first[k].0 {
+                first[k] = (d, u.pos);
+            }
+        }
+        for k in 0..2 * flags {
+            let (team, f) = (k / flags, &m.flags[k % flags]);
+            let mut q = m.fronts[k];
+            q.men = men[k][0];
+            q.time += EVERY;
+            let castle = self.terrain.works.castles.iter().any(|c| (c.centre.0 - f.pos.0).hypot(c.centre.1 - f.pos.1) < c.half + 30.0);
+            let foes = self.around(f.pos.0, f.pos.1, MUSTER)[1 - team];
+            if castle || men[k][0] < 6 || f.owner == team as i8 && foes == 0 || self.skill(team as u8).miss > 0.3 {
+                q.stage = MARCH;
+            } else {
+                match q.stage {
+                    MARCH if first[k].0 < MUSTER || foes == 0 && f.owner < 0 => (q.stage, q.time, q.at) = (STORM, 0, (first[k].1[0], first[k].1[2])),
+                    MARCH => {
+                        // Along the way of the foremost man to the edge of the enemy's reach.
+                        let mut p = first[k].1;
+                        for _ in 0..500 {
+                            if (p[0] - f.pos.0).hypot(p[2] - f.pos.1) < MUSTER {
+                                break;
+                            }
+                            let v = self.terrain.follow(&f.flow, &p);
+                            (p[0], p[2]) = (p[0] + v[0] * 2.0, p[2] + v[1] * 2.0);
+                            p[1] = self.terrain.height(p[0], p[2]);
+                        }
+                        (q.stage, q.time, q.at) = (FORM, 0, (p[0], p[2]));
+                    }
+                    FORM => {
+                        let here = men[k][2];
+                        if here + men[k][3] == 0 {
+                            q.time = 0;
+                        }
+                        // Enough men, long enough, a weak enemy, or he comes out himself.
+                        if here * 10 >= men[k][0] * 6 || q.time > 14 * 30 || here > 3 * foes + 5 || self.around(q.at.0, q.at.1, 20.0)[1 - team] * 2 > here {
+                            (q.stage, q.time) = (STORM, 0);
+                            let y = self.terrain.height(q.at.0, q.at.1);
+                            self.tell(What::Cry, [q.at.0, y, q.at.1], -1.0, team as f32);
+                        }
+                    }
+                    STORM if q.time > 12 * 30 && men[k][1] > 0 && men[k][1] * 2 < foes && men[k][0] > men[k][1] * 2 => (q.stage, q.time) = (DRAW_BACK, 0),
+                    DRAW_BACK if q.time > 7 * 30 => (q.stage, q.time) = (FORM, 0),
+                    _ => {}
+                }
+            }
+            let (dx, dz) = (f.pos.0 - q.at.0, f.pos.1 - q.at.1);
+            let l = dx.hypot(dz).max(1.0);
+            q.face = (dx / l, dz / l);
+            m.fronts[k] = q;
+        }
+    }
+
+    /// Where a man of a squad goes while his side forms up or storms. None: along the common way.
+    fn station(&self, m: &Match, u: &Unit, ranged: bool) -> Option<[f32; 2]> {
+        let goal = m.squads[u.squad as usize].goal;
+        let q = m.fronts.get(u.team as usize * m.flags.len() + goal)?;
+        let f = m.flags[goal].pos;
+        let far = |p: (f32, f32)| (p.0 - u.pos[0]).hypot(p.1 - u.pos[2]);
+        let side = (q.face.1, -q.face.0);
+        let to = match q.stage {
+            FORM | DRAW_BACK => {
+                if far(q.at) > 60.0 {
+                    // Came from another side: wait there and strike with the others.
+                    return (far(f) < MUSTER + 9.0).then_some([0.0; 2]);
+                }
+                let wide = (q.men as f32 * 0.32).clamp(5.0, 26.0);
+                let across = ((u.seed % 101) as f32 / 50.0 - 1.0) * wide;
+                // Spears in front, blades behind them, bows at the back.
+                let deep = if ranged { -11.0 - (u.seed % 3) as f32 * 1.6 } else if u.kind == 1 { 2.0 } else { -1.5 - (u.seed % 3) as f32 * 1.5 };
+                (q.at.0 + q.face.0 * deep + side.0 * across, q.at.1 + q.face.1 * deep + side.1 * across)
+            }
+            STORM if !ranged && u.squad % 3 != 0 && far(f) > 27.0 => {
+                // Two of three squads go around and strike from the sides.
+                let s = if u.squad % 3 == 1 { 27.0 } else { -27.0 };
+                (f.0 - q.face.0 * 6.0 + side.0 * s, f.1 - q.face.1 * 6.0 + side.1 * s)
+            }
+            _ => return None,
+        };
+        let (dx, dz) = (to.0 - u.pos[0], to.1 - u.pos[2]);
+        let l = dx.hypot(dz);
+        if l < 0.8 {
+            return Some([0.0; 2]);
+        }
+        let v = [dx / l * (l / 2.0).min(1.0), dz / l * (l / 2.0).min(1.0)];
+        (2..=5).step_by(3).all(|d| !self.terrain.is_blocked(u.pos[0] + dx / l * (d as f32).min(l), u.pos[2] + dz / l * (d as f32).min(l))).then_some(v)
+    }
+
+    /// True once a match with other rules than Conquest has its winner; 2 is a draw.
+    fn judge(&self, m: &mut Match) {
+        let time = self.tick as f32 * DT;
+        let over = m.length > 0.0 && time >= m.length;
+        let keep = |team: usize| self.terrain.works.castles.iter().zip(&self.owners).find(|(_, t)| **t as usize == team).and_then(|(c, _)| m.flags.iter().find(|f| f.pos == c.flag)).map(|f| f.owner);
+        let won = match m.mode {
+            3 | 6 if over => Some(if self.kills[0] == self.kills[1] { 2 } else { (self.kills[1] > self.kills[0]) as i8 }),
+            4 if keep(0) == Some(1) => Some(1),
+            5 if keep(1) == Some(0) => Some(0),
+            6 if keep(1) == Some(0) => Some(0),
+            6 if keep(0) == Some(1) => Some(1),
+            4 if over => Some(0),
+            5 if over => Some(1),
+            _ => None,
+        };
+        if let Some(w) = won {
+            (m.winner, m.by_score) = (w, true);
+        }
+        m.score = [self.kills[0] as f32, self.kills[1] as f32];
+    }
+
     fn step_match(&mut self) {
         let Some(mut m) = self.game.take() else { return };
+        if self.tick % 15 == 0 {
+            self.plan(&mut m);
+        }
         if self.tick % 6 == 0 {
             for (k, f) in m.flags.iter_mut().enumerate() {
                 let (units, mut n) = (&self.units, [0u32; 2]);
@@ -661,7 +858,7 @@ impl Sim {
                 }
             }
         }
-        if m.winner < 0 {
+        if m.winner < 0 && m.mode < 2 {
             for f in m.flags.iter().filter(|f| f.owner >= 0) {
                 m.score[f.owner as usize] += FLAG_POINTS * DT;
             }
@@ -678,10 +875,15 @@ impl Sim {
             self.units[id].squad = squad;
         }
         if m.winner < 0 && self.tick % 10 == 0 {
+            if m.mode > 1 {
+                self.judge(&mut m);
+            }
             let mut left = [0u32; 2];
             self.units.iter().filter(|u| u.alive).for_each(|u| left[u.team as usize] += 1);
             for t in 0..2 {
-                if m.score[t] >= m.limit {
+                if m.winner >= 0 {
+                    break;
+                } else if m.mode < 2 && m.score[t] >= m.limit {
                     (m.winner, m.by_score) = (t as i8, true);
                 } else if left[1 - t] == 0 && m.pool[1 - t] <= 0 {
                     m.winner = t as i8;
@@ -826,7 +1028,18 @@ impl Sim {
     pub fn enter(&mut self, kind: u8, point: usize) -> bool {
         let mut p = self.base[0];
         if let Some(m) = &mut self.game {
-            if m.pool[0] <= 0 || point > 0 && m.flags.get(point - 1).is_none_or(|f| f.owner != 0) {
+            if m.pool[0] <= 0 {
+                // No fresh men: he goes on as one of those who still stand.
+                let Some(id) = (0..self.units.len()).filter(|i| self.units[*i].alive && self.units[*i].team == 0).min_by_key(|i| (self.units[*i].kind != kind, self.units[*i].post != NONE)) else { return false };
+                let u = &mut self.units[id];
+                let share = u.hp / self.defs[0][u.kind as usize].hp;
+                (u.kind, u.squad, u.post, u.hunt, u.target, u.strike) = (kind, NONE, NONE, NONE, NONE, -1.0);
+                u.hp = self.defs[0][kind as usize].hp * share.max(0.5);
+                let yaw = u.yaw;
+                self.player = Player { id: id as u32, input: Input { yaw, ..Default::default() }, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
+                return true;
+            }
+            if point > 0 && m.flags.get(point - 1).is_none_or(|f| f.owner != 0) {
                 return false;
             }
             m.pool[0] -= 1;
@@ -860,7 +1073,7 @@ impl Sim {
     }
 
     /// Hurts and throws back every enemy of `team` around a place, less at the rim.
-    fn burst(&mut self, at: [f32; 3], radius: f32, damage: f32, team: u8, by: u32) {
+    fn burst(&mut self, at: [f32; 3], radius: f32, damage: f32, team: u8, by: u32, fire: bool) {
         let mut near = vec![];
         let units = &self.units;
         self.fine.each(at[0], at[2], radius + 0.5, |j| {
@@ -871,6 +1084,9 @@ impl Sim {
             }
         });
         for (j, dmg) in near {
+            if fire {
+                (self.units[j].burn, self.units[j].burnt_by) = (BURN, by);
+            }
             // From the ground, so that it does not count as an arrow.
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
@@ -919,7 +1135,7 @@ impl Sim {
                 let (p, v) = (self.player.power, if fire { 24.0 + 14.0 * self.player.power } else { 26.0 + 32.0 * self.player.power });
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
                 let from = [u.pos[0] + sy * 0.5, u.pos[1] + 1.55 + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
-                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { 0.5 + 1.3 * p }, life: 6.0, by: i as u32, fire });
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * (0.5 + 1.3 * p) }, life: 6.0, by: i as u32, fire });
                 self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, 0.0);
             } else {
                 u.strike = 0.16;
@@ -968,22 +1184,52 @@ impl Sim {
         let walk = u.vel;
         let grounded = self.player.air <= 0.0 && self.player.fall <= 0.0;
         let shut = &self.shut[u.team as usize];
-        slide(&mut u, &terrain, walk, true, shut);
-        let floor = terrain.floor(u.pos[0], u.pos[2], u.pos[1]);
+        let solid = self.solid.clone();
+        // Without the shapes of the buildings, as in tests, only the coarse cells are known.
+        let real = !solid.is_empty() || terrain.works.castles.is_empty();
+        let tall = if input.crouch { 1.2 } else { crate::solid::TALL };
+        let mut stands = grounded;
+        if real {
+            let v = [(walk[0] + u.shove[0]) * DT, (walk[1] + u.shove[1]) * DT];
+            let n = (v[0].hypot(v[1]) / 0.15).ceil();
+            let closed = |p: &[f32; 3]| terrain.works.gates.iter().enumerate().any(|(k, g)| {
+                let c = terrain.cell(p[0], p[2]) as u32;
+                shut.get(k).copied().unwrap_or(false) && c == g.cell && p[1] < g.pos[1] + 5.0 && c != terrain.cell(u.prev[0], u.prev[2]) as u32
+            });
+            let mut p = u.pos;
+            for _ in 0..n as i32 {
+                solid.walk(&terrain, &mut p, [v[0] / n, v[1] / n], tall, &mut stands, closed);
+            }
+            u.pos = p;
+            u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
+        } else {
+            slide(&mut u, &terrain, walk, true, shut);
+        }
+        let floor = if real { solid.floor(&terrain, u.pos[0], u.pos[2], u.pos[1] + STEP) } else { terrain.floor(u.pos[0], u.pos[2], u.pos[1]) };
         let mut landing = 0.0;
-        if grounded && u.pos[1] - floor < 0.7 {
+        if grounded && stands && u.pos[1] - floor < 0.7 {
             u.pos[1] = floor;
         } else {
             self.player.fall -= GRAVITY * 1.3 * DT;
-            u.pos[1] += self.player.fall * DT;
+            let y = u.pos[1] + self.player.fall * DT;
+            match solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, y + tall).filter(|_| self.player.fall > 0.0) {
+                Some(c) => {
+                    u.pos[1] = u.pos[1].max(c - tall - 0.01).min(y);
+                    self.player.fall = 0.0;
+                }
+                None => u.pos[1] = y,
+            }
             if u.pos[1] <= floor {
                 u.pos[1] = floor;
-                landing = (-self.player.fall - 9.0).max(0.0) * 9.0;
+                landing = (-self.player.fall - SAFE_FALL).max(0.0) * 2.25;
                 self.player.fall = 0.0;
             }
         }
         self.player.air = u.pos[1] - floor;
         u.deck = terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
+        if u.deck != NONE && u.pos[1] - terrain.works.decks[u.deck as usize].height(u.pos[0], u.pos[2]) > 2.5 {
+            u.deck = NONE; // higher up than any soldier gets
+        }
         if u.anim >= ANIM_HIT && !stunned || u.anim < ANIM_HIT && (u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME) {
             u.anim = if u.vel[0].hypot(u.vel[1]) > 0.6 { ANIM_RUN } else { ANIM_IDLE };
         }
@@ -998,7 +1244,7 @@ impl Sim {
         if wave {
             let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2], WAVE * (0.45 + 0.55 * p));
             self.tell(What::Wave, at, radius, p);
-            self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32);
+            self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32, false);
         }
         // A full-power blow cuts through up to three men, a quick one hits one.
         for (n, (_, j)) in blows.into_iter().take(if p > 0.7 { 3 } else { 1 }).enumerate() {
@@ -1065,6 +1311,7 @@ impl Sim {
             return;
         }
         let (roll, pick) = (self.rand(), self.rand());
+        let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;
         let mine = i as u32 == self.player.id;
         // The player blocks on purpose.
@@ -1082,7 +1329,7 @@ impl Sim {
             let ahead = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
             let left = (dx * u.yaw.cos() - dz * u.yaw.sin()) / l;
             facing = left.atan2(ahead);
-            blocked = if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block };
+            blocked = if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block * shield };
             if blocked {
                 dmg *= 0.2;
             }
@@ -1190,10 +1437,21 @@ impl Sim {
             u.anim_t += DT;
             u.flash = (u.flash - DT * 5.0).max(0.0);
             if !u.alive {
+                u.burn -= DT;
                 slide(&mut u, &terrain, [0.0; 2], true, &[]); // bodies fly too
                 settle(&mut u, &terrain);
                 self.units[i] = u;
                 continue;
+            }
+            if u.burn > 0.0 {
+                u.burn -= DT;
+                u.hp -= BURN_HARM * DT;
+                if u.hp <= 0.0 {
+                    u.hp = 0.01;
+                    self.units[i] = u;
+                    self.hurt(i, 5.0, None, u.burnt_by);
+                    continue;
+                }
             }
             if i as u32 == self.player.id {
                 self.units[i] = u;
@@ -1205,7 +1463,8 @@ impl Sim {
             u.stun -= DT;
             u.poise -= DT;
             let stunned = u.stun > 0.0;
-            let mut reach = def.range;
+            let skill = self.skill(u.team);
+            let mut reach = if def.ranged { def.range * skill.reach } else { def.range };
             // Where to go on the walls: his shooting place, or after an enemy up there.
             let mut up = None;
             if !self.owners.is_empty() {
@@ -1237,15 +1496,28 @@ impl Sim {
                 !t.alive || t.team == u.team
             };
             if (self.tick + i as u32) % 6 == 0 {
-                u.target = self.find_target(&u, if !settled { 10.0 } else if def.ranged { reach } else { 30.0 }, !def.ranged);
+                let front = self.game.as_ref().filter(|_| u.squad != NONE && u.post == NONE).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal));
+                // In the line he keeps his place, drawing back he only defends himself.
+                let sight = match front.map_or(MARCH, |q| q.stage) { FORM => 14.0f32.min(skill.sight), DRAW_BACK => 4.0, _ => skill.sight };
+                let wing = !def.ranged && u.squad != NONE && u.squad % 3 != 0;
+                u.target = self.find_target(&u, if !settled { 10.0 } else if def.ranged { reach } else { sight }, !def.ranged, wing);
                 if u.target != NONE && !clear(&terrain, &u.pos, &self.units[u.target as usize].pos, &def, &self.shut[u.team as usize]) {
+                    let p = self.units[u.target as usize].pos;
+                    let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
+                    let l = dx.hypot(dz).max(0.1);
+                    // Not straight at him, there is something in between.
+                    let (sin, cos) = (2.2 * ((self.tick / 60 + u.seed) as f32 * 2.4).sin()).sin_cos();
+                    u.seek = if l < 24.0 && (p[1] - u.pos[1]).abs() < LEVEL { [(dx * cos + dz * sin) / l, (dz * cos - dx * sin) / l] } else { [0.0; 2] };
                     u.target = NONE; // go on along the route instead
+                } else {
+                    u.seek = [0.0; 2];
                 }
             } else if lost {
                 u.target = NONE;
             }
 
             let mut want = [0.0f32; 2];
+            let mut leap = false;
             let mut in_range = false;
             let gate = if u.target == NONE && u.post == NONE { self.gate_near(&u, def.range.min(3.0)) } else { None };
             if u.target != NONE {
@@ -1255,11 +1527,15 @@ impl Sim {
                 in_range = dist <= reach;
                 if in_range {
                     u.yaw = turn(u.yaw, dx.atan2(dz), 8.0 * DT);
+                    // Bowmen give way to blades while they reload.
+                    if def.ranged && u.post == NONE && dist < 8.0 && u.cooldown > 0.4 && u.strike < 0.0 && !DEFS[t.kind as usize].ranged {
+                        want = [-dx / dist * 0.85, -dz / dist * 0.85];
+                    }
                 } else {
                     want = [dx / dist, dz / dist];
                 }
                 if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
-                    u.cooldown = def.interval * (0.9 + 0.2 * self.rand());
+                    u.cooldown = def.interval * skill.pace * (0.9 + 0.2 * self.rand());
                     u.strike = CONTACT;
                     u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
                     u.anim_t = 0.0;
@@ -1272,7 +1548,7 @@ impl Sim {
                 in_range = true;
                 u.yaw = turn(u.yaw, (g[0] - u.pos[0]).atan2(g[2] - u.pos[2]), 8.0 * DT);
                 if !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
-                    u.cooldown = def.interval * (0.9 + 0.2 * self.rand());
+                    u.cooldown = def.interval * skill.pace * (0.9 + 0.2 * self.rand());
                     u.strike = CONTACT;
                     u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
                     u.anim_t = 0.0;
@@ -1295,12 +1571,29 @@ impl Sim {
                 });
                 let left = post.map_or(f32::MAX, |p| p[0].hypot(p[1]));
                 let level = goal.is_none_or(|f| (terrain.height(f.pos.0, f.pos.1) - u.pos[1]).abs() < 3.0);
-                if left < 22.0 && (level || self.owners.is_empty()) {
+                let station = self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged));
+                if let Some(v) = station {
+                    want = v;
+                    if v == [0.0; 2] {
+                        u.yaw = turn(u.yaw, post.map_or(u.yaw, |p| p[0].atan2(p[1])), 4.0 * DT);
+                    }
+                } else if left < 22.0 && (level || self.owners.is_empty()) {
                     let p = post.unwrap();
+                    leap = u.deck != NONE; // down from the terrace
+                    if u.seek != [0.0; 2] {
+                        want = u.seek;
+                    } else {
                     let k = if left < 0.7 { 0.0 } else { (left / 2.0).min(1.0) * 0.8 / left };
                     want = [p[0] * k, p[1] * k];
+                    }
                 } else {
-                    let [x, z] = terrain.follow(goal.map_or(&self.flow[u.team as usize], |f| &f.flow), &u.pos);
+                    let [mut x, mut z] = terrain.follow(goal.map_or(&self.flow[u.team as usize], |f| &f.flow), &u.pos);
+                    if let Some(f) = goal.filter(|_| u.deck != NONE && [x, z] == [0.0; 2]) {
+                        // No way leads on from this wall: he jumps.
+                        let (dx, dz) = (f.pos.0 - u.pos[0], f.pos.1 - u.pos[2]);
+                        let l = dx.hypot(dz).max(1.0);
+                        ([x, z], leap) = ([dx / l, dz / l], true);
+                    }
                     // A small personal offset keeps columns from marching in one line. On stairs and walls there is no room for it.
                     let narrow = u.deck != NONE || terrain.is_blocked(u.pos[0], u.pos[2]);
                     let a = if narrow { 0.0 } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
@@ -1319,7 +1612,7 @@ impl Sim {
                     if def.ranged {
                         self.shoot(&u, &t, &def, i as u32);
                         self.tell(What::Shoot, u.pos, u.kind as f32, 0.0);
-                    } else if dist2(&u.pos, &t.pos) < (def.range + 0.6).powi(2) && (u.pos[1] - t.pos[1]).abs() < LEVEL + 0.4 {
+                    } else if dist2(&u.pos, &t.pos) < (def.range + 0.6).powi(2) && (u.pos[1] - t.pos[1]).abs() < LEVEL + 0.4 && (skill.miss == 0.0 || self.rand() > skill.miss) {
                         hits.push((u.target as usize, def.damage, u.pos, i as u32));
                     }
                 }
@@ -1335,7 +1628,7 @@ impl Sim {
             }
             let walk = u.vel;
             let shut = &self.shut[u.team as usize];
-            slide(&mut u, &terrain, walk, false, shut);
+            slide(&mut u, &terrain, walk, leap, shut);
             settle(&mut u, &terrain);
             let moving = u.vel[0].hypot(u.vel[1]) > 0.6;
             if moving && !in_range && !stunned {
@@ -1359,7 +1652,7 @@ impl Sim {
     }
 
     /// `touch`: only men he could walk up to without changing between ground and wall.
-    fn find_target(&self, u: &Unit, range: f32, touch: bool) -> u32 {
+    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool) -> u32 {
         // Growing search rings: most soldiers find someone close and stop early.
         let mut r = 8.0f32;
         loop {
@@ -1369,7 +1662,8 @@ impl Sim {
                 let o = &self.units[j];
                 let level = !touch || (o.deck == NONE) == (u.deck == NONE) || (o.pos[1] - u.pos[1]).abs() < LEVEL;
                 if o.team != u.team && level {
-                    let d = dist2(&u.pos, &o.pos);
+                    // Men on the wings go for the bows.
+                    let d = dist2(&u.pos, &o.pos) * if wing && DEFS[o.kind as usize].ranged { 0.4 } else { 1.0 };
                     if d < bd {
                         bd = d;
                         best = j as u32;
@@ -1389,9 +1683,10 @@ impl Sim {
         let dist = dx.hypot(dz).max(1.0);
         let speed = if def.interval > 3.0 { 60.0 } else { 38.0 };
         let time = dist / speed;
-        let spread = 0.02 * dist;
+        let skill = self.skill(u.team);
+        let spread = 0.02 * dist * skill.scatter;
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
-        let aim = [dx + t.vel[0] * time + ex, t.pos[1] + 1.1 - from[1], dz + t.vel[1] * time + ez];
+        let aim = [dx + t.vel[0] * time * skill.lead + ex, t.pos[1] + 1.1 - from[1], dz + t.vel[1] * time * skill.lead + ez];
         self.arrows.push(Arrow {
             pos: from,
             prev: from,
@@ -1412,8 +1707,15 @@ impl Sim {
             a.life -= DT;
             // Sub-steps of at most about 0.7 m so fast arrows cannot pass through a body.
             for _ in 0..3 {
+                let old = a.pos;
                 for k in 0..3 {
                     a.pos[k] += a.vel[k] * DT / 3.0;
+                }
+                // The player's shots meet the buildings as they look, those of the soldiers only their outlines.
+                let own = a.by == self.player.id && !self.solid.is_empty();
+                let wall = if own { self.solid.crossing(old, a.pos) } else { None };
+                if let Some(k) = wall {
+                    a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * (k - 0.05).max(0.0));
                 }
                 let mut hit = NONE;
                 let units = &self.units;
@@ -1421,27 +1723,35 @@ impl Sim {
                     let o = &units[j];
                     let s = DEFS[o.kind as usize].scale;
                     let y = a.pos[1] - o.pos[1];
-                    if o.team != a.team && y > 0.0 && y < 1.85 * s && dist2(&a.pos, &o.pos) < (0.45 * s).powi(2) {
+                    if o.team != a.team && y > 0.0 && y < 1.95 * s && dist2(&a.pos, &o.pos) < (0.45 * s).powi(2) {
                         hit = j as u32;
                     }
                 });
-                if a.fire && (hit != NONE || a.pos[1] <= terrain.cover(a.pos[0], a.pos[2])) {
+                if a.fire && (hit != NONE || wall.is_some() || a.pos[1] <= if own { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }) {
                     a.pos[1] = a.pos[1].max(terrain.height(a.pos[0], a.pos[2]));
                     self.tell(What::Blast, a.pos, BLAST, 0.0);
-                    self.burst(a.pos, BLAST, a.damage, a.team, a.by);
+                    self.burst(a.pos, BLAST, a.damage, a.team, a.by, true);
                     return false;
                 }
                 // Battlements stop every second arrow.
-                if hit != NONE && a.pos[1] > a.prev[1] - 0.3 && self.units[hit as usize].deck != NONE && self.rand() < 0.5 {
+                if hit != NONE && !own && a.pos[1] > a.prev[1] - 0.3 && self.units[hit as usize].deck != NONE && self.rand() < 0.5 {
                     self.tell(What::Block, a.pos, self.units[hit as usize].kind as f32, 0.0);
                     return false;
                 }
                 if hit != NONE {
-                    self.hurt(hit as usize, a.damage, Some(a.prev), a.by);
+                    let o = &self.units[hit as usize];
+                    let head = a.by == self.player.id && a.pos[1] - o.pos[1] > 1.5 * DEFS[o.kind as usize].scale;
+                    if head {
+                        self.tell(What::Head, a.pos, 0.0, 0.0);
+                    }
+                    self.hurt(hit as usize, a.damage * if head { HEADSHOT } else { 1.0 }, Some(a.prev), a.by);
+                    return false;
+                }
+                if wall.is_some() {
                     return false;
                 }
             }
-            a.life > 0.0 && a.pos[1] > terrain.cover(a.pos[0], a.pos[2])
+            a.life > 0.0 && a.pos[1] > if a.by == self.player.id && !self.solid.is_empty() { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }
         });
         self.arrows = arrows;
     }
@@ -1758,7 +2068,7 @@ mod tests {
             }
             assert!(s.units[id].deck != NONE && s.units[id].pos[1] > y + 5.5, "race {race} stairs {r}: stuck at {:?}, foot {y} {:?}", s.units[id].pos, ramp.foot);
         }
-        // Off the inner edge: he falls and is hurt.
+        // Off the inner edge: he falls six metres and takes no harm.
         let c = s.terrain.works.castles[0].centre;
         if race == 1 {
             // The last stairs lead to a bridge; from the first ones on the wall it is a jump.
@@ -1772,7 +2082,7 @@ mod tests {
             s.player.input.walk = if dx.abs() > dz.abs() { [dx.signum(), 0.0] } else { [0.0, dz.signum()] };
             s.step();
         }
-        assert!(s.units[id].deck == NONE && s.units[id].hp < 75.0 && s.units[id].alive, "race {race}: {:?} hp {}", s.units[id].pos, s.units[id].hp);
+        assert!(s.units[id].deck == NONE && s.units[id].hp > 79.0 && s.units[id].alive, "race {race}: {:?} hp {}", s.units[id].pos, s.units[id].hp);
     }
 
     #[test]
@@ -1885,5 +2195,77 @@ mod tests {
         }
         assert_eq!(s.alive(), 1000);
         assert!(s.kills[0] > 20 && s.kills[1] > 20, "{:?}", s.kills);
+    }
+
+    /// Both sides alike on open land; returns men lost by each side and flags held at the end.
+    fn duel(id: &str, level: u8, mode: u8, seconds: u32) -> Sim {
+        let m = crate::world::Map::of(id, 5, [0; 2]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        (s.level, s.mode) = (level, mode);
+        let pool = if mode == 2 { [0; 2] } else { [400; 2] };
+        s.start(&m.flags, [120, 120], &[0.36, 0.24, 0.22, 0.0, 0.18], pool, 500.0);
+        for _ in 0..30 * seconds {
+            s.step();
+            if s.game.as_ref().unwrap().winner >= 0 {
+                break;
+            }
+        }
+        s
+    }
+
+    #[test]
+    fn harder_enemies_kill_more() {
+        let kills = |level| { let s = duel("L01", level, 1, 240); eprintln!("level {level}: kills {:?} score {:?}", s.kills, s.game.as_ref().unwrap().score); s.kills[1] as f32 / s.kills[0].max(1) as f32 };
+        let (easy, middle, hard) = std::thread::scope(|t| { let h = [1, 3, 5].map(|l| t.spawn(move || kills(l))); let v: Vec<f32> = h.into_iter().map(|h| h.join().unwrap()).collect(); (v[0], v[1], v[2]) });
+        assert!(easy < 0.75 && easy < middle && middle < hard && hard > 1.25, "{easy} {middle} {hard}");
+    }
+
+    #[test]
+    fn every_mode_ends() {
+        std::thread::scope(|t| {
+            for (id, mode, seconds) in [("L01", 2, 900), ("L02", 2, 900), ("L01", 3, 301), ("L03D", 4, 901), ("L03", 5, 901), ("L04", 6, 901)] {
+                t.spawn(move || {
+                    let s = duel(id, 3, mode, seconds);
+                    let m = s.game.as_ref().unwrap();
+                    eprintln!("mode {mode} {id}: winner {} after {:.0} s, kills {:?} pool {:?}", m.winner, s.tick as f32 * DT, s.kills, m.pool);
+                    if m.winner < 0 {
+                        let v: Vec<_> = s.units.iter().filter(|u| u.alive).map(|u| (u.team, u.kind, u.pos[0] as i32, u.pos[2] as i32, if u.squad == NONE { 9 } else { m.squads[u.squad as usize].goal }, u.target)).collect();
+                        eprintln!("{:?} fronts {:?} {v:?}", m.flags.iter().map(|f| (f.pos, f.owner)).collect::<Vec<_>>(), m.fronts.iter().map(|q| (q.stage, q.time, q.men)).collect::<Vec<_>>());
+                    }
+                    assert!(m.winner >= 0 || mode == 6, "mode {mode} on {id} has no end");
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn fire_clings_and_heads_are_soft() {
+        let mut s = Sim::new(Terrain::generate(256.0, 3), [(60.0, 60.0), (200.0, 200.0)]);
+        assert!(s.enter(HERO, 0));
+        let p = s.units[s.player.id as usize].pos;
+        let near = s.spawn(1, 5, p[0], p[2] + 30.0, 0.0) as usize;
+        let at = s.units[near].pos;
+        s.fine.rebuild(&s.units);
+        s.burst(at, BLAST, 20.0, 0, s.player.id, true);
+        let hp = s.units[near].hp;
+        for _ in 0..90 {
+            s.step();
+        }
+        assert!(s.units[near].burn > 0.0 && s.units[near].hp < hp - 30.0);
+        let shot = |s: &mut Sim, y: f32| {
+            let id = s.spawn(1, 10, p[0], p[2] + 30.0, 0.0) as usize;
+            let (at, hp, by, k) = (s.units[id].pos, s.units[id].hp, s.player.id, DEFS[10].scale);
+            let pos = [at[0], at[1] + y * k, at[2] - 1.2];
+            s.fine.rebuild(&s.units);
+            s.arrows = vec![Arrow { pos, prev: pos, vel: [0.0, 0.0, 40.0], team: 0, damage: 20.0, life: 2.0, by, fire: false }];
+            let t = s.terrain.clone();
+            s.step_arrows(&t);
+            let harm = hp - s.units[id].hp;
+            s.units[id].alive = false;
+            harm
+        };
+        let (body, head) = (shot(&mut s, 1.0), shot(&mut s, 1.7));
+        assert!(body > 0.0 && (head / body - HEADSHOT).abs() < 0.1, "{body} {head}");
     }
 }

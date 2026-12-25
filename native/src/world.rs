@@ -308,6 +308,21 @@ impl Terrain {
         self.trunks[c].push([x, z, r]);
     }
 
+    /// Pushes a man out of round obstacles.
+    pub fn trunks_push(&self, p: &mut [f32; 3]) {
+        let (c, n) = (self.cell(p[0], p[2]) as i32, self.n as i32);
+        for k in [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n] {
+            for t in self.trunks.get((c + k) as usize).into_iter().flatten() {
+                let (dx, dz) = (p[0] - t[0], p[2] - t[1]);
+                let (l, min) = (dx.hypot(dz).max(0.01), t[2] + 0.35);
+                if l < min {
+                    p[0] = t[0] + dx / l * min;
+                    p[2] = t[1] + dz / l * min;
+                }
+            }
+        }
+    }
+
     pub fn rebuild_blocked(&mut self) {
         let w = self.n + 1;
         self.blocked = (0..self.n * self.n)

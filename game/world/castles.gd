@@ -17,11 +17,14 @@ func build(sim: BattleSim, races: Array) -> void:
 		var key := [id, p.team, at]
 		if not groups.has(key): groups[key] = []
 		groups[key].append(Transform3D(Basis(Vector3.UP, deg_to_rad(p.yaw)) * Basis.from_scale(p.scale), p.pos - at))
+	var known := {} # the player walks on what he sees
 	for key in groups:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(key[0]); mm.instance_count = groups[key].size()
 		for i in mm.instance_count: mm.set_instance_transform(i, groups[key][i])
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = key[2]; n.material_override = CastleView.material(key[0].left(1))
 		n.set_instance_shader_parameter("team", COLOURS[key[1]]); add_child(n)
+		if not known.has(key[0]): known[key[0]] = true; sim.add_shape(key[0], mm.mesh.get_faces())
+	sim.close_shapes()
 
 static func _mesh(id: String) -> Mesh:
 	var scene: Node = (load(CastleView.DIR + id + ".glb") as PackedScene).instantiate()

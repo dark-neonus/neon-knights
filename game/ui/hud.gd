@@ -39,6 +39,7 @@ var edge: ColorRect
 
 var bars_key := 0
 var items_key := 0
+var head_left := 0.
 var top_key := 0
 var edge_amount := 0.
 var trail := 1.        # health bar part that was just lost
@@ -174,7 +175,9 @@ func update(s: Dictionary) -> void:
 		bars_key = key
 		bars_text.queue_redraw()
 	key = s.items.hash()
-	if key != items_key:
+	var shows := head_left > 0.
+	head_left -= get_process_delta_time()
+	if key != items_key or shows and head_left <= 0.:
 		items_key = key
 		items.queue_redraw()
 	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time)])
@@ -195,6 +198,12 @@ func feed(killer: String, victim: String, team: int) -> void:
 	kills.push_front({"killer": _short(killer), "victim": _short(victim), "team": team, "left": FEED_TIME})
 	if kills.size() > 5: kills.resize(5)
 	log_box.queue_redraw()
+
+
+## An arrow in the head.
+func head() -> void:
+	head_left = .9
+	items.queue_redraw()
 
 
 func hit(kill: bool) -> void:
@@ -339,6 +348,9 @@ func _draw_bars_text() -> void:
 func _draw_items() -> void:
 	if state.is_empty(): return
 	var list: Array = state.items
+	if head_left > 0.: Kit.text(items, Kit.title, size * .5 + Vector2(0, 74), "Headshot", 30, Color("ffd27a"), Kit.CENTER, 8)
+	for it: Dictionary in list: # the same waiting time around the crosshair
+		if it.active and it.get("wait", 0.) > .02: items.draw_arc(size * .5, 30., -PI / 2 - TAU * it.wait, -PI / 2, 40, Color(1, 1, 1, .55), 3., true)
 	for i in list.size():
 		var it: Dictionary = list[i]
 		var side := 112. if it.active else 92.
@@ -350,6 +362,13 @@ func _draw_items() -> void:
 		if pic:
 			var big := side * 1.08
 			items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
+		var wait: float = it.get("wait", 0.0)
+		if wait > .02: # what is left of the waiting time, like the hand of a clock
+			var r := side * .40; var pie := PackedVector2Array([c]); var steps := maxi(2, int(40 * wait))
+			for k in steps + 1: pie.append(c + Vector2.UP.rotated(-TAU * wait * k / steps) * r)
+			items.draw_colored_polygon(pie, Color(.02, .015, .02, .62))
+			items.draw_arc(c, r + 1, -PI / 2 - TAU * wait, -PI / 2, 48, Color(0, 0, 0, .6), 9., true)
+			items.draw_arc(c, r + 1, -PI / 2 - TAU * wait, -PI / 2, 48, skin.accent, 5., true)
 		if list.size() > 1: Kit.text(items, Kit.bold, c + Vector2(-side * .47, side * .5), it.get("key", str(i + 1)), 21, skin.accent, Kit.LEFT, 6)
 		if it.ammo >= 0: Kit.text(items, Kit.bold, c + Vector2(side * .5, side * .5), str(it.ammo), 28, Color("ff6a52") if empty else Color("fff6e4"), Kit.RIGHT, 8)
 		if it.active: Kit.text(items, Kit.title, c + Vector2(0, -side * .5 - 12), it.name, 22, skin.light, Kit.CENTER, 7)
@@ -372,8 +391,8 @@ func _draw_top_text() -> void:
 			Kit.icon(top_text, Kit.ICONS.banner if k else Kit.ICONS.helmet, at, 20, Color(skin.ink, .85), false)
 			Kit.carved(top_text, Kit.bold, at + Vector2(16, 8), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 23, skin.ink, Kit.LEFT, false)
 	var o := _compass_at()
-	Kit.carved(top_text, Kit.bold, o + Vector2(104, 89), "to %d" % state.limit, 21, skin.ink, Kit.CENTER, false)
-	Kit.carved(top_text, Kit.bold, o + Vector2(558, 89), Kit.clock(state.time), 21, skin.ink, Kit.CENTER, false)
+	Kit.carved(top_text, Kit.bold, o + Vector2(104, 89), "to %d" % state.limit if state.mode < 2 else "slain", 21, skin.ink, Kit.CENTER, false)
+	Kit.carved(top_text, Kit.bold, o + Vector2(558, 89), Kit.clock(state.left if state.left >= 0. else state.time), 21, skin.ink, Kit.CENTER, false)
 
 
 func _draw_letters() -> void:

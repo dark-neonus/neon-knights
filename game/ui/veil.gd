@@ -100,7 +100,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
 		["effects", "Battle sounds", .01], ["voices", "Voices", .01]]
-	var y := 136.
+	var y := 124.
 	var first: Control
 	for r: Array in rows:
 		sheet.write(r[1], Vector2(80, y), 27, Kit.bold)
@@ -114,7 +114,16 @@ func _settings(at: Vector2, back: Callable) -> void:
 			show_value.call(v)
 			Cfg.apply())
 		if not first: first = s
-		y += 66.
+		y += 58.
+	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
+	var foes := ButtonGroup.new()
+	for q in 5:
+		var b := _button("token", ["Green", "Easy", "Medium", "Hard", "Deadly"][q], Rect2(330 + q * 99, y, 95, 54), func() -> void: Cfg.write("difficulty", q + 1), 20, sheet)
+		b.tooltip_text = "How well the enemy aims, foresees, how far he sees you, and whether he fights as one"
+		b.toggle_mode = true
+		b.button_group = foes
+		b.button_pressed = Cfg.difficulty == q + 1
+	y += 66.
 	sheet.write("Picture quality", Vector2(80, y + 10), 27, Kit.bold)
 	var group := ButtonGroup.new()
 	for q in 3:
@@ -122,7 +131,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = Cfg.quality == q
-	y += 72.
+	y += 66.
 	sheet.write("Whole screen", Vector2(80, y + 10), 27, Kit.bold)
 	var full := _button("token", "On" if Cfg.fullscreen else "Off", Rect2(330, y, 154, 54), Callable(), 25, sheet)
 	full.toggle_mode = true

@@ -7,7 +7,7 @@ const TICK := 1.0 / 30.0
 const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U05": 4, "U12": 11} # the hero is only for the player
 const MIX := [.36, .24, .22, 0.0, .18]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -16,6 +16,7 @@ var world: Node3D
 var player := Player.new()
 var sounds := Sounds.new()
 var effects := Effects.new()
+var flames := Flames.new() # on men who burn
 var bot: RefCounted # plays by itself in tests
 var hud: Node
 var respawn: Node
@@ -43,12 +44,14 @@ func _ready() -> void:
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
+	var mode := int(str(options.get("mode", "M01")).right(1)); sim.set_rules(Settings.difficulty, mode)
+	if mode == 2: pools = Vector2i.ZERO
 	var saved: Dictionary = options.get("saved", {}); options.erase("saved")
 	if saved and not sim.load_battle(saved.sim): push_warning("save does not fit"); saved = {}
-	if not saved: sim.start(sides, PackedFloat32Array(MIX), pools, options.limit)
+	if not saved: sim.start(sides, PackedFloat32Array(MIX), pools, options.limit if mode < 2 else maxi(sides.x + pools.x, sides.y + pools.y))
 	army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 11] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -77,6 +80,7 @@ func _ui(id: String) -> Node:
 func _apply() -> void:
 	if world.has_method("set_quality") and world.quality != Settings.quality: world.set_quality(Settings.quality)
 	if world.has_method("set_classic"): world.set_classic(Settings.old_weather)
+	sim.set_rules(Settings.difficulty, int(str(options.get("mode", "M01")).right(1)))
 	player.sense = .0022 * Settings.sensitivity; player.fov = Settings.fov
 
 func _capture(on: bool) -> void:
@@ -133,7 +137,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
-	army.draw(player.cam, _acc / TICK)
+	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK))
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
@@ -153,10 +157,12 @@ func _look() -> void:
 	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
 	if _match.winner >= 0 and not _ended:
 		_ended = true; _capture(false); respawn.visible = false
-		sounds.own("flag", -3.0); hud.announce("Victory" if _match.winner == 0 else "Defeat", _match.winner)
+		sounds.own("flag", -3.0); hud.announce(["Victory", "Defeat", "A draw"][_match.winner], _match.winner)
 		var s := player.state
 		await get_tree().create_timer(3.0).timeout
-		over.emit({"won": _match.winner == 0, "reason": "Score reached" if _match.by_score else "No soldiers left", "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
+		var why: String = ["Score reached", "", "Time is up", "The keep is lost" if _match.winner == 1 else "The keep has held", "The keep is taken" if _match.winner == 0 else "The castle has held", "The enemy's castle is taken" if _match.winner == 0 else "Our castle is lost"][_match.mode - 1] if _match.by_score else "No soldiers left"
+		if _match.by_score and _match.mode == 6 and _match.time >= _match.length: why = "Time is up"
+		over.emit({"won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
 
 func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
@@ -169,12 +175,14 @@ func _hud() -> void:
 	var s := player.state; var alive: bool = s.get("alive", false)
 	var flags: Array = _match.flags
 	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "", "Longsword"][s.kind if s.kind < 5 else 0], "ammo": -1, "active": true, "key": ""}]
+	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
 		item.clear()
-		for k: int in 4: item.append({"name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
+		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
 	if alive: item.push_front({"name": "Ghost Horse", "ammo": -1, "active": false, "on": s.horse, "key": "E"})
 	var pos := player.cam.position
-	hud.update({"race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
+	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
+	hud.update({"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"map_size": _size, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged, "packs": 0})
 
@@ -185,6 +193,7 @@ func _events(e: PackedFloat32Array) -> void:
 		var far := pos.distance_to(ear); var what := int(e[i])
 		match what:
 			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); continue
+			HEAD: hud.head(); continue
 			PLAYER_HURT: hud.hurt(a); player.hurt(a, b); continue
 			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue
 			KILL:

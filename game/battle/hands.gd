@@ -153,9 +153,10 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		var goal := rest; var rate := 12.0; var c := str(_move((_combo + 1) % 4))
 		if _strike >= 0.0:
 			_strike += dt; c = str(_combo)
-			if _strike < .15: goal = POSES["hit" + c]; rate = 26.0
-			elif _strike < .30: goal = POSES["end" + c]; rate = 20.0
-			elif _strike > .55: _strike = -1.0
+			var fast := 1.5 if c == "4" else 1.0
+			if _strike < .15: goal = POSES["hit" + c]; rate = 26.0 * fast
+			elif _strike < .30 / fast: goal = POSES["end" + c]; rate = 20.0
+			elif _strike > .55 / fast: _strike = -1.0
 		elif charge > 0.0: goal = POSES["wind" + c]; rate = 16.0
 		elif blocking and not left.visible: goal = POSES.block; rate = 18.0
 		_go(right, goal, rate, dt)

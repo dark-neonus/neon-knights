@@ -9,6 +9,7 @@ func _ready() -> void:
 	elif args.size() > 0 and args[0] == "bot":
 		var b: RefCounted = load("res://battle/bot.gd").new(float(args[1]), args[2])
 		_battle(b.options(args.slice(3)), b)
+	elif args.size() > 0 and args[0] == "walk": var w: Node = load("res://battle/walk_test.gd").new(); add_child(w); w.run(args.slice(1))
 	else:
 		_menu()
 		if args.size() > 0 and args[0] == "flow": load("res://battle/flow_test.gd").new().run(self, args[1])

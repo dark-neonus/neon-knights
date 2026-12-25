@@ -844,7 +844,7 @@ impl Terrain {
             let l = dx.hypot(dz).max(0.05);
             [dx / l, dz / l]
         };
-        let next = |k: u8| (c as i32 + NEIGHBOURS[k as usize - 1].0 + NEIGHBOURS[k as usize - 1].1 * self.n as i32) as usize;
+        let next = |c: usize, k: u8| (c as i32 + NEIGHBOURS[k as usize - 1].0 + NEIGHBOURS[k as usize - 1].1 * self.n as i32) as usize;
         let middle = |c: usize| ((c % self.n) as f32 * CELL + 2.0, (c / self.n) as f32 * CELL + 2.0);
         if !self.works.cell.is_empty() {
             let deck = self.deck_at(p[0], p[2], p[1]);
@@ -857,14 +857,16 @@ impl Terrain {
                     }
                 }
             } else {
+                // The directions count from the middle of that floor, which may lie in the next cell.
+                let c = self.works.decks[deck as usize].cell as usize;
                 return match f.deck[deck as usize] {
                     0 => [0.0; 2],
                     9 => {
                         let r = self.works.ramps.iter().find(|r| r.exit == deck);
                         r.and_then(|r| r.lead(p, false)).unwrap_or([0.0; 2])
                     }
-                    k if k > 10 => to(middle(next(k - 10))),
-                    k => self.works.site(next(k)).map_or([0.0; 2], |s| to(self.works.decks[s.deck as usize].at)),
+                    k if k > 10 => to(middle(next(c, k - 10))),
+                    k => self.works.site(next(c, k)).filter(|s| s.deck != NONE).map_or([0.0; 2], |s| to(self.works.decks[s.deck as usize].at)),
                 };
             }
         }
@@ -877,7 +879,7 @@ impl Terrain {
             }
             0 => [0.0; 2],
             9 => self.works.ramps.iter().find(|r| r.entry == c as u32).and_then(|r| r.lead(p, true)).unwrap_or([0.0; 2]),
-            k if k > 10 => to(middle(next(k - 10))),
+            k if k > 10 => to(middle(next(c, k - 10))),
             k => {
                 let (dx, dz) = NEIGHBOURS[k as usize - 1];
                 let l = ((dx * dx + dz * dz) as f32).sqrt();

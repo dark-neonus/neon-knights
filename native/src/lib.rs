@@ -1,6 +1,7 @@
 //! Godot binding for the battle simulation.
 pub mod castle;
 pub mod sim;
+pub mod solid;
 pub mod world;
 
 use godot::prelude::*;
@@ -37,6 +38,7 @@ struct BattleSim {
     flags: Vec<(f32, f32)>,
     owners: Vec<u8>,
     tick_us: Vec<f32>,
+    shapes: std::collections::HashMap<String, Vec<[f32; 3]>>,
 }
 
 #[godot_api]
@@ -145,6 +147,53 @@ impl BattleSim {
         }
     }
 
+    /// Triangles of one kind of castle piece, named with its race. `close_shapes` puts them all in place.
+    #[func]
+    fn add_shape(&mut self, id: GString, faces: PackedVector3Array) {
+        self.shapes.insert(id.to_string(), faces.as_slice().iter().map(|v| [v.x, v.y, v.z]).collect());
+    }
+
+    #[func]
+    fn close_shapes(&mut self) {
+        let shapes = std::mem::take(&mut self.shapes);
+        let s = self.sim.as_mut().expect("setup first");
+        let w = &s.terrain.works;
+        s.solid = std::sync::Arc::new(solid::Solid::build(s.terrain.size, &shapes, &w.pieces, |p| format!("{}-{}", ["H", "E", "N"][w.castles[p.castle as usize].race as usize % 3], p.id)));
+    }
+
+    /// `level`: 1 to 5, how good the enemy is. `mode`: 1 to 6, rules of SPEC section 7. Call before `start`; the level also later.
+    #[func]
+    fn set_rules(&mut self, level: u8, mode: u8) {
+        if let Some(s) = &mut self.sim {
+            (s.level, s.mode) = (level, mode);
+        }
+    }
+
+    /// Where men are on fire.
+    #[func]
+    fn burning(&self, f: f32) -> PackedVector3Array {
+        let Some(s) = &self.sim else { return PackedVector3Array::new() };
+        let l = |u: &sim::Unit, i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
+        s.units.iter().filter(|u| u.burn > 0.0 && u.kind != u8::MAX && (u.alive || u.burn > 2.0)).map(|u| Vector3::new(l(u, 0), l(u, 1), l(u, 2))).collect()
+    }
+
+    /// For tests: puts the player somewhere, on the highest floor not above `y`.
+    #[func]
+    fn put_player(&mut self, x: f32, y: f32, z: f32) {
+        let s = self.sim.as_mut().expect("setup first");
+        let f = s.solid.floor(&s.terrain, x, z, y);
+        let Some(u) = s.units.get_mut(s.player.id as usize) else { return };
+        u.pos = [x, f, z];
+        (u.prev, u.vel, u.shove) = (u.pos, [0.0; 2], [0.0; 2]);
+        (s.player.air, s.player.fall) = (0.0, 0.0);
+    }
+
+    /// Is nothing over this place?
+    #[func]
+    fn sky(&self, at: Vector3) -> bool {
+        self.sim.as_ref().is_none_or(|s| s.solid.ceiling(at.x, at.z, at.y + 0.5, at.y + 200.0).is_none())
+    }
+
     #[func]
     fn take(&mut self, item: u8) {
         if let Some(s) = &mut self.sim {
@@ -192,8 +241,10 @@ impl BattleSim {
         };
         let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
         let def = &s.player_def(u);
+        // Share of the waiting time left for each of the hero's arms.
+        let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / sim::hero_arms(*def, k).interval).clamp(0.0, 1.0)).collect();
         vdict! {
-            "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
+            "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
             "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
@@ -216,7 +267,7 @@ impl BattleSim {
         }
         vdict! {
             "score" => Vector2::new(m.score[0], m.score[1]), "limit" => m.limit, "pool" => Vector2i::new(m.pool[0], m.pool[1]), "alive" => alive,
-            "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "flags" => &flags,
+            "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "mode" => m.mode as i32, "length" => m.length, "flags" => &flags,
         }
     }
 

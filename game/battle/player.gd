@@ -78,7 +78,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	if riding and not _riding: mounted.emit()
 	_riding = riding
 	var guard: bool = block and not state.ranged and not _held
-	if _held and state.ready: hands.charge = minf(hands.charge + dt / (.9 if state.ranged else .65), 1.0)
+	if _held and state.ready: hands.charge = minf(hands.charge + dt / (.9 if state.ranged else .45 if state.kind == HERO and state.item == 2 else .65), 1.0)
 	# The simulation looks along +Z at yaw 0, the camera along -Z.
 	var ahead := Vector2(sin(yaw), cos(yaw)); var side := Vector2(-cos(yaw), sin(yaw))
 	sim.player_input(ahead * walk.y + side * walk.x, yaw, pitch, keys | int(guard) << 3, _attack); _attack = 0.0
@@ -93,7 +93,8 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	cam.position = state.pos + Vector3(0, _eye - _drop - absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5), 0)
 	cam.rotation = Vector3(pitch + (randf() - .5) * _shake * .12, yaw + PI + (randf() - .5) * _shake * .12, _roll + (randf() - .5) * _shake * .1)
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
-	var zoom: float = .72 if state.ranged and (block or hands.charge > .5) else 1.16 if riding and speed > 10.0 else 1.07 if running else 1.0
+	var near := 1.5 if state.kind == HERO and state.item == 3 else 3.0 # how much closer things look while he aims
+	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 10.0 else 1.07 if running else 1.0
 	cam.fov = lerpf(cam.fov, fov * zoom, 1 - exp(-8 * dt))
 
 func hurt(angle: float, damage: float) -> void:

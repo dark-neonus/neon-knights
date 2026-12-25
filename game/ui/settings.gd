@@ -2,9 +2,9 @@ class_name Settings
 ## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
 
 const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
-const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather"]
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty"]
 const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
-	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2]}
+	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5]}
 
 static var path := "user://settings.cfg"
 static var sensitivity := 1.   # multiplier
@@ -14,6 +14,7 @@ static var music := .6
 static var effects := .8
 static var voices := .8
 static var quality := 1        # 0 low, 1 medium, 2 high
+static var difficulty := 3     # 1 to 5, how good the enemy is
 static var fullscreen := false
 static var old_weather := false # the weather look before the redesign
 
@@ -61,6 +62,7 @@ static func read(key: String) -> Variant:
 		"effects": return effects
 		"voices": return voices
 		"quality": return quality
+		"difficulty": return difficulty
 		"fullscreen": return fullscreen
 		"old_weather": return old_weather
 	return null
@@ -76,5 +78,6 @@ static func write(key: String, value: Variant) -> void:
 		"effects": effects = value
 		"voices": voices = value
 		"quality": quality = int(value)
+		"difficulty": difficulty = int(value)
 		"fullscreen": fullscreen = value
 		"old_weather": old_weather = value
