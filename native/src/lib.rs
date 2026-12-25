@@ -137,6 +137,21 @@ impl BattleSim {
     }
 
     #[func]
+    fn take(&mut self, item: u8) {
+        if let Some(s) = &mut self.sim {
+            s.take(item);
+        }
+    }
+
+    /// Where the fireballs are, between two ticks.
+    #[func]
+    fn fireballs(&self, f: f32) -> PackedVector3Array {
+        let Some(s) = &self.sim else { return PackedVector3Array::new() };
+        let l = |a: &sim::Arrow, i: usize| a.prev[i] + (a.pos[i] - a.prev[i]) * f;
+        s.arrows.iter().filter(|a| a.fire).map(|a| Vector3::new(l(a, 0), l(a, 1), l(a, 2))).collect()
+    }
+
+    #[func]
     fn enter(&mut self, kind: u8, point: u32) -> bool {
         self.sim.as_mut().expect("setup first").enter(kind, point as usize)
     }
@@ -167,9 +182,9 @@ impl BattleSim {
             return vdict! { "alive" => false, "kills" => kills, "deaths" => deaths };
         };
         let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
-        let def = &s.defs[u.team as usize][u.kind as usize];
+        let def = &s.player_def(u);
         vdict! {
-            "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
+            "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
             "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
@@ -345,7 +360,7 @@ impl BattleSim {
             ]);
         }
         self.arrow_buffer.clear();
-        for a in &s.arrows {
+        for a in s.arrows.iter().filter(|a| !a.fire) {
             let p = [lerp(a.prev[0], a.pos[0]), lerp(a.prev[1], a.pos[1]), lerp(a.prev[2], a.pos[2])];
             let z = Vector3::new(a.vel[0], a.vel[1], a.vel[2]).normalized();
             let x = Vector3::UP.cross(z).try_normalized().unwrap_or(Vector3::RIGHT);

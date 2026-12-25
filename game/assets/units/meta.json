@@ -381,6 +381,44 @@
     "death_crumple"
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+  },
+  "H-U12": {
+   "name": "King",
+   "race": "Human",
+   "tris": [
+    3092,
+    1164,
+    281
+   ],
+   "clips": [
+    "sword_idle",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   }
  },
  "weapons": {
@@ -437,6 +475,14 @@
    "race": "Human",
    "tris": [
     100
+   ],
+   "source": "Generated"
+  },
+  "H-W14": {
+   "name": "War hammer",
+   "race": "Human",
+   "tris": [
+    152
    ],
    "source": "Generated"
   },

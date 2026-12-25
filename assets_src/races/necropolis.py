@@ -543,6 +543,20 @@ def n_u05(lod):
     return ps + [keep(S.place(grave_blade(lod), GR, "hand_r")), keep(U.on_forearm(skull_shield(lod), .02))]
 
 
+def n_u12(lod):
+    """Hero: the lich king, iron crown, torn robes to the ground."""
+    n = pick(lod, 14, 9, 6)
+    top = [S.rigid(p, "Head") for p in U.crown(HEAD + [0, .070, -.005], .100, pick(lod, 9, 7, 5), .15, "darksteel", 1.15)]
+    ps = big(skull(lod) + top) + (vertebrae(lod) if lod < 2 else []) + ribcage(lod)
+    ps += [U.torso([(-.02, .020), (.18, .030), (.40, .036)], n, "darksteel", smooth=35)]
+    ps += tatters(lod, .10, 1.05, .15, seed=21, depth=.16) + tatters(lod, .45, 1.07, .12, "darksteel" if lod == 9 else "cloth", .0, seed=22, depth=.22)
+    ps += cape_n(lod, .08, .44, seed=11, w1=.24, tear=.24, z0=-.42, z1=-.215) + shawl(lod, .15, 0.0, seed=12, r=.21)
+    for s in "lr":
+        ps += pauldron(s, lod, .135, "darksteel", 4 if lod < 2 else 2, layers=3 if lod == 0 else 2, lift=.03) + arm(s, lod) + leg(s, lod) + foot(s, lod) + hand(s, lod)
+        ps.append(U.limb("lowerarm", "hand", ["lowerarm"], [(.35, .012), (.7, .014), (1.0, .036)], pick(lod, 9, 6, 4), "darksteel", s, smooth=35))
+    return ps + [keep(S.place(grave_blade(lod), GR, "hand_r"))]
+
+
 def tassets(lod):
     out = []
     for s in (-1, 1):
@@ -561,7 +575,8 @@ UNITS = {
     "N-U02": dict(name="Bone Spearman", make=n_u02, states=["spear_idle", "spear_run", "spear_attack", "spear_high", "spear_low", "attack_bash"], clips=U.CLIPS["H-U02"], source=SRC_BONES),
     "N-U03": dict(name="Skeleton Archer", make=n_u03, states=["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "bow_high", "bow_snap"], clips=U.CLIPS["H-U03"], source=SRC_BONES),
     "N-U05": dict(name="Grave Knight", make=n_u05, states=["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"], clips=U.CLIPS["H-U05"], source=SRC_BONES)}
-WEAPONS = {"N-W01": ("Rusted sword", rusted_sword()), "N-W02": ("Bone spear", bone_spear()), "N-W03": ("Horn bow", bone_bow()), "N-W05": ("Grave blade", grave_blade()),
+UNITS["N-U12"] = dict(name="Lich King", make=n_u12, states=UNITS["N-U01"]["states"], clips=UNITS["N-U01"]["clips"], source=SRC_BONES)
+WEAPONS = {"N-W14": ("Tomb hammer", U.war_hammer("bone", "darksteel", "bone", "bone")), "N-W01": ("Rusted sword", rusted_sword()), "N-W02": ("Bone spear", bone_spear()), "N-W03": ("Horn bow", bone_bow()), "N-W05": ("Grave blade", grave_blade()),
            "N-W06": ("Coffin shield", coffin()), "N-W07": ("Skull shield", skull_shield())}
 if __name__ == "__main__":
     write(U.OUT, "Necropolis", NecroRig(), LOOKS, RECOLOUR, UNITS, WEAPONS)

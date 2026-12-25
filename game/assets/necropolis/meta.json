@@ -218,6 +218,52 @@
     "attack_bash"
    ],
    "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U12": {
+   "name": "Lich King",
+   "race": "Necropolis",
+   "tris": [
+    3813,
+    1162,
+    299
+   ],
+   "clips": [
+    "sword_idle",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "sword_idle",
+    "run",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_lunge"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
   }
  },
  "weapons": {
@@ -266,6 +312,14 @@
    "race": "Necropolis",
    "tris": [
     704
+   ],
+   "source": "Generated"
+  },
+  "N-W14": {
+   "name": "Tomb hammer",
+   "race": "Necropolis",
+   "tris": [
+    204
    ],
    "source": "Generated"
   }

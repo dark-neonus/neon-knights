@@ -94,11 +94,12 @@ def shot(name, w, h):
     print("DONE", name, flush=True)
 
 
-CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6)}
+CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3)}
 reset(); setup(96); world(strength=.35)
 bpy.context.scene.render.film_transparent = False
 m = soldier_mat()
-for u, (clip, at) in CLIP.items() if "portraits" in PARTS else ():
+ONLY = [p for p in PARTS if p in CLIP]
+for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.items() if "portraits" in PARTS else ():
     for o in [o for o in bpy.data.objects if o.name.startswith("i") and o.type == "MESH" or o.type in ("LIGHT", "CAMERA")]:
         bpy.data.objects.remove(o)
     me = posed(u, clip, at, m)

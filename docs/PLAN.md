@@ -85,3 +85,5 @@ GPU ms at 1920x1080 on L01, old to new: sunny 5.59 to 5.31, sunny camp 4.53 to 4
 Left out: clouds moving in the sky (only their shadows move), trees reflected in water.
 
 **First-person arms.** Close-up models with closed wrists, round sleeves, new swords, shield backs with planks and grip, a bowstring that bends, and separate surfaces for skin, leather, wood and steel. Autumn trees are orange again.
+
+**Hero (U12) built, player only.** Known faults: the king's beard and crown need a second look. Voices: recording continues with `TAKES=2 assets_src/voice_takes.py tools/voice/takes`, then `build_voices.py game/assets/audio tools/voice/takes EN`, import, commit.

@@ -7,11 +7,13 @@ const POSES := {
 	"wind1": [Vector3(-.22, -.12, -.50), Vector3(4, 30, 62)], "hit1": [Vector3(.18, -.20, -.82), Vector3(-84, -20, -50)], "end1": [Vector3(.60, -.40, -.52), Vector3(-66, -50, -88)],
 	"wind2": [Vector3(.24, .20, -.42), Vector3(38, 0, 6)], "hit2": [Vector3(.10, -.12, -.86), Vector3(-78, 4, 8)], "end2": [Vector3(.04, -.55, -.66), Vector3(-122, 6, 10)],
 	"wind3": [Vector3(.36, -.24, -.30), Vector3(-78, 8, 0)], "hit3": [Vector3(.08, -.18, -1.10), Vector3(-90, 4, 0)], "end3": [Vector3(.16, -.26, -.86), Vector3(-84, 6, 0)],
+	"wind4": [Vector3(.20, .30, -.40), Vector3(52, 0, 4)], "hit4": [Vector3(.06, -.34, -.78), Vector3(-112, 2, 4)], "end4": [Vector3(.06, -.42, -.74), Vector3(-116, 2, 4)],
+	"palm": [Vector3(.27, -.24, -.55), Vector3(-10, 14, 12)], "wind5": [Vector3(.36, .02, -.36), Vector3(30, -8, -14)], "hit5": [Vector3(.06, -.04, -.86), Vector3(-62, 8, 6)], "end5": [Vector3(.10, -.18, -.76), Vector3(-70, 8, 6)],
 	"block": [Vector3(.10, -.20, -.52), Vector3(-6, 10, 66)], "run": [Vector3(.33, -.36, -.46), Vector3(-16, 24, -16)],
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],
 }
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
-const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 4: ["W05", "W07"]}
+const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 4: ["W05", "W07"], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
 ## The atlas tile says what a surface is made of; grain and small bumps are added by position. COLOR.r: shade, COLOR.g: worn edges (assets_src/first_person.py).
 const SHADER := """
@@ -76,6 +78,8 @@ var _bob := 0.0
 var _kick := Vector3.ZERO
 var _mats := {} # one material per race folder
 var race := "human"
+var item := 0 # what the hero holds
+var _flame: Node3D
 
 func _ready() -> void:
 	add_child(right); add_child(left)
@@ -91,7 +95,7 @@ func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
-	var gear: Array = GEAR[k]; var bow := k == 2
+	var gear: Array = GEAR[k if k != 11 else k + item * 10]; var bow := _is_bow()
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
 	var l := Node3D.new(); l.rotation.y = PI; left.add_child(l)
@@ -101,7 +105,9 @@ func equip(k: int) -> void:
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
 		if part.begins_with("arm"): _arms.append(n)
 	arms.queue_free()
-	var weapon := _model(gear[0]); (l if bow else r).add_child(weapon)
+	_flame = null
+	if gear[0] == "": _flame = Fireball.new(.055); _flame.position = Vector3(0, .13, .03); r.add_child(_flame)
+	var weapon: Node3D = _model(gear[0]) if gear[0] else Node3D.new(); (l if bow else r).add_child(weapon)
 	if bow:
 		var cord := CylinderMesh.new(); cord.top_radius = .0016; cord.bottom_radius = .0016; cord.height = 1.0; cord.radial_segments = 6; cord.rings = 0
 		var pale := StandardMaterial3D.new(); pale.albedo_color = Color(.80, .74, .60); pale.roughness = .9
@@ -114,6 +120,11 @@ func equip(k: int) -> void:
 	if bow: arrow = _model("X-W01"); left.add_child(arrow)
 	left.visible = bow or gear[1] != ""
 
+func _is_bow() -> bool: return kind == 2 or kind == 11 and item == 1
+
+## Which pair of movements the weapon in hand uses.
+func _move(n: int) -> int: return 3 if kind == 1 else n if kind != 11 or item == 0 else item + 2
+
 func _model(id: String) -> Node3D:
 	var r: Array = UnitLibrary.RACES[race]; var path := "res://assets/first_person/%s-%s.glb" % [r[1], id]
 	if not ResourceLoader.exists(path): r = UnitLibrary.RACES.human; path = "res://assets/first_person/%s.glb" % (id if id.begins_with("X-") else "H-" + id)
@@ -123,7 +134,7 @@ func _model(id: String) -> Node3D:
 	return n
 
 func release() -> void:
-	_strike = 0.0; _combo = 3 if kind == 1 else (_combo + 1) % 4
+	_strike = 0.0; _combo = _move((_combo + 1) % 4)
 
 func hit() -> void: _freeze = .06
 func kick(v: Vector3) -> void: _kick += v
@@ -135,10 +146,11 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 	_bob += dt * speed * 1.75
 	var bob := Vector3(sin(_bob) * .012, -absf(cos(_bob)) * .016, 0) * minf(speed / 3.0, 1.6) + Vector3(0, sin(Time.get_ticks_msec() * .0016) * .004, 0)
 	position = bob + Vector3(-_sway.x, _sway.y, 0) + _kick
-	var rest: Array = POSES[("spear_run" if running else "spear") if kind == 1 else "run" if running else "idle"]
-	if kind == 2: _bow(dt, running)
+	var rest: Array = POSES[("spear_run" if running else "spear") if kind == 1 else "run" if running else "palm" if _flame else "idle"]
+	if _flame: _flame.scale = Vector3.ONE * ((.5 + 1.1 * charge) if loaded else .01)
+	if _is_bow(): _bow(dt, running)
 	else:
-		var goal := rest; var rate := 12.0; var c := str(3 if kind == 1 else (_combo + 1) % 4)
+		var goal := rest; var rate := 12.0; var c := str(_move((_combo + 1) % 4))
 		if _strike >= 0.0:
 			_strike += dt; c = str(_combo)
 			if _strike < .15: goal = POSES["hit" + c]; rate = 26.0
@@ -148,7 +160,7 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		elif blocking and not left.visible: goal = POSES.block; rate = 18.0
 		_go(right, goal, rate, dt)
 		if charge > .95 and _strike < 0: right.position += Vector3(randf() - .5, randf() - .5, 0) * .004
-	if left.visible and kind != 2: _go(left, SHIELD["block" if blocking else "run" if running else "idle"], 16.0, dt)
+	if left.visible and not _is_bow(): _go(left, SHIELD["block" if blocking else "run" if running else "idle"], 16.0, dt)
 	# The forearm always comes from the shoulder, however the wrist turns.
 	for i in _arms.size():
 		var arm := _arms[i]; var side := 1.0 if i == 0 else -1.0

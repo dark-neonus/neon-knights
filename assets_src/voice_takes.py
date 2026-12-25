@@ -6,7 +6,7 @@ from huggingface_hub import snapshot_download
 from qwen_tts import Qwen3TTSModel
 from cast import scripts
 
-OUT, TAKES = sys.argv[1], 3
+OUT, TAKES = sys.argv[1], int(os.environ.get("TAKES", 3))
 os.makedirs(OUT, exist_ok=True)
 todo = {}
 
@@ -14,8 +14,9 @@ todo = {}
 def cool():
     """Laptop cards run hot under this load: rest until the chip is well below its limit."""
     heat = lambda: int(subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader"], capture_output=True, text=True).stdout.split()[0])
-    if heat() > 82:
-        while heat() > 72:
+    if heat() > 85:
+        end = time.time() + 20  # some cards idle above any fixed goal
+        while heat() > 78 and time.time() < end:
             time.sleep(2)
 
 

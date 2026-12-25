@@ -508,6 +508,29 @@ def e_u05(lod):
     return ps + hands(lod) + [keep(S.place(leaf_sword(lod, 1.0, .062, .07, True), GR, "hand_r")), keep(U.on_forearm(stump_shield(lod), .02))]
 
 
+def e_u12(lod):
+    """Hero: the lord of the woods, tall antlers, golden leaves, a long cape of leaves."""
+    f, n = FIT_HE, pick(lod, 14, 9, 6)
+    ps = head(lod) + antlers(lod, 1.3, (.066, 1.80, -.01), "gold") + (circlet(lod) if lod < 2 else [])
+    ps += [torso(f, [(-.06, .020), (.2, .022), (.45, .024), (.72, .028), (.97, .010)], n, "quarter", smooth=70)]
+    ps += [torso(f, [(.28, .040), (.52, .046), (.74, .050), (.92, .026)], n, "gold", smooth=40)]
+    if lod < 2:
+        for s in (-1, 1):
+            p = S.place(leaf(.30, .15, "leaf", bend=-.35, n=3), aim((s * .02, 1.17, .165), (s * .42, 1, .10), (0, 0, 1)))
+            ps.append({**p, "w": trunk(p["v"])})
+        for x in (-.075, .075):  # long hair over the back
+            ps.append(sweep([(x * .6, 1.76, -.10), (x, 1.62, -.15), (x * 1.3, 1.40, -.205), (x * 1.2, 1.20, -.24)], [.045, .052, .040, .004], pick(lod, 6, 4), "hair", back_hair))
+    ps += leaf_skirt(lod, tint=1, length=.62, out=.22, r=(.165, .140), width=.22) + belt(lod, "gold", r=.160) + leaf_cape(lod, .16, .40, 5, seed=8)
+    ps += leaf_pads("l", lod, "gold", 3, .25) + leaf_pads("r", lod, "gold", 3, .25) + boots(f, lod, "leather", .05)
+    for s in "lr":
+        m = pick(lod, 9, 6, 4)
+        ps.append(limb(f, "upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.08, .014), (.5, .020), (1.04, .016)], m, "quarter", s, smooth=60))
+        ps.append(limb(f, "lowerarm", "hand", ["lowerarm"], [(-.05, .018), (.4, .016), (.98, .012)], m, "leather", s, smooth=60))
+        ps.append(limb(f, "lowerarm", "hand", ["lowerarm"], [(.45, .026), (.86, .024)], m, "gold", s))
+        ps.append(limb(f, "thigh", "calf", ["thigh"], [(-.02, .010), (.5, .010), (1.05, .010)], m, "leather", s, smooth=70))
+    return ps + hands(lod) + [keep(S.place(leaf_sword(lod, 1.0, .062, .07, True), GR, "hand_r"))]
+
+
 SRC_ALL = "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
 M, F = U.MOVES, U.SUFFER
 UNITS = {
@@ -515,7 +538,8 @@ UNITS = {
     "E-U02": dict(name="Thorn Guard", make=e_u02, states=["spear_idle", "spear_run", "spear_attack", "spear_high", "spear_low", "attack_bash"], clips=U.CLIPS["H-U02"], source=SRC_ALL),
     "E-U03": dict(name="Elven Archer", make=e_u03, states=["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "bow_high", "bow_snap"], clips=U.CLIPS["H-U03"], source="Quaternius (CC0) body, ranger outfit and animations; leaves, ears and bow generated"),
     "E-U05": dict(name="Bark Knight", make=e_u05, states=["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"], clips=U.CLIPS["H-U05"], source=SRC_ALL)}
-WEAPONS = {"E-W01": ("Willow blade", leaf_sword()), "E-W02": ("Thorn spear", thorn_spear()), "E-W03": ("Golden recurve bow", elf_bow()), "E-W05": ("Heartwood greatsword", leaf_sword(0, 1.0, .062, .07, True)),
+UNITS["E-U12"] = dict(name="Elf Lord", make=e_u12, states=UNITS["E-U01"]["states"], clips=UNITS["E-U01"]["clips"], source=SRC_ALL)
+WEAPONS = {"E-W14": ("Heartwood hammer", U.war_hammer("bark", "wood", "gold", "gold")), "E-W01": ("Willow blade", leaf_sword()), "E-W02": ("Thorn spear", thorn_spear()), "E-W03": ("Golden recurve bow", elf_bow()), "E-W05": ("Heartwood greatsword", leaf_sword(0, 1.0, .062, .07, True)),
            "E-W06": ("Leaf shield", leaf_shield()), "E-W07": ("Stump shield", stump_shield())}
 if __name__ == "__main__":
     write(U.OUT, "Elf", ElfRig(), LOOKS, RECOLOUR, UNITS, WEAPONS)

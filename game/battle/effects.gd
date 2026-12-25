@@ -1,5 +1,16 @@
 class_name Effects extends Node3D
 ## Short particle bursts for hits, kept in a pool.
+const RING := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled;
+uniform vec3 colour : source_color;
+uniform float power = 1.0;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0; float r = length(p); float a = atan(p.y, p.x);
+	float k = smoothstep(0.62, 0.90, r + 0.03 * sin(a * 9.0) + 0.02 * sin(a * 23.0)) * (1.0 - smoothstep(0.92, 1.0, r));
+	ALBEDO = colour * k * power * 1.6;
+}
+"""
 var _pool := {}
 var _turn := {}
 
@@ -7,6 +18,8 @@ func _ready() -> void:
 	_make("blood", 14, Color(.42, .02, .02), 3.2, .05, .55)
 	_make("spark", 16, Color(1.0, .72, .3), 5.0, .025, .3, true)
 	_make("dust", 12, Color(.50, .43, .33, .5), 1.4, .28, .9)
+	_make("ember", 40, Color(1.0, .42, .08), 9.0, .075, .8, true)
+	_make("earth", 34, Color(.30, .23, .15), 8.0, .10, .9)
 	_make("wood", 10, Color(.45, .31, .18), 3.4, .045, .6)
 
 func _make(kind: String, n: int, c: Color, speed: float, size: float, life: float, glow := false) -> void:
@@ -30,3 +43,28 @@ func burst(kind: String, pos: Vector3) -> void:
 	var p: GPUParticles3D = _pool[kind][_turn[kind]]
 	_turn[kind] = (_turn[kind] + 1) % _pool[kind].size()
 	p.position = pos; p.restart(); p.emitting = true
+
+## Ring of thrown earth that runs outwards over the ground.
+func wave(pos: Vector3, radius: float) -> void:
+	burst("earth", pos + Vector3(0, .2, 0)); burst("dust", pos + Vector3(0, .3, 0))
+	for i in 7: burst("dust", pos + Vector3(sin(i * .9) * radius * .6, .3, cos(i * .9) * radius * .6))
+	_ring(pos + Vector3(0, .35, 0), radius, Color(1.0, .86, .55), .45)
+
+func blast(pos: Vector3, radius: float) -> void:
+	burst("ember", pos + Vector3(0, .5, 0)); burst("earth", pos + Vector3(0, .2, 0))
+	var ball := Fireball.new(.6, true); ball.position = pos + Vector3(0, .7, 0); add_child(ball)
+	var t := create_tween().set_parallel()
+	t.tween_property(ball, "scale", Vector3.ONE * radius * 1.1, .22).set_ease(Tween.EASE_OUT)
+	t.tween_property(ball, "fade", 0.0, .42)
+	t.chain().tween_callback(ball.queue_free)
+	_ring(pos + Vector3(0, .3, 0), radius * 1.25, Color(1.0, .45, .12), .4)
+
+func _ring(pos: Vector3, radius: float, c: Color, time: float) -> void:
+	var q := QuadMesh.new(); q.size = Vector2(2, 2); q.orientation = PlaneMesh.FACE_Y
+	var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = RING; m.set_shader_parameter("colour", c)
+	q.material = m
+	var n := MeshInstance3D.new(); n.mesh = q; n.position = pos; n.scale = Vector3.ONE * .3; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
+	var t := create_tween().set_parallel()
+	t.tween_property(n, "scale", Vector3(radius, 1, radius), time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_method(func(v: float): m.set_shader_parameter("power", v), 1.0, 0.0, time)
+	t.chain().tween_callback(n.queue_free)

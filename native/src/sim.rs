@@ -49,8 +49,20 @@ const fn d(hp: f32, armour: f32, speed: f32, damage: f32, interval: f32, range: 
     UnitDef { hp, armour, speed, damage, interval, range, ranged, block, scale }
 }
 
-/// SPEC section 5, U01..U11. Magic, cleave, charge and riders come in stage 4.
-pub const DEFS: [UnitDef; 11] = [
+/// The hero (U12): only ever the player, never a bot.
+pub const HERO: u8 = 11;
+/// Radius of a fully charged shockwave, and of a fireball's blast.
+const WAVE: f32 = 6.5;
+const BLAST: f32 = 4.5;
+
+/// The hero's arms: 0 sword, 1 bow, 2 hammer, 3 fireball.
+fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
+    let (damage, interval, range, ranged) = [(50.0, 0.9, 2.5, false), (42.0, 1.0, 100.0, true), (60.0, 3.0, 2.2, false), (85.0, 2.0, 60.0, true)][item as usize % 4];
+    UnitDef { damage, interval, range, ranged, ..def }
+}
+
+/// SPEC section 5, U01..U12. Magic, cleave, charge and riders come in stage 4.
+pub const DEFS: [UnitDef; 12] = [
     d(100.0, 0.15, 4.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
     d(110.0, 0.25, 3.4, 28.0, 1.3, 3.2, false, 0.25, 1.0),
     d(70.0, 0.05, 4.0, 22.0, 1.8, 80.0, true, 0.0, 1.0),
@@ -62,10 +74,11 @@ pub const DEFS: [UnitDef; 11] = [
     d(60.0, 0.0, 3.6, 70.0, 3.5, 60.0, true, 0.0, 1.0),
     d(60.0, 0.0, 3.6, 20.0, 5.0, 20.0, true, 0.0, 1.0),
     d(2500.0, 0.30, 2.6, 80.0, 2.5, 4.0, false, 0.0, 2.2),
+    d(220.0, 0.30, 4.4, 50.0, 0.9, 2.5, false, 0.0, 1.0),
 ];
 
 /// SPEC section 6: 0 Human, 1 Elf, 2 Necropolis.
-pub fn race(id: u32) -> [UnitDef; 11] {
+pub fn race(id: u32) -> [UnitDef; 12] {
     let (hp, speed, reach) = [(1.0, 1.0, 1.0), (0.85, 1.12, 1.2), (1.05, 0.88, 1.0)][id as usize % 3];
     DEFS.map(|u| UnitDef { hp: u.hp * hp, speed: u.speed * speed, range: if u.ranged { u.range * reach } else { u.range }, ..u })
 }
@@ -130,6 +143,8 @@ pub struct Arrow {
     damage: f32,
     life: f32,
     by: u32,
+    /// A fireball: bursts where it lands.
+    pub fire: bool,
 }
 
 /// Something that can be heard or shown. Meaning of `a` and `b` depends on the kind.
@@ -152,6 +167,9 @@ pub enum What {
     Flag,       // a: flag, b: new owner or -1
     Kill,       // a: killer kind, b: victim kind + 100 * victim team
     Gate,       // a: gate, b: share of its strength left
+    Wave,       // the hero's hammer hits the ground; a: radius
+    Blast,      // a fireball bursts; a: radius
+    Cast,       // a fireball is thrown
 }
 
 #[derive(Clone, Copy)]
@@ -234,6 +252,10 @@ pub struct Player {
     pub deaths: u32,
     /// He rides the ghost horse.
     pub horse: bool,
+    /// What the hero holds, see `hero_arms`.
+    pub item: u8,
+    /// Seconds until each of the hero's arms can be used again.
+    pub wait: [f32; 4],
     /// Seconds without walking, fighting or wounds.
     pub calm: f32,
 }
@@ -361,7 +383,7 @@ struct Saved {
 
 pub struct Sim {
     /// Unit values per team, changed by its race.
-    pub defs: [[UnitDef; 11]; 2],
+    pub defs: [[UnitDef; 12]; 2],
     pub terrain: Arc<Terrain>,
     pub units: Vec<Unit>,
     pub arrows: Vec<Arrow>,
@@ -419,7 +441,7 @@ impl Sim {
             events: vec![],
             game: None,
             defs: [DEFS; 2],
-            player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0, horse: false, calm: 0.0 },
+            player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0, horse: false, calm: 0.0, item: 0, wait: [0.0; 4] },
         }
     }
 
@@ -816,13 +838,55 @@ impl Sim {
         let mid = self.terrain.size / 2.0;
         let yaw = (mid - p.0).atan2(mid - p.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
-        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, horse: false, calm: 0.0 };
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, horse: false, calm: 0.0, item: 0, wait: [0.0; 4] };
         true
+    }
+
+    /// What the player can do with what he holds.
+    pub fn player_def(&self, u: &Unit) -> UnitDef {
+        let def = self.defs[u.team as usize][u.kind as usize];
+        if u.kind == HERO { hero_arms(def, self.player.item) } else { def }
+    }
+
+    /// The hero takes another weapon. Each one keeps its own waiting time.
+    pub fn take(&mut self, item: u8) {
+        let p = &mut self.player;
+        let Some(u) = self.units.get_mut(p.id as usize) else { return };
+        if u.kind == HERO && item < 4 && item != p.item && u.strike < 0.0 {
+            p.wait[p.item as usize] = u.cooldown.max(0.0);
+            p.item = item;
+            u.cooldown = p.wait[item as usize].max(0.25);
+        }
+    }
+
+    /// Hurts and throws back every enemy of `team` around a place, less at the rim.
+    fn burst(&mut self, at: [f32; 3], radius: f32, damage: f32, team: u8, by: u32) {
+        let mut near = vec![];
+        let units = &self.units;
+        self.fine.each(at[0], at[2], radius + 0.5, |j| {
+            let o = &units[j];
+            let l = dist2(&at, &o.pos).sqrt();
+            if o.alive && o.team != team && l < radius && (o.pos[1] - at[1]).abs() < 3.0 {
+                near.push((j, damage * (1.15 - 0.6 * l / radius)));
+            }
+        });
+        for (j, dmg) in near {
+            // From the ground, so that it does not count as an arrow.
+            self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
+        }
+        let gates: Vec<usize> = (0..self.terrain.works.gates.len()).filter(|k| self.gates[*k].team != team && self.gates[*k].hp > 0.0 && dist2(&at, &self.terrain.works.gates[*k].pos) < (radius + 2.0).powi(2)).collect();
+        for k in gates {
+            self.hurt_gate(k, damage);
+        }
     }
 
     fn step_player(&mut self, i: usize) {
         let mut u = self.units[i];
-        let def = self.defs[u.team as usize][u.kind as usize];
+        let def = self.player_def(&u);
+        let item = if u.kind == HERO { self.player.item } else { 0 };
+        for w in &mut self.player.wait {
+            *w -= DT;
+        }
         let input = self.player.input;
         self.player.input.attack = 0.0;
         self.player.input.jump = false;
@@ -849,22 +913,27 @@ impl Sim {
             self.player.combo = (self.player.combo + 1) % 4;
             u.anim = ANIM_ATTACK + self.player.combo;
             u.anim_t = 0.2;
-            u.cooldown = if def.ranged { RELOAD[(def.interval > 3.0) as usize] } else { def.interval * 0.6 };
+            u.cooldown = if u.kind == HERO { def.interval } else if def.ranged { RELOAD[(def.interval > 3.0) as usize] } else { def.interval * 0.6 };
             if def.ranged {
-                let (p, v) = (self.player.power, 26.0 + 32.0 * self.player.power);
+                let fire = item == 3;
+                let (p, v) = (self.player.power, if fire { 24.0 + 14.0 * self.player.power } else { 26.0 + 32.0 * self.player.power });
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
                 let from = [u.pos[0] + sy * 0.5, u.pos[1] + 1.55 + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
-                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * (0.5 + 1.3 * p), life: 6.0, by: i as u32 });
-                self.tell(What::Shoot, u.pos, u.kind as f32, 0.0);
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { 0.5 + 1.3 * p }, life: 6.0, by: i as u32, fire });
+                self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, 0.0);
             } else {
                 u.strike = 0.16;
                 self.tell(What::Swing, u.pos, u.kind as f32, 0.0);
             }
         }
         let mut blows = vec![];
+        let mut wave = false;
         if u.strike >= 0.0 {
             u.strike -= DT;
-            if u.strike < 0.0 {
+            if u.strike < 0.0 && item == 2 {
+                wave = true;
+                u.strike = -1.0;
+            } else if u.strike < 0.0 {
                 let (reach, units) = (def.range + if riding { 1.2 } else { 0.7 }, &self.units);
                 self.fine.each(u.pos[0], u.pos[2], reach + 0.5, |j| {
                     let o = &units[j];
@@ -925,8 +994,13 @@ impl Sim {
         if let Some(k) = gate {
             self.hurt_gate(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
         }
-        // A full-power blow cuts through up to three men, a quick one hits one.
         let p = self.player.power;
+        if wave {
+            let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2], WAVE * (0.45 + 0.55 * p));
+            self.tell(What::Wave, at, radius, p);
+            self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32);
+        }
+        // A full-power blow cuts through up to three men, a quick one hits one.
         for (n, (_, j)) in blows.into_iter().take(if p > 0.7 { 3 } else { 1 }).enumerate() {
             self.hurt(j, def.damage * (0.9 + 1.4 * p) * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
         }
@@ -1326,6 +1400,7 @@ impl Sim {
             damage: def.damage,
             life: 6.0,
             by,
+            fire: false,
         });
     }
 
@@ -1333,7 +1408,7 @@ impl Sim {
         let mut arrows = std::mem::take(&mut self.arrows);
         arrows.retain_mut(|a| {
             a.prev = a.pos;
-            a.vel[1] -= GRAVITY * DT;
+            a.vel[1] -= GRAVITY * DT * if a.fire { 0.45 } else { 1.0 };
             a.life -= DT;
             // Sub-steps of at most about 0.7 m so fast arrows cannot pass through a body.
             for _ in 0..3 {
@@ -1350,6 +1425,12 @@ impl Sim {
                         hit = j as u32;
                     }
                 });
+                if a.fire && (hit != NONE || a.pos[1] <= terrain.cover(a.pos[0], a.pos[2])) {
+                    a.pos[1] = a.pos[1].max(terrain.height(a.pos[0], a.pos[2]));
+                    self.tell(What::Blast, a.pos, BLAST, 0.0);
+                    self.burst(a.pos, BLAST, a.damage, a.team, a.by);
+                    return false;
+                }
                 // Battlements stop every second arrow.
                 if hit != NONE && a.pos[1] > a.prev[1] - 0.3 && self.units[hit as usize].deck != NONE && self.rand() < 0.5 {
                     self.tell(What::Block, a.pos, self.units[hit as usize].kind as f32, 0.0);
@@ -1692,6 +1773,33 @@ mod tests {
             s.step();
         }
         assert!(s.units[id].deck == NONE && s.units[id].hp < 75.0 && s.units[id].alive, "race {race}: {:?} hp {}", s.units[id].pos, s.units[id].hp);
+    }
+
+    #[test]
+    fn hero_uses_all_his_arms() {
+        for item in 0..4u8 {
+            let m = crate::world::Map::load("L01", 3);
+            let mut s = Sim::new(m.terrain, m.bases);
+            assert!(s.enter(HERO, 0));
+            let [x, y, z] = s.units[s.player.id as usize].pos;
+            let foes: Vec<usize> = (0..6).map(|k| {
+                let id = s.spawn(1, 0, x, z, 0.0) as usize;
+                s.units[id].pos = [x - 1.5 + 0.6 * k as f32, y, z + if item % 2 == 0 { 2.0 } else { 9.0 }];
+                s.units[id].prev = s.units[id].pos;
+                id
+            }).collect();
+            s.take(item);
+            s.player.input.yaw = 0.0;
+            s.player.input.pitch = -0.08;
+            s.player.wait = [0.0; 4];
+            s.units[s.player.id as usize].cooldown = 0.0;
+            s.player.input.attack = 1.0;
+            for _ in 0..40 {
+                s.step();
+            }
+            let hurt = foes.iter().filter(|f| s.units[**f].hp < 100.0).count();
+            assert!(hurt >= [1, 1, 5, 5][item as usize], "arm {item}: {hurt} hurt");
+        }
     }
 
     #[test]

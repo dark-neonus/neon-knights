@@ -181,6 +181,52 @@
     "attack_bash"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U12": {
+   "name": "Elf Lord",
+   "race": "Elf",
+   "tris": [
+    3940,
+    1155,
+    280
+   ],
+   "clips": [
+    "sword_idle",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "sword_idle",
+    "run",
+    "attack_slash",
+    "attack_backhand",
+    "attack_finisher",
+    "attack_lunge"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   }
  },
  "weapons": {
@@ -229,6 +275,14 @@
    "race": "Elf",
    "tris": [
     380
+   ],
+   "source": "Generated"
+  },
+  "E-W14": {
+   "name": "Heartwood hammer",
+   "race": "Elf",
+   "tris": [
+    204
    ],
    "source": "Generated"
   }

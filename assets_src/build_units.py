@@ -254,6 +254,46 @@ def knight():
     return ps
 
 
+def crown(c, r=.108, points=8, high=.075, mat="gold", rz=1.2):
+    """Ring with points, sits around the head."""
+    c = np.array(c)
+    ps = [S.lathe([(r, 0), (r + .006, .012), (r + .003, .045)], 16, mat, rz=rz, center=c, double=True, smooth=30)]
+    for i in range(points):
+        a = 2 * np.pi * i / points
+        o = c + [np.sin(a) * r, .04, np.cos(a) * r * rz]
+        ps.append(S.rod(o, o + [np.sin(a) * .018, high * (1.25 if i == 0 else 1 if i % 2 == 0 else .7), np.cos(a) * .018], .017, .003, mat, 4))
+    return [S.rigid(p, "Head") for p in ps]
+
+
+def king():
+    """Hero: a king in plate with crown, beard and a long cape."""
+    ps = knight()[:-3] + head_set(700)
+    ps += [(p, 999) for p in crown(HEAD + [0, .075, 0])]
+    ps.append((S.rigid(S.rod((0, 1.675, .085), (0, 1.555, .115), .050, .012, "hair", 7), "Head"), 999))
+    rows = []
+    for t in np.linspace(1, 0, 7):  # cape, bottom to top
+        rows.append([((.17 + .20 * t ** .8) * a, 1.49 - 1.32 * t, -.155 - .17 * t ** 1.2 + .10 * a * a + .022 * t * (-1) ** k) for k, a in enumerate(np.linspace(-1, 1, 10))])
+    c = S.grid(rows, "cloth", closed=False, double=True, tint=1, smooth=65)
+    w, y = np.zeros((len(c["v"]), len(BONES))), c["v"][:, 1]
+    top, low = np.clip((y - 1.1) / .2, 0, 1), np.clip((.95 - y) / .8, 0, 1) * .5
+    side = np.clip(c["v"][:, 0] / .1, -1, 1)
+    w[:, IDX["spine_03"]], w[:, IDX["pelvis"]] = top, (1 - top) * (1 - low)
+    w[:, IDX["thigh_l"]], w[:, IDX["thigh_r"]] = (1 - top) * low * (.5 + side / 2), (1 - top) * low * (.5 - side / 2)
+    ps.append(({**c, "w": w}, 999))
+    ps.append((S.rigid(S.lathe([(.215, -.045), (.225, .0), (.14, .065), (.115, .06)], 14, "white", rz=.78, center=(0, 1.47, -.03), smooth=70), "spine_03"), 999))  # fur
+    ps.append((torso([(.86, .066), (.93, .062)], 16, "gold"), 999))
+    return ps + [(S.place(S.sword(0.95, 0.06, 0.24, 0.19, True), GR, "hand_r"), 999)]
+
+
+def war_hammer(handle="wood", head="steel", band="gold", spikes=None):
+    """Small two-faced hammer; the head leaves the shockwave."""
+    ps = [S.rod((0, -.20, 0), (0, .50, 0), .016, .019, handle, 8), S.box((.105, .125, .25), head, (0, .53, 0)), S.box((.125, .145, .045), band, (0, .53, .115)), S.box((.125, .145, .045), band, (0, .53, -.115)),
+          S.lathe([(.024, .43), (.034, .455), (.024, .475)], 8, band), S.lathe([(0, -.235), (.028, -.21), (.018, -.18)], 8, band), S.rod((0, .59, 0), (0, .68, 0), .026, .002, band, 5)]
+    if spikes:
+        ps += [S.box((.110, .030, .13), "glow", (0, .53, 0))] + [S.rod((x * .05, .53, 0), (x * .13, .56, 0), .022, .002, spikes, 5) for x in (-1, 1)]
+    return S.merge(ps)
+
+
 MOVES = ["idle", "walk", "run", "sprint", "crouch_idle", "crouch_walk", "jump"]
 SUFFER = ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 SWORD = ["attack_slash", "attack_backhand", "attack_overhead", "attack_chop", "attack_lunge", "attack_punch", "attack_finisher", "attack_combo"]
@@ -261,9 +301,10 @@ CLIPS = {"H-U01": ["sword_idle"] + MOVES + SWORD + SUFFER,
          "H-U02": ["spear_idle", "spear_run", "block"] + MOVES + ["spear_attack", "spear_high", "spear_low", "attack_bash"] + SUFFER,
          "H-U03": ["bow_idle", "bow_run"] + MOVES + ["bow_shoot", "bow_high", "bow_snap", "attack_punch"] + SUFFER,
          "H-U05": ["sword_idle", "shield_run", "block"] + MOVES + SWORD + ["attack_bash"] + SUFFER}
-UNITS = {"H-U01": ("Swordsman", swordsman), "H-U02": ("Legionary", legionary), "H-U03": ("Archer", archer), "H-U05": ("Knight", knight)}
+CLIPS["H-U12"] = CLIPS["H-U01"]
+UNITS = {"H-U01": ("Swordsman", swordsman), "H-U02": ("Legionary", legionary), "H-U03": ("Archer", archer), "H-U05": ("Knight", knight), "H-U12": ("King", king)}
 WEAPONS = {"H-W01": ("Arming sword", S.sword()), "H-W02": ("Legion spear", S.spear()), "H-W03": ("Longbow", S.bow()), "X-W01": ("Arrow", S.arrow()),
-           "H-W05": ("Knight's longsword", S.sword(0.95, 0.06, 0.24, 0.19, True)), "H-W06": ("Tower shield", S.shield("scutum")), "H-W07": ("Heater shield", S.shield("heater"))}
+           "H-W05": ("Knight's longsword", S.sword(0.95, 0.06, 0.24, 0.19, True)), "H-W06": ("Tower shield", S.shield("scutum")), "H-W07": ("Heater shield", S.shield("heater")), "H-W14": ("War hammer", war_hammer())}
 
 
 def flag():

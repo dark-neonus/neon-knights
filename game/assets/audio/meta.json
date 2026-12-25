@@ -2569,5 +2569,95 @@
   "seconds": 0.24,
   "units": [],
   "source": "Generated"
+ },
+ "X-F100": {
+  "name": "Shockwave 1",
+  "kind": "Effects",
+  "file": "X-F100.ogg",
+  "seconds": 1.5,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F103": {
+  "name": "Fire throw 1",
+  "kind": "Effects",
+  "file": "X-F103.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F106": {
+  "name": "Fire burst 1",
+  "kind": "Effects",
+  "file": "X-F106.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F101": {
+  "name": "Shockwave 2",
+  "kind": "Effects",
+  "file": "X-F101.ogg",
+  "seconds": 1.5,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F104": {
+  "name": "Fire throw 2",
+  "kind": "Effects",
+  "file": "X-F104.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F107": {
+  "name": "Fire burst 2",
+  "kind": "Effects",
+  "file": "X-F107.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F102": {
+  "name": "Shockwave 3",
+  "kind": "Effects",
+  "file": "X-F102.ogg",
+  "seconds": 1.5,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F105": {
+  "name": "Fire throw 3",
+  "kind": "Effects",
+  "file": "X-F105.ogg",
+  "seconds": 0.9,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
+ },
+ "X-F108": {
+  "name": "Fire burst 3",
+  "kind": "Effects",
+  "file": "X-F108.ogg",
+  "seconds": 1.6,
+  "units": [
+   "H-U12"
+  ],
+  "source": "Generated"
  }
 }

@@ -12,6 +12,7 @@ void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) 
 var sim: BattleSim
 var _mm: Array = [] # [team, kind, lod, MultiMesh]
 var _arrows := MultiMesh.new()
+var _fire: Array[Fireball] = []
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
 func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> void:
@@ -20,10 +21,13 @@ func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> v
 	for team in 2:
 		var lib := libs[team]
 		for kind: int in kinds:
+			if kind == Player.HERO: # one body at most, when he has fallen
+				lib.set_clips(sim, team, kind, lib.id_of(kind))
+				if team == 1: continue
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
 			for lod in 3:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most
+				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most if kind != Player.HERO else 8
 				_mm.append([team, kind, lod, mm])
 				_show(mm, lib.material, lod < 2, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
@@ -74,3 +78,8 @@ func draw(cam: Camera3D, f: float) -> void:
 	sim.build(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
 	for m: Array in _mm: sim.upload(m[0], m[1], m[2], m[3])
 	sim.upload_arrows(_arrows)
+	var fire := sim.fireballs(f)
+	while _fire.size() < fire.size(): var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
+	for i in _fire.size():
+		_fire[i].visible = i < fire.size()
+		if i < fire.size(): _fire[i].position = fire[i]

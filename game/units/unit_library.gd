@@ -2,14 +2,15 @@ class_name UnitLibrary
 ## Loads unit meshes and baked clips built by assets_src/build_units.py for the crowd renderer.
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim.rs.
 const RACES := {"human": ["units", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
-## Unit slots U01..U11; slots without a model yet borrow a similar one.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05"]
+## Unit slots U01..U12; slots without a model yet borrow a similar one.
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12"]
 const BONES := 23
 const FPS := 30.0
 ## Clips per simulation state, in the order of native/src/sim.rs:
 ## idle, run, 4 attacks, then SUFFER (5 hits, knockdown, 4 deaths) shared by all.
 const STATES := {
 	"H-U01": ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"],
+	"H-U12": ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"],
 	"H-U02": ["spear_idle", "spear_run", "spear_attack", "spear_high", "spear_low", "attack_bash"],
 	"H-U03": ["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "bow_high", "bow_snap"],
 	"H-U05": ["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"],

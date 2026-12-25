@@ -21,6 +21,7 @@ func options(args: Array) -> Dictionary:
 
 func play(b: Battle, dt: float) -> void:
 	clock += dt; _t += dt
+	if b.player.state.get("kind", 0) == Player.HERO and not b.player._held and b.player.state.alive: b.player.take(int(clock / 5.0) % 4) # tries all arms
 	var now := Time.get_ticks_usec()
 	_skip -= 1
 	if clock > 4 and _skip < 0: _frames.append((now - _last) / 1000.0)

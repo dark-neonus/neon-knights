@@ -5,7 +5,7 @@ signal start(options: Dictionary)
 signal load_file(file: String)
 
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05", "U12"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"]]
@@ -16,7 +16,7 @@ const UNITS := {
 	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbow", "Grave Knight", "Dread Guard", "Abomination", "Death Rider", "Hellfire Lich", "Frost Lich", "Bone Elephant", "Hero"],
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
-	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U05": "Heavy armour, hard blows, slow feet."}
+	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U05": "Heavy armour, hard blows, slow feet.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball."}
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
