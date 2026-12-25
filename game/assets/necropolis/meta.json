@@ -1,0 +1,525 @@
+{
+ "units": {
+  "N-U01": {
+   "name": "Skeleton",
+   "race": "Necropolis",
+   "tris": [
+    3571,
+    1118,
+    262
+   ],
+   "clips": [
+    "sword_idle",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "sword_idle",
+    "run",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_lunge"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U01b": {
+   "name": "Zombie",
+   "race": "Necropolis",
+   "tris": [
+    3342,
+    1031,
+    293
+   ],
+   "clips": [
+    "zombie_idle",
+    "zombie_run",
+    "zombie_walk",
+    "claw_right",
+    "claw_left",
+    "claw_both",
+    "zombie_attack",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "zombie_idle",
+    "zombie_run",
+    "claw_right",
+    "claw_left",
+    "claw_both",
+    "claw_right"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations, recoloured; wounds, eyes and rags generated"
+  },
+  "N-U02": {
+   "name": "Bone Spearman",
+   "race": "Necropolis",
+   "tris": [
+    3705,
+    1194,
+    296
+   ],
+   "clips": [
+    "spear_idle",
+    "spear_run",
+    "block",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "spear_attack",
+    "spear_high",
+    "spear_low",
+    "attack_bash",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "spear_idle",
+    "spear_run",
+    "spear_attack",
+    "spear_high",
+    "spear_low",
+    "attack_bash"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U03": {
+   "name": "Skeleton Archer",
+   "race": "Necropolis",
+   "tris": [
+    3712,
+    1112,
+    289
+   ],
+   "clips": [
+    "bow_idle",
+    "bow_run",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "bow_shoot",
+    "bow_high",
+    "bow_snap",
+    "attack_punch",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "bow_idle",
+    "bow_run",
+    "bow_shoot",
+    "bow_shoot",
+    "bow_high",
+    "bow_snap"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U05": {
+   "name": "Grave Knight",
+   "race": "Necropolis",
+   "tris": [
+    3632,
+    1149,
+    296
+   ],
+   "clips": [
+    "sword_idle",
+    "shield_run",
+    "block",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "attack_slash",
+    "attack_backhand",
+    "attack_overhead",
+    "attack_chop",
+    "attack_lunge",
+    "attack_punch",
+    "attack_finisher",
+    "attack_combo",
+    "attack_bash",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "block",
+    "shield_run",
+    "attack_chop",
+    "attack_overhead",
+    "attack_finisher",
+    "attack_bash"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  }
+ },
+ "weapons": {
+  "N-W01": {
+   "name": "Rusted sword",
+   "race": "Necropolis",
+   "tris": [
+    120
+   ],
+   "source": "Generated"
+  },
+  "N-W02": {
+   "name": "Bone spear",
+   "race": "Necropolis",
+   "tris": [
+    152
+   ],
+   "source": "Generated"
+  },
+  "N-W03": {
+   "name": "Horn bow",
+   "race": "Necropolis",
+   "tris": [
+    232
+   ],
+   "source": "Generated"
+  },
+  "N-W05": {
+   "name": "Grave blade",
+   "race": "Necropolis",
+   "tris": [
+    208
+   ],
+   "source": "Generated"
+  },
+  "N-W06": {
+   "name": "Coffin shield",
+   "race": "Necropolis",
+   "tris": [
+    544
+   ],
+   "source": "Generated"
+  },
+  "N-W07": {
+   "name": "Skull shield",
+   "race": "Necropolis",
+   "tris": [
+    704
+   ],
+   "source": "Generated"
+  }
+ },
+ "clips": {
+  "idle": {
+   "start": 0,
+   "frames": 75,
+   "loop": true
+  },
+  "walk": {
+   "start": 75,
+   "frames": 40,
+   "loop": true
+  },
+  "run": {
+   "start": 115,
+   "frames": 28,
+   "loop": true
+  },
+  "sprint": {
+   "start": 143,
+   "frames": 20,
+   "loop": true
+  },
+  "crouch_idle": {
+   "start": 163,
+   "frames": 88,
+   "loop": true
+  },
+  "crouch_walk": {
+   "start": 251,
+   "frames": 60,
+   "loop": true
+  },
+  "sword_idle": {
+   "start": 311,
+   "frames": 50,
+   "loop": true
+  },
+  "attack_combo": {
+   "start": 361,
+   "frames": 91,
+   "loop": false
+  },
+  "block": {
+   "start": 452,
+   "frames": 75,
+   "loop": true
+  },
+  "cast": {
+   "start": 527,
+   "frames": 16,
+   "loop": false
+  },
+  "throw": {
+   "start": 543,
+   "frames": 41,
+   "loop": false
+  },
+  "jump": {
+   "start": 584,
+   "frames": 75,
+   "loop": true
+  },
+  "zombie_idle": {
+   "start": 659,
+   "frames": 40,
+   "loop": true
+  },
+  "zombie_walk": {
+   "start": 699,
+   "frames": 40,
+   "loop": true
+  },
+  "zombie_attack": {
+   "start": 739,
+   "frames": 55,
+   "loop": false
+  },
+  "bow_idle": {
+   "start": 794,
+   "frames": 75,
+   "loop": true
+  },
+  "bow_shoot": {
+   "start": 869,
+   "frames": 33,
+   "loop": false
+  },
+  "xbow_idle": {
+   "start": 902,
+   "frames": 75,
+   "loop": true
+  },
+  "xbow_shoot": {
+   "start": 977,
+   "frames": 60,
+   "loop": false
+  },
+  "spear_idle": {
+   "start": 1037,
+   "frames": 75,
+   "loop": true
+  },
+  "spear_attack": {
+   "start": 1112,
+   "frames": 33,
+   "loop": false
+  },
+  "spear_run": {
+   "start": 1145,
+   "frames": 28,
+   "loop": true
+  },
+  "bow_run": {
+   "start": 1173,
+   "frames": 28,
+   "loop": true
+  },
+  "shield_run": {
+   "start": 1201,
+   "frames": 28,
+   "loop": true
+  },
+  "attack_slash": {
+   "start": 1229,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_backhand": {
+   "start": 1262,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_overhead": {
+   "start": 1295,
+   "frames": 38,
+   "loop": false
+  },
+  "attack_chop": {
+   "start": 1333,
+   "frames": 33,
+   "loop": false
+  },
+  "attack_lunge": {
+   "start": 1366,
+   "frames": 36,
+   "loop": false
+  },
+  "attack_finisher": {
+   "start": 1402,
+   "frames": 42,
+   "loop": false
+  },
+  "attack_bash": {
+   "start": 1444,
+   "frames": 28,
+   "loop": false
+  },
+  "attack_punch": {
+   "start": 1472,
+   "frames": 28,
+   "loop": false
+  },
+  "spear_high": {
+   "start": 1500,
+   "frames": 33,
+   "loop": false
+  },
+  "spear_low": {
+   "start": 1533,
+   "frames": 33,
+   "loop": false
+  },
+  "bow_high": {
+   "start": 1566,
+   "frames": 33,
+   "loop": false
+  },
+  "bow_snap": {
+   "start": 1599,
+   "frames": 33,
+   "loop": false
+  },
+  "hit_front": {
+   "start": 1632,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_head": {
+   "start": 1656,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_left": {
+   "start": 1680,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_right": {
+   "start": 1704,
+   "frames": 24,
+   "loop": false
+  },
+  "hit_back": {
+   "start": 1728,
+   "frames": 24,
+   "loop": false
+  },
+  "knockdown": {
+   "start": 1752,
+   "frames": 72,
+   "loop": false
+  },
+  "death_forward": {
+   "start": 1824,
+   "frames": 73,
+   "loop": false
+  },
+  "death_twist": {
+   "start": 1897,
+   "frames": 73,
+   "loop": false
+  },
+  "death_thrown": {
+   "start": 1970,
+   "frames": 33,
+   "loop": false
+  },
+  "death_crumple": {
+   "start": 2003,
+   "frames": 30,
+   "loop": false
+  },
+  "zombie_run": {
+   "start": 2033,
+   "frames": 28,
+   "loop": true
+  },
+  "claw_right": {
+   "start": 2061,
+   "frames": 33,
+   "loop": false
+  },
+  "claw_left": {
+   "start": 2094,
+   "frames": 33,
+   "loop": false
+  },
+  "claw_both": {
+   "start": 2127,
+   "frames": 33,
+   "loop": false
+  }
+ }
+}
