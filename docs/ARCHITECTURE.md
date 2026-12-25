@@ -54,7 +54,7 @@ results.tscn  func open(r: Dictionary); signal again; signal menu   # won, reaso
 pause.tscn    signal resume; signal menu   # includes settings
 settings.gd   autoload-free static class Settings: sensitivity, fov, master, music, effects, voices, quality, fullscreen; load() and save() to user://settings.cfg
 ```
-`hud.update` keys: `hp, hp_max, stamina (0..1), charge (0..1), unit (name), items [{name, ammo, active}], score Vector2, limit, pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, map_size, blocking, packs`.
+`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, ammo, active}], score Vector2, limit, pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, map_size, blocking, packs`.
 Each scene must also run alone with made-up data, for screenshots.
 
 ## Units

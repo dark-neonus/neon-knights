@@ -41,7 +41,7 @@ func press(down: bool) -> void:
 	if down: _held = true
 	elif _held:
 		_held = false
-		if hands.charge > 0.0 and state.get("ready", false) and state.stamina > .05:
+		if hands.charge > 0.0 and state.get("ready", false):
 			_attack = maxf(hands.charge, .02); hands.release(); _shake += .15 * hands.charge
 			if state.ranged: ammo -= 1
 		hands.charge = 0.0
@@ -65,7 +65,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	var ahead := Vector2(sin(yaw), cos(yaw)); var side := Vector2(-cos(yaw), sin(yaw))
 	sim.player_input(ahead * walk.y + side * walk.x, yaw, pitch, keys | int(guard) << 3, _attack); _attack = 0.0
 	var v: Vector2 = state.vel; var speed := v.length() if state.air <= 0.0 else 0.0
-	var running: bool = keys & 1 != 0 and walk.y > .3 and state.stamina > .03
+	var running: bool = keys & 1 != 0 and walk.y > .3
 	_eye = lerpf(_eye, 1.05 if keys & 2 else EYE, 1 - exp(-12 * dt))
 	var before := sin(hands._bob)
 	hands.update(dt, speed, running, guard)

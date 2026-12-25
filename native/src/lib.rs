@@ -28,9 +28,9 @@ struct Clip {
 #[class(base = RefCounted, init)]
 struct BattleSim {
     sim: Option<Sim>,
-    /// Clip per unit kind and animation state.
-    clips: [[Clip; ANIMS]; DEFS.len()],
-    /// Render buffers indexed by kind * 3 + lod.
+    /// Clip per team, unit kind and animation state.
+    clips: [[[Clip; ANIMS]; DEFS.len()]; 2],
+    /// Render buffers indexed by (team * kinds + kind) * 3 + lod.
     buffers: Vec<Vec<f32>>,
     arrow_buffer: Vec<f32>,
     flags: Vec<(f32, f32)>,
@@ -42,7 +42,7 @@ impl BattleSim {
     #[func]
     fn setup(&mut self, size: f32, seed: u32, base_a: Vector2, base_b: Vector2) {
         self.sim = Some(Sim::new(Terrain::generate(size, seed), [(base_a.x, base_a.y), (base_b.x, base_b.y)]));
-        self.buffers = vec![vec![]; DEFS.len() * 3];
+        self.buffers = vec![vec![]; DEFS.len() * 6];
     }
 
     /// Loads a map from SPEC section 8. Obstacles may be added until the first step.
@@ -51,7 +51,7 @@ impl BattleSim {
         let m = Map::load(&id.to_string(), seed);
         self.sim = Some(Sim::new(m.terrain, m.bases));
         self.flags = m.flags;
-        self.buffers = vec![vec![]; DEFS.len() * 3];
+        self.buffers = vec![vec![]; DEFS.len() * 6];
     }
 
     #[func]
@@ -79,6 +79,12 @@ impl BattleSim {
     fn start(&mut self, army: Vector2i, mix: PackedFloat32Array, pool: Vector2i, limit: f32) {
         let s = self.sim.as_mut().expect("setup first");
         s.start(&self.flags, [army.x as u32, army.y as u32], mix.as_slice(), [pool.x, pool.y], limit);
+    }
+
+    /// Races of both teams: 0 Human, 1 Elf, 2 Necropolis. Call before `start`.
+    #[func]
+    fn set_races(&mut self, own: u32, enemy: u32) {
+        self.sim.as_mut().expect("setup first").defs = [sim::race(own), sim::race(enemy)];
     }
 
     #[func]
@@ -111,9 +117,9 @@ impl BattleSim {
             return vdict! { "alive" => false, "kills" => kills, "deaths" => deaths };
         };
         let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
-        let def = &DEFS[u.kind as usize];
+        let def = &s.defs[u.team as usize][u.kind as usize];
         vdict! {
-            "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp, "stamina" => s.player.stamina,
+            "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
             "ready" => u.cooldown <= 0.0, "ranged" => def.ranged,
         }
@@ -172,8 +178,8 @@ impl BattleSim {
     }
 
     #[func]
-    fn set_clip(&mut self, kind: u32, id: u32, start: f32, frames: f32, fps: f32, looped: bool) {
-        self.clips[kind as usize][id as usize] = Clip { start, frames, fps, looped };
+    fn set_clip(&mut self, team: u32, kind: u32, id: u32, start: f32, frames: f32, fps: f32, looped: bool) {
+        self.clips[team as usize][kind as usize][id as usize] = Clip { start, frames, fps, looped };
     }
 
     #[func]
@@ -258,11 +264,11 @@ impl BattleSim {
             let yaw = u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * f;
             let k = DEFS[u.kind as usize].scale;
             let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
-            let c = &self.clips[u.kind as usize][u.anim as usize];
+            let c = &self.clips[u.team as usize][u.kind as usize][u.anim as usize];
             let t = (u.anim_t + f * sim::DT) * c.fps;
             let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
             let dead = if u.anim >= ANIM_DEATH { 1.0 } else { 0.0 };
-            self.buffers[u.kind as usize * 3 + lod].extend_from_slice(&[
+            self.buffers[(u.team as usize * DEFS.len() + u.kind as usize) * 3 + lod].extend_from_slice(&[
                 cy, 0.0, sy, p[0], //
                 0.0, k, 0.0, p[1], //
                 -sy, 0.0, cy, p[2], //
@@ -283,8 +289,8 @@ impl BattleSim {
 
     /// Uploads one buffer to a MultiMesh and returns the number of instances shown.
     #[func]
-    fn upload(&self, kind: u32, lod: u32, mut mm: Gd<godot::classes::MultiMesh>) -> u32 {
-        Self::send(&self.buffers[(kind * 3 + lod) as usize], STRIDE, &mut mm)
+    fn upload(&self, team: u32, kind: u32, lod: u32, mut mm: Gd<godot::classes::MultiMesh>) -> u32 {
+        Self::send(&self.buffers[((team * DEFS.len() as u32 + kind) * 3 + lod) as usize], STRIDE, &mut mm)
     }
 
     #[func]

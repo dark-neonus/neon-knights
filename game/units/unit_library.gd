@@ -1,6 +1,9 @@
 class_name UnitLibrary
 ## Loads unit meshes and baked clips built by assets_src/build_units.py for the crowd renderer.
-const DIR := "res://assets/units/"
+## Race -> [folder, first letter of its IDs]. The order is the race number in sim.rs.
+const RACES := {"human": ["units", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
+## Unit slots U01..U11; slots without a model yet borrow a similar one.
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05"]
 const BONES := 23
 const FPS := 30.0
 ## Clips per simulation state, in the order of native/src/sim.rs:
@@ -16,26 +19,33 @@ var material := ShaderMaterial.new()
 var meta: Dictionary
 var _cache := {}
 
-func _init() -> void:
-	meta = JSON.parse_string(FileAccess.get_file_as_string(DIR + "meta.json"))
-	var data := FileAccess.get_file_as_bytes(DIR + "clips.bin")
+var dir: String
+var letter: String
+
+func _init(race := "human") -> void:
+	dir = "res://assets/%s/" % RACES[race][0]; letter = RACES[race][1]
+	meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json"))
+	var data := FileAccess.get_file_as_bytes(dir + "clips.bin")
 	var rows := data.size() / (BONES * 3 * 16)
 	var img := Image.create_from_data(BONES * 3, rows, false, Image.FORMAT_RGBAF, data)
 	material.shader = load("res://shaders/soldier.gdshader")
 	material.set_shader_parameter("bones", ImageTexture.create_from_image(img))
-	material.set_shader_parameter("atlas", load(DIR + "atlas.png"))
+	material.set_shader_parameter("atlas", load(dir + "atlas.png"))
 
-func set_clips(sim: BattleSim, kind: int, id: String) -> void:
-	var names: Array = STATES[id] + SUFFER
+func id_of(kind: int) -> String: return "%s-%s" % [letter, SLOTS[kind]]
+func name_of(kind: int) -> String: return meta.units[id_of(kind)].name
+
+func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
+	var names: Array = meta.units[id].get("states", STATES.get(id, [])) + SUFFER
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
-		sim.set_clip(kind, state, c.start, c.frames, FPS, c.loop)
+		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
 
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.
 func mesh(id: String, lod: int) -> ArrayMesh:
 	var key := "%s/%d" % [id, lod]
 	if _cache.has(key): return _cache[key]
-	var root: Node = (load(DIR + id + ".glb") as PackedScene).instantiate()
+	var root: Node = (load(dir + id + ".glb") as PackedScene).instantiate()
 	var src := (root.find_child("LOD%d" % lod, true, false) as MeshInstance3D).mesh
 	var a := src.surface_get_arrays(0)
 	var n: int = a[Mesh.ARRAY_VERTEX].size()

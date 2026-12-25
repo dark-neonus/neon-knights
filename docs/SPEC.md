@@ -50,7 +50,7 @@ Menu > choose race, banner, mode, map, weather, difficulty, army size > choose u
 
 ## 5. Units
 
-Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee and 100% of arrows, and drains stamina. Speeds are run speeds; walking is 50%.
+Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee and 100% of arrows. There is no stamina: running, striking, jumping and blocking are free **(D)**; a raised shield slows walking. Speeds are run speeds; walking is 50%.
 
 | ID | Unit | HP | Armour | Speed m/s | Damage | Interval s | Range m | Special |
 |---|---|---|---|---|---|---|---|---|
@@ -150,9 +150,9 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 |---|---|---|---|
 | Might | +10% damage | +15% attack speed | Melee: Whirlwind. Ranged: Volley. Mage: Overcharge |
 | Guard | +15% HP | +8% armour | Second Wind: heal 40% |
-| Tempo | +8% speed | +25% stamina | War Cry: allies in 12 m +20% speed and damage for 8 s |
+| Tempo | +8% speed | Full speed while blocking | War Cry: allies in 12 m +20% speed and damage for 8 s |
 
-**Global (player only, saved):** win 100 XP, loss 35, +1 per kill; level N costs 100 x N. One point per level: 5% steps in HP, damage, speed, stamina and healing (5 ranks each), then unlocks: third healing pack, longer ghost horse, bigger fireball, second active skill.
+**Global (player only, saved):** win 100 XP, loss 35, +1 per kill; level N costs 100 x N. One point per level: 5% steps in HP, damage, speed and healing (5 ranks each), then unlocks: third healing pack, longer ghost horse, bigger fireball, second active skill.
 
 ## 12. Audio
 
@@ -162,7 +162,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 ## 13. Interface
 
-HUD: health, stamina, score bars, flag states, items with ammo, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
+HUD: health, score bars, flag states, items with ammo, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
 
 ## 14. Asset pipeline and viewer
 

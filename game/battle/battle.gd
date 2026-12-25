@@ -4,12 +4,12 @@ signal over(result: Dictionary)
 signal left
 const TICK := 1.0 / 30.0
 const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U05": 4}
-const NAMES := ["Swordsman", "Spearman", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "Elephant"]
 const MIX := [.36, .24, .22, 0.0, .18]
 const RESPAWN := 5.0
 enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
+var libs: Array[UnitLibrary] = [] # own and enemy race
 var army := Army.new()
 var player := Player.new()
 var sounds := Sounds.new()
@@ -35,10 +35,12 @@ func _ready() -> void:
 	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality})
 	var total: int = options.army; var share: float = options.balance
 	var sides := Vector2i(roundi(total * share), roundi(total * (1.0 - share)))
+	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
+	var races := UnitLibrary.RACES.keys(); sim.set_races(races.find(options.race), races.find(options.enemy_race))
 	sim.start(sides, PackedFloat32Array(MIX), sides * 3 + Vector2i(20, 0), options.limit)
-	army.build(sim, KINDS.values(), total + 350); add_child(army)
-	player.sim = sim; add_child(player)
-	add_child(sounds); add_child(effects); sounds.ear = player.cam
+	army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
+	player.sim = sim; player.hands.race = options.race; add_child(player)
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("plate" if player.state.kind in [1, 4] else "step", -15.0))
 	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
 	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -115,7 +117,7 @@ func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
-	if respawn.has_method("open"): respawn.open([{"id": "U01", "name": "Swordsman"}, {"id": "U02", "name": "Spearman"}, {"id": "U03", "name": "Archer"}, {"id": "U05", "name": "Knight"}], points, maxf(RESPAWN - _down, 0.0))
+	if respawn.has_method("open"): respawn.open(KINDS.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, maxf(RESPAWN - _down, 0.0))
 
 func _hud() -> void:
 	if _match.is_empty(): return
@@ -123,7 +125,7 @@ func _hud() -> void:
 	var flags: Array = _match.flags
 	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "", "Longsword"][s.kind], "ammo": player.ammo if s.ranged else -1, "active": true}]
 	var pos := player.cam.position
-	hud.update({"race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "stamina": s.get("stamina", 0.0), "charge": player.hands.charge, "unit": NAMES[s.kind] if alive else "",
+	hud.update({"race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"map_size": _size, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged, "packs": 0})
 
@@ -138,7 +140,7 @@ func _events(e: PackedFloat32Array) -> void:
 			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue
 			KILL:
 				var victim := int(b); var side := victim / 100
-				if far < 45 or randf() < .06: hud.feed(NAMES[int(a)] if a >= 0 else "", NAMES[victim % 100], 1 - side)
+				if far < 45 or randf() < .06: hud.feed(libs[1 - side].name_of(int(a)) if a >= 0 else "", libs[side].name_of(victim % 100), 1 - side)
 				continue
 			FLAG:
 				var f: String = _match.flags[int(a)].name if _match else ""
@@ -158,4 +160,4 @@ func _events(e: PackedFloat32Array) -> void:
 			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0)
 			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
 			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)
-			CRY: sounds.say(pos, [0, 1, 4].pick_random(), randi() % 100, "Charge" if randf() < .6 else "Order", 1.0)
+			CRY: sounds.say(pos, [0, 1, 4].pick_random() + 100 * int(b), randi() % 100, "Charge" if randf() < .6 else "Order", 1.0)

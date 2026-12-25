@@ -49,6 +49,12 @@ pub const DEFS: [UnitDef; 11] = [
     d(2500.0, 0.30, 2.6, 80.0, 2.5, 4.0, false, 0.0, 2.2),
 ];
 
+/// SPEC section 6: 0 Human, 1 Elf, 2 Necropolis.
+pub fn race(id: u32) -> [UnitDef; 11] {
+    let (hp, speed, reach) = [(1.0, 1.0, 1.0), (0.85, 1.12, 1.2), (1.05, 0.88, 1.0)][id as usize % 3];
+    DEFS.map(|u| UnitDef { hp: u.hp * hp, speed: u.speed * speed, range: if u.ranged { u.range * reach } else { u.range }, ..u })
+}
+
 pub const ANIM_IDLE: u8 = 0;
 pub const ANIM_RUN: u8 = 1;
 /// Several clips per state, picked at random or by hit direction. Order must match game/units/unit_library.gd.
@@ -113,10 +119,10 @@ pub enum What {
     Shoot,
     ArrowHit,
     ArrowMiss,
-    Death,      // a: unit kind, b: seed
+    Death,      // a: unit kind + 100 * team, b: seed
     Fall,
-    Hurt,       // a: unit kind, b: seed
-    Cry,        // a: unit kind, b: seed; a squad gets new orders
+    Hurt,       // a: unit kind + 100 * team, b: seed
+    Cry,        // a: -1, b: team; a squad gets new orders
     PlayerHit,  // the player hurt someone; a: 1 if it killed
     PlayerHurt, // a: angle to the attacker, b: damage
     PlayerDied, // a: kind of the killer or -1
@@ -175,12 +181,10 @@ pub struct Input {
 pub struct Player {
     pub id: u32, // NONE while dead
     pub input: Input,
-    pub stamina: f32,
     pub air: f32,
     fall: f32,
     power: f32,
     combo: u8,
-    tired: bool, // out of breath: no running until rested
     pub kills: u32,
     pub deaths: u32,
 }
@@ -253,6 +257,8 @@ impl Grid {
 }
 
 pub struct Sim {
+    /// Unit values per team, changed by its race.
+    pub defs: [[UnitDef; 11]; 2],
     pub terrain: Arc<Terrain>,
     pub units: Vec<Unit>,
     pub arrows: Vec<Arrow>,
@@ -296,7 +302,8 @@ impl Sim {
             rng: 0x1234_5678,
             events: vec![],
             game: None,
-            player: Player { id: NONE, input: Input::default(), stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, tired: false, kills: 0, deaths: 0 },
+            defs: [DEFS; 2],
+            player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0 },
         }
     }
 
@@ -322,7 +329,7 @@ impl Sim {
         let yaw = self.rand() * 6.28;
         let u = Unit {
             kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
-            hp: DEFS[kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
+            hp: self.defs[team as usize][kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
             target: NONE, died: 0, seed, squad: NONE,
         };
         match self.free.pop() {
@@ -483,13 +490,13 @@ impl Sim {
         let mid = self.terrain.size / 2.0;
         let yaw = (mid - p.0).atan2(mid - p.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
-        self.player = Player { id, input: Input { yaw, ..Default::default() }, stamina: 1.0, air: 0.0, fall: 0.0, power: 0.0, combo: 0, tired: false, kills: self.player.kills, deaths: self.player.deaths };
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths };
         true
     }
 
     fn step_player(&mut self, i: usize) {
         let mut u = self.units[i];
-        let def = DEFS[u.kind as usize];
+        let def = self.defs[u.team as usize][u.kind as usize];
         let input = self.player.input;
         self.player.input.attack = 0.0;
         self.player.input.jump = false;
@@ -498,18 +505,13 @@ impl Sim {
         u.poise -= DT;
         u.yaw = input.yaw;
         let stunned = u.stun > 0.0;
-        let speed = input.walk[0].hypot(input.walk[1]);
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
-        let run = input.run && !input.block && !input.crouch && ahead > 0.3 && !self.player.tired;
+        let run = input.run && !input.block && !input.crouch && ahead > 0.3;
         let pace = def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } * if stunned { 0.3 } else { 1.0 };
-        let use_up = if run && speed > 0.1 { 0.10 } else if input.block { 0.0 } else { -0.16 };
-        self.player.stamina = (self.player.stamina - use_up * DT).clamp(0.0, 1.0);
-        self.player.tired = self.player.stamina < if self.player.tired { 0.3 } else { 0.01 };
 
         // Blow or shot.
-        if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned && self.player.stamina > 0.05 {
+        if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned {
             self.player.power = input.attack.min(1.0);
-            self.player.stamina = (self.player.stamina - 0.06 - 0.10 * self.player.power).max(0.0);
             self.player.combo = (self.player.combo + 1) % 4;
             u.anim = ANIM_ATTACK + self.player.combo;
             u.anim_t = 0.2;
@@ -548,9 +550,8 @@ impl Sim {
         for a in 0..2 {
             u.vel[a] += (input.walk[a] * pace + push[a] * 3.0 - u.vel[a]) * (grip * DT);
         }
-        if input.jump && self.player.air <= 0.0 && !stunned && self.player.stamina > 0.1 {
+        if input.jump && self.player.air <= 0.0 && !stunned {
             self.player.fall = 4.4;
-            self.player.stamina -= 0.08;
         }
         let terrain = self.terrain.clone();
         let walk = u.vel;
@@ -633,10 +634,10 @@ impl Sim {
         let (roll, pick) = (self.rand(), self.rand());
         let tick = self.tick;
         let mine = i as u32 == self.player.id;
-        // The player blocks on purpose, as long as his breath lasts.
-        let guard = mine && self.player.input.block && self.player.stamina > 0.0;
+        // The player blocks on purpose.
+        let guard = mine && self.player.input.block;
         let u = &mut self.units[i];
-        let def = &DEFS[u.kind as usize];
+        let def = self.defs[u.team as usize][u.kind as usize];
         let mut dmg = damage * (1.0 - def.armour);
         let mut blocked = false;
         let mut side = 0; // 0 front, 2 left, 3 right, 4 back
@@ -673,12 +674,9 @@ impl Sim {
         let arrow = from_arrow(from, pos);
         self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32, b: 0.0 });
         if !blocked && !dead && pick < 0.45 {
-            self.events.push(Event { what: What::Hurt, pos, a: kind as f32, b: seed as f32 });
+            self.events.push(Event { what: What::Hurt, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
         }
         if mine {
-            if blocked {
-                self.player.stamina = (self.player.stamina - 0.08 - damage * 0.003).max(0.0);
-            }
             self.events.push(Event { what: What::PlayerHurt, pos, a: facing, b: dmg });
         }
         if by == self.player.id && by != NONE && team != 0 {
@@ -687,7 +685,7 @@ impl Sim {
         }
         if dead {
             let killer = self.units.get(by as usize).map_or(-1.0, |k| k.kind as f32);
-            self.events.push(Event { what: What::Death, pos, a: kind as f32, b: seed as f32 });
+            self.events.push(Event { what: What::Death, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
             self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
             if mine {
                 self.events.push(Event { what: What::PlayerDied, pos, a: killer, b: 0.0 });
@@ -767,7 +765,7 @@ impl Sim {
                 self.step_player(i);
                 continue;
             }
-            let def = DEFS[u.kind as usize];
+            let def = self.defs[u.team as usize][u.kind as usize];
             u.cooldown -= DT;
             u.stun -= DT;
             u.poise -= DT;

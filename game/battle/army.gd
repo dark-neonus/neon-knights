@@ -1,8 +1,6 @@
 class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
-## Unit kinds U01..U11; kinds without a model yet borrow a similar one.
-const MODELS := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05"]
 const FLAG := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -12,23 +10,22 @@ void vertex() { float k = UV2.x * smoothstep(0.0, 1.2, abs(VERTEX.x) + abs(VERTE
 void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) / 0.8); ALBEDO = mix(t.rgb, team * (0.5 + 1.2 * dot(t.rgb, vec3(0.33))), k); ROUGHNESS = 0.9; }
 """
 var sim: BattleSim
-var _mm: Array[MultiMesh] = []
+var _mm: Array = [] # [team, kind, lod, MultiMesh]
 var _arrows := MultiMesh.new()
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
-func build(s: BattleSim, kinds: Array, most: int) -> void:
+func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> void:
 	sim = s
 	var size := sim.map_size()
-	var lib := UnitLibrary.new()
-	for kind in MODELS.size():
-		lib.set_clips(sim, kind, MODELS[kind])
-		for lod in 3:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-			if kind in kinds:
-				mm.mesh = lib.mesh(MODELS[kind], lod)
-				mm.instance_count = most
-			_mm.append(mm)
-			_show(mm, lib.material, lod < 2, size)
+	for team in 2:
+		var lib := libs[team]
+		for kind: int in kinds:
+			lib.set_clips(sim, team, kind, lib.id_of(kind))
+			for lod in 3:
+				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most
+				_mm.append([team, kind, lod, mm])
+				_show(mm, lib.material, lod < 2, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
 	var scene: Node = (load("res://assets/units/X-W01.glb") as PackedScene).instantiate()
 	var src: ArrayMesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
@@ -75,6 +72,5 @@ func show_flags(flags: Array) -> void:
 
 func draw(cam: Camera3D, f: float) -> void:
 	sim.build(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
-	for i in _mm.size():
-		if _mm[i].instance_count > 0: sim.upload(i / 3, i % 3, _mm[i])
+	for m: Array in _mm: sim.upload(m[0], m[1], m[2], m[3])
 	sim.upload_arrows(_arrows)

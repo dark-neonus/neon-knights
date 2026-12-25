@@ -128,9 +128,10 @@ func _army() -> void:
 	# Units without a model yet borrow a similar one.
 	var use := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05"]
 	var lib := UnitLibrary.new()
-	for kind in 11:
+	for slot in 22: # both teams
+		var kind := slot % 11
 		var id: String = use[mini(kind, use.size() - 1)]
-		lib.set_clips(sim, kind, id)
+		lib.set_clips(sim, slot / 11, kind, id)
 		for lod in 3:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 			mm.mesh = lib.mesh(id, lod)
@@ -161,7 +162,7 @@ func _process(dt: float) -> void:
 	sim.build(cam.global_position, -cam.global_basis.z, deg_to_rad(62), acc / TICK)
 	var shown := 0
 	for i in army.size():
-		if army[i].instance_count > 0: shown += sim.upload(i / 3, i % 3, army[i])
+		if army[i].instance_count > 0: shown += sim.upload(i / 33, i / 3 % 11, i % 3, army[i])
 	sim.upload_arrows(arrows)
 	build_us = lerpf(build_us, Time.get_ticks_usec() - t, .05)
 	if warm > 0:

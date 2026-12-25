@@ -11,7 +11,7 @@ const POSES := {
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],
 }
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
-const GEAR := {0: ["H-W01", ""], 1: ["H-W02", "H-W06"], 2: ["H-W03", ""], 4: ["H-W05", "H-W07"]}
+const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 4: ["W05", "W07"]}
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
 const SHADER := """
 shader_type spatial;
@@ -33,14 +33,16 @@ var _freeze := 0.0
 var _sway := Vector2.ZERO
 var _bob := 0.0
 var _kick := Vector3.ZERO
-var _mat := ShaderMaterial.new()
+var _mats := {} # one material per race folder
+var race := "human"
 
 func _ready() -> void:
 	add_child(right); add_child(left)
-	_mat.shader = Shader.new()
-	_mat.shader.code = SHADER
-	_mat.set_shader_parameter("atlas", load("res://assets/units/atlas.png"))
-	_mat.set_shader_parameter("team", Army.TEAMS[0])
+	var shader := Shader.new(); shader.code = SHADER
+	for r: Array in UnitLibrary.RACES.values():
+		var m := ShaderMaterial.new(); m.shader = shader
+		m.set_shader_parameter("atlas", load("res://assets/%s/atlas.png" % r[0])); m.set_shader_parameter("team", Army.TEAMS[0])
+		_mats[r[0]] = m
 
 func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
@@ -50,7 +52,7 @@ func equip(k: int) -> void:
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
 	var l := Node3D.new(); l.rotation.y = PI; left.add_child(l)
-	var arms: Node3D = _model(Army.MODELS[k] + "-arms")
+	var arms: Node3D = _model(UnitLibrary.SLOTS[k] + "-arms")
 	for part in ["hand_r", "arm_r", "hand_l", "arm_l"]:
 		var n: Node3D = arms.find_child(part, true, false)
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
@@ -63,9 +65,11 @@ func equip(k: int) -> void:
 	left.visible = bow or gear[1] != ""
 
 func _model(id: String) -> Node3D:
-	var n: Node3D = (load("res://assets/units/%s.glb" % id) as PackedScene).instantiate()
+	var r: Array = UnitLibrary.RACES[race]; var path := "res://assets/%s/%s-%s.glb" % [r[0], r[1], id]
+	if not ResourceLoader.exists(path): r = UnitLibrary.RACES.human; path = "res://assets/units/%s.glb" % (id if id.begins_with("X-") else "H-" + id)
+	var n: Node3D = (load(path) as PackedScene).instantiate()
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = _mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = _mats[r[0]]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 func release() -> void:

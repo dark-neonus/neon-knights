@@ -7,6 +7,8 @@ const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H
 const FADE := 2.0
 const HOLD := 8.0
 var ear: Camera3D
+var races := ["human", "human"] # own and enemy
+const PITCH := {"human": 1.0, "elf": 1.07, "necropolis": .74} # the other races borrow human voices for now
 var _sets := {}   # effect -> streams
 var _voices := {} # "unit/sex/mood" -> streams
 var _music := {}  # state -> stream names
@@ -61,11 +63,12 @@ func own(set_name: String, db := 0.0, pitch := 1.0) -> void:
 		if not p.playing:
 			p.stream = _stream(_sets[set_name].pick_random()); p.volume_db = db; p.pitch_scale = pitch * randf_range(.95, 1.05); p.bus = "Effects"; p.play(); return
 
+## `kind` is the unit kind, plus 100 for the enemy.
 func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
-	var u: String = UNIT[clampi(kind, 0, 10)]
+	var u: String = UNIT[clampi(kind % 100, 0, 10)]
 	# One soldier in four is a woman; everyone keeps his own pitch.
 	var list: Array = _voices.get("%s/%s/%s" % [u, "woman" if who % 4 == 0 else "man", mood], _voices.get("%s/man/%s" % [u, mood], []))
-	if not list.is_empty(): _play(pos + Vector3(0, 1.6, 0), list.pick_random(), db, .94 + (who % 13) * .01, "Voices")
+	if not list.is_empty(): _play(pos + Vector3(0, 1.6, 0), list.pick_random(), db, (.94 + (who % 13) * .01) * PITCH[races[kind / 100]], "Voices")
 
 func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> void:
 	if ear and pos.distance_to(ear.global_position) > 110: return
