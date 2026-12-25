@@ -7,7 +7,7 @@ const POSES := {
 	"wind1": [Vector3(-.22, -.12, -.50), Vector3(4, 30, 62)], "hit1": [Vector3(.18, -.20, -.82), Vector3(-84, -20, -50)], "end1": [Vector3(.60, -.40, -.52), Vector3(-66, -50, -88)],
 	"wind2": [Vector3(.24, .20, -.42), Vector3(38, 0, 6)], "hit2": [Vector3(.10, -.12, -.86), Vector3(-78, 4, 8)], "end2": [Vector3(.04, -.55, -.66), Vector3(-122, 6, 10)],
 	"wind3": [Vector3(.36, -.24, -.30), Vector3(-78, 8, 0)], "hit3": [Vector3(.08, -.18, -1.10), Vector3(-90, 4, 0)], "end3": [Vector3(.16, -.26, -.86), Vector3(-84, 6, 0)],
-	"wind4": [Vector3(.20, .30, -.40), Vector3(52, 0, 4)], "hit4": [Vector3(.06, -.34, -.78), Vector3(-112, 2, 4)], "end4": [Vector3(.06, -.42, -.74), Vector3(-116, 2, 4)],
+	"wind4": [Vector3(.30, .10, -.66), Vector3(38, 0, -10)], "hit4": [Vector3(.06, -.34, -.78), Vector3(-112, 2, 4)], "end4": [Vector3(.06, -.42, -.74), Vector3(-116, 2, 4)],
 	"palm": [Vector3(.27, -.24, -.55), Vector3(-10, 14, 12)], "wind5": [Vector3(.36, .02, -.36), Vector3(30, -8, -14)], "hit5": [Vector3(.06, -.04, -.86), Vector3(-62, 8, 6)], "end5": [Vector3(.10, -.18, -.76), Vector3(-70, 8, 6)],
 	"block": [Vector3(.10, -.20, -.52), Vector3(-6, 10, 66)], "run": [Vector3(.33, -.36, -.46), Vector3(-16, 24, -16)],
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],

@@ -268,8 +268,17 @@ def crown(c, r=.108, points=8, high=.075, mat="gold", rz=1.2):
 def king():
     """Hero: a king in plate with crown, beard and a long cape."""
     ps = knight()[:-3] + head_set(700)
-    ps += [(p, 999) for p in crown(HEAD + [0, .075, 0])]
-    ps.append((S.rigid(S.rod((0, 1.675, .085), (0, 1.555, .115), .050, .012, "hair", 7), "Head"), 999))
+    ps += [(p, 999) for p in crown(HEAD + [0, .058, .002], r=.0985, high=.06, rz=1.17)]
+    ps.append((S.rigid(S.lathe([(.090, .050), (.091, .075), (.078, .105), (.045, .128), (0, .134)], 14, "hair", rz=1.17, center=HEAD + [0, 0, -.002], smooth=70), "Head"), 999))
+    for a in np.linspace(1.35, 2 * np.pi - 1.35, 11):  # hair down to the collar
+        o = HEAD + [np.sin(a) * .080, .070, np.cos(a) * .094]
+        ps.append((S.rigid(S.rod(o, o + [np.sin(a) * .016, -.165, np.cos(a) * .014 - .004], .030, .013, "hair", 5), "Head"), 999))
+    # Beard: tufts from ear to ear around the jaw, longest at the chin, and a moustache.
+    for a in np.linspace(-1.25, 1.25, 9):
+        k = np.cos(a)
+        o = np.array((np.sin(a) * .066, 1.672 - .018 * k, .022 + k * .066))
+        ps.append((S.rigid(S.rod(o, o + [-np.sin(a) * .030, -.045 - .062 * k ** 2, .004 + .016 * k], .024, .006, "hair", 5), "Head"), 999))
+    ps += [(S.rigid(S.rod((x * .004, 1.692, .100), (x * .046, 1.672, .076), .010, .004, "hair", 5), "Head"), 999) for x in (-1, 1)]
     rows = []
     for t in np.linspace(1, 0, 7):  # cape, bottom to top
         rows.append([((.17 + .20 * t ** .8) * a, 1.49 - 1.32 * t, -.155 - .17 * t ** 1.2 + .10 * a * a + .022 * t * (-1) ** k) for k, a in enumerate(np.linspace(-1, 1, 10))])

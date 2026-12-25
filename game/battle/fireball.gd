@@ -2,7 +2,7 @@ class_name Fireball extends Node3D
 ## Ball of flames: in the hero's hand, in flight, and as the burst.
 const CODE := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
 uniform float fade = 1.0;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
 float noise(vec3 p) {
@@ -15,8 +15,10 @@ void vertex() { at = NORMAL; VERTEX *= 0.8 + 0.5 * noise(NORMAL * 2.5 - vec3(0.0
 void fragment() {
 	float n = noise(at * 3.5 - vec3(0.0, TIME * 5.0, 0.0)) * 0.6 + noise(at * 8.0 - vec3(0.0, TIME * 9.0, 0.0)) * 0.4;
 	float rim = abs(dot(NORMAL, VIEW));
-	float k = clamp(rim * 1.3 - n * 0.55, 0.0, 1.0) * fade;
-	ALBEDO = mix(vec3(0.9, 0.10, 0.01), vec3(1.0, 0.75, 0.28), k) * k * 2.4;
+	float k = clamp(rim * 1.35 - n * 0.6, 0.0, 1.0);
+	vec3 c = mix(vec3(0.75, 0.06, 0.005), vec3(1.0, 0.32, 0.03), smoothstep(0.1, 0.45, k));
+	ALBEDO = mix(c, vec3(1.0, 0.86, 0.45), smoothstep(0.45, 0.85, k)) * 1.7;
+	ALPHA = smoothstep(0.02, 0.4, k) * min(1.0, fade * (1.1 + n) - (1.0 - fade) * n);
 }
 """
 var fade := 1.0:

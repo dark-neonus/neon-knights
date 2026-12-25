@@ -184,7 +184,7 @@ impl BattleSim {
         let f = s.solid.floor(&s.terrain, x, z, y);
         let Some(u) = s.units.get_mut(s.player.id as usize) else { return };
         u.pos = [x, f, z];
-        (u.prev, u.vel, u.shove) = (u.pos, [0.0; 2], [0.0; 2]);
+        (u.prev, u.vel, u.shove, u.hp) = (u.pos, [0.0; 2], [0.0; 2], 1000.0);
         (s.player.air, s.player.fall) = (0.0, 0.0);
     }
 
