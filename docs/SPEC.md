@@ -126,6 +126,17 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 ## 9. Destruction and siege
 
 - Buildings are made of pieces (wall, tower, gate, stairs, roof), each with HP and three states: intact, damaged, rubble. Breaking shows prepared chunks and dust, opens the path and updates flow fields.
+- **Castle look:** in the spirit of the Heroes III towns: one steep, crowded silhouette that rises in tiers to a landmark. Own designs only; no names, pictures or models taken from that game.
+
+| | Human | Elf | Necropolis |
+|---|---|---|---|
+| Landmark | White cathedral keep on a rock, cluster of blue spires | Giant living tree with halls and lights in its crown | Black needle spire over a bone gate, green fire |
+| Walls | Pale stone, buttresses, banners, statues | Woven roots and pale stone, leaf battlements, bridges between trees | Jagged black stone, ribs, spikes, chains |
+| Inside | Packed town, chapel, stables, market, training yard | Tree houses, springs, gardens, glowing mushrooms | Graveyard, crypts, bone heaps, dead trees |
+
+- **Castle size:** border castle 160 m, capital 260 m (were 93 and 175). Three tiers: town, inner ward, keep, each 5 m above the last, joined by ramps. Outer wall 8 m high with a 4 m wide walk, so that two men can pass. At least 45 buildings in the border castle and 100 in the capital, in streets at least 4 m wide.
+- **Climbing:** everyone, the player too, can walk on wall tops, stairs, ramps, tower platforms and bridges. Floors are the `walk` boxes and ramps of the pieces; a man stands on the highest floor no more than 0.6 m above his feet, and falls (with damage above 4 m) when it ends. Stairs every 40 m of wall and in every tower. When a piece breaks, its floor goes and the men on it fall.
+- **Wall defence:** each layout lists shooting posts at the battlements (one per 2 m) and the walking routes between posts and stairs. Defending ranged units take the free posts nearest to the enemy, shoot down (+25% range from a wall) and get 50% cover from arrows; a fallen archer's post is refilled. Defending melee units hold gate, breaches and stair heads. Attackers come through gate, breaches and siege ladders, then up the stairs.
 - HP: gate 1500, wood wall 800, stone wall 4000, tower 6000. Swords and arrows do 2% damage to stone and 30% to wood; hammer and fireball 50%; siege 100%.
 - **Engines (S):** S01 catapult (400 damage, 5 m, 8 s, 250 m), S02 trebuchet (1200, 7 m, 18 s, 400 m), S03 battering ram (250 per hit on gates, 3 s), S04 siege ladder. Crew of 2 bots; the player can take over. Engines can be destroyed.
 
