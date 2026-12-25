@@ -43,6 +43,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: press(e.pressed)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _jump = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E: _call = true
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R: sim.give_up()
 	elif e is InputEventKey and e.pressed and not e.echo and ARMS.has(e.physical_keycode): take(ARMS[e.physical_keycode])
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: take(posmod(hands.item + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 4))
 

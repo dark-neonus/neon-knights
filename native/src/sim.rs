@@ -1061,7 +1061,7 @@ impl Sim {
     }
 
     pub fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>, by: u32) {
-        if !self.units[i].alive {
+        if !self.units.get(i).is_some_and(|u| u.alive) {
             return;
         }
         let (roll, pick) = (self.rand(), self.rand());

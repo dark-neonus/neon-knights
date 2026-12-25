@@ -36,7 +36,7 @@ func run(main: Node, folder: String) -> void:
 	b = _main._scene as Battle
 	_check("place and time are back", b.player.state.pos.distance_to(here) < 3.0 and absf(b.sim.match_state().time - at.time) < 6.0 and b.options.race == "elf" and b.options.map == "L02")
 	await _shot("loaded")
-	b.sim.hurt_player(999.0); await _wait(2.5); _check("respawn page opens", b.respawn.visible); await _shot("respawn")
+	await _press(KEY_R); await _wait(2.5); _check("R kills and the respawn page opens", b.respawn.visible); await _shot("respawn")
 	await _click("Elven Archer"); await _click(b.respawn.go.caption, b.respawn.go); await _wait(5.0)
 	_check("back as an archer", b.player.state.get("alive", false) and b.player.state.get("kind", -1) == 2); await _shot("again")
 	b.sim.end_match(0); await _wait(4.5)

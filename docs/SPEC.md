@@ -30,6 +30,7 @@ Numbers are starting values; tune them in data files, not in code. Items marked 
 
 Menu > choose race, banner, mode, map, weather, difficulty, army size > choose unit > fight > die > respawn screen > win or lose > global XP > global skill tree.
 
+- **Quick death:** R kills the player at once, to choose another unit or place.
 - **Respawn:** choose the same unit, the Hero, or any other unit type, then a spawn point (base or owned flag). Delay 5 s, configurable 3-60. Each team has a shared reinforcement pool.
 - Bots use the same pool and the same rules as the player.
 - Army size 20-1000 in total, with a balance slider.

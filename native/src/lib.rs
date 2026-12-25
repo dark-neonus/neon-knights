@@ -136,6 +136,15 @@ impl BattleSim {
         self.sim.as_mut().expect("setup first").defs = [sim::race(own), sim::race(enemy)];
     }
 
+    /// The player dies at once, to come back as someone else or somewhere else.
+    #[func]
+    fn give_up(&mut self) {
+        if let Some(s) = &mut self.sim {
+            let id = s.player.id as usize;
+            s.hurt(id.min(s.units.len()), 1.0e6, None, sim::NONE);
+        }
+    }
+
     #[func]
     fn take(&mut self, item: u8) {
         if let Some(s) = &mut self.sim {
