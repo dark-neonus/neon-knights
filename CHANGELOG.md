@@ -11,6 +11,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Battle setup: numbers for every kind of soldier on both sides (up to 10000), equal armies, heroes chosen apart, day and night; the last choice is remembered.
 - Gallery inside the game: every model with its clips, detail levels, team colours and damage, and every sound. The browser viewer is gone.
 - Blood can be switched off in the settings; the version number shows on the title page.
+- F3 shows frames per second and the slowest 1%, in menus and in battle.
 
 ### Changed
 - Progress pictures numbered again in the order they were made.

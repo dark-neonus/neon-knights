@@ -37,7 +37,9 @@ func run(main: Node, folder: String) -> void:
 	var from: Vector3 = b.player.state.pos
 	_key(KEY_W, true); await _wait(2.0); _key(KEY_W, false)
 	_check("W walks", b.player.state.pos.distance_to(from) > 3.0)
+	await _press(KEY_F3); await _wait(1.5); _check("F3 shows the frames per second", FpsMeter.visible and FpsMeter._label.text.contains("FPS"))
 	await _shot("battle")
+	await _press(KEY_F3); await _wait(.2); _check("F3 hides them", not FpsMeter.visible)
 	await _press(KEY_ESCAPE); await _wait(.5); _check("Escape pauses", get_tree().paused and b.pause.visible); await _shot("pause")
 	await _click("Settings"); await _wait(.4); await _shot("settings")
 	await _press(KEY_ESCAPE); await _wait(.4); await _press(KEY_ESCAPE); await _wait(.4); _check("Escape resumes", not get_tree().paused and not b.pause.visible)

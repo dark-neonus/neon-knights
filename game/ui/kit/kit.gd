@@ -35,7 +35,7 @@ const KEYS := [
 	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Hold Q", "Spellbook: flick or 1-9, release to cast"], ["Tap Q", "Last spell again"], ["Z X V B G T H N", "Spells by letter"], ["Y", "Wings"]]],
 	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
 	["Beasts", [["E", "Step on or off"], ["C", "Take or give back the reins"], ["W A S D", "Steer, with Shift faster"], ["Left button", "Swing its head"]]],
-	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
+	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F3", "Show or hide frames per second"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
 ]
 # What differs between the three skins apart from the pictures in skins/<race>/.
 # ink: text on paper, bark or bone; light: text on the dark main material; health: [dark, bright] of the filling.
