@@ -149,6 +149,7 @@ impl Map {
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
+            .chain(castles.iter().map(|s| (s.at.0, s.at.1, 430.0)))
             .map(|(x, z, r)| (x + c, z + c, r))
             .collect();
         // Levels are read before any change, so mirrored places stay equal.
@@ -157,7 +158,7 @@ impl Map {
             let (x, z) = ((i % w) as f32 * CELL, (i / w) as f32 * CELL);
             for (f, l) in flats.iter().zip(&level) {
                 let d = (x - f.0).hypot(z - f.1);
-                *h = mix(*l, *h, step(f.2, f.2 * 1.35 + 6.0, d));
+                *h = mix(*l, *h, step(f.2, if f.2 > 400.0 { 560.0 } else { f.2 * 1.35 + 6.0 }, d));
             }
         }
         let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.race, s.plan, seed))).collect();
@@ -211,21 +212,21 @@ impl Map {
     /// The attackers' camp on the left, a border river, and castle ground on a wide rise to the right.
     fn border_castle(seed: u32, race: u32) -> Self {
         let r = |k: i32| hash(k, 79, seed);
-        let river = River { bend: 26.0 + 20.0 * r(0), wave: 90.0 + 20.0 * r(1), twist: 0.3 * r(2), split: 0.0, width: 13.0, fords: vec![0.0, 200.0, 400.0] };
-        let castle = (250.0, 0.0);
-        let side = 210.0 + 30.0 * r(3);
+        let river = River { bend: 26.0 + 20.0 * r(0), wave: 90.0 + 20.0 * r(1), twist: 0.3 * r(2), split: 0.0, width: 13.0, fords: vec![0.0, 400.0, 800.0, 1200.0] };
+        let castle = (800.0, 0.0);
+        let side = 560.0 + 90.0 * r(3);
         Self::build(
-            1024.0,
-            [(-400.0, 0.0), castle],
-            vec![(80.0, 0.0), (60.0, -side), (60.0, side), castle],
+            3072.0,
+            [(-700.0, 0.0), castle],
+            vec![(120.0, 0.0), (60.0, -side), (60.0, side), castle],
             vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1, race }],
             seed,
             |u, v| {
-                let hills = step(0.8, 1.06, rim(u, v, 512.0) + 0.09 * even(u, v, 90.0, 2, seed ^ 5));
-                let rise = 14.0 * (1.0 - step(110.0, 210.0, (u - castle.0).hypot(v)));
+                let hills = step(0.8, 1.06, rim(u, v, 1536.0) + 0.06 * even(u, v, 200.0, 2, seed ^ 5));
+                let rise = 14.0 * (1.0 - step(430.0, 600.0, (u - castle.0).hypot(v)));
                 let y = 6.0 + 7.0 * even(u, v, 150.0, 4, seed) + rise + hills * (55.0 + 40.0 * even(u, v, 110.0, 4, seed ^ 7));
                 // The river passes left of the middle, away from the castle.
-                river.carve(u + 90.0, v, y)
+                river.carve(u + 230.0, v, y)
             },
         )
     }
@@ -239,18 +240,18 @@ impl Map {
             twist: 0.3 * r(3),
             split: 46.0,
             width: 15.0,
-            fords: vec![0.0, 230.0, 470.0, 720.0],
+            fords: vec![0.0, 330.0, 700.0, 1100.0],
         };
         let (a, b) = (380.0 + 60.0 * r(4), 300.0 + 60.0 * r(5));
-        let bases = [(-780.0, 0.0), (780.0, 0.0)];
+        let bases = [(-980.0, 0.0), (980.0, 0.0)];
         Self::build(
-            2048.0,
+            3072.0,
             bases,
             vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b), bases[0], bases[1]], // the last two are the keeps
             vec![Site { at: bases[0], yaw: 1, plan: castle::CAPITAL, owner: 0, race: races[0] }, Site { at: bases[1], yaw: 3, plan: castle::CAPITAL, owner: 1, race: races[1] }],
             seed,
             |u, v| {
-                let hills = step(0.84, 1.03, rim(u, v, 1024.0) + 0.08 * even(u, v, 160.0, 3, seed ^ 5));
+                let hills = step(0.84, 1.03, rim(u, v, 1536.0) + 0.06 * even(u, v, 160.0, 3, seed ^ 5));
                 let ridge = (1.0 - (even(u, v, 420.0, 3, seed ^ 11) * 2.2).abs()).max(0.0).powi(3);
                 let y = 8.0 + 12.0 * even(u, v, 260.0, 5, seed) + 26.0 * ridge + hills * (110.0 + 80.0 * even(u, v, 180.0, 5, seed ^ 7));
                 river.carve(u, v, y)
