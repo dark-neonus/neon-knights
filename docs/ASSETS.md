@@ -38,8 +38,12 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | H-U04 H-U06 to H-U11 and their arms | `assets_src/races/human2.py`, `more.py`, `giants.py` (`scripts/more_units.sh`) | Bodies and clothes from the packs above; armour, robes, weapons, horse, elephant and all their animations generated |
 | E-U04 E-U06 to E-U11, N-U04 N-U06 to N-U11 and their arms | `assets_src/races/elf2.py`, `necropolis2.py`, `more.py`, `giants.py` (`scripts/races.sh`) | Dendroid, bears, abomination, ghost, unicorn, black horse and spider generated; elf bodies and hair from the packs above |
 | E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/races/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
+| Proportions, stance, gait and own clips of every unit; robes of the lich, the ghost and Dracula; baked shade | `assets_src/forms.py` | One row of numbers per unit (`FORMS`). The mesh and its bones are stretched together, then all 16 clips are made again for that body. `COLOR.r` = shade, `COLOR.g` = worn edges, `COLOR.b` = height in a flame |
+| N-U12 Dracula | `n_dracula` in `assets_src/races/necropolis2.py` | Own model in the spirit of the character; no asset copied. Hands from the packs above |
+| H-U11-rig E-U11-rig N-U11-rig | `giants.py`, `more.py` | Beasts with real bones; their legs are described in `rig` of meta.json |
 | E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
 | H-B 01 to 19, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Human castle pieces and siege engines with their textures; no third-party parts |
+| H-S 01 to 03, E-S 01 to 03, N-S 01 to 03 | `assets_src/buildings/machines.py` (`scripts/machines.sh`) | War machines of each race (catapult, trebuchet, ram) with their own textures and poses, all generated: Lion Catapult, Royal Trebuchet, Golden Ram; Bending Willow, Rooted Giant, Stag Ram; Grave Hurler, Tower of Bones, Horned Hearse. X-S01 to X-S03 are the fallback |
 | E-B 01 02 04 to 08 11 12 18 20 21 22 | `assets_src/buildings/cities.py` | Elf city: spike wall, gate, lookouts, wooden houses, giant trees (foliage from X-P01 and X-P02), hanging bridge, stairs round trunks |
 | N-B 01 02 04 to 08 11 to 14 16 17 18 21 | `assets_src/buildings/cities.py` | Necropolis: dark wall, thorn towers, vampire's castle, arched bridge, tombs, graves, dead trees |
 | Other E-B and N-B numbers | older set | No longer used by the game |
