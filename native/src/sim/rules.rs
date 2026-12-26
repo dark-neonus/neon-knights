@@ -47,7 +47,7 @@ impl Sim {
                 }
                 for i in 0..count - led {
                     if i % SQUAD == 0 {
-                        squads.push(Squad { team, ..Default::default() });
+                        squads.push(Squad { team, loose: caps > 0, ..Default::default() });
                         self.squad_kind.push(kind as u8);
                     }
                     let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;

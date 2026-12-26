@@ -266,6 +266,8 @@ pub struct Unit {
     pub guard: f32,
     /// A captain's shot under way (1 arrow, 2 fireball), at whom, and seconds until his next fireball.
     arm: u8,
+    /// Seconds he still looks for a way round what he ran against.
+    balk: f32,
     mark: u32,
     spell: f32,
 }
@@ -375,6 +377,12 @@ struct Squad {
     charge: u32,
     fire: u32,
     waver: u32,
+    /// Until then they expect fire, magic or a beast. The shape of the group, see groups.rs, and whether it goes in two halves.
+    magic: u32,
+    form: u8,
+    split: bool,
+    /// Without a captain beside such as have one: small bands that roam.
+    loose: bool,
 }
 
 /// How the squads of one side go about one flag: they march, form up out of reach, storm it together, and draw back if too few are left.

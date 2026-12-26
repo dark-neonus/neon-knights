@@ -111,10 +111,6 @@ fn no_stand_offs() {
             let f = &g.flags[goal];
             (u.team, u.kind, [u.pos[0] as i32, u.pos[2] as i32], goal, (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) as i32, (u.pos[0] - old[i][0]).hypot(u.pos[2] - old[i][2]) as i32, f.flow.ground[s.terrain.cell(u.pos[0], u.pos[2])], u.pos[1] as i32, u.deck as i32, u.post as i32, u.hunt as i32, s.terrain.is_blocked(u.pos[0], u.pos[2]))
         }).collect();
-        if std::env::var("WHY").is_ok() {
-            for (k, q) in g.squads.iter().enumerate() { println!("{map} {seed} squad {k} team {} goal {} lead {} foe {} shape {} halt {} wait {} charge {} fire {} stage {} mine {:?}", q.team, q.goal, q.lead, q.foe as i32, q.shape, q.halt, q.wait, q.charge > s.tick, q.fire > s.tick, g.fronts[q.team as usize * g.flags.len() + q.goal].stage, s.units.get((q.lead as usize).wrapping_sub(1)).map(|u| (u.pos, u.vel, u.target as i32, u.mark as i32))); }
-            for t in 0..2 { println!("   {t}: {:?}", s.units.iter().filter(|u| u.alive && u.team == t).map(|u| (u.kind, u.pos[0] as i32, u.pos[1] as i32, u.pos[2] as i32)).collect::<Vec<_>>()); }
-        }
         Some(format!("{map} seed {seed} flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, height, deck, post, hunt, blocked: {left:?}", g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
     };
     let jobs: Vec<_> = ["L01", "L02", "L03", "L03D"].into_iter().flat_map(|m| (1..=8).map(move |s| (m, s))).collect();
@@ -670,10 +666,14 @@ fn captains_keep_their_groups_together() {
         let (mut near, mut all) = (0, 0);
         for u in s.units.iter().filter(|u| u.alive && u.team == 0 && u.squad != NONE && u.kind != 12) {
             if let Some(c) = (g.squads[u.squad as usize].lead as usize).checked_sub(1) {
-                (near, all) = (near + (dist2(&u.pos, &s.units[c].pos) < 18.0 * 18.0) as u32, all + 1);
+                (near, all) = (near + (dist2(&u.pos, &s.units[c].pos) < 24.0 * 24.0) as u32, all + 1);
             }
         }
         (near, all)
+    };
+    let apart = |s: &Sim, squad: u32| {
+        let men: Vec<_> = s.units.iter().filter(|u| u.alive && u.squad == squad && u.kind != 12).collect();
+        men.iter().map(|a| men.iter().filter(|b| b.seed != a.seed).map(|b| dist2(&a.pos, &b.pos)).fold(f32::MAX, f32::min).sqrt()).sum::<f32>() / men.len() as f32
     };
     let from = s.units.iter().position(|u| u.kind == 12).unwrap();
     let at = s.units[from].pos;
@@ -685,8 +685,14 @@ fn captains_keep_their_groups_together() {
     let gone = dist2(&at, &s.units[from].pos).sqrt();
     println!("with the captain {share:.2} of {}, he went {gone:.0} m", with(&s).1);
     assert!(share > 0.75 && gone > 40.0);
-    s.hurt(from, 1e6, None, NONE);
+    // On the march they go loosely, under arrows close together.
     let squad = s.units[from].squad;
+    let loose = apart(&s, squad);
+    for _ in 0..30 * 8 { s.alarm(squad); s.step(); }
+    let close = apart(&s, squad);
+    println!("apart {loose:.1} m, under arrows {close:.1} m");
+    assert!(loose > 1.25 * close);
+    s.hurt(from, 1e6, None, NONE);
     for _ in 0..20 { s.step(); }
     let q = &s.game.as_ref().unwrap().squads[squad as usize];
     assert!(q.lead == 0 && q.waver > s.tick, "they falter");
@@ -717,14 +723,14 @@ fn shields_stop_what_comes_from_the_front() {
         let mut own = vec![0u32; KINDS];
         (own[1], own[4], own[12]) = (18, 18, 1);
         s.start_counts(&m.flags, [own, vec![0, 0, 60]], [0, 0], 1e9);
-        // The captain leads at bowmen that stand 75 m before him.
+        // The captain leads at bowmen that stand 60 m before him.
         for _ in 0..30 * 15 { s.step(); }
         let c = s.units.iter().find(|u| u.kind == 12).unwrap();
         let (at, v) = (c.pos, c.yaw.sin_cos());
         let mut n = 0.0;
         for u in s.units.iter_mut().filter(|u| u.team == 1) {
             let a = (n - 29.5) * 0.4;
-            (u.pos[0], u.pos[2]) = (at[0] + v.0 * 75.0 + v.1 * a, at[2] + v.1 * 75.0 - v.0 * a);
+            (u.pos[0], u.pos[2]) = (at[0] + v.0 * 60.0 + v.1 * a, at[2] + v.1 * 60.0 - v.0 * a);
             n += 1.0;
         }
         let hp = |s: &Sim| s.units.iter().filter(|u| u.alive && u.team == 0).map(|u| u.hp).sum::<f32>();

@@ -5,7 +5,7 @@ pub const CAPTAIN: u8 = 12;
 /// The most men one captain leads.
 const GROUP: usize = 40;
 /// Metres from the captain: who is with him, who still follows him, who counts as his at all.
-const WITH: f32 = 14.0;
+const WITH: f32 = 22.0;
 const FOLLOW: f32 = 45.0;
 const LOST: f32 = 60.0;
 /// From here on the group breaks its order and charges.
@@ -19,6 +19,18 @@ const ARROW: f32 = 28.0;
 const FIREBALL: f32 = 45.0;
 pub(super) const SPELL: f32 = 14.0;
 
+/// Shapes of a group: a loose crowd on the march, the shield wall, wide apart under magic and before beasts, an open line to attack.
+const CROWD: u8 = 0;
+pub(super) const WALL: u8 = 1;
+const WIDE: u8 = 2;
+const OPEN: u8 = 3;
+
+/// A lasting whim of a man, band or group, 0 to 1.
+pub(super) fn luck(n: u32) -> f32 {
+    let h = (n ^ 0x5bd1).wrapping_mul(0x9E37_79B1);
+    ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> 16) as f32 / 65536.0
+}
+
 /// Who carries a shield.
 pub fn bears(kind: u8) -> bool {
     matches!(kind, 1 | 4)
@@ -29,10 +41,10 @@ fn row_of(kind: u8) -> usize {
     match kind { 4 => 0, 1 => 1, k if DEFS[k as usize].ranged => 3, _ => 2 }
 }
 
-/// Men of every kind that go with captains: all who fight on foot, and half of those who shoot; the others man walls and keep apart.
+/// Men of every kind that go with captains: about two of three, fewer of the light and of those who shoot; the others roam, or man walls.
 pub(super) fn with_captains(counts: &[u32]) -> Vec<usize> {
     let caps = counts.get(CAPTAIN as usize).map_or(0, |n| *n as usize);
-    let part = |k: usize, n: u32| match k { 0 | 1 | 4 | 5 => n as usize, 2 | 3 | 8 | 9 => n as usize / 2, _ => 0 };
+    let part = |k: usize, n: u32| match k { 1 | 4 => n as usize * 5 / 6, 0 | 5 => n as usize * 3 / 5, 2 | 3 | 8 | 9 => n as usize * 2 / 5, _ => 0 };
     let all: usize = counts.iter().enumerate().map(|(k, n)| part(k, *n)).sum();
     let most = caps * GROUP;
     counts.iter().enumerate().map(|(k, n)| if all > most { part(k, *n) * most / all } else { part(k, *n) }).collect()
@@ -92,7 +104,14 @@ impl Sim {
             if n[2] * 6 > n[0] || foe.is_some_and(|p| p.0.hypot(p.1) < BREAK) {
                 s.charge = self.tick + 4 * 30;
             }
-            s.pace = if foe.is_some() && s.fire > self.tick { WALK } else { slowest.min(own) * 0.88 };
+            s.pace = if foe.is_some() && s.fire > self.tick { WALK } else { slowest.min(own) * (0.76 + 0.14 * luck(k as u32)) };
+            let away = foe.map_or(f32::MAX, |p| p.0.hypot(p.1));
+            let front = m.fronts.get(s.team as usize * m.flags.len() + s.goal).map_or(MARCH, |q| q.stage);
+            let holds = m.flags.get(s.goal).is_some_and(|f| f.owner == s.team as i8 && (f.pos.0 - c.pos[0]).hypot(f.pos.1 - c.pos[2]) < 14.0);
+            let beast = self.beasts.iter().any(|b| self.units[*b as usize].team != s.team && dist2(&self.units[*b as usize].pos, &c.pos) < 45.0 * 45.0);
+            s.form = if s.magic > self.tick || beast { WIDE } else if s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if away < 40.0 { OPEN } else { CROWD };
+            // Some groups strike from two sides.
+            s.split = matches!(s.form, OPEN | CROWD) && away < LOST && luck(k as u32 + s.goal as u32 * 97) < 0.4;
             let whole = n[1] * 10 >= n[0] * 7;
             s.halt = !whole && s.shape && s.wait < WAIT && s.charge <= self.tick;
             s.wait = if whole { 0 } else { s.wait + 15 };
@@ -109,17 +128,36 @@ impl Sim {
                 continue;
             }
             let all = tally[k].0[0];
-            let wide = ((all as f32 * 2.5).sqrt().ceil() as u32).clamp(3, 12);
+            let (s, whim) = (&m.squads[k], luck(k as u32 + 500));
+            // Men abreast, metres between them to the side and in depth, and how uneven it is.
+            let block = ((all as f32 * 2.5).sqrt().ceil() as u32).clamp(3, 12);
+            let (wide, gap, uneven) = match s.form {
+                WALL => (block, [1.15, 1.3], 0.0),
+                WIDE => (block, [3.4, 4.0], 1.4),
+                OPEN => (block + 2, [1.7 + 0.8 * whim, 2.2], 0.7),
+                _ => (3 + (whim * 5.0) as u32, [2.2 + 1.6 * luck(k as u32 + 900), 2.4 + whim], 1.6),
+            };
             let n = tally[k].2[..row].iter().sum::<u32>() + taken[k][row];
             taken[k][row] += 1;
             let (line, at) = (n / wide, n % wide);
             // The last line stands in the middle too.
             let full = wide.min(all - line * wide);
-            let mut across = (at as f32 - (full - 1) as f32 * 0.5) * 1.15;
-            if line == 2 {
+            let mut across = (at as f32 - (full - 1) as f32 * 0.5) * gap[0];
+            if line == 2 && s.form == WALL {
                 across += if across < 0.0 { -0.6 } else { 0.6 }; // room for the captain
             }
-            self.units[i].place = [across, 2.6 - 1.3 * line as f32];
+            // The wall stands before the captain; otherwise he goes in the midst.
+            let mut deep = if s.form == WALL { 2.6 } else { (all.div_ceil(wide) - 1) as f32 * 0.5 * gap[1] } - gap[1] * line as f32;
+            across += (luck(u.seed) - 0.5) * 2.0 * uneven;
+            deep += (luck(u.seed + 1) - 0.5) * 2.0 * uneven;
+            if s.split && row < 3 {
+                across += if u.seed % 2 == 0 { -13.0 } else { 13.0 };
+            } else if row == 3 && s.form == OPEN {
+                deep -= 7.0;
+            }
+            // He goes over to a new place little by little.
+            let old = u.place;
+            self.units[i].place = [old[0] + (across - old[0]) * 0.3, old[1] + (deep - old[1]) * 0.3];
         }
     }
 
@@ -157,7 +195,7 @@ impl Sim {
     /// Captains whose men stand in line before an enemy, and where they face.
     pub fn lines(&self, team: u8) -> Vec<([f32; 3], (f32, f32))> {
         let squads = self.game.iter().flat_map(|m| &m.squads);
-        squads.filter(|s| s.team == team && s.lead != 0 && s.shape && s.foe != NONE && s.charge <= self.tick).map(|s| (self.units[s.lead as usize - 1].pos, s.face)).collect()
+        squads.filter(|s| s.team == team && s.lead != 0 && s.shape && s.foe != NONE && s.form == WALL && s.charge <= self.tick).map(|s| (self.units[s.lead as usize - 1].pos, s.face)).collect()
     }
 
     /// Whom a captain shoots at from afar.
@@ -193,6 +231,13 @@ impl Sim {
         }
         let squad = t.squad;
         self.alarm(squad);
+    }
+
+    /// Fire or magic among them: they scatter.
+    pub(super) fn scatter(&mut self, squad: u32) {
+        if let Some(s) = self.game.as_mut().and_then(|m| m.squads.get_mut(squad as usize)) {
+            s.magic = self.tick + 6 * 30;
+        }
     }
 
     pub(super) fn alarm(&mut self, squad: u32) {

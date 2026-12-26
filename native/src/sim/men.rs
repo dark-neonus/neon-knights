@@ -383,14 +383,36 @@ impl Sim {
                     let l = dx.hypot(dz).max(1.0);
                     ([x, z], leap) = ([dx / l, dz / l], true);
                 }
+                if let Some(f) = goal.filter(|f| u.deck == NONE && ([x, z] == [0.0; 2] || terrain.is_blocked(u.pos[0], u.pos[2]) && f.flow.ground[terrain.cell(u.pos[0], u.pos[2])] == 0 && dist2(&self.units[i].pos, &self.units[i].prev) < 1e-4)) {
+                    // Pushed into a corner without a way: out to the nearest ground that has one.
+                    let out = (0..36).map(|k| ((k % 12) as f32 * std::f32::consts::TAU / 12.0, (k / 12 + 1) as f32 * 2.0)).map(|(a, r)| (a.sin(), a.cos(), r)).find(|(a, b, r)| {
+                        let p = (u.pos[0] + a * r, u.pos[2] + b * r);
+                        !terrain.is_blocked(p.0, p.1) && f.flow.ground[terrain.cell(p.0, p.1)] != 0
+                    });
+                    if let Some((a, b, _)) = out {
+                        ([x, z], leap) = ([a, b], true);
+                        // Climbs out, whatever shuts him in.
+                        (u.pos[0], u.pos[2]) = (u.pos[0] + a * 1.5 * DT, u.pos[2] + b * 1.5 * DT);
+                    }
+                }
                 // A small personal offset keeps columns from marching in one line. On stairs and walls there is no room for it.
                 let narrow = u.deck != NONE || terrain.is_blocked(u.pos[0], u.pos[2]);
+                let mut pace = 1.0;
                 // Who has run against something tries it to the left and right.
                 let old = &self.units[i];
-                let stuck = !narrow && u.vel[0].hypot(u.vel[1]) > 1.0 && dist2(&old.pos, &old.prev) < 1e-5;
-                let a = if narrow { 0.0 } else if stuck { 2.0 * ((self.tick / 40 + u.seed) as f32 * 2.4).sin() } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
-                want = [x * a.cos() - z * a.sin(), x * a.sin() + z * a.cos()];
-                if u.deck == NONE && !self.owners.is_empty() {
+                if u.balk <= 0.0 && u.vel[0].hypot(u.vel[1]) > 1.0 && dist2(&old.pos, &old.prev).sqrt() < 0.15 * DT * u.vel[0].hypot(u.vel[1]) {
+                    u.balk = 1.5;
+                }
+                u.balk -= DT;
+                let stuck = !narrow && u.balk > 0.0;
+                let a = if narrow { 0.0 } else if stuck { 2.0 * ((self.tick / 40 + u.seed) as f32 * 2.4).sin() } else if squad.is_some_and(|s| s.loose) {
+                    // Bands of a few men, each with a way of its own: ahead, on the flanks, behind.
+                    let band = groups::luck(u.squad * 4 + u.seed % 3);
+                    pace = 0.72 + 0.28 * groups::luck(u.squad * 4 + u.seed % 3 + 7777);
+                    (band - 0.5) * 1.3 + ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.2
+                } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
+                want = [(x * a.cos() - z * a.sin()) * pace, (x * a.sin() + z * a.cos()) * pace];
+                if u.deck == NONE && !leap && !self.owners.is_empty() {
                     want = terrain.around(&u.pos, want);
                 }
             }
@@ -401,7 +423,7 @@ impl Sim {
                 want = want.map(|w| w * (s.pace / def.speed).min(1.0));
             }
             // The wall: shields up while there is an enemy to face. Others lift them when shot at.
-            if groups::bears(u.kind) && (group.is_some_and(|s| s.foe != NONE) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
+            if groups::bears(u.kind) && (group.is_some_and(|s| s.foe != NONE && s.form == groups::WALL) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
                 u.guard = u.guard.max(0.3);
             }
         }

@@ -20,6 +20,7 @@ impl Sim {
                 (u.burn, u.burnt_by, u.burn_harm) = (time, by, harm);
             }
             // From the ground, so that it does not count as an arrow.
+            self.scatter(self.units[j].squad);
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
         self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { siege::WALL_HARM });
