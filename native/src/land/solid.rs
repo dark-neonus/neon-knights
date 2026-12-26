@@ -224,7 +224,7 @@ impl Solid {
 
     /// Highest surface under a man that is not above `top`: land, stairs, boards.
     pub fn floor(&self, land: &Terrain, x: f32, z: f32, top: f32) -> f32 {
-        let mut best = land.height(x, z);
+        let mut best = land.ground_at(x, z, top);
         const R: f32 = 0.16;
         self.each((x - R, z - R), (x + R, z + R), |t| {
             for (dx, dz) in [(0.0, 0.0), (R, 0.0), (-R, 0.0), (0.0, R), (0.0, -R)] {
@@ -334,7 +334,7 @@ impl Solid {
                 q[1] = if still { f } else { p[1] };
             }
             let step = (q[0] - p[0]).hypot(q[2] - p[2]);
-            let (was, now) = (land.height(p[0], p[2]), land.height(q[0], q[2]));
+            let (was, now) = (land.ground_at(p[0], p[2], p[1] + STEP), land.ground_at(q[0], q[2], p[1] + STEP));
             let steep = now > p[1] + 0.3 || now > p[1] + 0.02 && now - was > STEEP * step;
             let deep = f < WATER - 1.2 && f < was;
             let y = p[1] + 1.0;

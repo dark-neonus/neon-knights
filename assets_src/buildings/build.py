@@ -36,7 +36,7 @@ def coarser(ps, race, bvh, put, whole=0, **k):
     for name, least in (("lod1", .9), ("lod2", 2.3)):
         q = [p for p in ps if np.sort(p.hi - p.lo)[1] >= least or getattr(p, "bears", False)]
         if q and (len(q) < len(ps) or whole > len(ps)):
-            put(name, bake(q, bvh, race, **k))
+            put(name, bake(q, bvh, race, rough=True, **k))
 
 
 def states(d, rng):
@@ -149,6 +149,7 @@ for pid, title, fn, tex in todo:
     if not ONLY or pid[2:] in ONLY:
         race = "H" if RACE == "X" else RACE
         pieces.setup(race, zlib.crc32(pid.encode()))
+        ROOMS.clear()
         meta[pid] = build(pid, title, fn(), folder, tex, race)
 part = f"{folder}/.meta_{RACE}.json"  # several runs add up until finish.py collects them
 json.dump((json.load(open(part)) if os.path.exists(part) else {}) | meta, open(part, "w"))

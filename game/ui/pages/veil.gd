@@ -171,6 +171,13 @@ func _settings(at: Vector2, back: Callable) -> void:
 	blood.toggled.connect(func(on: bool) -> void:
 		blood.caption = "On" if on else "Off"
 		Cfg.write("blood", on))
+	const LIMITS := ["Screen", "60", "No limit"]
+	sheet.write("Frame limit", Vector2(505, y + 10), 27, Kit.bold)
+	var frames := _button("token", LIMITS[Cfg.frames], Rect2(715, y, 110, 54), Callable(), 22, sheet)
+	frames.tooltip_text = "Screen: as many frames a second as your screen can show, so the computer rests when there is little to do"
+	frames.pressed.connect(func() -> void:
+		Cfg.write("frames", (Cfg.frames + 1) % 3)
+		frames.caption = LIMITS[Cfg.frames])
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)

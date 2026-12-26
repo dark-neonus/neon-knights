@@ -27,11 +27,13 @@ func run(main: Node, folder: String) -> void:
 	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
 	await _shot("setup")
 	await _armies()
+	await _click("Day and night"); await _wait(.2)
 	await _click("To battle"); await _wait(4.0)
 	var b: Battle = _main._scene as Battle
 	_check("battle runs", b != null)
 	if not b: return _end()
-	_check("counts, heroes and day reach the battle", b.options.counts[0].size() == 16 and b.options.heroes == [true, false] and b.options.day_cycle == false)
+	_check("counts, heroes and day reach the battle", b.options.counts[0].size() == 16 and b.options.heroes == [true, false] and b.options.day_cycle == true)
+	_check("the day goes on in the battle", b.world.day_cycle and b.world.hour > 9.05 and not b.sounds.night)
 	_check("chosen race, map and weather reach the battle", b.options.race == "elf" and b.options.map == "L02" and b.options.weather == "W08")
 	_check("player lives", b.player.state.get("alive", false))
 	var from: Vector3 = b.player.state.pos
@@ -40,7 +42,8 @@ func run(main: Node, folder: String) -> void:
 	await _press(KEY_F3); await _wait(1.5); _check("F3 shows the frames per second", FpsMeter.visible and FpsMeter._label.text.contains("FPS"))
 	await _shot("battle")
 	await _press(KEY_F3); await _wait(.2); _check("F3 hides them", not FpsMeter.visible)
-	await _press(KEY_ESCAPE); await _wait(.5); _check("Escape pauses", get_tree().paused and b.pause.visible); await _shot("pause")
+	_check("frames are limited to the screen", Engine.max_fps == roundi(DisplayServer.screen_get_refresh_rate()))
+	await _press(KEY_ESCAPE); await _wait(.5); _check("Escape pauses", get_tree().paused and b.pause.visible); _check("the pause needs few frames", Engine.max_fps == 60); await _shot("pause")
 	await _click("Settings"); await _wait(.4); await _shot("settings")
 	await _press(KEY_ESCAPE); await _wait(.4); await _press(KEY_ESCAPE); await _wait(.4); _check("Escape resumes", not get_tree().paused and not b.pause.visible)
 	# Saving: by key, from the pause, any number of times; then loading from the list.
@@ -52,6 +55,7 @@ func run(main: Node, folder: String) -> void:
 	await _click("", get_viewport().gui_get_focus_owner()); await _wait(3.0)
 	_check("a loaded battle runs", _main._scene is Battle and _main._scene != b and not get_tree().paused)
 	b = _main._scene as Battle
+	_check("the hour is back", absf(b.world.hour - WeatherPresets.hour_of(b.sim.match_state().time)) < .2)
 	_check("place and time are back", b.player.state.pos.distance_to(here) < 3.0 and absf(b.sim.match_state().time - at.time) < 6.0 and b.options.race == "elf" and b.options.map == "L02")
 	await _shot("loaded")
 	await _press(KEY_R); await _wait(2.5); _check("R kills and the respawn page opens", b.respawn.visible); await _shot("respawn")

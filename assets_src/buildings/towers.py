@@ -3,6 +3,8 @@
 Rise of a step: .29 m; pieces are stretched up to 1.9 times and a man climbs .65 m."""
 from kit import *
 from rooms import door, wedge
+import kit
+import pieces
 
 
 class Shaft:
@@ -13,7 +15,7 @@ class Shaft:
         s.strip, s.open_, s.core = strip, open_, core
         s.c, s.ri, s.r0, s.wide, s.y, s.bottom = c, ri, ri - wide if wide else core, wide, y, y
         s.half = np.degrees(1.3 / ri) if wide else 36
-        s.ps, s.cuts, s.pts, s.windows = [], [], [], 0
+        s.ps, s.cuts, s.pts, s.windows, s.fires = [], [], [], 0, []
         s.head = .3
         s.mid = (s.r0 + ri) / 2 if wide else max(ri * .64, (core + ri) / 2)
         s.ps.append(lathe([(ri + .15, y - .4), (ri + .15, y), (0, y)], 16, "floor", core="trim").move(c[0], 0, c[1]))
@@ -33,6 +35,10 @@ class Shaft:
         return s
 
     def candle(s, y, a):
+        if pieces.R == "N":  # an iron bowl with a high flame; its light is baked, see `firelight`
+            s.fires.append(s.at(s.ri - .3, y + .6, a))
+            s.ps += [lathe([(.03, -.3), (.08, -.05), (.24, .1), (.26, .24), (0, .2)], 6, "metal", core="metal").move(*s.at(s.ri - .14, y, a)), lathe([(.16, .18), (.19, .32), (.08, .6), (0, .95)], 5, "glow", smooth=0).move(*s.at(s.ri - .14, y, a))]
+            return
         s.ps += [lathe([(.05, 0), (.16, .08), (.16, .14), (.06, .16), (.06, .4), (0, .4)], 5, "metal", core="metal").move(*s.at(s.ri - .22, y, a)), lathe([(0, .38), (.07, .5), (0, .74)], 4, "glow", smooth=0).move(*s.at(s.ri - .22, y, a))]
 
     def steps(s, y1, deg=None, windows=0):
@@ -49,6 +55,9 @@ class Shaft:
             y, a = s.y + dy * (i + 1), s.a + da * i
             s.ps.append(wedge(s.c, s.r0, s.ri + .1, a - .8, a + da + .8, y - .36, y, s.strip))
             s.pts.append(s.at(s.mid, y, a + da * .6))
+            if not windows and pieces.R == "N" and a - last > 170 and i < n - 5:
+                last = a
+                s.candle(y + 1.5, a + 20)
             if windows and a - last > 105 and i < n - 5:
                 last = a
                 s.cuts.append(box(-.35, .35, y + 1.0, y + 2.7, s.ri - .4, windows + .6, "stone").move(s.c[0], 0, s.c[1], yaw=a + da / 2))
@@ -108,6 +117,8 @@ class Shaft:
         return s
 
     def newel(s):
+        if s.fires:
+            kit.ROOMS.append((*s.c, s.ri, s.bottom, s.y, s.fires))
         for p in s.ps:
             p.inner = True
         h = s.y + (1.2 if not s.wide else 0)

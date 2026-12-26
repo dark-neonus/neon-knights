@@ -191,6 +191,40 @@ class More:
         out["count_back"] = duel([(0, low), (7, (.24, 1.38, .22, .85, .5, -.2, .34, 1.0, .0, .60, .0, -.04)), (CONTACT, (-.08, 1.24, .55, -.25, .05, 1, .34, .95, -.05, -.05, .08, .12)), (18, (-.55, 1.25, .16, -.95, .1, .1, .36, .95, .0, -.55, .02, .10)), (35, low)])
         out["count_claw"] = duel([(0, low), (7, (-.40, .95, -.10, -.4, -.3, -.8, .50, 1.62, .0, .60, -.10, -.05)), (CONTACT, (-.46, .95, -.16, -.4, -.4, -.8, .02, 1.28, .60, -.35, .14, .16)), (18, (-.46, .95, -.16, -.4, -.4, -.8, -.24, 1.0, .42, -.60, .12, .14)), (35, low)])
         out["count_pierce"] = duel([(0, low), (7, (-.34, 1.30, -.15, .05, .05, 1, .34, 1.20, .34, -.70, -.05, -.12)), (CONTACT, (-.12, 1.32, .62, .02, .0, 1, .52, 1.25, -.25, .35, .18, .30)), (17, (-.12, 1.30, .60, .02, .0, 1, .52, 1.25, -.25, .35, .18, .30)), (35, low)])
+        out.update(self.civil(c))
+        return out
+
+    def civil(self, c):
+        """People without weapons: a brawl with fists, and what they do all day. The hands are empty; tools are weapons of their own files."""
+        out, idle = {}, c["idle"][0]
+        for name, lib, src, hand in (("box_right", 1, "Punch_Cross", "hand_r"), ("box_left", 1, "Punch_Jab", "hand_l"), ("box_hook", 2, "Melee_Hook", "hand_r")):
+            m = self.raw(lib, src)
+            m = m.copy()
+            m[:, 1:, :3, 3] -= (m[:, 1, :3, 3] - idle[0, 1, :3, 3])[:, None] * [1, 0, 1]
+            hit = max(int(np.argmax(m[:, IDX[hand], 2, 3] - m[:, 1, 2, 3])), 2)
+            m = retime(m, [(0, 4), (hit, CONTACT), (len(m) - 1, 24)], 25)[4:]
+            out[name] = join(join(np.repeat(idle[:1], 5, 0), m, 4), np.repeat(idle[:1], 9, 0), 7), False
+        for name, lib, src in (("sit", 1, "Sitting_Idle_Loop"), ("sit_talk", 1, "Sitting_Talking_Loop"), ("talk", 1, "Idle_Talking_Loop"), ("carry", 2, "Walk_Carry_Loop"), ("harvest", 2, "Farm_Harvest"), ("sow", 2, "Farm_PlantSeed"), ("mend", 1, "Fixing_Kneeling"), ("arms_folded", 2, "Idle_FoldArms_Loop")):
+            m = self.raw(lib, src)
+            out[name] = (m[:-1] if "Loop" in src else join(m[6:], m[:7], 6)), True
+
+        def work(keys, n, one):
+            fr = []
+            for i in range(n):
+                g, q = c["block" if not one else "idle"][0][0].copy(), track(keys, i)
+                self.twist(g, "spine_01", rot(Y, q[6]) @ rot(X, q[7]))
+                self.twist(g, "neck_01", rot(X, .10))
+                if one:
+                    self.hold(g, "r", q[:3], q[3:6], [0, -.3, 1], [-1, -.6, -.5])
+                    self.hold(g, "l", [.16, .98, .40], [-.9, .2, .2], [0, -.6, 1], [1, -.7, -.3])
+                else:
+                    self.both(g, q[:3], q[3:6], .42)
+                fr.append(g)
+            return np.array(fr), True
+        up, low = (-.06, 1.42, .30, .05, .75, .65, -.08, .05), (.0, .92, .52, .02, -.42, .90, .06, .50)
+        out["hoe"] = work([(0, up), (9, (-.06, 1.52, .20, .05, .95, .2, -.10, .0)), (17, low), (22, low), (32, (.02, .98, .36, .02, -.30, .95, .02, .46)), (47, up)], 47, False)
+        raised, hit = (-.30, 1.42, .12, -.05, .8, -.5, -.18, .10), (-.12, 1.04, .46, .15, .05, 1, .08, .26)
+        out["hammer"] = work([(0, hit), (3, (-.13, 1.10, .45, .1, .3, 1, .06, .24)), (13, raised), (16, raised), (22, hit), (24, hit)], 24, True)
         return out
 
     def all_clips(self):

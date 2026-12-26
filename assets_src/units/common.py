@@ -1,5 +1,5 @@
 """Shared tools for the race builders: Human pipeline reuse, race atlas, sculpted shapes, cloth, writing files."""
-import json, os, sys
+import json, os, shutil, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.dirname(HERE)
@@ -378,6 +378,9 @@ def slim(p, k, bones=("upperarm", "lowerarm", "thigh", "calf", "spine_01", "spin
 
 # --- writing ------------------------------------------------------------------------------------------------------------
 BUDGET = (4000, 1200, 300)
+GIANTS = (4400, 1700, 620)  # the few that stand far above the men; their skins cannot be collapsed as far
+
+GENERAL, GENERAL_RIDES = (5400, 1900, 640), (7600, 2700, 900)  # one for each group
 
 
 def keep(p):
@@ -441,7 +444,7 @@ def arm_piece(ps, bones, side, m):
     inv, out = np.linalg.inv(m), []
     for p in ps:
         k = p["w"][:, [IDX[f"{b}_{side}"] for b in bones]].sum(1) > .6
-        q = U.cut(p, k) if k.any() and "keep" not in p else {"f": []}
+        q = U.cut(p, k) if k.any() and ("keep" not in p or "skin" in p) else {"f": []}
         if len(q["f"]):
             out.append({**q, "v": p["v"] @ inv[:3, :3].T + inv[:3, 3]})
     d = U.pack(out)
@@ -477,12 +480,12 @@ def old_clips(out, meta):
     return got
 
 
-def write_unit(out, uid, rig, base, states, packs, own):
+def write_unit(out, uid, rig, base, states, packs, own, more=()):
     """Model of a man in his own form, with his own clips. packs: mesh of every level. Returns the names of the states."""
     form, w, pre = FORMS[uid].fit(rig), GlbWriter(), "u" + uid[3:].lower() + "_"
     packs = [form.mesh(d) for d in packs]
     form.probe = {k: packs[1][k] for k in ("pos", "j", "w")}
-    names, made = form.clips(rig, base, states)
+    names, made = form.clips(rig, base, states, more)
     ids, sk = add_skeleton(w, form)
     for lod, d in enumerate(packs):
         w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=sk))
@@ -493,7 +496,7 @@ def write_unit(out, uid, rig, base, states, packs, own):
     return [pre + n for n in names]
 
 
-def write(out, race, rig, looks, recolour, units, weapons):
+def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
     """units: id -> dict(name, make(lod) -> pieces, states, clips, scale). weapons: id -> (name, piece)."""
     only = [a for a in sys.argv[sys.argv.index("--") + 2:]]  # build just these units while working on them
     os.makedirs(out, exist_ok=True)
@@ -502,21 +505,32 @@ def write(out, race, rig, looks, recolour, units, weapons):
     rig.made = rig.all_clips()
     if looks:
         build_atlas(out + "/atlas.png", looks, recolour)
+    if pictures and (not only or "pictures" in only):
+        import animals
+        animals.write_pictures(out + "/beasts.png", pictures())
+        for part in ("skin", "bumps"):  # the great beast from close by
+            shutil.copy(f"{animals.HERE}{ {'Human': 'elephant', 'Elf': 'bear', 'Necropolis': 'widow'}[race] }_{part}.png", f"{out}/beast_{part}.png")
     for uid, u in units.items():
         if only and uid not in only:
+            continue
+        if "special" in u:
+            u["special"](out, uid)
             continue
         if "beast" in u:
             u["beast"].write(out, uid, u, race, meta)
             own.update(u["beast"].baked())
             continue
         packs = []
-        for lod, budget in enumerate(BUDGET):
+        for lod, budget in enumerate(u.get("budget", BUDGET)):
             made = u["make"](lod)
             if lod == 0:  # seen from close by, so they keep four times the detail
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in made])
             packs.append(U.pack(fit_budget(made, budget)))
-        states = write_unit(out, uid, rig, rig.made, u["states"], packs, own)
-        meta["units"][uid] = {"name": u["name"], "race": race, "tris": [len(d["idx"]) // 3 for d in packs], "clips": list(dict.fromkeys(states)), "states": states, "source": u["source"]}
+        work = u.get("work", {})  # what a peasant does all day: name -> clip
+        states = write_unit(out, uid, rig, rig.made, u["states"], packs, own, list(work.values()))
+        meta["units"][uid] = {"name": u["name"], "race": race, "tris": [len(d["idx"]) // 3 for d in packs], "clips": list(dict.fromkeys(states)), "states": states[:16], "source": u["source"], **u.get("extra", {})}
+        if work:
+            meta["units"][uid]["work"] = dict(zip(work, states[16:]))
         print(uid, u["name"], meta["units"][uid]["tris"], flush=True)
     meta["clips"] = write_clips(rig, out + "/clips.glb", own)
     for wid, (title, p) in weapons.items():

@@ -17,7 +17,7 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, vec3(0.80, 0.85, 0.92), snow * smoothstep(0.35, 0.75, up + 0.25 * l) * COLOR.g);
 	NORMAL_MAP = texture(bumps, UV).rgb;
 	NORMAL_MAP_DEPTH = 0.8;
-	EMISSION = texture(glow, UV).rgb * glow_strength;
+	EMISSION = texture(glow, UV).rgb * glow_strength + t.rgb * vec3(1.0, 0.45, 0.18) * (1.0 - COLOR.a) * 1.3; // firelight in towers is baked in the alpha
 	ROUGHNESS = 0.9 - 0.35 * wet;
 	SPECULAR = 0.25;
 }

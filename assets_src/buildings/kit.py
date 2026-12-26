@@ -506,7 +506,26 @@ def scene(ps, ground=True):
     return BVHTree.FromPolygons(v, f)
 
 
-def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
+ROOMS = []  # shafts lit by fire: (x, z, radius, bottom, top, [places of the fires])
+
+
+def firelight(a):
+    """How much of the light of fires falls on the vertices (position, normal) inside the towers, 0 to 1."""
+    out = np.zeros(len(a))
+    for x, z, r, lo, hi, fires in ROOMS:
+        o = np.c_[a[:, 0] - x, a[:, 2] - z]
+        d = np.hypot(o[:, 0], o[:, 1])
+        away = (o[:, 0] * a[:, 3] + o[:, 1] * a[:, 5]) / np.maximum(d, .01) > .3
+        k = np.full(len(a), .22)
+        for f in fires:
+            v = np.array(f) - a[:, :3]
+            l = np.linalg.norm(v, axis=1)
+            k += .7 * np.clip(1 - l / 4.5, 0, 1) ** 2 * (.4 + .6 * np.clip(np.sum(v * a[:, 3:6], 1) / np.maximum(l, .05), 0, 1))
+        out = np.maximum(out, np.where((d < r + .2) & (a[:, 1] > lo - .3) & (a[:, 1] < hi - .05) & ~(away & (d > r - .3)), np.clip(k, 0, .9), 0))
+    return out
+
+
+def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0, rough=False):
     """far: strength of the wide shadows between the towers of a great building.
     Triangles with indices, normals, UVs and baked soft shadows as vertex colour."""
     data, shades, counts = [], [], []
@@ -521,6 +540,8 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     a, sh = a[first], np.array(shades)[first]
     quick = np.concatenate([np.full(n, getattr(p, 'inner', False)) for p, n in zip(ps, counts)])[first]  # rooms: fewer rays
+    warm = firelight(a)
+    quick = quick | (warm > 0) | rough
     ao, seen = np.ones(len(a)), {}
     for i, row in enumerate(a):
         k = tuple(np.round(row[:6], 2))
@@ -530,7 +551,7 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
             d = DIRS @ np.stack([x, np.cross(n, x), n])
             o = Vector(row[:3] + n * .04)
             occ, wide = 0, 0
-            for q in d[::3] if far and not quick[i] else []:
+            for q in d[::3] if far and (rough or not quick[i]) else []:
                 hit = bvh.ray_cast(o, Vector(q), 16.0)[3]
                 wide += (1 - hit / 16.0) / len(d[::3]) if hit is not None else 0
             d = d[::3] if quick[i] else d
@@ -548,7 +569,7 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
     col = np.clip(k * (1 - damp + damp * moss), 0, 1)
     t = np.concatenate([np.repeat([getattr(p, 'tint', (1, 1, 1))], n, 0) for p, n in zip(ps, counts)])[first]  # water and the like
     col = col * t
-    return {"v": a[:, :3] - origin, "n": a[:, 3:6], "uv": a[:, 6:], "c": np.c_[col, np.ones(len(col))], "i": inv.reshape(-1)}
+    return {"v": a[:, :3] - origin, "n": a[:, 3:6], "uv": a[:, 6:], "c": np.c_[col, 1 - warm], "i": inv.reshape(-1)}
 
 
 class Glb:

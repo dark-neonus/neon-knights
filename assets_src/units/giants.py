@@ -1,8 +1,12 @@
 """The three giants, built at a seventh of their size: war elephant, gigantic bear, black widow. Each has a driver and a deck for riders."""
-from more import *
+from horse import *
+from elephant import ElephantBody
+from bear import BearBody
+from widow import WidowBody, legs as widow_legs
+from body import body_of
 
 SIZE = 7.0  # 12.6 m to the tips of the flags, seven times a swordsman
-BIG = (9000, 2500, 800)
+BIG = (14000, 4000, 1000)
 SIDES = (("l", 1), ("r", -1))
 
 
@@ -32,6 +36,8 @@ class Giant(Beast):
         h.map = np.zeros((len(BONES), len(BONES)))
         h.map[:, self.i["body"]] = 1
         ps = [x if isinstance(x, tuple) else (x, 9999) for x in make(max(lod, 1))]
+        if not ps:
+            return []
         size = [min(len(p["f"]), n) for p, n in ps]
         k = min(1, pick(lod, 640, 200, 50) / sum(size))
         return h.mount([shrink({a: b for a, b in p.items() if a != "keep"}, max(4, int(n * k))) for (p, _), n in zip(ps, size) if lod < 2 or n > 11])
@@ -70,6 +76,40 @@ def rails(b, lod, mat="wood", trim="gold", skirt=True, spikes=False, bone_="body
         ps.append(S.rod(o, o + [0, .30, 0], .009, .006, mat, m))
         ps.append(cloth(np.array([[o + [.018 * np.sin(j * 2.1), .29 - q * .10 * (1 - .75 * j / k), -.24 * j / k] for j in range(k + 1)] for q in (0, 1)]), "cloth", thick=.002, tint=1, smooth=60))
     return [skin(p, w) for p in ps]
+
+
+def around(b, z, a, y, off):
+    """Point on the real body of the beast at place z; a = angle from the top."""
+    if not hasattr(b, "tree"):
+        b.tree = BVHTree.FromPolygons([Vector(q) for q in b.form.raw["v"]], b.form.raw["f"].tolist())
+    d = Vector((np.sin(a), np.cos(a), 0))
+    hit = b.tree.ray_cast(Vector((0, y, z)), d, 1.0)  # from inside, so that ears and arms do not count
+    return V(0, y, z) + V(*d) * ((hit[3] if hit[0] is not None else .35) + off)
+
+
+def drape(b, lod, z0, z1, y0, y, mat="cloth", trim="gold", tint=1, tear=0.0, seed=4):
+    """Blanket over the back that hangs free below the widest place."""
+    n, rows, rng, w = pick(lod, 9, 6, 3), [], np.random.default_rng(seed), b.w("body")
+    for i, z in enumerate(np.linspace(z0, z1, pick(lod, 9, 6, 3))):
+        r = []
+        for a in np.linspace(-1, 1, 2 * n + 1):
+            s, t = np.sign(a), abs(a)
+            p = around(b, z, s * min(t / .66, 1) * 1.50, y, pick(lod, .012, .025, .04))
+            if t > .66:
+                k = (t - .66) / .34
+                p = p + V(s * (.015 * k + .016 * (-1) ** i * k), -(p[1] - y0) * k - (tear * rng.uniform(0, 1) if t == 1 else 0), 0)
+            r.append(p)
+        rows.append(r)
+    ps = [skin(cloth(np.array(rows), mat, thick=.004, tint=tint, smooth=60), w)]
+    if lod < 2 and trim:
+        ps += [skin(sweep(np.array(r)[::pick(lod, 1, 2)], .011, pick(lod, 4, 3), trim, w), w) for r in (rows[0], rows[-1])]
+        ps += [skin(sweep(np.array([r[q] for r in rows]), .011, pick(lod, 4, 3), trim, w), w) for q in (0, -1)] if not tear else []
+    return ps
+
+
+def girth(b, lod, z, y, mat="leather", r=.018):
+    w = b.w("body")
+    return skin(sweep([around(b, z, a, y, .010) for a in np.linspace(0, 2 * np.pi, pick(lod, 21, 11))], r, pick(lod, 4, 3), mat, w, caps=False, flat=.5), w)
 
 
 def four_legs(front, hind):
@@ -194,53 +234,26 @@ def limb_segs(b, r):
     return out
 
 
-def elephant(b, lod, driver, hide="bone"):
-    def f(p):
-        q = mirrored(p)
-        d = join(.10, ell(q, (0, 1.04, -.02), (.33, .35, .60)), ell(q, (0, 1.12, .22), (.27, .32, .32)), ell(q, (.05, 1.06, -.38), (.27, .33, .28)))
-        d = join(.07, d, cap(q, (0, 1.18, .42), (0, 1.22, .66), .22, .18), ell(q, (0, 1.22, .74), (.18, .22, .18)), ell(q, (.075, 1.36, .72), (.095, .10, .12)), cap(q, (0, 1.14, .86), (0, 1.0, .96), .115, .085), ell(q, (0, 1.00, .78), (.11, .08, .12)))
-        for s, h in (((.22, 1.0, .33), (.23, .50, .36)), ((.21, 1.0, -.40), (.22, .52, -.37))):
-            d = join(.06, d, cap(q, s, h, .165, .105))
-            d = join(.03, d, cap(q, h, (h[0], .10, h[2] - .03), .105, .10))
-            d = join(.02, d, cap(q, (h[0], .055, h[2] - .01), (h[0], .03, h[2] + .02), .105, .118))
-        return np.maximum(d, -p[..., 1])
-    i, head, body = b.i, b.w("head"), b.w("body")
-    segs = [(i["body"], (0, 1.05, .15), (0, 1.05, -.40), .30), (i["head"], (0, 1.20, .62), (0, 1.12, .86), .19)] + limb_segs(b, .10)
-    ps = [sculpt(f, (-.44, -.03, -.76), (.44, 1.52, 1.12), .022, pick(lod, 2300, 780, 230), hide, near(segs, .05), smooth=60)]
-    tw = near([(i[n], b.at[i[n]], b.at[i[m]] if m else b.at[i[n]] + [0, -.2, .03], .08) for n, m in (("t1", "t2"), ("t2", "t3"), ("t3", "t4"), ("t4", None))] + [(i["head"], (0, 1.18, .7), (0, 1.14, .86), .08)], .05)
-    line = np.array([(0, 1.10, .88), (0, .96, .97), (0, .84, 1.0), (0, .70, 1.015), (0, .56, 1.02), (0, .42, 1.025), (0, .30, 1.04), (0, .20, 1.075), (0, .15, 1.13)])
-    rad, s = np.array([.095, .082, .072, .064, .056, .049, .043, .038, .034]), slice(None, None, pick(lod, 1, 2, 2))
-    ps.append(sweep(line[s], rad[s], pick(lod, 9, 6, 4), hide, tw))
-    for n, sx in SIDES:
-        tusk, tr = np.array([(.10, 1.03, .84), (.145, .90, .98), (.175, .80, 1.14), (.17, .78, 1.30), (.13, .84, 1.43)]) * [sx, 1, 1], np.array([.040, .036, .030, .021, .003])
-        q = pick(lod, 1, 1, 2)
-        ps.append(sweep(tusk[::q], tr[::q], pick(lod, 7, 5, 3), "white", head))
-        if lod < 2: ps.append(sweep([tusk[1] * (1 - t) + tusk[2] * t for t in (.2, .3, .6, .7)], [.034, .042, .041, .032], pick(lod, 7, 5), "gold", head))
-        o = V(sx * .175, 1.30, .66)  # ears: wide fans
-        rim = [(.00, .10), (.14, .19), (.30, .16), (.38, .02), (.36, -.16), (.26, -.32), (.14, -.38), (.05, -.24), (.0, -.10)][::pick(lod, 1, 1, 2)]
-        rows = [[o + V(sx * x * t * .82, y * t, -(x * t) * .42 - .03 * t * (j % 2)) for j, (x, y) in enumerate(rim)] for t in pick(lod, (.05, .45, .8, 1), (.05, .6, 1), (.05, 1))]
-        ps += [skin(cloth(np.array(rows)[::-sx], hide, thick=.010, smooth=70), b.w("ear_" + n)), skin(S.lathe([(0, -.018), (.018, 0), (0, .018)], pick(lod, 6, 4, 3), "black", center=(sx * .170, 1.21, .82)), head)]
-        for leg in "fh" if lod == 0 else "":  # toenails
-            x, _, z = b.at[i[leg + "f_" + n]]
-            ps += [skin(S.lathe([(0, -.012), (.022, .0), (0, .02)], 5, "white", center=(x + .045 * k, .028, z + .125 - .012 * abs(k))), b.w(leg + "f_" + n)) for k in (-1.4, 0, 1.4)]
-    q = pick(lod, 1, 1, 3)
-    ps.append(sweep([(0, 1.18, -.64), (0, 1.05, -.74), (0, .80, -.76), (0, .66, -.75)][::q], [.030, .022, .014, .030][::q], pick(lod, 5, 4, 3), hide, b.w("tail")))
+def elephant(b, lod, driver):
+    if not hasattr(b, "form"):
+        i = b.i
+        segs = [(i["body"], (0, 1.05, .20), (0, 1.05, -.45), .32), (i["head"], (0, 1.28, .66), (0, 1.12, .86), .17)] + limb_segs(b, .10)
+        segs += [(i[n], b.at[i[n]], b.at[i[m]] if m else (0, .16, 1.18), .06) for n, m in (("t1", "t2"), ("t2", "t3"), ("t3", "t4"), ("t4", None))]
+        for n, sx in SIDES:
+            segs += [(i["ear_" + n], (sx * .22, 1.36, .62), (sx * .46, 1.30, .42), .03), (i["ear_" + n], (sx * .22, 1.16, .62), (sx * .44, 1.05, .44), .03), (i["ear_" + n], (sx * .25, 1.0, .60), (sx * .36, .90, .50), .03)]
+            segs.append((i["head"], (sx * .12, 1.0, .98), (sx * .19, .80, 1.40), .05))
+        segs.append((i["tail"], (0, 1.10, -.76), (0, .5, -.78), .02))
+        b.form = ElephantBody("own1", near(segs, .035))
+    body, head = b.w("body"), b.w("head")
+    ps = [b.form.levels()[lod]]
     # Brow plate, blanket, girths.
-    brow = aim((0, 1.255, .925), (0, 1, -.28), (0, .28, 1))
+    brow = aim((0, 1.36, .925), (0, 1, -.30), (0, .30, 1))
     ps.append(skin(S.place(strip(plate([(-.10, .16), (-.12, .03), (-.05, -.13), (0, -.24), (.05, -.13), (.12, .03), (.10, .16), (0, .21)], .014, "gold", None, .03)), brow), head))
     if lod < 2:
-        ps += [skin(S.place(strip(plate([(-.05, 0), (0, -.09), (.05, 0), (0, .09)], .02, "cloth", None, .045, tint=1)), brow), head), spike((0, 1.40, .90), (0, 1.46, 1.08), .022, "steel", head)]
-    n, rows = pick(lod, 9, 6, 3), []
-    for z in np.linspace(-.54, .20, pick(lod, 6, 4, 2)):
-        r = []
-        for j, a in enumerate(np.linspace(-1, 1, 2 * n + 1)):
-            th, half, over = min(abs(a) * 1.7, 1) * 1.5, .385 - .03 * abs(z + .1), max(abs(a) - .59, 0)
-            r.append(((half * np.sin(th) + .05 * over) * np.sign(a), 1.04 + .372 * np.cos(th) - over * 1.05 + .03 * (j % 2) * (abs(a) == 1), z))
-        rows.append(r)
-    ps.append(skin(cloth(np.array(rows), "cloth", thick=.004, tint=1, smooth=60), body))
+        ps += [skin(S.place(strip(plate([(-.05, 0), (0, -.09), (.05, 0), (0, .09)], .02, "cloth", None, .045, tint=1)), brow), head), spike((0, 1.45, .92), (0, 1.50, 1.09), .022, "steel", head)]
+    ps += drape(b, lod, -.56, .20, .62, 1.04)
     if lod < 2:
-        ps += [skin(sweep(np.array(r)[::pick(lod, 1, 2)], .012, pick(lod, 4, 3), "gold", body), body) for r in (rows[0], rows[-1])]
-        ps += [sweep([V(.40 * np.sin(a), 1.04 + .39 * np.cos(a), z) for a in np.linspace(0, 2 * np.pi, pick(lod, 17, 9))], .018, pick(lod, 4, 3), "leather", body, caps=False) for z in (-.38, .06)]
+        ps += [girth(b, lod, z, 1.02) for z in (-.36, .08)]
     _, y, hz, cz = b.deck
     return ps + [skin(S.box((.50, .09, hz * 1.9), "wood", (0, y - .075, cz)), body)] + rails(b, lod) + b.driver(driver, lod)
 
@@ -251,8 +264,8 @@ class Bear(Elephant):
     DRIVER = (0, 1.43, .30)
 
     def __init__(self, rig):
-        bones = [("body", None, (0, 1.0, 0)), ("head", "body", (0, 1.14, .56)), ("jaw", "head", (0, 1.10, .98))]
-        b, legs = four_legs((V(.23, .92, .38), V(.25, .50, .36), V(.25, .13, .40)), (V(.22, .90, -.42), V(.25, .50, -.36), V(.25, .13, -.44)))
+        bones = [("body", None, (0, 1.0, 0)), ("head", "body", (0, 1.14, .56)), ("jaw", "head", (0, 1.08, .93))]
+        b, legs = four_legs((V(.24, .96, .44), V(.27, .54, .435), V(.28, .15, .48)), (V(.21, .94, -.55), V(.26, .55, -.46), V(.27, .15, -.59)))
         self.deck = (.30, 1.50, .28, -.20)
         Giant.__init__(self, rig, bones + b, legs, {"hl": 0, "fl": .25, "hr": .5, "fr": .75}, .30, .64, .13, 80)
 
@@ -264,39 +277,16 @@ class Bear(Elephant):
         return g
 
 
-def bear_quad(b, lod, driver, fur="leather"):
+def bear_quad(b, lod, driver):
+    if not hasattr(b, "form"):
+        i = b.i
+        segs = [(i["body"], (0, .98, .30), (0, .98, -.55), .34), (i["head"], (0, 1.22, .84), (0, 1.14, 1.2), .15), (i["jaw"], (0, 1.035, 1.0), (0, 1.03, 1.19), .035)] + limb_segs(b, .12)
+        b.form = BearBody("own1", near(segs, .035))
     i, head, body, jaw = b.i, b.w("head"), b.w("body"), b.w("jaw")
-
-    def f(p):
-        q = mirrored(p)
-        d = join(.12, ell(q, (0, 1.00, -.05), (.33, .35, .60)), ell(q, (0, 1.14, .32), (.30, .32, .30)), ell(q, (.04, 1.00, -.44), (.28, .35, .28)))
-        d = join(.08, d, cap(q, (0, 1.16, .48), (0, 1.18, .78), .245, .19), ell(q, (0, 1.20, .86), (.185, .18, .19)), ell(q, (.09, 1.13, .84), (.12, .12, .13)))
-        d = join(.035, d, cap(q, (0, 1.15, .98), (0, 1.12, 1.17), .095, .068), cap(q, (.06, 1.26, 1.0), (.10, 1.28, .92), .035))
-        d = join(.02, d, ell(q, (.135, 1.38, .82), (.062, .065, .032)))
-        for s, h, c in (((.22, .95, .38), (.25, .50, .36), (.25, .13, .40)), ((.21, .93, -.42), (.25, .50, -.36), (.25, .13, -.44))):
-            d = join(.07, d, cap(q, s, h, .175, .125))
-            d = join(.03, d, cap(q, h, c, .125, .10), ell(q, (c[0], .065, c[2] + .07), (.125, .072, .165)))
-        return np.maximum(d, -p[..., 1])
-
-    def mat(c, n):
-        m = np.full(len(c), fur, object)
-        m[(n[:, 1] > .72) & (c[:, 1] > 1.18) & (np.sin(c[:, 0] * 23) + np.sin(c[:, 2] * 19 + 1) > .25)] = "leaf"  # moss
-        m[(c[:, 2] > 1.02) & (c[:, 1] < 1.20)] = "wood"  # pale muzzle
-        return m
-    segs = [(i["body"], (0, 1.02, .2), (0, 1.02, -.42), .30), (i["head"], (0, 1.18, .72), (0, 1.14, 1.1), .16)] + limb_segs(b, .11)
-    ps = [sculpt(f, (-.46, -.03, -.80), (.46, 1.50, 1.28), .023, pick(lod, 2900, 880, 270), mat, near(segs, .05), smooth=60)]
-    ps += [skin(S.lathe([(0, -.03), (.045, -.005), (.03, .025), (0, .03)], pick(lod, 8, 5, 3), "black", center=(0, 1.155, 1.225)), head),
-           sweep([(0, 1.055, .92), (0, 1.03, 1.05), (0, 1.045, 1.17)], [.075, .062, .035], pick(lod, 7, 5, 3), "wood", jaw, flat=.55)]
+    ps = [b.form.levels()[lod]]
     for n, sx in SIDES:
-        ps.append(skin(S.lathe([(0, -.022), (.024, 0), (0, .022)], pick(lod, 6, 4, 3), "glow", center=(sx * .098, 1.235, 1.022)), head))
-        if lod < 2:
-            ps += [spike((sx * .045, 1.075, 1.15), (sx * .045, 1.00, 1.165), .015, "white", head), spike((sx * .035, 1.055, 1.14), (sx * .035, 1.115, 1.155), .013, "white", jaw)]
-        for leg in "fh":  # claws
-            c = b.at[i[leg + "f_" + n]]
-            for t in pick(lod, (-1.5, -.5, .5, 1.5), (-1.2, 0, 1.2), ()):
-                o = V(c[0] + t * .052, .06, c[2] + .21 - .012 * t * t)
-                ps.append(sweep([o, o + [0, .012, .05], o + [0, -.045, .095]], [.018, .015, .002], pick(lod, 4, 3), "black", b.w(leg + "f_" + n)))
-        beam, q = np.array([(.09, 1.36, .78), (.20, 1.50, .74), (.27, 1.64, .80), (.25, 1.78, .88)]) * [sx, 1, 1], pick(lod, 1, 1, 3)  # roots like antlers
+        ps.append(skin(S.lathe([(0, -.018), (.020, 0), (0, .018)], pick(lod, 6, 4, 3), "glow", center=(sx * .074, 1.233, 1.068 + .01 * lod)), head))
+        beam, q = np.array([(.08, 1.38, .88), (.20, 1.52, .82), (.27, 1.66, .86), (.25, 1.80, .94)]) * [sx, 1, 1], pick(lod, 1, 1, 3)  # roots like antlers
         ps.append(sweep(beam[::q], np.array([.030, .024, .017, .003])[::q], pick(lod, 6, 4, 3), "wood", head))
         if lod < 2:
             ps += [spike(beam[1], beam[1] + [sx * .12, .06, .06], .017, "wood", head), spike(beam[2], beam[2] + [sx * .10, .06, -.04], .013, "wood", head)]
@@ -305,14 +295,15 @@ def bear_quad(b, lod, driver, fur="leather"):
         for j in range(n):
             a = 2 * np.pi * (j + .5 * k) / n
             d, t = V(np.sin(a), np.cos(a), 0), float((j + k) % 3 > 0)
-            ps.append(skin(S.place(leaf(.24, .15 * pick(lod, 1, 1.3, 2.0), "cloth" if t else "leaf", bend=.35, tint=t, n=2), aim(V(0, 1.15, .50 - .06 * k) + d * [.27, .28, 0], d * .45 + V(0, 0, -.9), d)), body))
+            ps.append(skin(S.place(leaf(.24, .15 * pick(lod, 1, 1.3, 2.0), "cloth" if t else "leaf", bend=.35, tint=t, n=2), aim(around(b, .60 - .07 * k, 2 * np.pi * (j + .5 * k) / n, 1.05, .012), d * .45 + V(0, 0, -.9), d)), body))
     if lod < 2:
-        ps += [sweep([V(.36 * np.sin(a), 1.02 + .40 * np.cos(a), z + .012 * np.sin(5 * a)) for a in np.linspace(0, 2 * np.pi, pick(lod, 17, 9))], .020, pick(lod, 4, 3), "wood", body, caps=False) for z in (-.42, .02)]
+        ps += [girth(b, lod, z, .95, "wood", .020) for z in (-.42, .04)]
         for j in range(pick(lod, 10, 4)):  # ferns on the flanks
             a = (.9 + .4 * (j % 3)) * (1 if j % 2 else -1)
             d = norm(V(np.sin(a), np.cos(a), .2))
-            o = V(.35 * np.sin(a), 1.02 + .37 * np.cos(a), -.52 + .09 * j)
+            o = around(b, -.52 + .09 * j, a, .95, .004)
             ps += [skin(S.place(leaf(.13, .08, "leaf", bend=.5, n=2), aim(o, d + V(0, 0, .8 * e), d)), body) for e in (-1, 1)]
+    ps += drape(b, lod, -.50, .10, .74, .95, trim="wood")
     _, y, hz, cz = b.deck
     return ps + [skin(S.box((.46, .11, hz * 1.9), "bark", (0, y - .08, cz)), body)] + rails(b, lod, "wood", "wood") + b.driver(driver, lod)
 
@@ -409,34 +400,24 @@ class Widow(Giant):
 
 def widow(b, lod, driver):
     i, body, belly = b.i, b.w("body"), b.w("belly")
-    f1 = lambda p: join(.05, ell(p, (0, .82, .20), (.25, .15, .31)), ell(p, (0, .80, .45), (.155, .125, .13)), ell(p, (0, .90, .28), (.14, .09, .16)))
-    f2 = lambda p: join(.05, ell(p, (0, .92, -.60), (.44, .42, .50)), ell(p, (0, .90, -.95), (.20, .20, .24)), ell(p, (0, .84, -.12), (.09, .08, .12)))
-
-    def mark(c, n):
-        m, x, z = np.full(len(c), "black", object), np.abs(c[:, 0]), c[:, 2] + .58
-        under = (c[:, 1] < .80) & (x < .05 + .55 * np.abs(z)) & (np.abs(z) < .27)  # red hourglass, and one on each flank
-        flank = (c[:, 1] > .74) & (c[:, 1] < 1.16) & (np.abs(z) < .05 + .85 * np.abs(c[:, 1] - .95))
-        m[under | flank] = "leaf"
-        return m
-    ps = [sculpt(f1, (-.32, .58, -.18), (.32, 1.06, .64), .018, pick(lod, 760, 260, 80), "black", body, smooth=60), sculpt(f2, (-.50, .44, -1.24), (.50, 1.40, .04), .026, pick(lod, 1500, 420, 120), mark, belly, smooth=60)]
+    if not hasattr(b, "form"):
+        segs = [(i["body"], (0, .80, -.02), (0, .83, .40), .13), (i["belly"], (0, .92, -.42), (0, .90, -.90), .36), (i["belly"], (0, .84, -.12), (0, .86, -.3), .06)]
+        for s, sx in SIDES:
+            segs += [(i["fang_" + s], (sx * .06, .72, .53), (sx * .055, .48, .60), .04), (i["body"], (sx * .10, .775, .47), (sx * .18, .74, .74), .02)]
+        for u, d, _, sole, _ in b.legs.values():
+            segs += [(i[u], b.at[i[u]], b.at[i[d]], .04), (i[d], b.at[i[d]], sole, .03)]
+        b.form = WidowBody("own1", near(segs, .02))
+    ps = [b.form.levels()[lod]]
     for s, sx in SIDES:
         for x, y, z, r in ((.040, .855, .570, .030), (.105, .865, .535, .024), (.060, .915, .520, .019), (.130, .905, .480, .017))[:pick(lod, 4, 4, 2)]:
             ps.append(skin(S.lathe([(0, -r), (r, 0), (0, r)], pick(lod, 7, 4, 3), "glow", center=(sx * x, y, z)), body))
-        q = pick(lod, 1, 1, 3)
-        ps.append(sweep([(sx * .06, .78, .50), (sx * .075, .72, .62), (sx * .06, .58, .67), (sx * .035, .47, .62)][::q], np.array([.055, .058, .034, .003])[::q], pick(lod, 7, 5, 3), "black", b.w("fang_" + s)))
         if lod < 2:
-            ps += [sweep([(sx * .060, .60, .668), (sx * .048, .53, .650), (sx * .033, .455, .615)], [.036, .024, .002], pick(lod, 6, 4), "leaf", b.w("fang_" + s)), sweep([(sx * .13, .76, .48), (sx * .20, .80, .68), (sx * .17, .60, .80)], [.030, .026, .012], pick(lod, 5, 4), "black", body)]
             ps += [sweep([(sx * .27, 1.33, z), (sx * .43, 1.16, z), (sx * .48, .94, z), (sx * .42, .74, z)], [.026, .024, .019, .003], pick(lod, 5, 4), "bone", belly) for z in (-.80, -.36)]  # ribs grip the belly
     for u, d, _, sole, _ in b.legs.values():
-        a, k, e, n = b.at[i[u]], b.at[i[d]], np.array(sole), pick(lod, 7, 5, 3)
-        out, q = norm((e - a) * [1, 0, 1]), pick(lod, 1, 1, 3)
-        ps.append(sweep([a - out * .06, a + (k - a) * .35 + UP * .03, a + (k - a) * .8 + UP * .02, k][::q], np.array([.060, .052, .038, .046])[::q], n, "black", b.w(u)))
-        shin = [k, k + (e - k) * .12 + out * .03, k + (e - k) * .5 + out * .045, k + (e - k) * .62 + out * .04, e]
-        ps.append(sweep(shin if lod < 2 else shin[::4], [.046, .042, .030, .035, .004] if lod < 2 else [.046, .008], n, "black", b.w(d)))
-        if lod < 2:
-            ps.append(sweep([k + (e - k) * .30 + out * .040, k + (e - k) * .38 + out * .043], [.041, .039], n, "leaf", b.w(d)))
+        a, k, e = b.at[i[u]], b.at[i[d]], np.array(sole)
+        out = norm((e - a) * [1, 0, 1])
         for t in (.15, .3, .45, .6, .75) if lod == 0 else ():  # bristles
-            o = k + (e - k) * t + out * .04
+            o = k + (e - k) * t + out * .055
             ps.append(spike(o, o + out * .09 + UP * .06, .009, "black", b.w(d), 3))
     n, rng = pick(lod, 12, 8, 5), np.random.default_rng(4)  # torn blanket under the deck
     rows = [[((.30 + .18 * t) * np.sin(a), 1.335 - .30 * t ** 1.7 + (rng.uniform(-.02, .11) if t == 1 else 0), -.58 + (.32 + .20 * t) * np.cos(a)) for a in np.arange(n) * 2 * np.pi / n] for t in (0, .55, 1)]

@@ -15,6 +15,8 @@ All packs are by Quaternius, licence CC0 1.0 (checked in each pack's licence fil
 | Stylized Nature MegaKit | https://quaternius.itch.io/stylized-nature-megakit | X-P01 to X-P10 |
 | Medieval Village MegaKit | https://quaternius.itch.io/medieval-village-megakit | X-P14; buildings later |
 | Fantasy Props MegaKit | https://quaternius.itch.io/fantasy-props-megakit | X-P11 to X-P13, X-P15 to X-P18 |
+| Animals from OpenGameArt (all CC0; prepared by `assets_src/units/animals/prepare.py`) | https://opengameart.org/content/rigged-horse (Lyndon), https://opengameart.org/content/animated-animales-low-poly (Quaternius), https://opengameart.org/content/vampire-bat-animated | Horses and ghost horses, eagle, bats |
+| Ground and rock pictures from Poly Haven (CC0): leafy_grass, brown_mud_leaves_01, rocks_ground_02, cliff_side, rock_face_03, medieval_blocks_02, sparse_grass, forest_ground_04, brown_mud_rocks_01, rock_boulder_cracked, dry_mud_field_001, mud_cracked_dry_03, snow_02 | https://polyhaven.com/a/ and the name | X-P20 and the fine ground |
 
 ## Recordings
 
@@ -51,7 +53,7 @@ Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `ga
 | Interface frames, buttons, portraits, menu pictures | `assets_src/ui/` | Rendered in Blender from the game's own models and finished with `tools/art` |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/base/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/base/rig.py` | Inverse kinematics on library clips |
-| H-T10 to H-T18, E-T10 to E-T18, N-T10 to N-T18 | `assets_src/audio/build_music.py` with `assets_src/audio/orchestra.py`; instruments fetched by `scripts/fetch_orchestra.py` | Own compositions, played on recorded instruments of [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios, CC0 1.0). The choir and the great bell are synthesised. -16 LUFS |
-| H-T, X-T, X-F20 to X-F22 | `assets_src/audio/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
+| H-T10 to H-T18, E-T10 to E-T18, N-T10 to N-T18, X-T10 | `assets_src/audio/build_music.py` (scores: `music_*.py` and the LMMS projects; moods and keys: `MUSIC.md`); instruments fetched by `scripts/fetch_orchestra.py` | Own compositions, played on recorded instruments of [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (CC0); choir made from its string recordings, quiet pads by LMMS. All at -16 LUFS |
+| H-T01, H-T08, E-T01, N-T01, X-F20 to X-F22 | `assets_src/audio/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
 | X-F01 to X-F19, X-F23 to X-F72 | `assets_src/audio/build_effects.py` | Combat effects: layers of the CC0 recordings below, 5 variants each, equal loudness |
 | H-V<unit><1 man, 2 woman><nn> | `scripts/voices.sh` | Lines 01-19 (and women's deaths and war cries) by Qwen3-TTS VoiceDesign (Apache-2.0) from written descriptions in `assets_src/audio/cast.py`; no real person is imitated. Other shouts are cut from the CC0 recordings below. Qwen takes are picked with Whisper and the Chatterbox voice encoder (both MIT) |

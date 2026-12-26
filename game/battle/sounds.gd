@@ -4,8 +4,9 @@ const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hi
 	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured",
 	"hoof": "Hoof", "neigh": "Ghost horse", "wave": "Shockwave", "blast": "Fire burst", "cast": "Fire throw", "bone": "Bone hit", "bark": "Bark hit", "horn_elf": "Elven horn", "horn_necropolis": "Horn of the dead"}
 const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U01", "H-U01"]
-const FADE := 2.0
-const HOLD := 8.0
+const FADE := 4.0 # between moods and pieces
+const HOLD := 20.0 # a mood lasts at least this long
+const CALM := 8.0 # and a new one must have been wanted this long, except a fight
 var ear: Camera3D
 var races := ["human", "human"] # own and enemy
 const FOLDER := {"human": "H", "elf": "E", "necropolis": "N"}
@@ -19,8 +20,12 @@ var _free: Array[AudioStreamPlayer3D] = []
 var _flat: Array[AudioStreamPlayer] = []
 var _tracks: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
 var _on := 0
+var _part := [0.0, 0.0] # share of each of the two players in the fade
 var _state := ""
 var _held := HOLD
+var _wish := "" # the mood wanted now, and since when
+var _since := 0.0
+var night := false # the calm music of the night; a cycle of day and night may change it
 var _next_word := 3.0
 
 func _ready() -> void:
@@ -35,7 +40,8 @@ func _ready() -> void:
 			for u in m.units: _put(_voices, "%s/%s/%s" % [u, "woman" if m.voice.contains("woman") else "man", m.mood], id)
 	# The player hears the music of his own people.
 	var r: String = FOLDER[races[0]]
-	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12", r + "-T11"], "sneak": [r + "-T16", r + "-T02"], "march": [r + "-T13", r + "-T03"], "ambient": [r + "-T14", r + "-T15", "X-T04" if r == "H" else r + "-T04"]}
+	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12"], "sneak": [r + "-T16"], "march": [r + "-T13"], "day": [r + "-T14", r + "-T10"], "night": [r + "-T15"]}
+	night = get_parent().get("options") is Dictionary and get_parent().options.get("weather", "") in ["W06", "W08"] # dusk and night
 	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(Assets.sound(id))))
 	var sim: BattleSim = get_parent().get("sim")
 	if sim: _forts = sim.castles()
@@ -86,11 +92,14 @@ func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> vo
 
 ## Friends and enemies are counts near the player.
 func update(dt: float, friends: int, enemies: int, far_enemies: int, moving: bool) -> void:
-	_held += dt
-	var want := ("siege" if _by_castle() else "battle") if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "ambient"
-	if want != _state and (_held > HOLD or enemies > 0 and _held > 3.0) and not (enemies > 0 and _state in ["battle", "siege"] and _held < 40.0): music(want)
-	elif _tracks[_on].stream and _tracks[_on].get_playback_position() > _tracks[_on].stream.get_length() - FADE: music(_state) # another one of the same mood
-	for i in 2: _tracks[i].volume_db = linear_to_db(maxf(move_toward(db_to_linear(_tracks[i].volume_db), .7 if i == _on else 0.0, dt / FADE), .0005))
+	_held += dt; _since += dt
+	var want := ("siege" if _by_castle() else "battle") if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "night" if night else "day"
+	if want != _wish: _wish = want; _since = 0.0
+	var fight := want in ["battle", "siege"]; var fought := _state in ["battle", "siege"]
+	if _state == "" or want != _state and _held > (40.0 if fight and fought else HOLD) and (fight and not fought and _since > 1.0 or _since > CALM): music(want)
+	elif _tracks[_on].stream and not _tracks[_on].stream.loop and _tracks[_on].get_playback_position() > _tracks[_on].stream.get_length() - FADE: music(_state) # another one of the same mood
+	var fade := dt / (FADE * .5 if fought else FADE) # a fight comes in faster
+	for i in 2: _part[i] = move_toward(_part[i], 1.0 if i == _on else 0.0, fade); _tracks[i].volume_db = linear_to_db(maxf(.7 * sin(_part[i] * PI / 2), .0005)) # equal power, no hole between two pieces
 
 func _by_castle() -> bool:
 	if not ear: return false
@@ -103,7 +112,7 @@ func music(state: String) -> void:
 	# Any of the mood's pieces, but never the one heard last.
 	var list: Array = _music[state].filter(func(id: String) -> bool: return id != _heard.get(state, "") and id != _heard.get("", ""))
 	_heard[state] = (list if list else _music[state]).pick_random(); _heard[""] = _heard[state]
-	var s: AudioStreamOggVorbis = _stream(_heard[state]); s.loop = false
+	var s: AudioStreamOggVorbis = _stream(_heard[state]); s.loop = _music[state].size() == 1 # the pieces are seamless loops
 	_tracks[_on].stream = s; _tracks[_on].play()
 
 func words(dt: float, pos: Vector3, friends: int, enemies: int) -> void:

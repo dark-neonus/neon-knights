@@ -24,6 +24,8 @@ void vertex() {
 	vec3 silver = mix(vec3(0.07, 0.15, 0.17), vec3(0.40, 0.52, 0.55), h);
 	vec3 gold = mix(vec3(0.22, 0.13, 0.02), vec3(0.74, 0.50, 0.10), h);
 	tone = mix(tone, r < 0.45 ? silver : (r < 0.75 ? gold : tone * vec3(0.7, 1.15, 1.2)), 0.8 * wonder(o.xz, r * 0.3 - 0.15));
+	tone = mix(vec3(dot(tone, vec3(0.3, 0.6, 0.1))), tone, 0.72) * vec3(0.92, 0.80, 0.84); // the dusty greens of old leaves
+	tone *= 0.45 + 0.55 * smoothstep(-0.1, 0.55, h + w.y * 0.25); // little light gets under the crown
 	tone *= 1.0 - 0.35 * wet;
 	white = snow * 0.92 * smoothstep(0.30, 0.75, w.y * 0.75 + h * 0.35 + 0.25 * (fract(VERTEX.x * 3.1 + VERTEX.z * 2.3) - 0.5));
 	float s = VERTEX.y * 0.012 * sway;

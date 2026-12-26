@@ -3,7 +3,9 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from necropolis import *
 from giants import *
+from folk import *
 from more_clips import More
+from giant_bodies import Abomination
 
 
 class NecroMore(More, NecroRig):
@@ -75,29 +77,7 @@ def cross(lod=0):
 
 def n_u07(lod):
     """Abomination: a mountain of sewn dead flesh."""
-    def f(p):
-        q = mirrored(p)
-        d = join(.08, ell(q, (0, 1.10, .04), (.27, .22, .25)), ell(q, (0, 1.36, -.04), (.31, .19, .21)), ell(q, (.17, 1.50, -.08), (.17, .14, .16)), ell(q, (0, 1.52, -.15), (.20, .13, .13)))
-        d = join(.05, d, ell(q, (.095, 1.39, .10), (.13, .09, .08)))
-        d = join(.05, d, cap(q, (.22, 1.48, -.07), (.45, 1.45, -.07), .135, .105), ell(q, (.33, 1.51, -.07), (.12, .075, .10)), cap(q, (.46, 1.45, -.07), (.71, 1.425, -.07), .125, .088), ell(q, (.77, 1.42, -.06), (.10, .085, .095)))
-        d = join(.05, d, cap(q, (.125, .95, -.01), (.120, .54, .01), .150, .105), cap(q, (.12, .54, .01), (.115, .10, -.05), .100, .070))
-        d = join(.02, d, ell(q, (.120, .045, .015), (.075, .055, .145)))
-        d = join(.03, d, cap(q, (0, 1.56, .0), (0, 1.66, .045), .11, .092), cap(q, (0, 1.61, .085), (0, 1.60, .105), .062, .050))
-        d = join(.012, d, cap(q, (0, 1.695, .118), (.068, 1.700, .090), .018))
-        d = carve(.008, d, ell(q, (.036, 1.665, .130), (.023, .018, .030)))
-        d = carve(.008, d, cap(q, (0, 1.602, .168), (.040, 1.596, .135), .014))
-        return np.maximum(d + .006 * np.sin(p[..., 0] * 41 + 2) * np.sin(p[..., 1] * 37) * np.sin(p[..., 2] * 43), -p[..., 1])
-
-    def mat(c, n):
-        m = np.full(len(c), CORPSE, object)
-        x, y, z = c.T
-        m[(np.abs(x + .10) < .085 + .03 * np.sin(y * 70)) & (np.abs(y - 1.14) < .10) & (z > .1)] = FLESH  # open side
-        m[((x > .36) & (x < .52) & (np.sin(z * 40 + y * 30) > -.2)) | ((x < -.10) & (y > 1.48) & (y < 1.62) & (z < 0))] = FLESH
-        m[(np.abs(x) < .045) & (np.abs(y - 1.60) < .015) & (z > .10)] = "black"
-        m[np.linalg.norm((np.c_[np.abs(x), y, z] - [.036, 1.665, .122]) / [.024, .019, .032], axis=1) < 1.03] = "black"
-        m[(np.abs(x) < .22) & (y < 1.0) & (y > .52)] = "quarter"
-        return m
-    ps = [sculpt(f, (-.92, -.02, -.34), (.92, 1.82, .34), pick(lod, .0150, .018, .022), pick(lod, 2200, 680, 190), mat, near(man_segs(.09, .10, .18), .04), smooth=60)]
+    ps = [body_of(Abomination, "own2", man_segs(.09, .10, .18)).levels()[lod]]
     for s, sg in (("l", 1), ("r", -1)):
         ps.append(S.rigid(S.lathe([(0, -.010), (.013, 0), (0, .010)], pick(lod, 6, 4, 3), "glow", center=(sg * .036, 1.665, .124 + .010 * lod)), "Head"))
         x = V(sg * .60, 1.43, -.07)
@@ -249,19 +229,19 @@ def n_rider(lod):
 
 def n_u08(lod):
     """Black knight; soul fire burns in the horse's mane and hooves."""
-    ps = list(HORSE.flesh(lod, "black", "glow", "darksteel", wild=True)) + list(HORSE.tack(lod, "leather", "darksteel", y0=.62, tear=.26, seed=71, length=.78))
+    ps = HORSE.flesh(lod, "glow", wild=True) + HORSE.tack(lod, "leather", "darksteel", y0=.60, tear=.26, seed=71, length=.20)
     h, w = HORSE.w("head"), HORSE.w("body")
     if lod < 2:
-        ps.append(skin(S.place(strip(plate([(-.06, .22), (-.085, .02), (-.035, -.24), (.035, -.24), (.085, .02), (.06, .22)], .014, "darksteel", None, .030)), aim((0, 2.10, 1.27), (0, .62, -.72), (0, .75, .66))), h))
-        ps += [spike(V(0, 2.27 - .10 * i, 1.16 + .10 * i), V(0, 2.42 - .10 * i, 1.24 + .12 * i), .020, "bone", h) for i in range(pick(lod, 3, 2))]
+        ps.append(skin(S.place(strip(plate([(-.06, .22), (-.085, .02), (-.035, -.24), (.035, -.24), (.085, .02), (.06, .22)], .014, "darksteel", None, .030)), aim((0, 1.90, 1.318), (0, .88, -.40), (0, .40, .88))), h))
+        ps += [spike(V(0, 2.04 - .09 * i, 1.235 + .045 * i), V(0, 2.13 - .09 * i, 1.36 + .05 * i), .020, "bone", h) for i in range(pick(lod, 3, 2))]
     for s, sx in (("l", 1), ("r", -1)):
-        ps.append(skin(S.lathe([(0, -.016), (.018, 0), (0, .016)], pick(lod, 6, 4, 3), "glow", center=(sx * .088, 2.10, 1.17)), h))
-        for leg, z in (("ff_", .53), ("hf_", -.72)) if lod < 2 else ():  # fire over the hooves
+        ps.append(skin(S.lathe([(0, -.016), (.018, 0), (0, .016)], pick(lod, 6, 4, 3), "glow", center=(sx * .102, 1.925, 1.220)), h))
+        for leg, z in (("ff_", 0), ("hf_", 0)) if lod < 2 else ():  # fire over the hooves
             at = HORSE.at[HORSE.i[leg + s]]
             for i in range(pick(lod, 4, 3, 1)):
                 a = 2.1 * i + .6
                 d = V(np.sin(a), 0, np.cos(a))
-                o = V(at[0], .08, at[2] + .03) + d * .05
+                o = V(at[0], .08, at[2] + .03) + d * .095
                 ps.append(sweep([o, o + d * .055 + UP * .09, o + d * .045 + UP * .20 + V(0, 0, -.05)], [.026, .024, .002], pick(lod, 4, 3, 3), "glow", HORSE.w(leg + s), tint=3.0))
     return ps + list(HORSE.mount(n_rider(lod)))
 
@@ -279,7 +259,7 @@ def pale_hands(lod, claws_=True):
     return ps
 
 
-def dracula_head(lod):
+def dracula_head(lod, hair="hair", beard=True):
     """Long pale face: high brow, hooked nose, hollow cheeks, moustache and a pointed beard."""
     def f(p):
         q = mirrored(p)
@@ -296,16 +276,18 @@ def dracula_head(lod):
         x, y, z = np.abs(c[:, 0]), c[:, 1], c[:, 2]
         m = np.full(len(c), "white", object)
         edge = 1.795 - .55 * np.maximum(x - .012, 0) + .9 * np.maximum(.020 - x, 0) * -1  # widow's peak
-        m[((y > edge) & (z > -.02)) | ((z < -.02) & (y > 1.60) & (x < .086)) | ((x > .058) & (y > 1.735) & (z < .035) & (x < .084))] = "hair"
+        m[((y > edge) & (z > -.02)) | ((z < -.02) & (y > 1.60) & (x < .086)) | ((x > .058) & (y > 1.735) & (z < .035) & (x < .084))] = hair
         m[(np.abs(y - (1.742 + .22 * x)) < .0055) & (x > .010) & (x < .062) & (z > .05)] = "black"
         m[(np.abs(y - 1.6405) < .0035) & (x < .020) & (z > .080)] = "leaf"
         return m
     ps = [sculpt(f, (-.13, 1.54, -.16), (.13, 1.88, .15), pick(lod, .0056, .0068, .0072), pick(lod, 1150, 330, 80), mat, "Head", smooth=60)]
     for s in (-1, 1):
         ps.append(keep(lit(S.rigid(S.lathe([(0, -.006), (.0125, 0), (0, .006)], pick(lod, 7, 5, 3), "leaf", rz=.7, center=(s * .031, 1.716, .0745 + .012 * lod)), "Head"))))
-        if lod < 2:
+        if lod < 2 and beard:
             ps += [sweep([(s * .002, 1.660, .103), (s * .020, 1.657, .099), (s * .037, 1.640, .080), (s * .044, 1.622, .068)], [.0055, .0070, .0050, .001], pick(lod, 5, 4), "black", "Head"),
                    spike((s * .009, 1.643, .092), (s * .009, 1.628, .094), .0032, "white", "Head", 3)]
+    if not beard:
+        return ps + ([spike((s * .009, 1.645, .092), (s * .009, 1.624, .095), .0036, "white", "Head", 3) for s in (-1, 1)] if lod < 2 else []) + tresses(lod, hair, .34, out=1.25)
     ps.append(sweep([(0, 1.620, .084), (0, 1.588, .092), (0, 1.545, .096), (0, 1.505, .102)], [.013, .019, .012, .001], pick(lod, 7, 5, 3), "black", "Head", flat=.7))
     for t in range(pick(lod, 3, 2, 1)):  # hair swept back, long over the shoulders
         k = pick(lod, 11, 7, 5)
@@ -386,14 +368,84 @@ def count_sword(lod=0):
                     S.lathe([(0, -.03), (.024, 0), (0, .026)], pick(lod, 7, 5, 3), "gold", center=(0, -.14, 0))] + ([lit(S.lathe([(0, -.014), (.013, 0), (0, .014)], 6, "leaf", center=(.012, .125, 0)))] if lod < 2 else []))
 
 
+# --- general, vampire, the dead at work ---------------------------------------------------------------------------------------------
+def dead_captain(lod, horse=False):
+    """Death knight captain: horned helm, black plate edged with bone, torn cloak, a banner in rags."""
+    n, k, f = pick(lod, 14, 9, 6), pick(lod, 9, 6, 4), U.torso
+    ps = big(skull(lod) + helm("horned", lod), 1.14)
+    ps += [f([(.02, .030), (.32, .054), (.60, .074), (.84, .060), (1.0, .018)], n, "darksteel", smooth=35), f([(-.06, .040), (.12, .046)], n, "gold"), U.skirt(.55, 1.02, .10, "mail", segs=n)]
+    ps += tatters(lod, .34, 1.03, .10, seed=91, depth=.20) + [cape(.72 if horse else .10, 1.47, .36 if horse else .46, .26, -.40, -.235, pick(lod, 9, 6, 3), pick(lod, 7, 3, 2), tint=1, tear=.24, seed=92)]
+    if lod < 2:
+        ps += [f([(y, .072 + .024 * (y > .4)), (y + .035, .078 + .024 * (y > .4))], n, "bone", arc=(-1.0, 1.0), smooth=25) for y in (.38, .52, .66, .78)[::pick(lod, 1, 2)]]
+        m = np.eye(4)
+        m[:3, :3] *= .62
+        m[:3, 3] = [0, 1.0 - 1.69 * .62, .150]
+        ps += [S.place(p, m, "pelvis") for p in skull(1, eyes=True, jaw=False)]
+    for s in "lr":
+        ps += pauldron(s, lod, .150, "darksteel", 4 if lod < 2 else 1, layers=3 if lod == 0 else 2, lift=.04) + hand(s, lod) + boot(s, lod)
+        ps += [U.limb("lowerarm", "hand", ["lowerarm"], [(-.06, .044), (.3, .034), (.75, .024), (1.0, .050)], k, "darksteel", s, smooth=35), U.limb("upperarm", "lowerarm", ["upperarm"], [(.1, .018), (.6, .016), (1.04, .016)], k, "mail", s, smooth=60),
+               U.limb("thigh", "calf", ["thigh"], [(.0, .020), (.6, .028), (.98, .028)], k, "darksteel", s, smooth=35), U.limb("calf", "foot", ["calf"], [(-.02, .046), (.35, .042), (.95, .042)], k, "darksteel", s, smooth=35)]
+    return ps + standard(lod, pole="bone", tip="bone", tear=.22, seed=93) + [keep(S.place(bone_bow(max(lod, 1)), ON_BACK, "spine_03")), keep(S.place(grave_blade(lod), GR, "hand_r"))]
+
+
+def captain_rides(lod):
+    return HORSE.flesh(lod, "glow", wild=True) + HORSE.tack(lod, "leather", "gold", y0=.55, tear=.26, seed=94, length=.62) + HORSE.mount(dead_captain(lod, True))
+
+
+def n_u14(lod):
+    """Vampire: white hair, black and red, a cape cut like bat wings, and bats all around him."""
+    n, k = pick(lod, 14, 9, 6), pick(lod, 9, 6, 4)
+    ps = dracula_head(lod, "white", False) + pale_hands(lod)
+    ps += [torso_n([(-.08, .018), (.2, .016), (.45, .018), (.72, .024), (.92, .018), (1.04, .006)], n, "black", smooth=70), torso_n([(-.02, .028), (.05, .030)], n, "gold", smooth=50), robe(lod, "black", 0, .44, .10, tear=.10, seed=95, r=(.146, .118))]
+    if lod < 2:
+        ps += [torso_n([(.06, .024), (.30, .023), (.60, .029), (.90, .024)], pick(lod, 7, 5), "cloth", arc=(-.46, .46), tint=1, smooth=70)] + [torso_n([(.06, .028), (.30, .027), (.60, .033), (.93, .028)], 2, "gold", arc=(a - .05, a + .05), smooth=60) for a in (-.46, .46)]
+    for off, mat_ in ((0, "black"), (-.006, "leaf")):  # high collar
+        r = np.array([[((q + off) * math.sin(a), y - .10 * (y > 1.6) * (abs(a - np.pi) / 2.2) ** 3, (q + off) * .95 * math.cos(a) - .030) for a in np.linspace(np.pi - 2.1, np.pi + 2.1, pick(lod, 13, 7, 5))] for y, q in ((1.455, .120), (1.56, .130), (1.75, .195))[::pick(lod, 1, 1, 2)]])
+        ps.append(S.rigid(S.grid(r if off == 0 else r[:, ::-1], mat_, closed=False, smooth=60), "spine_03"))
+    for s in "lr":
+        ps += [U.limb("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.15, .030), (.02, .034), (.3, .020), (1.03, .016)], k, "black", s, smooth=65), U.limb("lowerarm", "hand", ["lowerarm"], [(-.03, .016), (.5, .020), (.95, .040)], k, "black", s, smooth=60),
+               U.limb("lowerarm", "hand", ["lowerarm"], [(.80, .036), (.97, .046)], k, "leaf", s, smooth=60), U.limb("thigh", "calf", ["thigh"], [(-.02, .012), (.5, .012), (1.03, .012)], k, "black", s, smooth=70), U.limb("calf", "foot", ["calf"], [(-.02, .030), (.08, .032), (.5, .024), (1.0, .020)], k, "darksteel", s, smooth=55)]
+    ps += [(q, 80) for q, _ in U.boots("darksteel")] if lod < 2 else []
+    return VAMPIRE.mount(ps) + VAMPIRE.cape(lod) + VAMPIRE.bats(lod)
+
+
+def n_u15(lod):
+    """The dead at work: a bare skeleton with a straw hat, a neck cloth and an apron of rags."""
+    return skeleton(lod) + tatters(lod, .55, 1.03, .07, seed=96, depth=.16) + straw_hat(HEAD + V(0, .055, -.008), pick(lod, 14, 9, 6)) + shawl(lod, .10, 1.0, seed=97, r=.165)
+
+
+def n_u16(lod):
+    """Ghost of a townswoman: a hood, a gown that ends in mist."""
+    n = pick(lod, 14, 9, 6)
+    ps = n_u10(lod)[:3]  # the wailing face and its two eyes
+    ps += [S.rigid(S.lathe([(.120, -.170), (.112, -.10), (.116, .02), (.098, .095), (.052, .136), (0, .146)], n, "white", rz=1.14, center=HEAD + V(0, -.004, -.022), arc=(.80, 2 * np.pi - .80), double=lod < 2, smooth=70), "Head")]
+    ps += [torso_n([(-.08, .0), (.3, -.002), (.7, .010), (.95, .004), (1.06, -.02)], n, "white", smooth=70)]
+    hang = lambda v: (lambda t: np.eye(len(BONES))[IDX["pelvis"]] * (1 - t) + np.eye(len(BONES))[IDX["spine_02"]] * t)(np.clip((v[:, 1:2] - 1.0) / .2, 0, 1))
+    for y0, m, t, fl, seed in ((.05, "white", 0, .13, 98), (.38, "cloth", 1, .09, 99)):
+        p = robe(lod, m, t, y0, fl, tear=.22, seed=seed, r=(.150, .122) if t else (.140, .112), folds=.07)
+        ps.append({**p, "w": hang(p["v"])})
+    for s in "lr":
+        a, b = sleeve(U.fit, s, lod, "white", 0, .050)
+        sg, o = 1 if s == "l" else -1, B["hand_" + s]
+        ps += [a, ragsleeve(b, s, 9)] + [sweep([o, o + V(sg * .07, 0, z * .7), o + V(sg * .15, -.03, z)], [.018, .012, .002], pick(lod, 4, 3), "white", "hand_" + s) for z in (-.030, .0, .030)[:pick(lod, 3, 2, 1)]]
+    return veil(ps)
+
+
+PICTURES = lambda: [animals.horse_black(Horse.mesh() | {"uv": Horse.mesh()["raw"]}), animals.picture("widow"), animals.picture("abomination")]
 RIG = NecroMore()
-HORSE, GIANT_ = Horse(RIG), Widow(RIG)
-RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
+SEE = {"ghost": True}  # drawn see-through
+HORSE, GIANT_, VAMPIRE = Horse(RIG), Widow(RIG), Vampire(RIG)
+RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked(), **VAMPIRE.baked()}
 UNITS |= {"N-U04": soldier("Bone Crossbowman", n_u04, XBOW, SRC_BONES), "N-U06": soldier("Dread Guard", n_u06, GREAT, SRC_BONES), "N-U07": soldier("Abomination", n_u07, MAUL, "Generated; animations Quaternius (CC0), adapted"),
           "N-U08": dict(name="Black Knight", beast=HORSE, make=n_u08, arms=n_rider, states=HORSE_STATES, source="Generated horse, rider and armour"),
-          "N-U09": soldier("Lich", n_u09, CAST, SRC_BONES), "N-U10": soldier("Ghost", n_u10, GHOST, "Generated; animations Quaternius (CC0), adapted")}
+          "N-U09": soldier("Lich", n_u09, CAST, SRC_BONES), "N-U10": soldier("Ghost", n_u10, GHOST, "Generated; animations Quaternius (CC0), adapted") | {"extra": SEE}}
 UNITS["N-U12"] = dict(name="Dracula", make=n_dracula, states=COUNT, clips=[], source="Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted")
 UNITS["N-U11"] = giant("Black Widow", GIANT_, widow, lambda lod: n_u01(lod)[:-1], "Generated")
+UNITS["N-U07"]["budget"] = GIANTS
+UNITS |= {"N-G01": spirit_unit(HORSE, "Spirit horse of the dead", mane="glow", wild=True), "N-U13": soldier("Captain of the Dead", dead_captain, UNITS["N-U01"]["states"], SRC_BONES), "N-U13r": dict(name="Captain of the Dead on his horse", beast=HORSE, make=captain_rides, states=HORSE_STATES, source=SRC_BONES),
+          "N-U14": dict(name="Vampire", beast=VAMPIRE, make=n_u14, states=FLYER, source="Generated, except the hands (Quaternius, CC0)"), "N-U15": dict(name="Skeleton", make=n_u15, states=BRAWL, work=WORK, source=SRC_BONES),
+          "N-U16": dict(name="Ghost of the Town", make=n_u16, states=GHOST, work={"walk": "ghost_run", "sit": "ghost_idle"}, source=SRC_BONES, extra=SEE)}
+UNITS["N-U13"]["budget"], UNITS["N-U13r"]["budget"] = GENERAL, GENERAL_RIDES
 WEAPONS |= {"N-W05": ("Count's sword", count_sword()), "N-W04": ("Bone crossbow", n_xbow(0)), "N-W08": ("Dread blade", dread_blade()), "N-W09": ("Grave cross", cross()), "N-W10": ("Grave blade", grave_blade()), "N-W11": ("Staff of soul fire", soul_staff())}
 if __name__ == "__main__":
-    write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS)
+    write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS, PICTURES)

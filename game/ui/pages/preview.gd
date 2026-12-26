@@ -49,7 +49,7 @@ func _figure(i: int, race: String, unit: String) -> void:
 	_names[i] = lib.meta.units[id].name
 	var states: Array = lib.meta.units[id].get("states", UnitLibrary.STATES.get(id, ["idle"]))
 	_clips[i] = lib.meta.clips[states[0]]
-	_figures[i].multimesh.mesh = lib.mesh(id, 0); _figures[i].material_override = lib.material
+	_figures[i].multimesh.mesh = lib.mesh(id, 0); _figures[i].material_override = lib.look(id)
 
 func _process(delta: float) -> void:
 	var on := is_visible_in_tree()

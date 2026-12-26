@@ -158,7 +158,7 @@ fn walls_and_gates(id: &str, race: u32) {
     {
         let mut s = besiege(id, 150, race);
         let (mut manned, mut broken, mut taken) = (0, None, None);
-        for t in 0..30 * 60 * 9 {
+        for t in 0..30 * 60 * 14 {
             s.step();
             s.events.clear();
             manned = manned.max(s.units.iter().filter(|u| u.alive && u.post != NONE && u.deck != NONE).count());
@@ -566,7 +566,7 @@ fn same_seed_same_battle() {
         assert!(s.enter(0, 0));
         s.player.input.walk = [0.5, 0.0];
         let k = (0..s.walls.len()).find(|k| siege::soft(s.terrain.works.pieces[*k].id)).unwrap();
-        for t in 0..30 * 120 {
+        for t in 0..30 * 300 {
             if t == 300 { s.hurt_wall(k, 1e9); }
             s.step();
         }
@@ -601,4 +601,53 @@ fn huge() {
     probe::PARTS.iter().zip(s.probe.spent).for_each(|(p, t)| print!("{p} {:.2}  ", t * 1000.0 / n as f64));
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
     println!("\nworst: {:?}", &all[..12]);
+}
+
+/// Water slows to a quarter, a cave has a roof to stand on, and hurt watchtowers stay hurt in a saved battle.
+#[test]
+fn the_wild_land_counts() {
+    let mut s = {
+        let m = crate::land::world::Map::load("L01", 7);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.start(&m.flags, [0; 2], &[1.0], [0; 2], 1e9);
+        s
+    };
+    let t = s.terrain.clone();
+    let cells = (0..t.n * t.n).map(|c| ((c % t.n) as f32 * 4.0 + 2.0, (c / t.n) as f32 * 4.0 + 2.0));
+    let deep = cells.clone().find(|p| (-2..=2).all(|k| t.wading(p.0 + k as f32 * 2.0, p.1) && !t.is_blocked(p.0 + k as f32 * 2.0, p.1))).expect("water");
+    let id = s.spawn(0, 0, deep.0, deep.1, 0.0) as usize;
+    let mut u = s.units[id].clone();
+    (u.pos, u.shove) = ([deep.0, t.height(deep.0, deep.1), deep.1], [0.0; 2]);
+    slide(&mut u, &t, [4.0, 0.0], false, &[]);
+    assert!((u.pos[0] - deep.0 - 4.0 * DT * WADE).abs() < 1e-3, "{}", u.pos[0] - deep.0);
+    // On the hill over the cave, and below it.
+    let v = &t.wild.caves[0];
+    let (hill, low) = (t.hill(v.at.0, v.at.1), t.height(v.at.0, v.at.1));
+    assert!(hill > low + 7.0, "{hill} {low}");
+    assert_eq!(t.floor(v.at.0, v.at.1, hill), hill);
+    assert_eq!(t.floor(v.at.0, v.at.1, low + 1.0), low);
+    assert!(t.open_to(0, v.at.0, v.at.1, hill, false, &[]) && t.open_to(0, v.at.0, v.at.1, low, false, &[]));
+    // A tower.
+    let w = &t.wild.towers[0];
+    t.strike_tower(&[w.at.0, w.y + 1.0, w.at.1], 3.0, 100.0, |_| false);
+    let (hp, text, flags) = (t.tower_hp(), s.save(), s.game.as_ref().unwrap().flags.iter().map(|f| f.pos).collect::<Vec<_>>());
+    let m = crate::land::world::Map::load("L01", 7);
+    let mut o = Sim::new(m.terrain, m.bases);
+    assert!(o.terrain.tower_hp() != hp && o.restore(&text, &flags) && o.terrain.tower_hp() == hp);
+}
+
+/// Beasts go by their own ways over slopes that stop men and riders.
+#[test]
+fn kinds_have_their_own_ways() {
+    let m = crate::land::world::Map::load("L04", 7);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let t0 = std::time::Instant::now();
+    let mut counts = vec![0; 11];
+    (counts[RIDER as usize], counts[10]) = (1, 1);
+    s.start_counts(&m.flags, [counts, vec![]], [0; 2], 1e9);
+    println!("ways of L04 took {} ms", t0.elapsed().as_millis());
+    let open = |c: usize| s.kin[c].iter().map(|f| f.ground.iter().filter(|d| **d != 0).count()).min().unwrap();
+    let man = s.game.as_ref().unwrap().flags[0].flow.ground.iter().filter(|d| **d != 0).count();
+    println!("cells with a way: riders {}, men {man}, beasts {}", open(0), open(1));
+    assert!(open(0) <= man && open(1) > man);
 }

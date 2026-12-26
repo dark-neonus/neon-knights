@@ -8,6 +8,7 @@ uniform float hole = 0.0; // Nothing nearer than this: filled by the denser ring
 uniform float height = 1.0;
 uniform float flower = 0.0;
 uniform float tips = 0.0; // sunlit tips
+uniform float tall = 0.0; // 1: only the high grass a man can hide in
 varying vec3 tone;
 varying vec3 up;
 
@@ -36,6 +37,9 @@ void vertex() {
 	k *= 1.0 - dead * (0.80 + 0.20 * smoothstep(0.3, 0.6, r.z)) ;
 	k *= mix(1.0, 1.0 - flower, step(0.3, dead));
 	k *= 1.0 - 0.55 * snow;
+	float field = ground_facts(p).g;
+	k = tall > 0.0 ? k * smoothstep(0.35, 0.8, field + (r.y - 0.5) * 0.4) * 1.15 : k * (1.0 - 0.6 * field * step(0.4, r.y));
+	k *= mix(1.0, smoothstep(0.7, 2.6, far), tall); // none in the eye
 	if (k < 0.12) {
 		VERTEX = vec3(0.0, -1000.0, 0.0);
 	} else {
@@ -47,14 +51,15 @@ void vertex() {
 	}
 	up = n;
 	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
-	tone += tips * vec3(0.16, 0.17, 0.03) * UV.y * UV.y * UV.y;
+	tone += tips * grass_dry * 0.55 * UV.y * UV.y * UV.y;
+	tone = mix(tone, mix(grass_dry, grass_high, 0.55 * r.z * (1.0 - UV.y * 0.6)) * vec3(0.95, 0.92, 1.0) * mix(0.14, 1.35, UV.y * UV.y * 0.5 + UV.y * 0.5) * (0.70 + 0.5 * r.y) * (1.0 - 0.42 * wet), tall * 0.75);
 	tone = mix(tone, vec3(0.110, 0.104, 0.098) * (0.5 + 0.9 * UV.y), dead * 0.9);
 	tone = mix(tone, mix(vec3(0.03, 0.10, 0.06), vec3(0.16, 0.36, 0.25), UV.y * UV.y), elf * 0.75);
 	vec3 petal = r.w < 0.4 ? vec3(0.85, 0.82, 0.70) : (r.w < 0.75 ? vec3(0.80, 0.55, 0.06) : vec3(0.42, 0.28, 0.66));
 	petal = mix(petal, r.w < 0.4 ? vec3(0.62, 0.85, 1.0) : (r.w < 0.75 ? vec3(1.0, 0.78, 0.25) : vec3(0.72, 0.45, 1.0)), elf);
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
-	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.62 * mask.a);
+	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.50 * mask.a) * mix(0.40, 1.0, pow(ground_facts(p).r, 1.5));
 }
 
 void fragment() {

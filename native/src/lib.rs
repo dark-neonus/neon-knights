@@ -1,4 +1,5 @@
 //! Godot binding for the battle simulation.
+mod beast_bones;
 mod crowd;
 mod hold;
 mod marks;
@@ -70,7 +71,7 @@ impl BattleSim {
         let s = self.sim.as_ref().expect("setup first");
         s.terrain.works.pieces.iter().map(|p| vdict! {
             "id" => p.id, "pos" => Vector3::from_array(p.pos), "yaw" => p.yaw, "scale" => Vector3::from_array(p.scale),
-            "team" => self.owners[p.castle as usize] as i32, "castle" => p.castle as i32, "gate" => p.gate as i32,
+            "team" => self.owners.get(p.castle as usize).copied().unwrap_or(2) as i32, "castle" => p.castle as i32, "gate" => p.gate as i32,
         }).collect()
     }
 
@@ -574,6 +575,20 @@ impl BattleSim {
     #[func]
     fn heights(&self) -> PackedFloat32Array {
         PackedFloat32Array::from(self.sim.as_ref().expect("setup first").terrain.h.as_slice())
+    }
+
+    /// Bridges, caves, watchtowers and waterfalls, and four numbers for every corner of the cells: light from the sky, high grass, slope along x and z.
+    /// With `brief` only the strength of the towers, from 0 to 1.
+    #[func]
+    fn wild(&self, brief: bool) -> VarDictionary {
+        let t = &self.sim.as_ref().expect("setup first").terrain;
+        let towers: PackedFloat32Array = t.wild.towers.iter().map(|t| if t.fallen { 0.0 } else { t.strength() }).collect();
+        if brief {
+            return vdict! { "strength" => &towers };
+        }
+        let list = |v: Vec<Vec<f32>>| v.iter().map(|q| PackedFloat32Array::from(q.as_slice())).collect::<Array<PackedFloat32Array>>();
+        let [bridges, caves, stands, falls] = t.wild_numbers().map(list);
+        vdict! { "strength" => &towers, "bridges" => &bridges, "caves" => &caves, "towers" => &stands, "falls" => &falls, "ground" => &PackedFloat32Array::from(t.ground_numbers().as_slice()) }
     }
 
     #[func]

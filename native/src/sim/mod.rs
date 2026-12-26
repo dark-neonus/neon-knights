@@ -1,7 +1,7 @@
 //! Battle simulation: fixed 30 Hz tick, no engine dependency.
 use serde::{Deserialize, Serialize};
 use crate::land::castle::{Flow, STEP};
-use crate::land::world::Terrain;
+use crate::land::world::{Terrain, wild::Climber};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -441,20 +441,38 @@ pub struct Player {
     pub calm: f32,
 }
 
+/// Speed in water that is too deep to run.
+const WADE: f32 = 0.25;
+
+/// Is he up to his hips in water?
+fn wades(terrain: &Terrain, p: &[f32; 3]) -> bool {
+    p[1] < crate::land::world::WATER - 0.1 && terrain.wading(p[0], p[2])
+}
+
+/// Ways of riders and of beasts to the bases of the enemies of both teams and to every flag: they climb less or more than men.
+/// Only for those that take part: the ways of a large map take long.
+fn kin_ways(t: &Terrain, base: [(f32, f32); 2], flags: &[(f32, f32)], part: [bool; 2]) -> [Vec<Flow>; 2] {
+    let goals: Vec<_> = [base[1], base[0]].into_iter().chain(flags.iter().copied()).collect();
+    std::thread::scope(|s| {
+        [Climber::Horse, Climber::Beast].map(|class| goals.iter().filter(|_| part[class as usize - 1]).map(|g| s.spawn(move || t.flow_for(class, *g, f32::MAX))).collect::<Vec<_>>()).map(|h| h.into_iter().map(|h| h.join().unwrap()).collect())
+    })
+}
+
 /// Moves a unit by its walking speed plus what is left of the last shove. `free`: he may go over an edge. The height is left to the caller.
 fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bool]) {
     let v = [walk[0] + u.shove[0], walk[1] + u.shove[1]];
     if v == [0.0; 2] {
         return;
     }
+    let v = if wades(terrain, &u.pos) { v.map(|s| s * WADE) } else { v };
     let (nx, nz) = (u.pos[0] + v[0] * DT, u.pos[2] + v[1] * DT);
     // Whoever was pushed or fell into masonry walks out of it.
-    if !terrain.passable(u.pos[0], u.pos[2], u.pos[1], free, shut) && terrain.gate_at(u.pos[0], u.pos[2]) == crate::land::castle::NONE && !(nx < 1.0 || nz < 1.0 || nx > terrain.size - 1.0 || nz > terrain.size - 1.0) {
+    if terrain.walled(u.pos[0], u.pos[2]) && !terrain.open_to(u.kind, u.pos[0], u.pos[2], u.pos[1], free, shut) && terrain.gate_at(u.pos[0], u.pos[2]) == crate::land::castle::NONE && !(nx < 1.0 || nz < 1.0 || nx > terrain.size - 1.0 || nz > terrain.size - 1.0) {
         (u.pos[0], u.pos[2]) = (nx, nz);
-    } else if terrain.passable(nx, u.pos[2], u.pos[1], free, shut) {
+    } else if terrain.open_to(u.kind, nx, u.pos[2], u.pos[1], free, shut) {
         u.pos[0] = nx;
     }
-    if terrain.passable(u.pos[0], nz, u.pos[1], free, shut) {
+    if terrain.open_to(u.kind, u.pos[0], nz, u.pos[1], free, shut) {
         u.pos[2] = nz;
     }
     terrain.trunks_push(&mut u.pos);
@@ -488,7 +506,7 @@ fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8,
         return (1..n).all(|i| {
             let s = i as f32 / n as f32;
             let (x, z) = (a[0] + dx * s, a[2] + dz * s);
-            let ok = terrain.passable(x, z, y, false, shut);
+            let ok = terrain.open_to(kind, x, z, y, false, shut);
             y = terrain.floor(x, z, y);
             ok
         }) && (y - b[1]).abs() < LEVEL;
@@ -499,9 +517,10 @@ fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8,
         let s = i as f32 / n as f32;
         let (x, z) = (a[0] + dx * s, a[2] + dz * s);
         if def.ranged {
-            terrain.cover(x, z) < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
+            // A hand's breadth to spare, or he shoots into the bank before his enemy for ever.
+            terrain.cover(x, z) + 0.35 < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
         } else {
-            !terrain.is_blocked(x, z)
+            !terrain.shut_for(kind, x, z)
         }
     })
 }
@@ -551,6 +570,8 @@ pub struct Sim {
     beasts: Vec<u32>,
     corpses: std::collections::VecDeque<u32>,
     flow: [Arc<Flow>; 2],
+    /// See `kin_ways`.
+    kin: [Vec<Flow>; 2],
     flow_tx: Sender<(usize, Flow)>,
     flow_rx: Mutex<Receiver<(usize, Flow)>>,
     /// Way to the foot of each stairs.
@@ -608,6 +629,7 @@ impl Sim {
             beasts: vec![],
             corpses: Default::default(),
             flow,
+            kin: Default::default(),
             flow_tx,
             flow_rx: Mutex::new(flow_rx),
             to_stairs: vec![],
@@ -888,6 +910,15 @@ impl Sim {
         self.units.iter().filter(|u| u.alive).count()
     }
 
+    /// The way of a unit to a flag, or else to the base of the enemy.
+    fn path<'a>(&'a self, u: &Unit, m: Option<&'a Match>, goal: Option<usize>) -> &'a Flow {
+        let common = m.zip(goal).map_or(&*self.flow[u.team as usize], |(m, g)| &m.flags[g].flow);
+        match Climber::of(u.kind) {
+            Climber::Man => common,
+            class => self.kin[class as usize - 1].get(goal.map_or(u.team as usize, |g| g + 2)).unwrap_or(common),
+        }
+    }
+
     /// Recomputes a team's flow field on a worker thread; it is swapped in when ready.
     pub fn retarget(&self, team: usize, goal: (f32, f32)) {
         let (t, tx) = (self.terrain.clone(), self.flow_tx.clone());
@@ -903,6 +934,7 @@ impl Sim {
         }
         while let Ok((team, f)) = self.flow_rx.get_mut().unwrap().try_recv() {
             self.flow[team] = Arc::new(f);
+            self.kin = Default::default();
         }
         while let Some(&c) = self.corpses.front() {
             if self.corpses.len() <= MAX_CORPSES && self.tick - self.units[c as usize].died < CORPSE_TICKS {

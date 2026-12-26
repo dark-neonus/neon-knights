@@ -1,7 +1,7 @@
 //! Castles, one kind per race: walls with a walkable top, stairs, gates, bridges, buildings and shooting posts.
 //! Here: what the simulation asks (floors, stairs, gates, ways). `mason.rs` has the tools that build, `human.rs`, `elf.rs` and `undead.rs` the three plans.
 //! Local axes: +z is the front, x runs along it; `yaw` turns them into the world in quarter turns.
-use crate::land::world::{BACK, OUTSIDE, SHUT, CELL, NEIGHBOURS, Terrain};
+use crate::land::world::{BACK, OUTSIDE, SHUT, CELL, NEIGHBOURS, Terrain, wild::Climber};
 use std::collections::VecDeque;
 mod elf;
 mod human;
@@ -443,7 +443,7 @@ impl Terrain {
 
     /// Ground, stairs or wall top under a man whose feet are at height `y`.
     pub fn floor(&self, x: f32, z: f32, y: f32) -> f32 {
-        let h = self.height(x, z);
+        let h = self.ground_at(x, z, y);
         let Some(s) = self.works.site(self.cell(x, z)) else { return h };
         let mut best = h;
         if s.deck != NONE {
@@ -544,8 +544,14 @@ impl Terrain {
 
     /// Ways to `goal` on the ground and over the walls, up to `most` metres.
     pub fn flow_field(&self, goal: (f32, f32), most: f32) -> Flow {
+        self.flow_for(Climber::Man, goal, most)
+    }
+
+    /// The same for men, riders or beasts: each has cells of his own, and water costs four times the way.
+    pub fn flow_for(&self, class: Climber, goal: (f32, f32), most: f32) -> Flow {
         let (n, cells) = (self.n as i32, self.n * self.n);
         let most = if most == f32::MAX { u32::MAX } else { (most * 2.5) as u32 };
+        let paths = &self.paths[class as usize];
         let works = &self.works;
         let mut dist = vec![u32::MAX; cells + works.decks.len()];
         let mut dir = vec![0u8; cells + works.decks.len()];
@@ -584,7 +590,7 @@ impl Terrain {
                 }
                 continue;
             }
-            for (i, cost) in self.paths[c * 8..c * 8 + 8].iter().enumerate() {
+            for (i, cost) in paths[c * 8..c * 8 + 8].iter().enumerate() {
                 if *cost == OUTSIDE {
                     continue;
                 }

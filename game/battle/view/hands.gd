@@ -21,6 +21,7 @@ const SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // see soldier.gdshader
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 team : source_color;
 uniform float gore = 0.0; // blood on the steel
@@ -32,7 +33,7 @@ void vertex() {
 }
 float noise(vec3 s) { vec3 w = side * side; return dot(vec3(texture(grain, at.zy * s.zy).r, texture(grain, at.xz * s.xz).r, texture(grain, at.xy * s.xy).r), w / (w.x + w.y + w.z)); }
 void fragment() {
-	vec4 t = texture(atlas, UV);
+	vec4 t = UV.y > 1.0 ? textureLod(beasts, vec2(UV.x, (UV.y - 1.0) / 1.5), 0.0) : texture(atlas, UV);
 	vec2 p = UV * 8.0 - 4.0; // tiles of 256 pixels in the lower right quarter
 	int id = p.y < 0.0 ? 4 : p.x < 0.0 ? 16 : int(p.y) * 4 + int(p.x);
 	bool metal = id == 0 || id == 1 || id == 7 || id == 11;
@@ -91,7 +92,7 @@ func _ready() -> void:
 	var grain := NoiseTexture2D.new(); grain.width = 256; grain.height = 256; grain.seamless = true; grain.generate_mipmaps = true; grain.noise = f
 	for r: Array in UnitLibrary.RACES.values():
 		var m := ShaderMaterial.new(); m.shader = shader; m.set_shader_parameter("grain", grain)
-		m.set_shader_parameter("atlas", load("res://assets/%s/units/atlas.png" % r[0])); m.set_shader_parameter("team", Army.TEAMS[0])
+		m.set_shader_parameter("atlas", load("res://assets/%s/units/atlas.png" % r[0])); m.set_shader_parameter("beasts", load("res://assets/%s/units/beasts.png" % r[0])); m.set_shader_parameter("team", Army.TEAMS[0])
 		_mats[r[0]] = m
 
 func equip(k: int) -> void:

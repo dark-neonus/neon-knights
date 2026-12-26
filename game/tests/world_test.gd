@@ -8,10 +8,12 @@ var screen := SubViewport.new() # full size even when the window is not
 func _ready() -> void:
 	var a := Array(OS.get_cmdline_user_args())
 	var races := ["human", "human"] # own,enemy as races=elf,human
+	var hours := [""] # hours=6,12,22 shows the cycle of day and night
 	for t: String in a.duplicate():
+		if t.begins_with("hours="): hours = Array(t.trim_prefix("hours=").split(",")); a.erase(t)
 		if t.begins_with("races="): races = Array(t.trim_prefix("races=").split(",")); a.erase(t)
 	var arg := func(i: int, d: String) -> String: return a[i] if a.size() > i else d
-	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0).trim_suffix("-old"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7")), races = races}
+	var opts := {map = arg.call(0, "L01"), weather = (arg.call(1, "W01") as String).get_slice(",", 0).trim_suffix("-old"), quality = int(arg.call(2, "1")), seed = int(arg.call(5, "7")), races = races, day_cycle = hours[0] != ""}
 	var dir: String = arg.call(3, "")
 	screen.size = Vector2i(1920, 1080); screen.msaa_3d = Viewport.MSAA_2X; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
 	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(opts.map, opts.seed, peoples.find(races[0]), peoples.find(races[1]))
@@ -26,12 +28,26 @@ func _ready() -> void:
 		"camp": [eye.call(b + Vector3(-14, 0, 2), 1.7), eye.call(f, 3.0)],
 		"tents": [eye.call(b + Vector3(12, 0, -14), 2.2), eye.call(b + Vector3(-24, 0, 3), 1.5)],
 		"flag": [eye.call(f + Vector3(-30, 0, 24), 1.7), eye.call(f + Vector3(20, 0, -8), 1.0)],
-		"side": [eye.call(g + Vector3(-26, 0, 20), 1.7), eye.call(g + Vector3(30, 0, -16), 2.0)],
+		"side": [eye.call(g + Vector3(-26, 0, 20), 3.6), eye.call(g + Vector3(30, 0, -16), 2.0)],
 		"wood": [eye.call(Vector3(s * .5 + 60, 0, s * .12), 1.7), eye.call(Vector3(s * .5, 0, s * .3), 0.0)],
 		"hill": [eye.call(b.lerp(f, .3) + Vector3(0, 0, 90), 30.0), eye.call(f, 0.0)],
 		"over": [mid + Vector3(0, s * .42, s * .62), mid + Vector3(0, 0, s * .06)],
 		"top": [mid + Vector3(0, s * .78, 1), mid],
 	}
+	var wild := sim.wild(false)
+	if wild.caves.size() > 0:
+		var v: PackedFloat32Array = wild.caves[0]; var m := Vector3(v[0], 0, v[1]); var d := Vector3(v[2], 0, v[3]); var l := Vector3(-d.z, 0, d.x)
+		views.merge({"cave": [eye.call(m - d * (v[4] + 34) + l * 9, 1.7), m - d * v[4] + Vector3(0, v[6] + 4, 0)], "incave": [m - d * v[4] * .72 + l * v[5] * -.75 + Vector3(0, lerpf(v[6], v[7], .14) + 1.7, 0), m + l * v[5] * .5 + d * v[4] * .2 + Vector3(0, (v[6] + v[7]) / 2 + 2.2, 0)],
+			"rock": [eye.call(m - d * (v[4] + 130) + l * 60, 6.0), m + Vector3(0, v[6] + 18, 0)]})
+	if wild.towers.size() > 0:
+		var e: PackedFloat32Array = wild.towers[0]; var o := Basis(Vector3.UP, e[3] * PI / 2) * Vector3(0, 0, 1); var l := Vector3(o.z, 0, -o.x); var at := Vector3(e[0], e[1], e[2])
+		views.merge({"tower": [eye.call(at + o * 40 + l * 22, 1.7), at + Vector3(0, 9, 0)], "stair": [at + o * 5.0 - l * .5 + Vector3(0, 1.7, 0), at + l * 4.5 + Vector3(0, 3.5, 0)], "ontower": [at - o * 8 + l * 7 + Vector3(0, 11.7, 0), eye.call(f, 0.0)]})
+	if wild.falls.size() > 0:
+		var e: PackedFloat32Array = wild.falls[0]; var d := Vector3(e[3], 0, e[4]); var at := Vector3(e[0], 0, e[2]); var l := Vector3(-d.z, 0, d.x)
+		views.merge({"fall": [eye.call(at + d * 44 + l * 26, 2.0), at + Vector3(0, e[1] * .55, 0)], "canyon": [eye.call(at + d * 62 + l * 70, 9.0), at - l * 30 + Vector3(0, 9, 0)]})
+	if wild.bridges.size() > 0:
+		var q: PackedFloat32Array = wild.bridges[0]; var at := Vector3((q[0] + q[1]) / 2, 0, q[3])
+		views.merge({"span": [eye.call(at + Vector3(-q[1] / 2 + q[0] / 2 - 4, 0, 30), 1.8), at + Vector3(4, 2, 0)], "onspan": [Vector3(q[0] - 8, q[4] + 1.8, (q[2] + q[3]) / 2 + 2), Vector3(q[1], q[5] + 2.5, (q[2] + q[3]) / 2)]})
 	var forts: Array = sim.castles()
 	if forts:
 		var c: Vector3 = forts[-1].centre; var o := Vector3(forts[-1].front.x, 0, forts[-1].front.y); var l := Vector3(o.z, 0, -o.x); var h: float = forts[-1].half
@@ -68,11 +84,29 @@ func _ready() -> void:
 			if q.size() > 4 and q[4] in ["in", "out"]: there = here + out.normalized() * (30 if q[4] == "out" else -30) - Vector3(0, 5, 0)
 			elif q.size() > 4: there = here + turn * Vector3(sin(deg_to_rad(float(q[4]))), -.18, cos(deg_to_rad(float(q[4])))) * 30
 			views[k] = [here, there]
+	# At one's feet: a man's eye, looking down a little.
+	var feet := func(at: Vector3, to: Vector3) -> Array: var e: Vector3 = eye.call(at, 1.7); var d := (to - at).normalized() * 5.0; return [e, eye.call(at + d, .2)]
+	views.merge({"feetroad": feet.call(b + Vector3(0, 0, 8), f), "feetgrass": feet.call(f + Vector3(-26, 0, 20), f), "feetflag": feet.call(f + Vector3(-9, 0, 5), f)})
+	if wild.caves.size() > 0:
+		var v: PackedFloat32Array = wild.caves[0]; var m := Vector3(v[0], 0, v[1]); var d := Vector3(v[2], 0, v[3]); var l := Vector3(-d.z, 0, d.x)
+		views.merge({"feetrock": [eye.call(m - d * (v[4] + 5) + l * 7, 1.7), eye.call(m - d * (v[4] + 5) + l * 7, 1.2) + d * 5 + l * 4], "feetcave": feet.call(m - d * v[4] * .6 + l * v[5] * -.6, m)})
+	if wild.bridges.size() > 0:
+		var q: PackedFloat32Array = wild.bridges[0]; var at := Vector3(q[0] - 1, 0, q[3] + 9)
+		for i in 30: if sim.height(at.x, at.z) > .5: at.x += .7
+		views["feetsand"] = feet.call(at - Vector3(3, 0, 0), at + Vector3(2, 0, 3))
+	if forts: var c: Vector3 = forts[-1].centre; var o := Vector3(forts[-1].front.x, 0, forts[-1].front.y); views["feetland"] = feet.call(c + o * (forts[-1].half + 70) + Vector3(o.z, 0, -o.x) * 40, c)
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
+	if a.size() > 6 and a[6] == "plain": view.set_near(0.0) # as it was
+	var looks := []
 	for w in (arg.call(1, "W01") as String).split(","):
+		for hour: String in hours: looks.append([w, hour])
+	for look: Array in looks:
+		var w: String = look[0]; var hour: String = look[1]
+		if hour != "": view.hour = float(hour)
 		view.blend_time = 0; view.set_classic(w.ends_with("-old")); view.set_weather(w.trim_suffix("-old"))
 		for k in (arg.call(4, "camp,tents,flag,side,wood,hill,over,top") as String).split(","):
+			if not views.has(k): continue
 			cam.position = views[k][0]; cam.look_at(views[k][1])
 			for i in 40: await get_tree().process_frame
 			var gpu := 0.0; var cpu := 0.0
@@ -82,9 +116,40 @@ func _ready() -> void:
 			print("%s %-6s GPU %.2f ms, CPU %.2f ms, draws %d, tris %.2fM" % [w, k, gpu / 60, cpu / 60, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
 			if dir != "":
 				await RenderingServer.frame_post_draw
-				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w, k.replace(":", "_")])
-	if a.size() > 6: await _costs(id)
+				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w + hour, k.replace(":", "_")])
+	if a.size() > 6 and a[6] == "near": await _near(id)
+	elif a.size() > 6 and a[6] == "ao": await _shades(id, dir)
+	elif a.size() > 6: await _costs(id)
 	get_tree().quit()
+
+## The last view without the baked shade of the ground, with it, and with shade measured on the screen at half size too.
+func _shades(id: RID, dir: String) -> void:
+	var facts: Image = (view._maps.ground_map as ImageTexture).get_image(); var plain := facts.duplicate() as Image
+	for y in plain.get_height():
+		for x in plain.get_width(): var c := plain.get_pixel(x, y); c.r = 1.0; plain.set_pixel(x, y, c)
+	for kind in ["none", "baked", "screen"]:
+		var tex := ImageTexture.create_from_image(plain if kind == "none" else facts)
+		for m in view._ground: m.set_shader_parameter("ground_map", tex)
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, .5, 2, 50, 300)
+		view._env.ssao_enabled = kind == "screen"
+		var gpu := 0.0
+		for i in 100:
+			await get_tree().process_frame
+			if i >= 40: gpu += RenderingServer.viewport_get_measured_render_time_gpu(id) / 60
+		print("shade %-6s GPU %.2f ms" % [kind, gpu])
+		await RenderingServer.frame_post_draw
+		screen.get_texture().get_image().save_png("%s/shade_%s.png" % [dir, kind])
+
+## What the fine ground costs in the last view.
+func _near(id: RID) -> void:
+	for turn in 3:
+		for reach in [0.0, 30.0]:
+			view.set_near(reach)
+			var gpu := 0.0
+			for i in 90:
+				await get_tree().process_frame
+				if i >= 30: gpu += RenderingServer.viewport_get_measured_render_time_gpu(id) / 60
+			print("near %4.0f m GPU %.2f ms" % [reach, gpu])
 
 ## Prints what each part costs in the last view, with a seventh argument.
 func _costs(id: RID) -> void:
