@@ -217,7 +217,7 @@ func _events(e: PackedFloat32Array) -> void:
 			CHILL:
 				if far < 90: effects.chill(pos, a, sounds.races[int(b)])
 				sounds.at(pos, "cast", 0.0, .6 if sounds.races[int(b)] == "necropolis" else 1.5)
-			SWEEP: sounds.at(pos + Vector3(0, 8, 0), "wave", 5.0, .55)
+			SWEEP: sounds.at(pos + Vector3(0, 6, 0), "wave", 5.0, .55)
 			WALL:
 				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); hud.announce("A wall has fallen", 0 if sim.castle_pieces()[int(a)].team == 1 else 1); player._shake += .8 * clampf(1 - far / 60, 0, 1)
 				else: sounds.at(pos + Vector3(0, 3, 0), "block", 2.0, .6); if far < 80: effects.burst("dust", pos + Vector3(0, 3, 0))

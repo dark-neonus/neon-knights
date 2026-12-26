@@ -25,8 +25,7 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 | 4 (done) | Ladders: place, climb, push over, use again; `-- siege <race> <folder>` checks them | - |
 | 5 (rules done, beasts' models missing) | Breakable walls, then the three beasts with riders | 1 |
 
-To watch: the hero at 1.5x is 2.7 m tall, so doors and stairs inside the castles must be checked again. A beast at 10x is 18 m tall, more than twice the outer wall, and cannot enter a castle's streets; it opens the wall from outside.
-Open question: the user's text names both 10x and 15x the height for the beasts; 10x is written down.
+To watch: the hero at 1.5x is 2.7 m tall, so doors and stairs inside the castles must be checked again. A beast at 7x (decided by the user) is 12.6 m tall, half as high again as the outer wall, and cannot enter a castle's streets; it opens the wall from outside.
 Later: 1000-soldier test with final assets, siege engines, in-battle and global skill trees, key rebinding.
 
 ## Risks

@@ -65,7 +65,7 @@ Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee an
 | U08 | Horseman | 1.5x with horse | 200 | 25% | 9.0 | 35 | 1.1 | 2.5 | Charge x2 at full speed |
 | U09 | Fire Mage | 1.5x | 60 | 0% | 3.6 | 70 | 3.5 | 60 | Fireball, 4 m blast, burn 5/s for 4 s |
 | U10 | Ice Mage | 1.5x | 60 | 0% | 3.6 | 20 | 5.0 | 20 | Cone: freeze 3 s to 12 m, slow 50% to 20 m |
-| U11 | Elephant | 10x | 2500 | 30% | 2.6 | 80 | 5.0 (D) | 4.0 | Head swing over a wide area with a huge throwback; breaks walls; can be ridden. See below |
+| U11 | Elephant | 7x | 2500 | 30% | 2.6 | 80 | 5.0 (D) | 4.0 | Head swing over a wide area with a huge throwback; breaks walls; can be ridden. See below |
 | U12 | Hero | 1.5x | 220 | 30% | 4.4 | by weapon | - | - | See below |
 
 **Size** is the height compared with a swordsman (1.8 m).

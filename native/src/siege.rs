@@ -557,7 +557,7 @@ mod tests {
         for race in 0..3 {
             let m = Map::of("L03", 7, [0, race]);
             let mut s = Sim::new(m.terrain, m.bases);
-            s.decks = [[1.6, 14.0, 2.6, 0.0]; 2];
+            s.decks = [[1.1, 9.8, 1.8, 0.0]; 2];
             s.hold(&m.owners);
             s.mode = 5;
             s.start(&m.flags, [150, 150], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005], [750, 470], 500.0);
