@@ -56,8 +56,8 @@ def bleed(rgb, seen, steps=12):
 
 
 def write_pictures(path, pictures):
-    """pictures: up to four arrays (1024, 1024, 3 or 4), fourth channel = colour of the side."""
-    a = np.zeros((2048, 2048, 4))
+    """pictures: up to six arrays (1024, 1024, 3 or 4), fourth channel = colour of the side."""
+    a = np.zeros((3072, 2048, 4))
     for i, p in enumerate(pictures):
         if p is not None:
             x, y = (i % 2) * 1024, (i // 2) * 1024

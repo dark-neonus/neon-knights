@@ -23,7 +23,7 @@ class Horse(Beast):
         put = lambda b: self.SEAT + self.K * g[IDX[b], :3, 3]
         self.man = [("r_spine", "body", "spine_01"), ("r_head", "r_spine", "neck_01"), ("r_ur", "r_spine", "upperarm_r"), ("r_lr", "r_ur", "lowerarm_r"), ("r_hr", "r_lr", "hand_r"), ("r_ul", "r_spine", "upperarm_l"), ("r_ll", "r_ul", "lowerarm_l")]
         bones += [(n, p, put(h)) for n, p, h in self.man]
-        super().__init__(bones, legs, prefix="ride_")
+        super().__init__(bones, legs, prefix="ride_", budget=(6000, 1800, 450))
         to = {b: "body" for b in BONES}
         to |= {b: "r_spine" for b in ("spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r")} | {"neck_01": "r_head", "Head": "r_head", "upperarm_r": "r_ur", "lowerarm_r": "r_lr", "hand_r": "r_hr", "upperarm_l": "r_ul", "lowerarm_l": "r_ll", "hand_l": "r_ll"}
         self.map = np.zeros((len(BONES), len(BONES)))
@@ -185,7 +185,7 @@ class Horse(Beast):
                 segs.append((self.i[a + s], self.at[self.i[a + s]], self.at[self.i[a + s]] + [0, -.15, .06], .07))
         return segs, near(segs, .035)
 
-    def flesh(self, lod, mane="hair", wild=False, tris=(2500, 800, 190), locks=True):
+    def flesh(self, lod, mane="hair", wild=False, tris=(3300, 960, 215), locks=True):
         m, (segs, w) = self.mesh(), self.weights()
         p = {k: m[k] for k in ("v", "f", "uv", "tint", "smooth")}
         p["w"] = w(p["v"])

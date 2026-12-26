@@ -2,6 +2,8 @@
 from horse import *
 from elephant import ElephantBody
 from bear import BearBody
+from widow import WidowBody, legs as widow_legs
+from body import body_of
 
 SIZE = 7.0  # 12.6 m to the tips of the flags, seven times a swordsman
 BIG = (14000, 4000, 1000)
@@ -398,34 +400,24 @@ class Widow(Giant):
 
 def widow(b, lod, driver):
     i, body, belly = b.i, b.w("body"), b.w("belly")
-    f1 = lambda p: join(.05, ell(p, (0, .82, .20), (.25, .15, .31)), ell(p, (0, .80, .45), (.155, .125, .13)), ell(p, (0, .90, .28), (.14, .09, .16)))
-    f2 = lambda p: join(.05, ell(p, (0, .92, -.60), (.44, .42, .50)), ell(p, (0, .90, -.95), (.20, .20, .24)), ell(p, (0, .84, -.12), (.09, .08, .12)))
-
-    def mark(c, n):
-        m, x, z = np.full(len(c), "black", object), np.abs(c[:, 0]), c[:, 2] + .58
-        under = (c[:, 1] < .80) & (x < .05 + .55 * np.abs(z)) & (np.abs(z) < .27)  # red hourglass, and one on each flank
-        flank = (c[:, 1] > .74) & (c[:, 1] < 1.16) & (np.abs(z) < .05 + .85 * np.abs(c[:, 1] - .95))
-        m[under | flank] = "leaf"
-        return m
-    ps = [sculpt(f1, (-.32, .58, -.18), (.32, 1.06, .64), .018, pick(lod, 760, 260, 80), "black", body, smooth=60), sculpt(f2, (-.50, .44, -1.24), (.50, 1.40, .04), .026, pick(lod, 1500, 420, 120), mark, belly, smooth=60)]
+    if not hasattr(b, "form"):
+        segs = [(i["body"], (0, .80, -.02), (0, .83, .40), .13), (i["belly"], (0, .92, -.42), (0, .90, -.90), .36), (i["belly"], (0, .84, -.12), (0, .86, -.3), .06)]
+        for s, sx in SIDES:
+            segs += [(i["fang_" + s], (sx * .06, .72, .53), (sx * .055, .48, .60), .04), (i["body"], (sx * .10, .775, .47), (sx * .18, .74, .74), .02)]
+        for u, d, _, sole, _ in b.legs.values():
+            segs += [(i[u], b.at[i[u]], b.at[i[d]], .04), (i[d], b.at[i[d]], sole, .03)]
+        b.form = WidowBody("own1", near(segs, .02))
+    ps = [b.form.levels()[lod]]
     for s, sx in SIDES:
         for x, y, z, r in ((.040, .855, .570, .030), (.105, .865, .535, .024), (.060, .915, .520, .019), (.130, .905, .480, .017))[:pick(lod, 4, 4, 2)]:
             ps.append(skin(S.lathe([(0, -r), (r, 0), (0, r)], pick(lod, 7, 4, 3), "glow", center=(sx * x, y, z)), body))
-        q = pick(lod, 1, 1, 3)
-        ps.append(sweep([(sx * .06, .78, .50), (sx * .075, .72, .62), (sx * .06, .58, .67), (sx * .035, .47, .62)][::q], np.array([.055, .058, .034, .003])[::q], pick(lod, 7, 5, 3), "black", b.w("fang_" + s)))
         if lod < 2:
-            ps += [sweep([(sx * .060, .60, .668), (sx * .048, .53, .650), (sx * .033, .455, .615)], [.036, .024, .002], pick(lod, 6, 4), "leaf", b.w("fang_" + s)), sweep([(sx * .13, .76, .48), (sx * .20, .80, .68), (sx * .17, .60, .80)], [.030, .026, .012], pick(lod, 5, 4), "black", body)]
             ps += [sweep([(sx * .27, 1.33, z), (sx * .43, 1.16, z), (sx * .48, .94, z), (sx * .42, .74, z)], [.026, .024, .019, .003], pick(lod, 5, 4), "bone", belly) for z in (-.80, -.36)]  # ribs grip the belly
     for u, d, _, sole, _ in b.legs.values():
-        a, k, e, n = b.at[i[u]], b.at[i[d]], np.array(sole), pick(lod, 7, 5, 3)
-        out, q = norm((e - a) * [1, 0, 1]), pick(lod, 1, 1, 3)
-        ps.append(sweep([a - out * .06, a + (k - a) * .35 + UP * .03, a + (k - a) * .8 + UP * .02, k][::q], np.array([.060, .052, .038, .046])[::q], n, "black", b.w(u)))
-        shin = [k, k + (e - k) * .12 + out * .03, k + (e - k) * .5 + out * .045, k + (e - k) * .62 + out * .04, e]
-        ps.append(sweep(shin if lod < 2 else shin[::4], [.046, .042, .030, .035, .004] if lod < 2 else [.046, .008], n, "black", b.w(d)))
-        if lod < 2:
-            ps.append(sweep([k + (e - k) * .30 + out * .040, k + (e - k) * .38 + out * .043], [.041, .039], n, "leaf", b.w(d)))
+        a, k, e = b.at[i[u]], b.at[i[d]], np.array(sole)
+        out = norm((e - a) * [1, 0, 1])
         for t in (.15, .3, .45, .6, .75) if lod == 0 else ():  # bristles
-            o = k + (e - k) * t + out * .04
+            o = k + (e - k) * t + out * .055
             ps.append(spike(o, o + out * .09 + UP * .06, .009, "black", b.w(d), 3))
     n, rng = pick(lod, 12, 8, 5), np.random.default_rng(4)  # torn blanket under the deck
     rows = [[((.30 + .18 * t) * np.sin(a), 1.335 - .30 * t ** 1.7 + (rng.uniform(-.02, .11) if t == 1 else 0), -.58 + (.32 + .20 * t) * np.cos(a)) for a in np.arange(n) * 2 * np.pi / n] for t in (0, .55, 1)]

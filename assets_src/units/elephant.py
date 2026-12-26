@@ -23,7 +23,7 @@ class ElephantBody(Body):
         rim = smooth([-3.2, -1.9, -1.55, -1.15, -.7, -.2, .3, .8, 1.3, 1.7, 3.2], np.array([[.05], [.20], [.40], [.47], [.43], [.42], [.415], [.36], [.27], [.18], [.05]]))(a)[..., 0]
         dist = np.hypot(u + .02, y + .10)
         wave = .045 * np.sin(a * 3.2 + .6) * np.clip(dist / .4, 0, 1) ** 2 + .10 * np.clip(dist - .20, 0, 1) - .05 * np.clip(-y - .1, 0, 1)
-        return np.maximum(np.abs(side + wave) - .0125 * (1.5 - np.clip(dist / rim, 0, 1)), (dist - rim) * .85)
+        return np.maximum(np.abs(side + wave) - .0165 * (1.5 - np.clip(dist / rim, 0, 1)), (dist - rim) * .85)
 
     def part(self, p):
         q = mirrored(p)

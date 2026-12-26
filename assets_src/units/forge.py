@@ -2,7 +2,7 @@
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import animals
+import common, animals
 
 args = sys.argv[sys.argv.index("--") + 1:]
 KINDS = {"elephant": ("elephant", "ElephantBody"), "bear": ("bear", "BearBody"), "widow": ("widow", "WidowBody"), "dendroid": ("giant_bodies", "Dendroid"), "bearman": ("giant_bodies", "BearMan"), "abomination": ("giant_bodies", "Abomination"), "eagle": ("eagle", "EagleBody")}

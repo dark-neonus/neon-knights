@@ -170,6 +170,14 @@ def carry(fine, coarse):
     return out
 
 
+def body_of(kind, slot, segs, k=.035):
+    """The body of this kind, made once."""
+    if "ONE" not in kind.__dict__:
+        from more import near
+        kind.ONE = kind(slot, near(segs, k))
+    return kind.ONE
+
+
 class Body:
     LO, HI, CELL = (-1, 0, -1), (1, 2, 1), .012
     TRIS = (9000, 2600, 700)

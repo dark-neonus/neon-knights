@@ -16,7 +16,7 @@ def legs():
 
 class WidowBody(Body):
     NAME = "widow"
-    LO, HI, CELL = (-.78, -.03, -1.24), (.78, 1.50, 1.42), .0125
+    LO, HI, CELL = (-1.18, -.03, -1.24), (1.18, 1.50, 1.42), .0125
 
     def part(self, p):
         q = mirrored(p)
