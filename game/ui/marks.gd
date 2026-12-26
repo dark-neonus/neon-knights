@@ -68,9 +68,9 @@ func follow(sim: Object, part: float, delta_steps: float) -> void:
 
 
 func _step(sim: Object) -> void:
-	var men: PackedVector3Array = sim.soldiers(0)
+	var men: PackedVector3Array = sim.heads(0)
 	var own := men.size()
-	men.append_array(sim.soldiers(1))
+	men.append_array(sim.heads(1))
 	_men = Vector2i(own, men.size() - own)
 	men.resize(WIDE * ROWS)
 	var img := Image.create_from_data(WIDE, ROWS, false, Image.FORMAT_RGBF, men.to_byte_array())

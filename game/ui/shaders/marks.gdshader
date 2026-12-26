@@ -9,7 +9,6 @@ uniform int beasts = 0;
 uniform vec3 beast_at[24];
 uniform vec3 friend : source_color;
 uniform vec3 foe : source_color;
-uniform float man_height = 2.08;
 uniform float beast_height = 9.5;
 uniform bool hidden_ones = false;  // the pass that lets the nearest shine faintly through walls
 varying flat int enemy;
@@ -25,19 +24,18 @@ void vertex() {
 	else {
 		ivec2 cell = ivec2(i % 64, i / 64);
 		at = texelFetch(now_tex, cell, 0).xyz;
-		for (int k = 0; k < beasts; k++) if (distance(at, beast_at[k]) < 0.9) at.y = -5000.0;   // it has a sign of its own
 		vec3 was = texelFetch(last_tex, cell, 0).xyz;
 		if (distance(at, was) < 0.6) at = mix(was, at, step_part);
 	}
-	at.y += beast ? beast_height : man_height;
+	if (beast) at.y += beast_height;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 	vec3 nearer = at + normalize(CAMERA_POSITION_WORLD - at) * (beast ? 5.0 : 1.3);     // his own horse or helmet must not cover it
 	vec4 front = PROJECTION_MATRIX * VIEW_MATRIX * vec4(nearer, 1.0);
 	clip.z = front.z / front.w * clip.w;
 	float far = distance(at, CAMERA_POSITION_WORLD);
-	float px = mix(9.0, 4.2, smoothstep(12.0, 130.0, far)) * (beast ? 2.1 : 1.0) * VIEWPORT_SIZE.y / 1080.0;
-	px = max(px, 3.4);
-	strength = mix(0.95, 0.5, smoothstep(40.0, 260.0, far)) * smoothstep(1.2, 3.0, far);
+	float px = mix(14.0, 7.0, smoothstep(12.0, 130.0, far)) * (beast ? 2.1 : 1.0) * VIEWPORT_SIZE.y / 1080.0;
+	px = max(px, 4.5);
+	strength = mix(1.0, 0.75, smoothstep(40.0, 260.0, far)) * smoothstep(1.2, 3.0, far);
 	if (hidden_ones) strength *= 0.28 * (1.0 - smoothstep(35.0, 60.0, far));
 	soft = 1.0 / px;
 	clip.xy += VERTEX.xy * px * 2.0 / VIEWPORT_SIZE * clip.w;

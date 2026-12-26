@@ -112,6 +112,12 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id)).map(|(_, u)| Vector3::from_array(u.pos)).collect()
     }
 
+    /// Places just above the heads of a team's living men, without the player and the beasts: for the marks.
+    #[func]
+    fn heads(&self, team: u8) -> PackedVector3Array {
+        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && u.kind != sim::BEAST && *i as u32 != s.player.id)).map(|(_, u)| Vector3::new(u.pos[0], u.pos[1] + sim::DEFS[u.kind as usize].tall * 1.08 + 0.22, u.pos[2])).collect()
+    }
+
     /// Every beast, living or lately fallen, between two ticks. Ten numbers each: number of the unit, team, x, y, z, yaw, animation state, seconds in it, speed along x and z.
     #[func]
     fn beasts(&self, f: f32) -> PackedFloat32Array {

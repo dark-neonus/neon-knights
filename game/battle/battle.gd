@@ -8,7 +8,7 @@ const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, ORDER } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -186,9 +186,11 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave the engine"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
+	hud.crowd(sim, _acc / TICK, TICK)
 	if hud.help: # F1
 		hud.help = false; _view = get_viewport().get_texture().get_image()
 		pause.open(options.race); pause.open_controls(); _capture(false); get_tree().paused = true
@@ -197,6 +199,15 @@ func _hud() -> void:
 	hud.update({"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged})
+
+## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.
+const ORDERS := ["", "All to flag %s!", "Take flag %s from three sides!", "Feint! The others to flag %s!", "Hold flag %s!", "Riders behind their lines, all others to flag %s!", "Form up at the engines, they break the wall!", "Storm the castle!", "Back to the engines, wait for fresh men!", "Riders out, burn their engines!", "Back to the keep!", "Stand together at flag %s!", "They are beaten, hunt them down at flag %s!"]
+const NEWS := {4: "The enemy digs in", 6: "The enemy brings up his engines", 7: "The enemy storms our castle!", 8: "The enemy falls back to his engines", 9: "The enemy rides out against our engines!", 10: "The enemy falls back to his keep", 11: "The last enemies stand together", 12: "The enemy hunts our last men"}
+func _order(kind: int, flag: int, team: int) -> void:
+	var text: String = ORDERS[kind] if team == 0 else NEWS.get(kind, "")
+	if text.contains("%s"): text = text % (_match.flags[flag].name if _match else "ABCDEFG"[flag])
+	if text and hud.has_method("order"): hud.order(text, team)
+	if team == 0 or text: sounds.own("horn", -13.0 if team == 0 else -17.0)
 
 var _pieces: Array[Dictionary] = []
 func _fallen(piece: int) -> void:
@@ -238,6 +249,7 @@ func _events(e: PackedFloat32Array) -> void:
 				if b > 0: sounds.at(pos + Vector3(0, 2, 0), "block" if a == 2 else "swing", 5.0, .5); if far < 60: effects.burst("dust", pos)
 				else: sounds.at(pos, "fall", 5.0, .7); effects.burst("wood", pos + Vector3(0, 1.5, 0))
 				continue
+			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
 				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
 				for k in 5: effects.burst("dust", pos + Vector3(randf_range(-2, 2), randf_range(.2, 1.5), randf_range(-2, 2)))
