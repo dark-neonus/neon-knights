@@ -84,4 +84,4 @@ Left out: clouds moving in the sky (only their shadows move), trees reflected in
 
 **Hero (U12), player only**, and the voices of all races are done.
 
-**Round of 2026-12-26.** Player collides with real building shapes (all maps, 0 traps), five difficulties, tactics, six modes, interiors, single preview in the setup. Checks: 23 Rust tests, walk, climb and flow tests pass. 400 soldiers in the assault on L03 at 1920x1080: 150 FPS on average, 1% low 73 (Necropolis).
+**Round of 2026-12-26.** Player collides with real building shapes (all maps, 0 traps), five difficulties, tactics, six modes, interiors, single preview in the setup. Checks: 23 Rust tests, walk, climb and flow tests pass. 400 soldiers on the way to and before the castle of L03 (not inside) at 1920x1080: 150 FPS on average, 1% low 73 (Necropolis).
