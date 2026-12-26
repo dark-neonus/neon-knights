@@ -1,96 +1,183 @@
-//! The hero's skills, SPEC section 11. Only the player can be a hero, so there is one set of them.
+//! The skills of a hero, SPEC section 11. One hero per team: the player is number 0, a hero led by a bot is number 1.
+//! Whoever leads a hero sets his `id`, `ranks`, `aim` and `cast`; nothing below asks who that is, except the wings, which need the player's hands.
 use super::*;
 
-pub const SKILL_COUNT: usize = 28;
+pub const SKILL_COUNT: usize = 29;
 const STEEL: usize = 0;
-const WHIRL: usize = 1;
-const THIRST: usize = 2;
-const EARTH: usize = 3;
-const EXECUTE: usize = 4;
-const LEAP: usize = 5;
-const EMBER: usize = 6;
-const RAIN: usize = 7;
+const THIRST: usize = 1;
+const EXECUTE: usize = 2;
+const LEAP: usize = 3;
+const SPLIT: usize = 4;
+const GIANT: usize = 5;
+const BANNER: usize = 6;
+const EMBER: usize = 7;
 const BRAND: usize = 8;
-const QUICK: usize = 9;
+const PHOENIX: usize = 9;
 const BOLT: usize = 10;
-const PHOENIX: usize = 11;
-const SKIN: usize = 12;
-const NOVA: usize = 13;
-const STEED: usize = 14;
-const BREATH: usize = 15;
-const GUARD: usize = 16;
-const BANNER: usize = 17;
-const EVADE: usize = 18;
-const BLINK: usize = 19;
-const STAB: usize = 20;
-const DRAIN: usize = 21;
-const RAISE: usize = 22;
-const TERROR: usize = 23;
-const BATS: usize = 24;
-const GIANT: usize = 25;
-const VORTEX: usize = 26;
-const DOME: usize = 27;
-/// Skills that are used with a key, and seconds until they can be used again.
-pub const ACTIVE: [(usize, f32); ACTIVES] = [(WHIRL, 14.0), (LEAP, 10.0), (RAIN, 28.0), (BOLT, 12.0), (NOVA, 18.0), (GUARD, 50.0),
-    (BLINK, 6.0), (DRAIN, 14.0), (RAISE, 45.0), (TERROR, 24.0), (BATS, 30.0), (GIANT, 60.0), (VORTEX, 30.0), (DOME, 35.0)];
-pub const ACTIVES: usize = 14;
-const GUARDS: usize = 8;
-const GUARD_TIME: f32 = 25.0;
-/// Radius of the dome that stops arrows and stones.
-pub const DOME_R: f32 = 9.0;
+const NOVA: usize = 11;
+const RAIN: usize = 12;
+const TORNADO: usize = 13;
+const VOICE: usize = 14;
+const WELL: usize = 15;
+const ARCHERS: usize = 16;
+const MIRE: usize = 17;
+const THORNS: usize = 18;
+const CHARGE: usize = 19;
+const GUARDIAN: usize = 20;
+const EVADE: usize = 21;
+const STAB: usize = 22;
+const BLINK: usize = 23;
+const DRAIN: usize = 24;
+const MIRROR: usize = 25;
+const FOG: usize = 26;
+const RAISE: usize = 27;
+/// Every hero has it from the start.
+const WINGS: usize = 28;
+pub const ACTIVES: usize = 19;
+/// Skills that are used: seconds until the same one can be used again, and mana.
+pub const ACTIVE: [(usize, f32, f32); ACTIVES] = [(LEAP, 3.0, 15.0), (SPLIT, 4.0, 25.0), (GIANT, 30.0, 45.0), (BANNER, 20.0, 40.0), (BOLT, 2.0, 20.0), (NOVA, 6.0, 30.0), (RAIN, 8.0, 50.0),
+    (TORNADO, 6.0, 40.0), (ARCHERS, 10.0, 35.0), (MIRE, 5.0, 25.0), (THORNS, 4.0, 20.0), (CHARGE, 8.0, 45.0), (GUARDIAN, 20.0, 60.0), (BLINK, 1.0, 12.0), (DRAIN, 3.0, 25.0), (MIRROR, 12.0, 30.0),
+    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (WINGS, 1.5, 20.0)];
+/// Mana: at most, per second, per enemy slain, what kills can give per second in the long run, and what flying takes per second.
+const MANA: f32 = 100.0;
+const RETURN: f32 = 1.0;
+const SPOILS: f32 = 2.0;
+const FEAST: [f32; 2] = [3.0, 12.0];
+const FLIGHT: f32 = 2.5;
+/// A team has no more summoned men than this; the oldest go first.
+const MOST: usize = 40;
+/// The dash of the winged hero: seconds, speed, harm, seconds until the next.
+const DASH: [f32; 4] = [0.55, 32.0, 90.0, 2.5];
+const HIGHEST: f32 = 60.0;
 
-pub struct Magic {
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hero {
+    pub id: u32,
     pub ranks: [u8; SKILL_COUNT],
     pub wait: [f32; ACTIVES],
-    /// Number of the active skill to use, from 1.
+    pub mana: f32,
+    /// Number of the active skill to use, from 1, and where he looks: yaw and pitch.
     pub cast: u8,
-    /// The player cannot be hurt and hardly waits for weapons and skills.
+    pub aim: [f32; 2],
+    /// He cannot be hurt, pays nothing and hardly waits.
     pub cheat: bool,
-    pub whirl: f32,
-    /// Seconds left as a swarm of bats, as a giant, and of the dome.
-    pub bats: f32,
+    /// Seconds left as a giant, and unseen by the enemy.
     pub giant: f32,
-    pub dome: f32,
-    pub vortex: f32,
-    vortex_at: [f32; 3],
+    pub unseen: f32,
+    pub winged: bool,
+    /// Seconds left of the dash; until the next one.
+    pub dash: f32,
+    pub dash_wait: f32,
+    rise: f32,
+    dashed: Vec<u32>,
+    /// He has just lost his wings and lands softly.
+    soft: bool,
     /// Seconds in the air of a leap.
     leap: f32,
-    rain: f32,
-    rain_at: [f32; 3],
     pub reborn: bool,
-    /// He would have died a moment ago.
-    rise: bool,
-    /// Summoned men: number, seed, seconds left.
-    guards: Vec<(u32, u32, f32)>,
+    flames: bool,
+    fed: f32,
 }
 
-impl Default for Magic {
+impl Default for Hero {
     fn default() -> Self {
-        Self { ranks: [0; SKILL_COUNT], wait: [0.0; ACTIVES], cast: 0, cheat: false, whirl: 0.0, bats: 0.0, giant: 0.0, dome: 0.0, vortex: 0.0, vortex_at: [0.0; 3], leap: 0.0, rain: 0.0, rain_at: [0.0; 3], reborn: false, rise: false, guards: vec![] }
+        let mut ranks = [0; SKILL_COUNT];
+        ranks[WINGS] = 1;
+        Self { id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
     }
+}
+
+impl Hero {
+    pub fn most(&self) -> f32 {
+        MANA + 30.0 * self.ranks[WELL] as f32
+    }
+
+    /// A new life.
+    fn fresh(&mut self) {
+        *self = Hero { id: self.id, ranks: self.ranks, wait: self.wait, mana: self.mana.max(0.5 * MANA), cheat: self.cheat, ..Default::default() };
+    }
+}
+
+/// Something that stays on the field for a while.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Zone {
+    /// Number of the skill.
+    pub skill: u8,
+    pub team: u8,
+    by: u32,
+    pub at: [f32; 3],
+    pub yaw: f32,
+    pub age: f32,
+    pub left: f32,
+    /// Radius, half width, or length.
+    pub size: f32,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+enum Task {
+    /// Stays about a place.
+    #[default]
+    Hold,
+    /// Goes with the hero.
+    Follow,
+    /// Rides straight on over everybody.
+    Charge,
+}
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Guard {
+    id: u32,
+    seed: u32,
+    left: f32,
+    task: Task,
+    at: [f32; 2],
+    yaw: f32,
+    by: u32,
+    team: u8,
+    /// How much larger than others of his kind; a spirit is drawn with a glow.
+    pub size: f32,
+    pub spirit: bool,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Magic {
+    pub heroes: [Hero; 2],
+    pub zones: Vec<Zone>,
+    pub guards: Vec<Guard>,
+    /// Somebody may be out of sight by magic.
+    veil: bool,
 }
 
 impl Sim {
-    /// Rank of a skill, 0 if the player is no hero now.
-    fn rank(&self, k: usize) -> f32 {
-        if self.units.get(self.player.id as usize).is_some_and(|u| u.kind == HERO) { self.magic.ranks[k] as f32 } else { 0.0 }
+    /// Which hero this unit is.
+    fn hero_of(&self, id: u32) -> Option<usize> {
+        self.magic.heroes.iter().position(|h| h.id == id && id != NONE).filter(|_| self.units.get(id as usize).is_some_and(|u| u.kind == HERO))
     }
 
+    fn rank_of(&self, id: u32, k: usize) -> f32 {
+        self.hero_of(id).map_or(0.0, |h| self.magic.heroes[h].ranks[k] as f32)
+    }
+
+    /// What the player has learned.
     pub fn learn(&mut self, ranks: &[u8]) {
-        let factor = |r: &[u8; SKILL_COUNT]| 1.0 + 0.12 * r[SKIN] as f32;
-        let old = factor(&self.magic.ranks);
-        for (k, r) in self.magic.ranks.iter_mut().enumerate() {
+        let h = &mut self.magic.heroes[0];
+        let full = h.mana >= h.most();
+        for (k, r) in h.ranks.iter_mut().enumerate() {
             *r = ranks.get(k).copied().unwrap_or(0).min(3);
         }
-        self.defs[0][HERO as usize].hp *= factor(&self.magic.ranks) / old;
+        h.ranks[WINGS] = 1;
+        h.mana = if full { h.most() } else { h.mana.min(h.most()) };
     }
 
     /// The hero's weapon with everything he has learned.
     pub(super) fn skilled(&self, mut def: UnitDef, item: u8) -> UnitDef {
-        let r = |k: usize| self.magic.ranks[k] as f32;
-        def.damage *= if item == 3 { 1.0 + 0.12 * r(EMBER) } else { 1.0 + 0.10 * r(STEEL) };
-        def.interval *= 1.0 - 0.2 * r(QUICK).min(1.0);
-        if self.magic.giant > 0.0 {
+        let h = &self.magic.heroes[0];
+        def.damage *= if item == 3 { 1.0 + 0.12 * h.ranks[EMBER] as f32 } else { 1.0 + 0.10 * h.ranks[STEEL] as f32 };
+        if h.giant > 0.0 {
             def.damage *= 1.8;
             def.range *= if def.ranged { 1.0 } else { 1.7 };
             def.scale *= 1.7;
@@ -100,84 +187,110 @@ impl Sim {
     }
 
     pub(super) fn ember(&self) -> f32 {
-        1.0 + 0.12 * self.rank(EMBER)
+        1.0 + 0.12 * self.rank_of(self.player.id, EMBER)
     }
 
-    pub(super) fn earth(&self) -> f32 {
-        1.0 + 0.4 * self.rank(EARTH).min(1.0)
-    }
-
-    pub(super) fn steed(&self) -> f32 {
-        1.0 + 0.3 * self.rank(STEED).min(1.0)
-    }
-
-    pub(super) fn quiet(&self) -> f32 {
-        if self.rank(BREATH) > 0.0 { REST * 0.25 } else { REST }
-    }
-
-    /// Part of the harm that reaches the hero. `aimed`: it came from someone.
-    pub(super) fn ward(&mut self, aimed: bool) -> f32 {
-        if self.magic.cheat || self.magic.bats > 0.0 || aimed && self.rand() < 0.12 * self.rank(EVADE) { 0.0 } else if self.magic.giant > 0.0 { 0.5 } else { 1.0 }
+    /// Part of the harm that reaches a unit. `aimed`: it came from someone.
+    pub(super) fn ward(&mut self, i: usize, aimed: bool) -> f32 {
+        let Some(k) = self.hero_of(i as u32) else { return 1.0 };
+        let dodge = aimed && self.rand() < 0.12 * self.magic.heroes[k].ranks[EVADE] as f32;
+        let h = &self.magic.heroes[k];
+        if h.cheat || h.dash > 0.0 || dodge || h.soft && !aimed { 0.0 } else if h.giant > 0.0 { 0.5 } else { 1.0 }
     }
 
     /// More harm to the weak and from behind, and fire on the blade.
-    pub(super) fn sharpen(&mut self, i: usize, damage: f32, from: bool) -> f32 {
-        if !from {
-            return damage;
-        }
-        if self.rank(BRAND) > 0.0 && self.player.item == 0 {
-            let by = self.player.id;
+    pub(super) fn sharpen(&mut self, i: usize, damage: f32, by: u32, from: bool) -> f32 {
+        let Some(k) = self.hero_of(by).filter(|_| from && by != i as u32 && self.units[i].team != self.units[by as usize].team) else { return damage };
+        let ranks = self.magic.heroes[k].ranks;
+        if ranks[BRAND] > 0 && by == self.player.id && self.player.item == 0 {
             let u = &mut self.units[i];
             (u.burn, u.burnt_by, u.burn_harm) = (4.0, by, 9.0);
         }
-        let (u, h) = (&self.units[i], &self.units[self.player.id as usize]);
+        let (u, h) = (&self.units[i], &self.units[by as usize]);
         let (dx, dz) = (u.pos[0] - h.pos[0], u.pos[2] - h.pos[2]);
         let behind = dx * u.yaw.sin() + dz * u.yaw.cos() > 0.5 * dx.hypot(dz);
-        damage * if self.rank(EXECUTE) > 0.0 && u.hp < 0.35 * self.defs[u.team as usize][u.kind as usize].hp { 2.0 } else { 1.0 } * if behind && self.rank(STAB) > 0.0 { 2.0 } else { 1.0 }
+        let weak = u.hp < 0.35 * self.defs[u.team as usize][u.kind as usize].hp;
+        damage * if ranks[EXECUTE] > 0 && weak { 2.0 } else { 1.0 } * if behind && ranks[STAB] > 0 { 2.0 } else { 1.0 }
     }
 
-    pub(super) fn feast(&mut self) {
-        if self.rank(THIRST) > 0.0 {
-            let most = self.defs[0][HERO as usize].hp;
-            let u = &mut self.units[self.player.id as usize];
-            u.hp = (u.hp + 12.0).min(most);
+    /// Somebody was slain by `by`.
+    pub(super) fn feast(&mut self, by: u32) {
+        let Some(k) = self.hero_of(by) else { return };
+        let h = &mut self.magic.heroes[k];
+        let gain = (SPOILS * (1.0 + 0.5 * h.ranks[WELL] as f32)).min(h.fed);
+        h.fed -= gain;
+        h.mana = (h.mana + gain).min(h.most());
+        if h.ranks[THIRST] > 0 {
+            self.heal(by, 12.0);
         }
+    }
+
+    fn heal(&mut self, id: u32, hp: f32) {
+        let u = &mut self.units[id as usize];
+        u.hp = (u.hp + hp).min(self.defs[u.team as usize][u.kind as usize].hp);
     }
 
     /// Once in every life he rises from the flames instead of dying.
-    pub(super) fn reborn(&mut self) -> bool {
-        if self.rank(PHOENIX) == 0.0 || self.magic.reborn {
-            return false;
-        }
-        (self.magic.reborn, self.magic.rise) = (true, true);
+    pub(super) fn reborn(&mut self, i: usize) -> bool {
+        let Some(k) = self.hero_of(i as u32).filter(|k| self.magic.heroes[*k].ranks[PHOENIX] > 0 && !self.magic.heroes[*k].reborn) else { return false };
+        (self.magic.heroes[k].reborn, self.magic.heroes[k].flames) = (true, true);
         true
     }
 
     /// A new life of the player.
     pub(super) fn fresh(&mut self) {
-        (self.magic.bats, self.magic.giant, self.magic.dome, self.magic.vortex) = (0.0, 0.0, 0.0, 0.0);
-        (self.magic.reborn, self.magic.rise, self.magic.whirl, self.magic.leap, self.magic.rain) = (false, false, 0.0, 0.0, 0.0);
+        self.magic.heroes[0].fresh();
     }
 
-    /// Where he looks, at most this far.
-    fn aimed(&self, u: &Unit, most: f32) -> [f32; 3] {
-        let (yaw, pitch) = (self.player.input.yaw, self.player.input.pitch);
-        let mut p = [u.pos[0], u.pos[1] + 2.4, u.pos[2]];
+    /// Is this enemy out of his sight by magic: in or behind fog, or a hero who has left only his images?
+    pub(super) fn veiled(&self, u: &Unit, j: usize) -> bool {
+        if !self.magic.veil {
+            return false;
+        }
+        let o = &self.units[j];
+        let d = dist2(&u.pos, &o.pos);
+        self.magic.heroes.iter().any(|h| h.id == j as u32 && h.unseen > 0.0)
+            || d > 49.0 && self.magic.zones.iter().filter(|z| z.skill as usize == FOG).any(|z| {
+                // The closest the line of sight comes to the middle of the fog.
+                let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
+                let k = (((z.at[0] - u.pos[0]) * dx + (z.at[2] - u.pos[2]) * dz) / d).clamp(0.0, 1.0);
+                dist2(&[u.pos[0] + dx * k, 0.0, u.pos[2] + dz * k], &z.at) < z.size * z.size
+            })
+    }
+
+    /// Where a hero looks, at most this far; also the top of a wall he looks at.
+    fn aimed(&self, h: usize, most: f32) -> [f32; 3] {
+        let u = &self.units[self.magic.heroes[h].id as usize];
+        let [yaw, pitch] = self.magic.heroes[h].aim;
+        let d = [yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos()];
+        let eye = [u.pos[0], u.pos[1] + 2.4, u.pos[2]];
+        let end = self.terrain.size - 3.0;
+        let mut p = eye;
         for _ in 0..most as u32 {
-            p = [p[0] + yaw.sin() * pitch.cos(), p[1] + pitch.sin(), p[2] + yaw.cos() * pitch.cos()];
-            if p[1] < self.terrain.height(p[0], p[2]) {
+            let q = [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
+            if q[0] < 3.0 || q[2] < 3.0 || q[0] > end || q[2] > end || q[1] < self.terrain.height(q[0], q[2]) {
                 break;
             }
+            if !self.solid.is_empty() && self.solid.crossing(p, q).is_some() {
+                let (x, z) = (q[0] + d[0] * 1.5, q[2] + d[2] * 1.5);
+                let y = self.terrain.cover(x, z);
+                if self.terrain.deck_at(x, z, y) != NONE {
+                    return [x, y, z];
+                }
+                p = [p[0] - d[0], p[1], p[2] - d[2]];
+                break;
+            }
+            p = q;
         }
-        [p[0], self.terrain.height(p[0], p[2]), p[2]]
+        [p[0], self.terrain.floor(p[0], p[2], p[1] + 0.8), p[2]]
     }
 
-    fn enemies(&self, at: [f32; 3], r: f32) -> Vec<(f32, usize)> {
+    fn foes(&self, team: u8, at: [f32; 3], r: f32) -> Vec<(f32, usize)> {
         let mut v = vec![];
         self.bodies(at[0], at[2], r, |j| {
             let o = &self.units[j];
             let l = gap(o, &DEFS[o.kind as usize], at[0], at[2]);
-            if o.alive && o.team != 0 && l < r && (o.pos[1] - at[1]).abs() < 6.0 {
+            if o.alive && o.team != team && l < r && (o.pos[1] - at[1]).abs() < 6.0 {
                 v.push((l, j));
             }
         });
@@ -185,242 +298,547 @@ impl Sim {
         v
     }
 
+    /// Before all soldiers move: what the heroes do and what magic does to the field.
     pub(super) fn step_magic(&mut self) {
-        for w in &mut self.magic.wait {
+        self.magic.heroes[0].id = self.player.id;
+        self.magic.heroes[0].aim = [self.player.input.yaw, self.player.input.pitch];
+        self.step_guards();
+        for h in 0..2 {
+            self.step_hero(h);
+        }
+        self.step_zones();
+        self.magic.veil = self.magic.heroes.iter().any(|h| h.unseen > 0.0) || self.magic.zones.iter().any(|z| z.skill as usize == FOG);
+    }
+
+    fn step_hero(&mut self, h: usize) {
+        let hero = &mut self.magic.heroes[h];
+        let cast = std::mem::take(&mut hero.cast) as usize;
+        let id = hero.id;
+        if self.hero_of(id).is_none() || !self.units[id as usize].alive {
+            return;
+        }
+        let u = self.units[id as usize];
+        let mine = id == self.player.id;
+        let hero = &mut self.magic.heroes[h];
+        for w in &mut hero.wait {
             *w = (*w - DT).max(0.0);
         }
-        self.dismiss();
-        let cast = std::mem::take(&mut self.magic.cast) as usize;
-        let id = self.player.id;
-        let Some(u) = self.units.get(id as usize).filter(|u| u.alive && u.kind == HERO).copied() else { return };
-        let hit = DEFS[0].damage * 2.0 * (1.0 + 0.10 * self.magic.ranks[STEEL] as f32);
-        let free = u.mount == 0 && self.player.engine == 0 && u.ladder == 0 && u.chill <= 0.0;
-        if let Some((skill, wait)) = cast.checked_sub(1).and_then(|c| ACTIVE.get(c)).copied().filter(|(k, _)| free && self.magic.ranks[*k] > 0 && self.magic.wait[cast - 1] <= 0.0) {
-            let mut done = true;
-            match skill {
-                WHIRL => self.magic.whirl = 3.0,
-                LEAP => {
-                    self.magic.leap = DT;
-                    self.player.fall = 9.0;
-                    self.player.horse = false;
+        hero.mana = (hero.mana + if hero.winged { -FLIGHT } else { RETURN } * DT).clamp(0.0, hero.most());
+        hero.fed = (hero.fed + FEAST[0] * DT).min(FEAST[1]);
+        (hero.giant, hero.unseen, hero.dash_wait) = (hero.giant - DT, hero.unseen - DT, hero.dash_wait - DT);
+        if hero.cheat {
+            hero.mana = hero.most();
+        }
+        let spent = hero.winged && (hero.mana <= 0.0 || u.chill > 0.0);
+        if hero.soft && !hero.winged && self.player.air <= 0.0 && hero.wait[ACTIVES - 1] < 1.2 {
+            hero.soft = false;
+        }
+        if spent {
+            self.fold(h);
+        }
+        let seated = mine && self.player.engine != 0 || u.mount != 0 || u.ladder != 0;
+        if let Some((k, (skill, wait, mana))) = cast.checked_sub(1).and_then(|c| Some((c, *ACTIVE.get(c)?))) {
+            let hero = &self.magic.heroes[h];
+            let paid = hero.mana >= mana || skill == WINGS && hero.winged;
+            // With wings he only changes back.
+            let free = !seated && u.chill <= 0.0 && (skill == WINGS || !hero.winged);
+            if free && paid && hero.ranks[skill] > 0 && hero.wait[k] <= 0.0 && self.conjure(h, skill) {
+                let hero = &mut self.magic.heroes[h];
+                hero.wait[k] = if hero.cheat { 0.3 } else { wait };
+                if !hero.cheat && !(skill == WINGS && !hero.winged) {
+                    hero.mana = (hero.mana - mana).max(0.0);
                 }
-                RAIN => (self.magic.rain, self.magic.rain_at) = (4.0, self.aimed(&u, 75.0)),
-                BOLT => done = self.lightning(&u, hit * 2.0),
-                NOVA => {
-                    for (_, j) in self.enemies(u.pos, 14.0) {
-                        let o = &mut self.units[j];
-                        o.slow = 7.0;
-                        if o.kind != BEAST {
-                            (o.chill, o.strike) = (4.5, -1.0);
-                        }
-                        self.hurt(j, 30.0, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
-                    }
-                }
-                BLINK => {
-                    let (sin, cos) = self.player.input.yaw.sin_cos();
-                    let mut p = u.pos;
-                    for _ in 0..20 {
-                        let (x, z) = (p[0] + sin, p[2] + cos);
-                        let y = self.terrain.floor(x, z, p[1] + 0.8);
-                        if self.terrain.is_blocked(x, z) || (y - p[1]).abs() > 2.0 {
-                            break;
-                        }
-                        p = [x, y, z];
-                    }
-                    done = dist2(&p, &u.pos) > 4.0;
-                    if done {
-                        let o = &mut self.units[id as usize];
-                        (o.pos, o.prev) = (p, p);
-                        self.tell(What::Skill, p, BLINK as f32, 1.0);
-                    }
-                }
-                DRAIN => {
-                    let near: Vec<usize> = self.enemies(u.pos, 15.0).into_iter().take(8).map(|e| e.1).collect();
-                    done = !near.is_empty();
-                    for j in near {
-                        let p = self.units[j].pos;
-                        self.tell(What::Bolt, [p[0], p[1] + 1.2, p[2]], 0.0, 1.0);
-                        self.tell(What::Bolt, [u.pos[0], u.pos[1] + 1.6, u.pos[2]], 1.0, 1.0);
-                        self.hurt(j, 45.0, Some([u.pos[0], p[1], u.pos[2]]), id);
-                        let most = self.defs[0][HERO as usize].hp;
-                        let o = &mut self.units[id as usize];
-                        o.hp = (o.hp + 16.0).min(most);
-                    }
-                }
-                RAISE => {
-                    let dead: Vec<u32> = self.corpses.iter().copied().filter(|c| { let o = &self.units[*c as usize]; !o.alive && o.kind != BEAST && o.kind != HERO && dist2(&o.pos, &u.pos) < 400.0 }).take(12).collect();
-                    done = !dead.is_empty();
-                    for c in dead {
-                        let o = self.units[c as usize];
-                        // The body itself gets up, so nothing stays where it lay.
-                        self.units[c as usize].pos[1] -= 60.0;
-                        self.units[c as usize].prev[1] -= 60.0;
-                        let g = self.spawn(0, o.kind, o.pos[0], o.pos[2], 0.1);
-                        let seed = self.units[g as usize].seed;
-                        self.magic.guards.push((g, seed, GUARD_TIME + 10.0));
-                        self.tell(What::Skill, o.pos, RAISE as f32, 1.0);
-                    }
-                }
-                TERROR => {
-                    for (_, j) in self.enemies(u.pos, 18.0) {
-                        let o = &mut self.units[j];
-                        if o.kind != BEAST {
-                            (o.fear, o.strike) = (5.5, -1.0);
-                        }
-                    }
-                }
-                BATS => (self.magic.bats, self.player.fall, self.player.horse) = (6.0, 7.0, false),
-                GIANT => {
-                    self.magic.giant = 15.0;
-                    let most = self.defs[0][HERO as usize].hp;
-                    let o = &mut self.units[id as usize];
-                    o.hp = (o.hp + 0.5 * most).min(most);
-                }
-                VORTEX => (self.magic.vortex, self.magic.vortex_at) = (4.0, self.aimed(&u, 55.0)),
-                DOME => self.magic.dome = 12.0,
-                _ => {
-                    for k in 0..GUARDS {
-                        let a = u.yaw + k as f32 * std::f32::consts::TAU / GUARDS as f32;
-                        let g = self.spawn(0, 4, u.pos[0] + a.sin() * 3.5, u.pos[2] + a.cos() * 3.5, 0.6);
-                        let o = &mut self.units[g as usize];
-                        (o.yaw, o.prev_yaw) = (u.yaw, u.yaw);
-                        self.magic.guards.push((g, o.seed, GUARD_TIME));
-                    }
-                }
-            }
-            if done {
-                self.magic.wait[cast - 1] = if self.magic.cheat { 0.3 } else { wait };
-                self.tell(What::Skill, if skill == RAIN { self.magic.rain_at } else if skill == VORTEX { self.magic.vortex_at } else { u.pos }, skill as f32, 0.0);
             }
         }
-        if self.magic.rise {
-            self.magic.rise = false;
+        if std::mem::take(&mut self.magic.heroes[h].flames) {
             self.tell(What::Skill, u.pos, PHOENIX as f32, 0.0);
-            self.burst(u.pos, 10.0, 160.0, 0, id, Some([BURN, BURN_HARM]));
+            self.burst(u.pos, 10.0, 160.0, u.team, id, Some([BURN, BURN_HARM]));
         }
-        self.magic.giant -= DT;
-        if self.magic.bats > 0.0 {
-            self.magic.bats -= DT;
-            let (yaw, pitch) = (self.player.input.yaw, self.player.input.pitch);
-            let high = u.pos[1] - self.terrain.height(u.pos[0], u.pos[2]);
-            self.player.fall = if self.magic.bats <= 0.0 { 0.0 } else if high > 55.0 { -2.0 } else { pitch.sin() * 15.0 + 1.0 };
-            self.units[id as usize].shove = [yaw.sin() * pitch.cos() * 16.0, yaw.cos() * pitch.cos() * 16.0];
-        }
-        if self.magic.dome > 0.0 {
-            self.magic.dome -= DT;
-            let inside = |p: &[f32; 3]| dist2(p, &u.pos) < DOME_R * DOME_R;
-            let stopped: Vec<[f32; 3]> = self.arrows.iter().filter(|a| a.team != 0 && inside(&a.pos)).map(|a| a.pos).collect();
-            self.arrows.retain(|a| a.team == 0 || !inside(&a.pos));
-            self.stones.retain(|a| a.team == 0 || !inside(&a.pos));
-            for p in stopped {
-                self.tell(What::Block, p, 0.0, 0.0);
-            }
-        }
-        if self.magic.vortex > 0.0 {
-            self.magic.vortex -= DT;
-            let c = self.magic.vortex_at;
-            for (_, j) in self.enemies(c, 17.0) {
-                let o = &mut self.units[j];
-                if o.kind != BEAST {
-                    let (dx, dz) = (c[0] - o.pos[0], c[2] - o.pos[2]);
-                    let l = dx.hypot(dz).max(0.8);
-                    // Inwards, and round about.
-                    o.shove = [(dx * 6.5 + dz * 4.0) / l, (dz * 6.5 - dx * 4.0) / l];
-                    (o.stun, o.strike) = (0.3, -1.0);
-                }
-            }
-            if self.magic.vortex <= 0.0 {
-                self.tell(What::Blast, [c[0], c[1] + 1.0, c[2]], 9.0, 0.0);
-                self.burst(c, 9.0, 190.0, 0, id, None);
-            }
-        }
-        if self.magic.whirl > 0.0 {
-            self.magic.whirl -= DT;
-            if self.tick % 8 == 0 {
-                self.tell(What::Swing, u.pos, HERO as f32, 0.0);
-                for (_, j) in self.enemies(u.pos, 4.4).into_iter().take(14) {
-                    self.hurt(j, hit * 0.75, Some(u.pos), id);
-                }
-            }
-        }
-        if self.magic.leap > 0.0 {
-            self.magic.leap += DT;
-            if self.player.air > 0.05 || self.magic.leap < 0.3 {
+        if self.magic.heroes[h].leap > 0.0 {
+            self.magic.heroes[h].leap += DT;
+            let up = if mine { self.player.air > 0.05 } else { u.fly != 0.0 };
+            if up || self.magic.heroes[h].leap < 0.3 {
                 self.units[id as usize].shove = [u.yaw.sin() * 13.0, u.yaw.cos() * 13.0];
             } else {
-                self.magic.leap = 0.0;
+                self.magic.heroes[h].leap = 0.0;
                 self.units[id as usize].shove = [0.0; 2];
-                let r = WAVE * 1.25 * self.earth();
+                let r = WAVE * 1.25;
                 self.tell(What::Wave, u.pos, r, 1.0);
-                self.burst(u.pos, r, hit * 3.2, 0, id, None);
+                self.burst(u.pos, r, 320.0 * self.force(h), u.team, id, None);
             }
         }
-        if self.magic.rain > 0.0 {
-            self.magic.rain -= DT;
-            if self.tick % 8 == 0 {
-                let (a, l) = (self.rand() * 6.283, 12.0 * self.rand().sqrt());
-                let c = self.magic.rain_at;
-                let pos = [c[0] + a.sin() * l - 14.0, c[1] + 48.0, c[2] + a.cos() * l];
-                let k = self.ember();
-                self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: 0, damage: 150.0 * k, life: 4.0, by: id, fire: true, blast: 5.5 * k, pierce: false });
-            }
+        if mine && self.magic.heroes[h].winged {
+            self.step_wings(h);
         }
-        if self.magic.ranks[BANNER] > 0 && self.tick % 30 == 0 {
-            let mut near = vec![];
-            self.coarse.each(u.pos[0], u.pos[2], 15.0, |j| {
-                if self.units[j].alive && self.units[j].team == 0 && j as u32 != id && dist2(&self.units[j].pos, &u.pos) < 225.0 {
-                    near.push(j);
+    }
+
+    /// Harm of what he does with his own strength.
+    fn force(&self, h: usize) -> f32 {
+        1.0 + 0.10 * self.magic.heroes[h].ranks[STEEL] as f32
+    }
+
+    /// Does what a skill says. False if there is nothing for it to do.
+    fn conjure(&mut self, h: usize, skill: usize) -> bool {
+        let id = self.magic.heroes[h].id;
+        let u = self.units[id as usize];
+        let (team, mine, [yaw, _]) = (u.team, id == self.player.id, self.magic.heroes[h].aim);
+        let ahead = |l: f32| [u.pos[0] + yaw.sin() * l, u.pos[1], u.pos[2] + yaw.cos() * l];
+        let mut told = u.pos;
+        let zone = Zone { skill: skill as u8, team, by: id, at: u.pos, yaw, age: 0.0, left: 1.0, size: 1.0 };
+        let fire = 1.0 + 0.12 * self.magic.heroes[h].ranks[EMBER] as f32;
+        match skill {
+            LEAP => {
+                self.magic.heroes[h].leap = DT;
+                if mine {
+                    (self.player.fall, self.player.horse) = (9.0, false);
+                } else {
+                    self.units[id as usize].fly = 9.0;
                 }
-            });
-            for j in near {
-                let o = &mut self.units[j];
-                let most = self.defs[0][o.kind as usize].hp;
-                (o.hp, o.slow, o.burn) = ((o.hp + 0.04 * most).min(most), 0.0, 0.0);
+            }
+            SPLIT => self.lay(Zone { at: ahead(1.5), left: 12.0, size: 34.0, ..zone }),
+            GIANT => {
+                self.magic.heroes[h].giant = 15.0;
+                self.heal(id, 0.5 * self.defs[team as usize][HERO as usize].hp);
+            }
+            BANNER => {
+                told = self.aimed(h, 25.0);
+                self.lay(Zone { at: told, left: 35.0, size: 5.0, ..zone });
+                for k in 0..8 {
+                    let a = yaw + k as f32 * std::f32::consts::TAU / 8.0;
+                    self.summon(h, 4, [told[0] + a.sin() * 3.0, told[1], told[2] + a.cos() * 3.0], a, Task::Hold, 35.0, 1.0, 1.0, true);
+                }
+            }
+            BOLT => return self.lightning(h, 170.0 * fire),
+            NOVA => {
+                for (_, j) in self.foes(team, u.pos, 14.0) {
+                    let o = &mut self.units[j];
+                    o.slow = 7.0;
+                    if o.kind != BEAST {
+                        (o.chill, o.strike) = (4.5, -1.0);
+                    }
+                    self.hurt(j, 30.0, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
+                }
+            }
+            RAIN => {
+                told = self.aimed(h, 75.0);
+                self.lay(Zone { at: told, left: 4.0, size: fire, ..zone });
+            }
+            TORNADO => {
+                told = ahead(6.0);
+                self.lay(Zone { at: told, left: 8.0, size: 8.0, ..zone });
+            }
+            ARCHERS => {
+                let at = self.aimed(h, 60.0);
+                told = at;
+                let high = self.terrain.deck_at(at[0], at[2], at[1]) != NONE;
+                for k in 0..8 {
+                    let mut l = (k as f32 - 3.5) * 1.3;
+                    let place = |l: f32| [at[0] + yaw.cos() * l, at[1], at[2] - yaw.sin() * l];
+                    while high && l.abs() > 0.2 && self.terrain.deck_at(place(l)[0], place(l)[2], at[1]) == NONE {
+                        l *= 0.6;
+                    }
+                    self.summon(h, 2, place(l), yaw, Task::Hold, 30.0, 1.0, 1.0, true);
+                }
+            }
+            MIRE => {
+                told = self.aimed(h, 50.0);
+                self.lay(Zone { at: told, left: 14.0, size: 12.0, ..zone });
+            }
+            THORNS => {
+                told = self.aimed(h, 22.0);
+                self.lay(Zone { at: told, left: 18.0, size: 8.0, ..zone });
+            }
+            CHARGE => {
+                for k in 0..10 {
+                    let (l, back) = ((k % 5) as f32 * 2.4 - 4.8, 3.0 + (k / 5) as f32 * 3.4);
+                    let p = [u.pos[0] + yaw.cos() * l - yaw.sin() * back, u.pos[1], u.pos[2] - yaw.sin() * l - yaw.cos() * back];
+                    let g = self.summon(h, RIDER, p, yaw, Task::Charge, 5.5, 1.0, 1.0, true);
+                    self.units[g as usize].pass = 9.0;
+                }
+            }
+            GUARDIAN => {
+                told = ahead(4.0);
+                // A wandering tree where the people have one, else the largest of their men.
+                let tree = self.defs[team as usize][0].speed > DEFS[0].speed;
+                self.summon(h, if tree { 5 } else { 6 }, told, yaw, Task::Follow, 40.0, if tree { 2.3 } else { 1.6 }, if tree { 6.0 } else { 4.0 }, false);
+            }
+            BLINK => {
+                let mut p = u.pos;
+                for _ in 0..20 {
+                    let (x, z) = (p[0] + yaw.sin(), p[2] + yaw.cos());
+                    let y = self.terrain.floor(x, z, p[1] + 0.8);
+                    if self.terrain.is_blocked(x, z) || (y - p[1]).abs() > 2.0 {
+                        break;
+                    }
+                    p = [x, y, z];
+                }
+                if dist2(&p, &u.pos) < 16.0 {
+                    return false;
+                }
+                let o = &mut self.units[id as usize];
+                (o.pos, o.prev) = (p, p);
+                self.tell(What::Skill, p, BLINK as f32, 1.0);
+            }
+            DRAIN => {
+                let near: Vec<usize> = self.foes(team, u.pos, 15.0).into_iter().take(8).map(|e| e.1).collect();
+                if near.is_empty() {
+                    return false;
+                }
+                for j in near {
+                    let p = self.units[j].pos;
+                    self.tell(What::Bolt, [p[0], p[1] + 1.2, p[2]], 0.0, 1.0);
+                    self.tell(What::Bolt, [u.pos[0], u.pos[1] + 1.6, u.pos[2]], 1.0, 1.0);
+                    self.hurt(j, 45.0, Some([u.pos[0], p[1], u.pos[2]]), id);
+                    self.heal(id, 16.0);
+                }
+            }
+            MIRROR => {
+                self.magic.heroes[h].unseen = 6.0;
+                for k in 0..3 {
+                    let a = yaw + (k as f32 - 1.0) * 1.1;
+                    self.summon(h, HERO, [u.pos[0] + a.sin() * 2.4, u.pos[1], u.pos[2] + a.cos() * 2.4], yaw, Task::Follow, 14.0, 1.0, 0.5, true);
+                }
+            }
+            FOG => {
+                told = self.aimed(h, 60.0);
+                self.lay(Zone { at: told, left: 18.0, size: 18.0, ..zone });
+            }
+            RAISE => {
+                let dead: Vec<u32> = self.corpses.iter().copied().filter(|c| { let o = &self.units[*c as usize]; !o.alive && o.kind != BEAST && o.kind != HERO && dist2(&o.pos, &u.pos) < 400.0 }).take(12).collect();
+                if dead.is_empty() {
+                    return false;
+                }
+                for c in dead {
+                    let o = self.units[c as usize];
+                    self.bury(c);
+                    self.summon(h, o.kind, o.pos, o.yaw, Task::Follow, 35.0, 1.0, 0.8, false);
+                    self.tell(What::Skill, o.pos, RAISE as f32, 1.0);
+                }
+            }
+            WINGS if self.magic.heroes[h].winged => {
+                self.fold(h);
+                return true;
+            }
+            WINGS if mine => {
+                let hero = &mut self.magic.heroes[h];
+                (hero.winged, hero.rise, hero.dash, hero.dash_wait) = (true, 7.0, 0.0, 0.3);
+                (self.player.horse, self.player.fall) = (false, 0.0);
+            }
+            _ => return false,
+        }
+        self.tell(What::Skill, told, skill as f32, 0.0);
+        true
+    }
+
+    /// Back on his feet.
+    fn fold(&mut self, h: usize) {
+        let hero = &mut self.magic.heroes[h];
+        (hero.winged, hero.soft, hero.dash) = (false, true, 0.0);
+        hero.wait[ACTIVES - 1] = ACTIVE[ACTIVES - 1].1;
+        self.player.fall = -0.1;
+        let at = self.units[self.magic.heroes[h].id as usize].pos;
+        self.tell(What::Skill, at, WINGS as f32, 1.0);
+    }
+
+    fn lay(&mut self, z: Zone) {
+        if self.magic.zones.len() >= 16 {
+            self.magic.zones.remove(0);
+        }
+        self.magic.zones.push(z);
+    }
+
+    // --- wings ---------------------------------------------------------------------------------------------------
+    /// The dash: an attack while he flies.
+    fn step_wings(&mut self, h: usize) {
+        let id = self.magic.heroes[h].id;
+        let u = self.units[id as usize];
+        let input = &mut self.player.input;
+        let strike = std::mem::take(&mut input.attack) > 0.0;
+        (input.horse, input.ladder, input.reins, input.block) = (false, false, false, false);
+        let hero = &mut self.magic.heroes[h];
+        if strike && hero.dash_wait <= 0.0 {
+            (hero.dash, hero.dash_wait) = (DASH[0], if hero.cheat { 0.8 } else { DASH[3] });
+            hero.dashed.clear();
+            self.tell(What::Skill, u.pos, WINGS as f32, 2.0);
+        }
+        if self.magic.heroes[h].dash > 0.0 {
+            self.magic.heroes[h].dash -= DT;
+            for (_, j) in self.foes(u.team, u.pos, 2.8) {
+                if (self.units[j].pos[1] - u.pos[1]).abs() < 3.0 && !self.magic.heroes[h].dashed.contains(&(j as u32)) {
+                    self.magic.heroes[h].dashed.push(j as u32);
+                    self.hurt(j, DASH[2] * self.force(h), Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
+                }
             }
         }
     }
 
+    /// Moves the player through the air. False if he has no wings.
+    pub(super) fn soar(&mut self, u: &mut Unit, input: &Input, speed: f32) -> bool {
+        let Some(h) = self.hero_of(self.player.id).filter(|h| self.magic.heroes[*h].winged) else { return false };
+        let real = !self.solid.is_empty();
+        let hero = &mut self.magic.heroes[h];
+        let [yaw, pitch] = hero.aim;
+        let (want, up) = if hero.dash > 0.0 {
+            ([yaw.sin() * pitch.cos() * DASH[1], yaw.cos() * pitch.cos() * DASH[1]], pitch.sin() * DASH[1])
+        } else {
+            let v = speed * if input.run { 2.6 } else { 1.9 };
+            (input.walk.map(|w| w * v), (input.jump as u8 as f32 - input.crouch as u8 as f32) * 7.0)
+        };
+        let k = if hero.dash > 0.0 { 1.0 } else { 5.0 * DT };
+        for a in 0..2 {
+            u.vel[a] += (want[a] - u.vel[a]) * k;
+        }
+        hero.rise += (up - hero.rise) * k;
+        let end = self.terrain.size - 3.0;
+        let mut v = [u.vel[0] * DT, hero.rise * DT, u.vel[1] * DT];
+        for a in [0, 2, 1] {
+            let mut to = u.pos;
+            to[a] += v[a] + v[a].signum() * 0.5;
+            let from = [u.pos[0], u.pos[1] + 1.0, u.pos[2]];
+            if real && v[a] != 0.0 && self.solid.crossing(from, [to[0], to[1] + if a == 1 && v[1] > 0.0 { 2.0 } else { 1.0 }, to[2]]).is_some() {
+                v[a] = 0.0;
+            }
+            u.pos[a] += v[a];
+        }
+        (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
+        let floor = if real { self.solid.floor(&self.terrain, u.pos[0], u.pos[2], u.pos[1] + STEP) } else { self.terrain.floor(u.pos[0], u.pos[2], u.pos[1]) }.max(self.terrain.height(u.pos[0], u.pos[2]));
+        u.pos[1] = u.pos[1].max(floor + 0.4).min(self.terrain.height(u.pos[0], u.pos[2]) + HIGHEST);
+        (u.shove, u.deck) = ([0.0; 2], NONE);
+        true
+    }
+
+    // --- the summoned --------------------------------------------------------------------------------------------
+    #[allow(clippy::too_many_arguments)]
+    fn summon(&mut self, h: usize, kind: u8, at: [f32; 3], yaw: f32, task: Task, time: f32, size: f32, health: f32, spirit: bool) -> u32 {
+        let hero = &self.magic.heroes[h];
+        let (by, voice) = (hero.id, hero.ranks[VOICE] as f32);
+        let team = self.units[by as usize].team;
+        if self.magic.guards.iter().filter(|g| g.team == team).count() >= MOST {
+            let k = self.magic.guards.iter().position(|g| g.team == team).unwrap();
+            let old = self.magic.guards.remove(k);
+            self.vanish(&old);
+        }
+        let g = self.spawn(team, kind, at[0], at[2], 0.6);
+        let y = self.terrain.floor(at[0], at[2], at[1] + 1.0);
+        let deck = self.terrain.deck_at(at[0], at[2], y);
+        let o = &mut self.units[g as usize];
+        if deck != NONE || !self.terrain.is_blocked(at[0], at[2]) {
+            (o.pos, o.deck) = ([at[0], y, at[2]], deck);
+            o.prev = o.pos;
+        }
+        (o.yaw, o.prev_yaw) = (yaw, yaw);
+        o.hp *= health * (1.0 + 0.2 * voice);
+        let guard = Guard { id: g, seed: o.seed, left: time * (1.0 + 0.15 * voice), task, at: [at[0], at[2]], yaw, by, team, size, spirit };
+        self.magic.guards.push(guard);
+        g
+    }
+
+    /// Hides a body at once.
+    fn bury(&mut self, id: u32) {
+        let u = &mut self.units[id as usize];
+        u.pos[1] -= 60.0;
+        u.prev = u.pos;
+    }
+
+    fn vanish(&mut self, g: &Guard) {
+        let Some(u) = self.units.get_mut(g.id as usize).filter(|u| u.alive && u.seed == g.seed) else { return };
+        (u.alive, u.hp, u.anim, u.anim_t, u.died) = (false, 0.0, ANIM_DEATH, 0.0, self.tick);
+        let at = u.pos;
+        self.corpses.push_back(g.id);
+        if g.spirit {
+            self.bury(g.id);
+        }
+        self.tell(What::Skill, at, VOICE as f32, 1.0);
+    }
+
+    /// The summoned vanish when their time is over; riders run over whom they meet.
+    fn step_guards(&mut self) {
+        let mut all = std::mem::take(&mut self.magic.guards);
+        all.retain_mut(|g| {
+            g.left -= DT;
+            let Some(u) = self.units.get(g.id as usize).filter(|u| u.alive && u.seed == g.seed).copied() else { return false };
+            if g.left <= 0.0 {
+                self.vanish(g);
+                return false;
+            }
+            if g.task == Task::Charge && (self.tick + g.id) % 8 == 0 { // about once for everyone he meets
+                for (_, j) in self.foes(g.team, u.pos, 1.5) {
+                    self.hurt(j, 55.0, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), g.by);
+                }
+            }
+            true
+        });
+        self.magic.guards = all;
+    }
+
+    /// Where a summoned man goes; everyone else keeps his own way.
+    pub(super) fn bidden(&self, i: usize, u: &Unit, want: [f32; 2]) -> [f32; 2] {
+        if self.magic.guards.is_empty() || u.squad != NONE {
+            return want;
+        }
+        let Some(g) = self.magic.guards.iter().find(|g| g.id == i as u32 && g.seed == u.seed) else { return want };
+        let leader = self.units.get(g.by as usize).filter(|h| h.alive).map(|h| [h.pos[0], h.pos[2]]);
+        let (at, near, far) = match g.task {
+            Task::Charge => return [1.3 * g.yaw.sin(), 1.3 * g.yaw.cos()],
+            Task::Hold => (g.at, 0.6, 13.0),
+            Task::Follow => (leader.unwrap_or(g.at), 5.0, 35.0),
+        };
+        let (dx, dz) = (at[0] - u.pos[0], at[1] - u.pos[2]);
+        let l = dx.hypot(dz);
+        if l > if u.target == NONE { near } else { far } { [dx / l, dz / l] } else if u.target == NONE { [0.0; 2] } else { want }
+    }
+
+    /// The living summoned and their places.
+    pub fn guards(&self) -> impl Iterator<Item = (&Unit, &Guard)> {
+        self.magic.guards.iter().filter_map(|g| Some((self.units.get(g.id as usize).filter(|u| u.alive && u.seed == g.seed)?, g)))
+    }
+
+    /// How much larger than others of his kind he is drawn.
+    pub fn swell(&self, i: usize, u: &Unit) -> f32 {
+        if u.squad != NONE || self.magic.guards.is_empty() { 1.0 } else { self.magic.guards.iter().find(|g| g.id == i as u32 && g.seed == u.seed).map_or(1.0, |g| g.size) }
+    }
+
+    /// Is he a spirit?
+    pub fn ghostly(&self, i: usize, u: &Unit) -> bool {
+        u.squad == NONE && self.magic.guards.iter().any(|g| g.spirit && g.id == i as u32 && g.seed == u.seed)
+    }
+
+    // --- the field -----------------------------------------------------------------------------------------------
+    fn step_zones(&mut self) {
+        let mut all = std::mem::take(&mut self.magic.zones);
+        for z in &mut all {
+            let old = z.age;
+            z.age += DT;
+            z.left -= DT;
+            let (sin, cos) = z.yaw.sin_cos();
+            match z.skill as usize {
+                MIRE => for (_, j) in self.foes(z.team, z.at, z.size) {
+                    let o = &mut self.units[j];
+                    if o.kind != BEAST && o.fly == 0.0 && o.deck == NONE && j as u32 != self.player.id {
+                        o.vel = o.vel.map(|v| v * 0.6);
+                        o.slow = o.slow.max(0.3);
+                    }
+                },
+                THORNS => {
+                    for (_, j) in self.foes(z.team, z.at, z.size + 3.0) {
+                        let o = self.units[j];
+                        let (dx, dz) = (o.pos[0] - z.at[0], o.pos[2] - z.at[2]);
+                        let (along, across) = (dx * cos - dz * sin, dx * sin + dz * cos);
+                        let thick = 0.8 + DEFS[o.kind as usize].wide * 0.6;
+                        if o.kind == BEAST || along.abs() > z.size || across.abs() > thick {
+                            continue; // beasts wade through
+                        }
+                        let k = thick * if across < 0.0 { -1.0 } else { 1.0 } - across;
+                        let (x, y) = (o.pos[0] + sin * k, o.pos[2] + cos * k);
+                        if !self.terrain.is_blocked(x, y) {
+                            let o = &mut self.units[j];
+                            (o.pos[0], o.pos[2]) = (x, y);
+                            o.vel = o.vel.map(|v| v * 0.2);
+                        }
+                        if (self.tick + j as u32) % 15 == 0 {
+                            self.hurt(j, 9.0, None, z.by);
+                        }
+                    }
+                    let mut stopped = vec![];
+                    self.arrows.retain(|a| {
+                        let side = |p: &[f32; 3]| (p[0] - z.at[0]) * sin + (p[2] - z.at[2]) * cos;
+                        let along = (a.pos[0] - z.at[0]) * cos - (a.pos[2] - z.at[2]) * sin;
+                        let hit = a.team != z.team && !a.fire && along.abs() < z.size && a.pos[1] < z.at[1] + 3.2 && side(&a.pos) * side(&a.prev) <= 0.0;
+                        if hit {
+                            stopped.push(a.pos);
+                        }
+                        !hit
+                    });
+                    for p in stopped {
+                        self.tell(What::Block, p, 0.0, 0.0);
+                    }
+                }
+                TORNADO => {
+                    // It walks where its master looks.
+                    if let Some(h) = self.hero_of(z.by).filter(|_| self.units[z.by as usize].alive) {
+                        let to = self.aimed(h, 60.0);
+                        z.yaw = turn(z.yaw, (to[0] - z.at[0]).atan2(to[2] - z.at[2]), 1.8 * DT);
+                    }
+                    let (x, y) = (z.at[0] + z.yaw.sin() * 6.0 * DT, z.at[2] + z.yaw.cos() * 6.0 * DT);
+                    let end = self.terrain.size - 9.0;
+                    z.at = [x.clamp(9.0, end), 0.0, y.clamp(9.0, end)];
+                    z.at[1] = self.terrain.height(z.at[0], z.at[2]);
+                    for (l, j) in self.foes(z.team, z.at, z.size) {
+                        let o = &mut self.units[j];
+                        if o.kind == BEAST || j as u32 == self.player.id || o.fly != 0.0 {
+                            continue;
+                        }
+                        let (dx, dz) = (z.at[0] - o.pos[0], z.at[2] - o.pos[2]);
+                        let d = dx.hypot(dz).max(0.5);
+                        if l > 2.6 {
+                            o.shove = [(dx * 7.0 + dz * 5.0) / d, (dz * 7.0 - dx * 5.0) / d];
+                            (o.stun, o.strike) = (0.2, -1.0);
+                        } else {
+                            self.hurt(j, 55.0, None, z.by);
+                            let o = &mut self.units[j];
+                            (o.fly, o.stun, o.strike) = (9.5, 1.8, -1.0);
+                            o.shove = [(dz * 1.4 - dx) / d * 13.0, (-dx * 1.4 - dz) / d * 13.0];
+                        }
+                    }
+                }
+                SPLIT => {
+                    // It runs ahead three metres at a time.
+                    let reach = |t: f32| (t * 10.0).floor() * 3.0;
+                    if reach(z.age) > reach(old) && reach(z.age) <= z.size {
+                        let l = reach(z.age);
+                        let (x, y) = (z.at[0] + sin * l, z.at[2] + cos * l);
+                        let p = [x, self.terrain.floor(x, y, z.at[1] + 1.5), y];
+                        self.tell(What::Skill, p, SPLIT as f32, 1.0);
+                        self.burst(p, 2.8, 105.0, z.team, z.by, None);
+                        for (_, j) in self.foes(z.team, p, 2.8) {
+                            if self.units[j].kind != BEAST && j as u32 != self.player.id {
+                                self.units[j].fly = 6.0;
+                            }
+                        }
+                    }
+                    // Broken ground holds them up for a while.
+                    let mid = [z.at[0] + sin * z.size * 0.5, z.at[1], z.at[2] + cos * z.size * 0.5];
+                    for (_, j) in self.foes(z.team, mid, z.size * 0.5 + 2.0) {
+                        let o = &mut self.units[j];
+                        if ((o.pos[0] - z.at[0]) * cos - (o.pos[2] - z.at[2]) * sin).abs() < 2.4 {
+                            o.slow = o.slow.max(0.3);
+                        }
+                    }
+                }
+                RAIN => if self.tick % 8 == 0 {
+                    let (a, l) = (self.rand() * 6.283, 12.0 * self.rand().sqrt());
+                    let pos = [z.at[0] + a.sin() * l - 14.0, z.at[1] + 48.0, z.at[2] + a.cos() * l];
+                    self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false });
+                },
+                _ => {}
+            }
+        }
+        all.retain(|z| z.left > 0.0);
+        self.magic.zones = all;
+    }
+
     /// Jumps from man to man. False if nobody is near enough.
-    fn lightning(&mut self, u: &Unit, damage: f32) -> bool {
-        let yaw = self.player.input.yaw;
-        let first = self.enemies(u.pos, 45.0).into_iter().filter_map(|(l, j)| {
+    fn lightning(&mut self, h: usize, damage: f32) -> bool {
+        let id = self.magic.heroes[h].id;
+        let (u, yaw) = (self.units[id as usize], self.magic.heroes[h].aim[0]);
+        let first = self.foes(u.team, u.pos, 45.0).into_iter().filter_map(|(l, j)| {
             let o = &self.units[j];
             let ahead = ((o.pos[0] - u.pos[0]) * yaw.sin() + (o.pos[2] - u.pos[2]) * yaw.cos()) / dist2(&o.pos, &u.pos).sqrt().max(0.1);
             (ahead > 0.8).then_some((l * (2.0 - ahead), j))
         }).min_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, mut j)) = first else { return false };
         let mut hit = vec![];
+        self.tell(What::Skill, u.pos, BOLT as f32, 0.0);
         self.tell(What::Bolt, [u.pos[0], u.pos[1] + 2.2, u.pos[2]], 0.0, 0.0);
         for n in 0..10 {
             hit.push(j);
             let p = self.units[j].pos;
             self.tell(What::Bolt, [p[0], p[1] + DEFS[self.units[j].kind as usize].tall * 0.6, p[2]], n as f32 + 1.0, 0.0);
-            self.hurt(j, damage * 0.94f32.powi(n), Some([p[0] - yaw.sin(), p[1], p[2] - yaw.cos()]), self.player.id);
-            let Some((_, next)) = self.enemies(p, 11.0).into_iter().find(|(_, k)| !hit.contains(k)) else { break };
+            self.hurt(j, damage * 0.94f32.powi(n), Some([p[0] - yaw.sin(), p[1], p[2] - yaw.cos()]), id);
+            let Some((_, next)) = self.foes(u.team, p, 11.0).into_iter().find(|(_, k)| !hit.contains(k)) else { break };
             j = next;
         }
         true
-    }
-
-    /// The summoned vanish when their time is over.
-    fn dismiss(&mut self) {
-        let mut all = std::mem::take(&mut self.magic.guards);
-        all.retain_mut(|(id, seed, left)| {
-            *left -= DT;
-            let Some(u) = self.units.get_mut(*id as usize).filter(|u| u.alive && u.seed == *seed) else { return false };
-            if *left > 0.0 {
-                return true;
-            }
-            (u.alive, u.hp, u.anim, u.anim_t, u.died) = (false, 0.0, ANIM_DEATH, 0.0, self.tick);
-            self.corpses.push_back(*id);
-            false
-        });
-        self.magic.guards = all;
-    }
-
-    /// Places of the summoned.
-    pub fn guards(&self) -> impl Iterator<Item = &Unit> {
-        self.magic.guards.iter().filter_map(|(i, seed, _)| self.units.get(*i as usize).filter(|u| u.alive && u.seed == *seed))
     }
 }
 
@@ -436,74 +854,210 @@ mod tests {
         s
     }
 
-    /// Every active skill does what it says, and only for a hero who has learned it.
+    fn number(skill: usize) -> u8 {
+        ACTIVE.iter().position(|a| a.0 == skill).unwrap() as u8 + 1
+    }
+
+    fn place(s: &Sim) -> [f32; 3] {
+        s.units[s.player.id as usize].pos
+    }
+
+    /// Every active skill does what it says, and only for a hero who has learned it and has the mana.
     #[test]
     fn active_skills_work() {
-        for k in 0..ACTIVES as u8 {
+        for (k, (skill, _, cost)) in ACTIVE.into_iter().enumerate() {
             for learned in [true, false] {
+                if skill == WINGS {
+                    continue; // below
+                }
                 let mut s = hero([learned as u8; SKILL_COUNT]);
-                let p = s.units[s.player.id as usize].pos;
-                s.player.input.yaw = 0.0;
+                let p = place(&s);
                 s.player.input.pitch = -0.35;
-                let foes: Vec<usize> = (0..12).map(|i| s.spawn(1, 0, p[0] + (i % 4) as f32 - 1.5, p[2] + 3.0 + (i / 4) as f32 * 1.5, 0.1) as usize).collect();
+                s.player.input.yaw = 0.0;
+                let foes: Vec<usize> = (0..12).map(|i| s.spawn(1, 0, p[0] + (i % 4) as f32 - 1.5, p[2] + 4.0 + (i / 4) as f32 * 1.5, 0.1) as usize).collect();
                 for i in &foes {
                     s.units[*i].stun = 9.0;
                 }
-                if k == 8 {
+                if skill == RAISE {
                     for i in &foes[..6] {
                         s.hurt(*i, 900.0, None, NONE);
                     }
                 }
                 s.step();
-                s.magic.cast = k + 1;
+                let mana = s.magic.heroes[0].mana;
+                s.magic.heroes[0].cast = k as u8 + 1;
                 s.step();
-                assert_eq!(s.magic.wait[k as usize] > 0.0, learned, "skill {k}");
+                assert_eq!(s.magic.heroes[0].wait[k] > 0.0, learned, "skill {skill}");
+                let paid = mana - s.magic.heroes[0].mana;
+                assert!((paid - if learned { cost } else { 0.0 }).abs() < 13.0, "skill {skill} took {paid}");
                 let summoned = s.guards().count();
                 let frozen = foes.iter().filter(|i| s.units[**i].chill > 0.0).count();
-                let (tall, dome) = (s.player_def(&s.units[s.player.id as usize]).tall, s.magic.dome > 0.0);
+                let (tall, zone) = (s.player_def(&s.units[s.player.id as usize]).tall, s.magic.zones.iter().any(|z| z.skill as usize == skill));
+                let unseen = s.veiled(&s.units[foes[0]], s.player.id as usize);
                 for _ in 0..150 {
                     s.step();
                 }
-                let far = dist2(&s.units[s.player.id as usize].pos, &p).sqrt();
-                let gone = foes.iter().map(|i| dist2(&s.units[*i].pos, &p).sqrt()).sum::<f32>() / 12.0;
+                let far = dist2(&place(&s), &p).sqrt();
                 let harm: f32 = foes.iter().map(|i| 100.0 - s.units[*i].hp).sum();
-                println!("skill {k} learned {learned}: harm {harm}, frozen {frozen}, summoned {summoned}, moved {far:.1}, foes at {gone:.1}");
+                println!("skill {skill} learned {learned}: harm {harm}, frozen {frozen}, summoned {summoned}, moved {far:.1}");
                 if learned {
-                    assert!(match k { 4 => frozen == 12, 5 => summoned == GUARDS, 6 => far > 3.0, 8 => summoned == 6, 9 => gone > 8.0, 10 => far > 20.0, 11 => tall > 4.0, 13 => dome, _ => harm > 150.0 }, "skill {k}: {harm}");
+                    assert!(match skill { NOVA => frozen == 12, BANNER | ARCHERS => summoned == 8, CHARGE => summoned == 10 && harm > 400.0, GUARDIAN => summoned == 1, MIRROR => summoned == 3 && unseen, RAISE => summoned == 6,
+                        LEAP | BLINK => far > 3.0, GIANT => tall > 4.0, MIRE | THORNS | FOG => zone, _ => harm > 150.0 }, "skill {skill}: {harm}");
                 }
             }
         }
     }
 
     #[test]
+    fn mana_is_the_limit() {
+        let mut s = hero([1; SKILL_COUNT]);
+        s.magic.heroes[0].mana = 10.0;
+        s.magic.heroes[0].cast = number(GIANT);
+        s.step();
+        assert!(s.magic.heroes[0].giant <= 0.0, "too poor");
+        for _ in 0..300 {
+            s.step();
+        }
+        let mana = s.magic.heroes[0].mana;
+        assert!((mana - 20.0).abs() < 0.5, "one per second: {mana}");
+        let p = place(&s);
+        let id = s.player.id;
+        for _ in 0..30 {
+            let i = s.spawn(1, 0, p[0] + 30.0, p[2], 1.0);
+            s.hurt(i as usize, 900.0, None, id);
+        }
+        let gain = s.magic.heroes[0].mana - mana;
+        assert!(gain > 5.0 && gain <= FEAST[1] + 0.1, "kills give a little: {gain}");
+    }
+
+    /// Up, over, a dash through enemies, and down again without harm.
+    #[test]
+    fn wings_carry_him() {
+        let mut s = hero([0; SKILL_COUNT]);
+        let id = s.player.id as usize;
+        s.magic.heroes[0].cast = number(WINGS);
+        for _ in 0..60 {
+            s.player.input.jump = true;
+            s.step();
+        }
+        let high = place(&s)[1] - s.terrain.height(place(&s)[0], place(&s)[2]);
+        assert!(high > 8.0, "only {high} m up");
+        let p = place(&s);
+        let foe = s.spawn(1, 0, p[0], p[2] + 6.0, 0.1) as usize;
+        s.units[foe].stun = 5.0;
+        let q = s.units[foe].pos;
+        (s.player.input.yaw, s.player.input.pitch) = ((q[0] - p[0]).atan2(q[2] - p[2]), ((q[1] - p[1]) / dist2(&p, &q).sqrt()).atan());
+        s.player.input.attack = 1.0;
+        s.step();
+        let hp = s.units[id].hp;
+        s.hurt(id, 50.0, Some([p[0], p[1], p[2] + 1.0]), NONE);
+        assert_eq!(s.units[id].hp, hp, "no harm during the dash");
+        for _ in 0..30 {
+            s.step();
+        }
+        assert!(s.units[foe].hp < 40.0, "the dash harms");
+        for _ in 0..60 {
+            s.player.input.jump = true;
+            s.step();
+        }
+        s.units[foe].hp = 0.1;
+        s.hurt(foe, 99.0, None, NONE);
+        let hp = s.units[id].hp;
+        s.magic.heroes[0].cast = number(WINGS);
+        for _ in 0..200 {
+            s.step();
+        }
+        assert!(!s.magic.heroes[0].winged && s.player.air <= 0.0 && s.units[id].hp >= hp, "lands softly: winged {}, air {}, hp {hp} {}", s.magic.heroes[0].winged, s.player.air, s.units[id].hp);
+    }
+
+    #[test]
+    fn walls_and_mire_hold_them_up() {
+        let run = |skill: usize| {
+            let mut s = hero([1; SKILL_COUNT]);
+            let p = place(&s);
+            s.player.input.pitch = -0.2;
+            s.player.input.yaw = 0.0;
+            s.step();
+            if skill != 99 {
+                s.magic.heroes[0].cast = number(skill);
+                s.step();
+            }
+            let at = s.magic.zones.first().map_or([p[0], p[1], p[2] + 12.0], |z| z.at);
+            let foes: Vec<usize> = (0..6).map(|i| s.spawn(1, 0, at[0] + i as f32 - 2.5, at[2] + 3.0, 0.1) as usize).collect();
+            for _ in 0..60 {
+                s.step();
+            }
+            foes.iter().map(|i| at[2] + 3.0 - s.units[*i].pos[2]).sum::<f32>() / 6.0
+        };
+        let (free, mire, thorns) = (run(99), run(MIRE), run(THORNS));
+        println!("metres walked: free {free:.1}, mire {mire:.1}, thorns {thorns:.1}");
+        assert!(mire < 0.5 * free && thorns < 0.5 * free);
+    }
+
+    /// Nothing but the wings needs the player.
+    #[test]
+    fn a_bot_can_be_the_hero() {
+        let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (300.0, 256.0)]);
+        let id = s.spawn(1, HERO, 300.0, 256.0, 1.0);
+        let p = s.units[id as usize].pos;
+        let foes: Vec<usize> = (0..8).map(|i| s.spawn(0, 0, p[0] + i as f32 - 4.0, p[2] + 8.0, 0.1) as usize).collect();
+        (s.magic.heroes[1].id, s.magic.heroes[1].ranks, s.magic.heroes[1].aim) = (id, [1; SKILL_COUNT], [0.0, -0.2]);
+        for skill in [NOVA, ARCHERS] {
+            s.magic.heroes[1].cast = number(skill);
+            s.step();
+        }
+        assert!(foes.iter().all(|i| s.units[*i].chill > 0.0) && s.guards().all(|(u, _)| u.team == 1) && s.guards().count() == 8);
+    }
+
+    #[test]
     fn passive_skills_work() {
         let mut s = hero([1; SKILL_COUNT]);
         let id = s.player.id as usize;
-        assert!((s.units[id].hp - DEFS[11].hp * 1.12).abs() < 0.1);
+        assert_eq!(s.magic.heroes[0].most(), 130.0);
         s.hurt(id, 9000.0, None, NONE);
         assert!(s.units[id].alive && s.player.id == id as u32, "rises once");
         s.step();
         s.hurt(id, 9000.0, None, NONE);
         assert!(s.player.id == NONE, "but not twice");
-        s.learn(&[0; SKILL_COUNT]);
-        assert!((s.defs[0][11].hp - DEFS[11].hp).abs() < 0.1);
         assert!(s.enter(0, 0));
-        s.learn(&[1; SKILL_COUNT]);
-        assert_eq!(s.rank(STEEL), 0.0, "a common soldier has none of it");
+        s.step();
+        assert_eq!(s.rank_of(s.player.id, STEEL), 0.0, "a common soldier has none of it");
+    }
+
+    /// The summoned do not outlive a saved battle for ever, and their number is limited.
+    #[test]
+    fn summons_end() {
+        let mut s = hero([3; SKILL_COUNT]);
+        s.magic.heroes[0].cheat = true;
+        for _ in 0..12 {
+            s.magic.heroes[0].cast = number(ARCHERS);
+            for _ in 0..12 {
+                s.step();
+            }
+        }
+        assert_eq!(s.guards().count(), MOST);
+        let text = serde_json::to_string(&s.magic).unwrap();
+        s.magic = serde_json::from_str(&text).unwrap();
+        for _ in 0..1500 {
+            s.step();
+        }
+        assert_eq!(s.guards().count(), 0);
+        assert_eq!(s.units.iter().filter(|u| u.alive && u.team == 0).count(), 1);
     }
 
     #[test]
     fn cheats_work() {
         let mut s = hero([1; SKILL_COUNT]);
-        s.magic.cheat = true;
+        s.magic.heroes[0].cheat = true;
         let id = s.player.id as usize;
         let hp = s.units[id].hp;
         s.hurt(id, 9000.0, None, NONE);
         assert_eq!(s.units[id].hp, hp);
-        s.magic.cast = 1;
+        s.magic.heroes[0].cast = number(GIANT);
         s.player.input.attack = 1.0;
         s.step();
-        assert!(s.magic.wait[0] > 0.0 && s.magic.wait[0] <= 0.3 && s.units[id].cooldown <= 0.25);
+        let h = &s.magic.heroes[0];
+        assert!(h.wait[2] > 0.0 && h.wait[2] <= 0.3 && h.mana == h.most() && s.units[id].cooldown <= 0.25);
         s.give_up();
         assert!(s.player.id == NONE, "he can still give up");
     }
