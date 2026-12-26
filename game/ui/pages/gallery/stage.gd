@@ -212,8 +212,8 @@ func _unit() -> void:
 	_man.instance_count = 1
 	var men := MultiMeshInstance3D.new()
 	men.multimesh = _man
-	lib.material.set_shader_parameter("team_a", TEAMS[team])
-	men.material_override = lib.material
+	men.material_override = lib.look(item.id)
+	men.material_override.set_shader_parameter("team_a", TEAMS[team])
 	men.custom_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 30, 40))
 	_holder.add_child(men)
 	if not _meta.clips.has(clip):

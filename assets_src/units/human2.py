@@ -2,6 +2,9 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from giants import *
+from folk import *
+from rig import BASE as PACKS
+from gltf import Gltf
 from more_clips import More
 
 FIRE, ICE = "glow", "leaf"
@@ -159,23 +162,115 @@ def rider(lod):
 
 
 def h_u08(lod):
-    def bay(c, n):
-        m = np.full(len(c), "leather", object)
-        m[((c[:, 2] > 1.16) & (np.abs(c[:, 0]) < .035) & (n[:, 1] + n[:, 2] > .5)) | (c[:, 1] < .34)] = "white"
-        return m
-    return list(HORSE.flesh(lod, bay, "hair")) + list(HORSE.tack(lod)) + list(HORSE.mount(rider(lod)))
+    return HORSE.flesh(lod) + HORSE.tack(lod) + HORSE.mount(rider(lod))
+
+
+# --- general, angel, townspeople --------------------------------------------------------------------------------------------------
+def captain(lod, horse=False):
+    """Captain: gilded plate, open helmet with a crest from ear to ear, fur, long cloak and a banner."""
+    n, k = pick(lod, 16, 10, 6), pick(lod, 9, 6, 4)
+    ps = plates() + faces(lod, 460) + guard("l", lod, .158) + guard("r", lod, .158)
+    ps += [torso([(.16, .062), (.34, .074), (.64, .083), (.88, .060)], n, "steel", smooth=45), torso([(.80, .078), (.90, .063)], n, "gold"), torso([(.30, .078), (.36, .080)], n, "gold"), torso([(.03, .072), (.14, .074)], n, "gold"),
+           U.skirt(.62, 1.03, .12, "cloth", segs=n, tint=1)]
+    c = HEAD + [0, .012, -.002]
+    ps += [on(S.lathe([(.112, .028), (.118, .055), (.104, .110), (.060, .152), (0, .166)], n, "steel", rz=1.2, center=c, smooth=40), "Head"), on(S.lathe([(.112, -.150), (.126, -.10), (.122, .02), (.118, .05)], n, "steel", rz=1.18, center=c, arc=(1.05, 2 * np.pi - 1.05), double=lod < 2, smooth=40), "Head"),
+           on(S.lathe([(.120, .030), (.122, .058)], n, "gold", rz=1.2, center=c), "Head")]
+    rows = []
+    for a in np.linspace(-1.45, 1.45, pick(lod, 13, 8, 5)):  # crest across the helmet
+        d, o = V(math.sin(a), math.cos(a), 0), c + V(0, .040, -.012)
+        rows.append([o + d * q + V(0, 0, z) for q, z in ((.105, -.026), (.105, .026), (.250, .036), (.268, 0), (.250, -.036))])
+    ps.append(on(S.grid(np.array(rows), "cloth", cap=(True, True), tint=1, smooth=35), "Head"))
+    ps += [mantle(lod, "white", 0, .262, .10, .03), cap_e(lod, .74 if horse else .10, .36 if horse else .46)]
+    for s in "lr" if lod < 2 else "":
+        ps += [limb("calf", "foot", ["calf"], [(.02, .056), (.35, .058), (.9, .050)], k, "steel", s, smooth=40), limb("lowerarm", "hand", ["lowerarm"], [(-.05, .042), (.15, .044), (.65, .030), (1.0, .046)], k, "steel", s, smooth=40)]
+        if lod < 2:
+            ps += [limb("lowerarm", "hand", ["lowerarm"], [(.86, .044), (1.0, .050)], k, "gold", s), limb("calf", "foot", ["calf"], [(.0, .060), (.07, .062)], k, "gold", s)]
+    bow = S.bow() if lod == 0 else strip(sweep([(0, y, -.20 * (1 - (abs(y) / .78) ** 2)) for y in np.linspace(-.78, .78, pick(lod, 9, 7, 4))], .014, 3, "wood", "Head"))
+    return ps + standard(lod) + [keep(S.place(bow, ON_BACK, "spine_03")), keep(S.place(RIDERSWORD if horse else S.sword(1.02, .062, .28, .20, True), GR, "hand_r"))]
+
+
+def captain_rides(lod):
+    return HORSE.flesh(lod) + HORSE.tack(lod, y0=.62, length=.92) + HORSE.mount(captain(lod, True))
+
+
+def h_u14(lod):
+    """Angel knight: white and gold plate, a ring of light, great wings of feathers."""
+    n, k = pick(lod, 14, 8, 5), pick(lod, 9, 6, 4)
+    ps = faces(lod, 420) + soft([(U.hands, 300)]) + tresses(lod, "hair", .30, 1.795, 3.9, (2, 1, 1), 1.1)
+    ps += [torso([(-.06, .024), (.6, .028), (.97, .012)], n, "white", smooth=70), torso([(.18, .052), (.34, .066), (.64, .074), (.88, .050)], n, "white", smooth=45), torso([(.80, .070), (.89, .055)], n, "gold"), torso([(.02, .040), (.17, .058)], n, "gold"),
+           U.skirt(.50, 1.02, .10, "white", segs=pick(lod, 14, 9, 6))]
+    for sign in (1, -1):  # tabard of his side in front and behind
+        rows = [[(sign * a * (.10 + .05 * t), 1.0 - .66 * t, sign * (.175 + .11 * t - .05 * a * a) - .03) for a in np.linspace(-1, 1, pick(lod, 5, 3, 2))] for t in pick(lod, (0, .35, .7, 1), (0, .5, 1), (0, 1))]
+        p = cloth(np.array(rows)[::-1], "cloth", tint=1, smooth=60)
+        ps.append({**p, "w": legs_follow(p["v"], .3, 1.0, .9)})
+    ps += guard("l", lod, .128, "white", layers=2) + guard("r", lod, .128, "white", layers=2)
+    for s in "lr":
+        ps += [limb("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.1, .022), (.5, .024), (1.03, .020)], k, "white", s, smooth=65), limb("lowerarm", "hand", ["lowerarm"], [(-.06, .034), (.15, .036), (.65, .022), (1.0, .040)], k, "gold", s, smooth=40),
+               limb("thigh", "calf", ["thigh"], [(.0, .018), (.5, .022), (1.02, .018)], k, "white", s, smooth=60), limb("calf", "foot", ["calf"], [(-.05, .046), (.10, .048), (.35, .046), (.95, .034)], k, "gold", s, smooth=45)]
+    ps += U.boots("leather") if lod == 0 else [(p, 40 if lod == 1 else 12) for p, _ in U.boots("leather")]
+    if lod < 2:
+        ps.append(on(S.lathe([(.099, 0), (.104, .012), (.100, .030)], n, "gold", rz=1.18, center=HEAD + [0, .055, -.004], double=True), "Head"))
+    ps.append(keep(lit(on(S.place(S.lathe([(.150, -.010), (.172, 0), (.150, .010), (.140, 0), (.150, -.010)], pick(lod, 18, 10, 6), "gold"), aim(HEAD + [0, .285, -.05], (0, 1, -.25), (0, 0, 1))), "Head"))))
+    return ANGEL.mount(ps + [keep(lit(S.place(S.sword(1.18, .066, .30, .22, True), GR, "hand_r"), .22))]) + ANGEL.wing.make(ANGEL, lod)
+
+
+def h_u15(lod):
+    """Peasant: straw hat, neckerchief, leather apron."""
+    n = pick(lod, 14, 9, 6)
+    ps = faces(lod, 560) + man() + [(U.peasant_body, 560), apron(lod, .50, .16, "leather"), torso([(.02, .040), (.09, .040)], n, "leather")] + [limb("lowerarm", "hand", ["lowerarm"], [(-.08, .026), (.5, .020), (.97, .012)], pick(lod, 9, 6, 4), "white", s, smooth=65) for s in "lr"] + straw_hat(HEAD + [0, .030, -.004], n)
+    return ps + ([torso([(.80, .030), (1.02, .012)], n, "cloth", tint=1)] if lod < 2 else [])
+
+
+WOMAN = {}
+
+
+def women():
+    """Head, hands and clothes of the woman, from the same packs. Her skin has a picture of its own in beasts.png."""
+    if not WOMAN:
+        g = Gltf(PACKS + "Base Characters/Godot - UE/Superhero_Female_FullBody.gltf")
+        bind = g.bind()
+        for p in g.prims():
+            v, w = U.rig.reduce(p, bind)
+            big = len(v) > 3000
+            WOMAN.setdefault("skin" if big else "face", []).append({"v": v, "f": p["f"], "uv": atlas.remap(p["uv"], "own3" if big else "eye" if "Eyes" in p["mat"] else "hair")[p["f"]], "w": w, "tint": np.zeros(len(p["f"])), "smooth": 60})
+        she = WOMAN["skin"][0]
+        WOMAN["fit"] = S.Body(she["v"], she["w"])
+        WOMAN["head"] = U.cut(she, (she["w"][:, IDX["Head"]] + she["w"][:, IDX["neck_01"]] > .6) & (she["v"][:, 1] > 1.47))
+        WOMAN["hands"] = U.cut(she, she["w"][:, IDX["hand_l"]] + she["w"][:, IDX["hand_r"]] > .3)
+        for n, tint in (("Body", 1.0), ("Arms", 0.0)):
+            WOMAN[n] = U.part("Female_Peasant_" + n, "peasant", tint)
+    return WOMAN
+
+
+def h_u16(lod):
+    """Peasant woman: headscarf, bodice, long skirt and a white apron."""
+    q, n = women(), pick(lod, 14, 9, 6)
+    ps = [(q["head"], pick(lod, 560, 200, 50)), (q["hands"], pick(lod, 340, 90, 24)), (q["Body"], 420), (q["Arms"], 260)] + ([(p, 60) for p in q["face"]] if lod < 2 else [])
+    ps += [q["fit"].tube((0, .98, -.02), (0, 1.47, -.02), U.TORSO, [(.06, .020), (.30, .017), (.58, .022)], n, "leather", smooth=60), wide_skirt(lod, .10, "quarter"), wide_skirt(lod, .30, "cloth", 1.0, .15), apron(lod, .34, .17, "white", 1.12)]
+    c = HEAD + [0, -.005, -.018]
+    ps += [on(S.lathe([(.088, -.135), (.104, -.06), (.108, .03), (.092, .092), (.050, .130), (0, .140)], n, "white", rz=1.14, center=c, arc=(.92, 2 * np.pi - .92), double=lod < 2, smooth=70), "Head"), on(S.lathe([(.109, .035), (.098, .085), (.052, .131), (0, .142)], n, "white", rz=1.15, center=c, smooth=70), "Head")]
+    if lod < 2:
+        ps += [sweep([c + V(0, -.02, -.115), c + V(.01, -.12, -.150), c + V(.02, -.25, -.150)], [.035, .050, .006], 5, "white", "Head", flat=.5), sweep([c + V(-.075, -.115, .055), c + V(0, -.150, .080), c + V(.075, -.115, .055)], .018, 5, "white", "Head", flat=.6)]
+    return ps + [(p, pick(lod, 90, 40, 10)) for p, _ in U.boots("leather")]
 
 
 RIG = HumanRig()
-HORSE, GIANT_ = Horse(RIG), Elephant(RIG)
-RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
+HORSE, GIANT_, ANGEL = Horse(RIG), Elephant(RIG), Angel(RIG)
+PICTURES = lambda: [animals.picture("horse"), animals.picture("elephant"), feather_picture((.93, .91, .86), (.74, .69, .60), (1.0, .93, .74)), atlas.load(PACKS + "Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png", 1024)]
+RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked(), **ANGEL.baked()}
 SRC_ = "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
 kind = lambda *a, source=SRC_: soldier(*a, source)
 UNITS = {"H-U04": kind("Crossbowman", h_u04, XBOW), "H-U06": kind("Heavy Knight", h_u06, GREAT), "H-U07": kind("Paladin", h_u07, MAUL),
          "H-U08": dict(name="Horseman", beast=HORSE, make=h_u08, arms=rider, states=HORSE_STATES, source="Generated horse and armour; rider's body Quaternius (CC0)"),
          "H-U09": kind("Fire Mage", h_u09, CAST), "H-U10": kind("Ice Mage", h_u10, CAST)}
 UNITS["H-U11"] = giant("War Elephant", GIANT_, elephant, lambda lod: soft(U.swordsman()[:-1]), "Generated; driver's body Quaternius (CC0)")
-WEAPONS = {"H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
+SWORDS = ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"]
+PACK = "Quaternius (CC0) body, clothes and animations; "
+UNITS |= {"H-G01": spirit_unit(HORSE, "Spirit horse"), "H-U13": kind("Captain", captain, SWORDS), "H-U13r": dict(name="Captain on his horse", beast=HORSE, make=captain_rides, states=HORSE_STATES, source=SRC_),
+          "H-U14": dict(name="Angel Knight", beast=ANGEL, make=h_u14, states=FLYER, source="Generated wings and armour; body Quaternius (CC0)"),
+          "H-U15": dict(name="Peasant", make=h_u15, states=BRAWL, work=WORK, source=PACK + "hat and apron generated"), "H-U16": dict(name="Peasant Woman", make=h_u16, states=BRAWL, work=WORK, source=PACK + "skirt and scarf generated")}
+UNITS["H-U13"]["budget"], UNITS["H-U13r"]["budget"] = GENERAL, GENERAL_RIDES
+WEAPONS = {"H-W13": ("Hoe", hoe()), "H-W14": ("Mallet", mallet()), "H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
 if __name__ == "__main__":
     U.atlas.build(U.OUT + "/atlas.png")
-    write(U.OUT, "Human", RIG, None, None, UNITS, WEAPONS)
+    write(U.OUT, "Human", RIG, None, None, UNITS, WEAPONS, PICTURES)

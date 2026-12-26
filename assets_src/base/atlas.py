@@ -12,6 +12,10 @@ TILES = ["steel", "darksteel", "leather", "wood", "cloth", "quarter", "mail", "g
 for i, t in enumerate(TILES):
     RECT[t] = (1024 + (i % 4) * 256, 1024 + (i // 4) * 256, 256)
 
+# Six large pictures of single creatures in a second file, beasts.png. Their UVs lie below the first one: y from 1 to 2.5.
+for i in range(6):
+    RECT[f"own{i}"] = ((i % 2) * 1024, 2048 + (i // 2) * 1024, 1024)
+
 
 def load(path, size):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"scale={size}:{size}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],

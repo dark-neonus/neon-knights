@@ -15,6 +15,7 @@ All packs are by Quaternius, licence CC0 1.0 (checked in each pack's licence fil
 | Stylized Nature MegaKit | https://quaternius.itch.io/stylized-nature-megakit | X-P01 to X-P10 |
 | Medieval Village MegaKit | https://quaternius.itch.io/medieval-village-megakit | X-P14; buildings later |
 | Fantasy Props MegaKit | https://quaternius.itch.io/fantasy-props-megakit | X-P11 to X-P13, X-P15 to X-P18 |
+| Animals from OpenGameArt (all CC0; prepared by `assets_src/units/animals/prepare.py`) | https://opengameart.org/content/rigged-horse (Lyndon), https://opengameart.org/content/animated-animales-low-poly (Quaternius), https://opengameart.org/content/vampire-bat-animated | Horses and ghost horses, eagle, bats |
 
 ## Recordings
 

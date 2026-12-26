@@ -95,3 +95,5 @@ The player's own arms and gear come from `game/assets/<people>/arms/` (run `scri
 ## Buildings
 
 `game/assets/<people>/buildings/<ID>.glb` with nodes `intact`, `damaged`, `rubble`, plus `chunks` (separate pieces that fly off when it breaks). Pieces sit on a 4 m grid, origin at the centre of the base. `shared/buildings.json`: per ID `name, race, kind (wall, gate, tower, stairs, roof, keep, house), hp, size [x, y, z], tris, source` and `walk` (list of walkable boxes `[x, y, z, sx, sy, sz]`).
+
+**Creatures:** great beasts are posed by `BeastBones` (`native/src/beast_bones.rs`), drawn by `game/battle/view/beast_view.gd`. Beasts, giants and horses with skins of their own share `<people>/units/beasts.png`. `UnitLibrary.look(id)` gives the material of a unit (see-through for ghosts). `U13r` is the mounted captain, `<L>-G01` the hero's ghost horse. Peasants' work clips are listed under `work` in `meta.json`.

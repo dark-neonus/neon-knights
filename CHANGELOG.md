@@ -5,6 +5,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased (0.7.0)
 
 ### Added
+- New models: war elephant, great bear, giant widow, dendroid, upright bear, abomination, all horses and the hero's ghost horse of each people.
+- New units: angel knight, eagle rider and vampire that fly; captains on foot and mounted; peasants of three peoples.
 - 28 new orchestral pieces: town, battle, siege, march, day, night, stealth, victory and defeat for each people, and a title theme joining all three.
 - Battles of up to 10000 soldiers.
 - New skill tree for the hero: 28 skills, 7 of them summon; they cost mana instead of long waits. Points spent on the old skills are returned.
@@ -16,6 +18,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - F3 shows frames per second and the slowest 1%, in menus and in battle.
 
 ### Changed
+- Ghosts are see-through; units have baked shading in folds and gaps; great beasts cost far less time to draw.
 - Music changes mood more calmly; night has its own music.
 - Everybody is 1.5 times faster.
 - The same seed gives the same battle.

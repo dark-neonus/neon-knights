@@ -24,13 +24,13 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	var size := sim.map_size()
 	for team in 2:
 		var lib := libs[team]
-		lib.material.set_shader_parameter("chill", CHILL[races[1 - team]])
+		for m in [lib.material, lib.ghost]: m.set_shader_parameter("chill", CHILL[races[1 - team]])
 		for kind in 16:
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
 			for lod in 6: # four to look at; the shadows are cast by the next coarser one
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 				mm.mesh = lib.mesh(lib.id_of(kind), lod if lod < 4 else lod - 3)
-				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.material, lod > 3, size)
+				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.look(lib.id_of(kind)), lod > 3, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
 	var scene: Node = (load("res://assets/shared/units/X-W01.glb") as PackedScene).instantiate()
 	var src: ArrayMesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
