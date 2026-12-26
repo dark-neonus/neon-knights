@@ -116,7 +116,7 @@ for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.it
         a, top = math.radians(turn), 1.85
         place(me, -k * ahead * math.sin(a), k * ahead * math.cos(a), top - .33 - k * up, a, k)
     else:
-        place(me, 0, 0, 0, math.radians(-38 if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
+        place(me, 0, 0, 0, math.radians((24 if RACE == "necropolis" else 14) if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
         top = max(v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3)
         if u in ("U04", "U06", "U07", "U09", "U10"):
             top = min(top, 1.95)  # tall hats and plumes may leave the picture
