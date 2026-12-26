@@ -32,9 +32,9 @@ def debris(kind, lo, hi, rng, n, size, keep_out=0, low=False, floor=0):
 
 
 def coarser(ps, race, bvh, put, whole=0, **k):
-    """Versions for further away: small parts are left out by their second longest side."""
+    """Versions for further away: small parts are left out by their second longest side, but not those that carry a roof (`bears`)."""
     for name, least in (("lod1", .9), ("lod2", 2.3)):
-        q = [p for p in ps if np.sort(p.hi - p.lo)[1] >= least]
+        q = [p for p in ps if np.sort(p.hi - p.lo)[1] >= least or getattr(p, "bears", False)]
         if q and (len(q) < len(ps) or whole > len(ps)):
             put(name, bake(q, bvh, race, **k))
 

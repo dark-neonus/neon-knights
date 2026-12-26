@@ -244,11 +244,13 @@ def tower_corner():
         T = H + 9.2
         deck = [lathe([(R - .4, H + 6.2, "trim"), (R + .7, H + 7.2, "stone"), (R + .7, T, "floor"), (0, T)], 18, "stone")]
         ps = D.corbels(R, 14.3, 26, .6) + [lathe([(.62, H), (.5, H + .8), (.5, H + 5.6), (.8, H + 6.4, "trim")], 8, "stone").move(*polar(6.5, 0, a)) for a in range(20, 380, 40)]
+        for p in ps[-9:]:
+            TW.bearing(p)
         ps += [p for a in range(0, 360, 40) for p in move(window(1.3, 1.6), *polar(R + .6, H + 7.4, a), yaw=a)] + TW.crown((0, 0), R + .7, T, 3.8, 18, 9, w=.34) + spire(R + .3, T + 3.8, 19, 18) + [p for a in (0, 50, -50) for p in move(slit(2.6), *polar(R - .05, 7, a), yaw=a)] + move(banner(2.6, 7), 0, 13, R)
         ps += [p for a in (0, 90, -90) for p in move([lathe([(0, 21.4, "trim"), (1.3, 23.4), (1.3, 27, "trim"), (0, 27)], 8, "stone", smooth=0)] + spire(1.5, 27, 8, 8), *polar(R + 1.5, 0, a))]
         s = TW.Shaft((0, 0), 5.5, .15, 180, 8.6, 1.9).stop(7.6, None, 7.9).top(H, 8.0, None, 7.8, False).newel()
         k = TW.Shaft((0, 0), 1.9, H, s.a + 90, 2, enter=False).top(T, 8.1).newel()
-        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps, {"Corner tower": s.way() + k.way()}, [16, 50, 16])
+        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps + k.newel_only(), {"Corner tower": s.way() + k.way()}, [16, 50, 16])
     elif pieces.R == "N":
         body = [lathe([(10.5, -12, "big"), (8.8, .4, "big"), (7.4, 4), (7.0, 10, "trim"), (7.8, 14, "trim"), (7.8, H, "floor"), (0, H)], 10, "stone", smooth=0)]
         ps, T = [], H + 14
@@ -260,16 +262,18 @@ def tower_corner():
         ps += [p for a in range(0, 360, 60) for p in move(needle(.8, 0, 3, 9, (), 0, 6), *polar(7.4, T - .5, a))] + [p for a in range(0, 360, 72) if a != 144 and a != 216 for p in move(lancet(1.6, 5.4), *polar(7.0, 4.6, a), yaw=a)]
         s = TW.Shaft((0, 0), 5.3, .15, 180, 8.8, 1.9).stop(7.6, None, 7.6).top(H, 7.8, None, 7.6, False).newel()
         k = TW.Shaft((0, 0), 1.9, H, s.a + 90, 2, enter=False).top(T, 7.6).newel()
-        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps, {"Corner tower": s.way() + k.way()}, [16, 50, 16])
+        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps + k.newel_only(), {"Corner tower": s.way() + k.way()}, [16, 50, 16])
     else:
         body = [lathe([(9.2, -4, "big"), (8.2, .6, "big"), (7.3, 3), (7.0, 9), (7.4, 13.4, "plaster"), (8.1, 14.6, "accent"), (8.1, H, "floor"), (0, H)], 18, "stone")]
         T = H + 9.6
         deck = [lathe([(5.6, T - 1.0, "accent"), (7.6, T - .4, "accent"), (7.6, T, "floor"), (0, T)], 18, "plaster", core="plaster")]
         ps = [tube([polar(7.4, H - .4, a), polar(8.0, H + 4, a), polar(7.0, H + 8, a), polar(5.8, H + 9.2, a)], [.42, .34, .34, .5], 7, "plaster", core="plaster") for a in range(18, 378, 36)] + move(swept_leaf(7.6, 0, 16), 0, T + 3.8, 0) + TW.crown((0, 0), 7.6, T, 3.8, 18, 9, strip="plaster", w=.24)
+        for p in ps[:10]:
+            TW.bearing(p)
         ps += [p for t in (60, 120, 300) for p in vine([polar(np.interp(k, [0, .2, 1], [10.5, 8.2, 7.6]), -2 + 17 * k, t + 60 * k) for k in np.linspace(0, 1, 10)], .7, 6, 7)] + move(lantern(3.0), 0, T + 3.9, 0) + [p for a in range(0, 360, 60) if a != 180 for p in move(window(1.4, 3.6), *polar(7.0, 6, a), yaw=a)]
         s = TW.Shaft((0, 0), 5.3, .15, 180, 8.4, 1.9).stop(7.6, None, 7.6).top(H, 8.1, None, 7.6, False).newel()
         k = TW.Shaft((0, 0), 1.9, H, s.a + 90, 2, enter=False, strip="wood", open_=True).top(T, 7.6).newel()
-        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps, {"Corner tower": s.way() + k.way()}, [16, 50, 16])
+        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps + k.newel_only(), {"Corner tower": s.way() + k.way()}, [16, 50, 16])
     return dict(parts=ps, whole=True, **rest("tower", 1e6, [16, 50, 16], []))
 
 

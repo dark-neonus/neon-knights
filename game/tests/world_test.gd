@@ -56,6 +56,16 @@ func _ready() -> void:
 			var q := k.split(":"); var keep: Dictionary = Array(sim.castle_pieces()).filter(func(e: Dictionary) -> bool: return e.id == "B18" and e.castle == forts.size() - 1)[0]
 			var turn := Basis(Vector3.UP, deg_to_rad(keep.yaw)) * Basis.from_scale(keep.scale)
 			views[k] = [keep.pos + turn * Vector3(float(q[1]), float(q[2]), float(q[3])), keep.pos + turn * Vector3(float(q[4]), float(q[5]), float(q[6]))]
+		for k in (arg.call(4, "") as String).split(","): # "up:B07:0:.5[:yaw]" stands at a part of the way up a piece and looks on along it, or to a side of the piece
+			if not k.begins_with("up:"): continue
+			var q := k.split(":"); var e: Dictionary = Array(sim.castle_pieces()).filter(func(e: Dictionary) -> bool: return e.id == q[1] and e.castle == forts.size() - 1)[0]
+			var turn := Basis(Vector3.UP, deg_to_rad(e.yaw)) * Basis.from_scale(e.scale)
+			var way: Array = CastleView.meta()[(races[1] as String).left(1).to_upper() + "-" + q[1]].ways.values()[int(q[2])]
+			var i := int(float(q[3]) * (way.size() - 1)); var j := mini(i + 5, way.size() - 1)
+			var here: Vector3 = e.pos + turn * Vector3(way[i][0], way[i][1], way[i][2]) + Vector3(0, 1.65, 0)
+			var there: Vector3 = e.pos + turn * Vector3(way[j][0], way[j][1], way[j][2]) + Vector3(0, 1.5, 0)
+			if q.size() > 4: there = here + turn * Vector3(sin(deg_to_rad(float(q[4]))), -.18, cos(deg_to_rad(float(q[4])))) * 30
+			views[k] = [here, there]
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
 	for w in (arg.call(1, "W01") as String).split(","):
