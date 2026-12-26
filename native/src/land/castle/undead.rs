@@ -6,6 +6,9 @@ use crate::land::world::fbm;
 pub const HALF: f32 = 330.0;
 pub const FLAG: P = (0.0, 22.0);
 const ROCK: f32 = 45.0;
+/// Walks of the outer wall and of the wall on the crag. The tops of their towers lie at about 65 and 95 m, the roofs of the castle at 120, the great needle at 275.
+const W0: f32 = 20.0;
+const W1: f32 = 60.0;
 /// Plateau: middle and half sizes.
 const TOP: (P, P) = ((0.0, -28.0), (98.0, 82.0));
 /// Corners of the outer wall, clockwise from the front gate; the far ones are spurs.
@@ -36,39 +39,57 @@ pub fn land(x: f32, z: f32, seed: u32) -> P {
         y = if w < 8.5 { h } else { y.max(bank).min(h + (w - 8.5) * 1.6) };
     }
     let r = x.hypot(z);
-    y -= 4.0 * step(326.0, 372.0, r);
-    (y, 1.0 - step(372.0, 420.0, r))
+    y -= 4.0 * step(380.0, 424.0, r);
+    (y, 1.0 - step(384.0, 428.0, r))
 }
 
 pub fn build(m: &mut Mason) {
     use On::*;
     let len = |k: usize| far(STAR[k], STAR[(k + 1) % STAR.len()]);
-    let black = Wall { ids: ["B01", "B02"], y: 0.0, rise: 15.0, corner: "B07", made: 15.0, tall: 1.0 };
+    let black = Wall { ids: ["B01", "B02"], y: 0.0, rise: W0, corner: "B07", made: 15.0, tall: W0 / 15.0 };
     let mut on = vec![(0, Gate(52.0)), (6, Gate(58.0)), (11, Gate(56.0)), (16, Gate(58.0)), (3, Breach(len(3) / 2.0)), (13, Postern(len(13) / 2.0 - 10.0))];
-    on.extend([1, 2, 4, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20].map(|k| (k, Stairs(len(k) / 2.0 + if k == 9 || k == 19 { 26.0 } else { 16.0 }))));
-    on.extend([2, 9, 12, 19, 14].map(|k| (k, Magic(len(k) / 2.0 - 30.0))));
+    on.extend([1, 2, 4, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20].map(|k| (k, Stairs(len(k) / 2.0 + if k == 9 || k == 19 { 26.0 } else if k == 4 { 43.0 } else { 16.0 }))));
+    on.extend([2, 9, 14, 19, 20].map(|k| (k, Magic(len(k) / 2.0 - 30.0))));
     m.circuit(&STAR, &black, &on);
-    m.circuit(&EDGE, &Wall { ids: ["B03", "B03"], y: ROCK, rise: 8.0, corner: "B22", made: 15.0, tall: 1.0 }, &[(0, Gate(46.0)), (1, Stairs(38.0)), (7, Stairs(38.0))]);
+    m.circuit(&EDGE, &Wall { ids: ["B03", "B03"], y: ROCK, rise: W1 - ROCK, corner: "B07", made: 15.0, tall: 1.0 }, &[(0, Gate(46.0)), (2, Stairs(66.0)), (6, Stairs(60.0)), (1, Bridge(30.0)), (2, Bridge(36.0)), (3, Bridge(30.0)), (5, Bridge(30.0)), (6, Bridge(36.0)), (7, Bridge(30.0))]);
 
-    // Bridges from the walls of the crag down to the outer walls.
-    for s in [-1.0, 1.0] {
-        let (a, b) = ((s * 95.0, -28.0), (s * 319.0, -28.0));
-        let (y0, y1) = (ROCK + 8.0, 15.0);
-        m.plank((s * 90.0, -28.0), a, (y0, y0), 2.4);
-        m.plank(a, b, (y0, y1), 2.4);
-        m.plank(b, (s * 322.0, -28.0), (y1, y1), 2.4);
-        for i in 0..14 {
-            let f = (i as f32 + 0.5) / 14.0;
-            m.put("B21", toward(a, b, 224.0 * f), y0 + (y1 - y0) * f, if s > 0.0 { 0.0 } else { 180.0 }, [1.0; 3]);
-            let foot = toward(a, b, 224.0 * f + 8.0);
-            if i < 13 && m.ground(foot) < 20.0 { let g = m.ground(foot); m.solid(foot, 0.0, (2.0, 3.6), false, g + 6.0); }
-        }
-    }
-
-    // On the crag: the castle, behind it the great needle, the cathedral on the left, the family crypts on the right.
+    // Streets of the crag and the lower town come first, everything else keeps off them.
     m.free(FLAG, FLAG, 13.0);
     m.street(&[(0.0, 40.0), (0.0, -4.0)], 7.0);
     m.street(&[FLAG, (0.0, 22.01)], 20.0);
+    m.free((-30.0, -9.0), (30.0, -9.0), 9.0);
+    // Streets of the lower town.
+    let star = |k: f32| -> Vec<P> { let mut v: Vec<P> = STAR.iter().map(|p| { let l = p.0.hypot(p.1); (p.0 * k * (300.0 / l).min(1.0), p.1 * k * (300.0 / l).min(1.0)) }).collect(); v.push(v[0]); v };
+    m.street(&[(0.0, 272.0), (0.0, 178.0)], 7.0);
+    m.furnish((0.0, 268.0), (0.0, 184.0), 7.0, 9.0, "");
+    for w in ROAD.windows(2) { m.street(&[(w[0].0, w[0].1), (w[1].0, w[1].1)], 7.0); }
+    for w in ROAD.windows(2) { let (a, b) = ((w[0].0, w[0].1), (w[1].0, w[1].1)); let mut d = 8.0; while d < far(a, b) - 6.0 { for s in [-1.0, 1.0] { let p = go(a, deg_of(a, b), d, s * 7.6); let y = m.ground(p); m.put("D04", p, y, 0.0, [1.0; 3]); m.trunk(p, 0.35); } d += 26.0; } }
+    let inner: Vec<P> = [(0.0, 192.0), (110.0, 180.0), (196.0, 90.0), (206.0, 0.0), (196.0, -120.0), (110.0, -196.0), (0.0, -210.0), (-110.0, -196.0), (-196.0, -120.0), (-206.0, 0.0), (-196.0, 90.0), (-110.0, 180.0), (0.0, 192.0)].to_vec();
+    m.street(&inner, 5.0);
+    let outer = star(0.86);
+    m.street(&outer, 3.6);
+    for s in [-1.0, 1.0] { m.street(&[(s * 312.0, 0.0), (s * 206.0, 0.0)], 7.0); m.furnish((s * 306.0, 0.0), (s * 212.0, 0.0), 7.0, 9.0, ""); }
+    m.street(&[(0.0, -280.0), (0.0, -210.0)], 7.0);
+    // Flying bridges: six from the walls of the crag down to the outer wall, others from there to crossings before and behind the castle.
+    let on_side = |v: &[P], k: usize, s: f32, out: f32| { let (a, b) = (v[k], v[(k + 1) % v.len()]); go(toward(a, b, s), deg_of(a, b) - 90.0, out, 0.0) };
+    let high = W1 + 6.0;
+    for (e, s, k, o) in [(2, 36.0, 7, 86.0), (6, 36.0, 15, 0.0), (3, 30.0, 10, 104.0), (5, 30.7, 12, len(12) - 104.0), (1, 30.0, 4, 40.0), (7, 29.7, 18, len(18) - 95.0)] {
+        // The two level ones run straight to the sides.
+        let far_end = |out: f32| match e { 2 => (322.0 + out, -28.0), 6 => (-322.0 - out, -28.0), _ => on_side(&STAR, k, o, out) };
+        m.plank(on_side(&EDGE, e, s, 0.0), on_side(&EDGE, e, s, 4.0), (W1, W1), 2.2);
+        m.bridge(on_side(&EDGE, e, s, 4.0), far_end(-4.0), W1, W0);
+        m.plank(far_end(-4.0), far_end(0.0), (W0, W0), 2.2);
+    }
+    let hubs = [(-44.0, 3.0), (44.0, 3.0), (34.0, -66.0)];
+    for h in hubs { m.landing(h, high); }
+    for (a, b, y, end) in [((-88.0, 3.0), (-48.0, 3.0), W1, 0), ((88.0, 3.0), (48.0, 3.0), W1, 1), ((-40.0, 3.0), (40.0, 3.0), high, 1), ((34.0, -100.0), (34.0, -70.0), W1, 2), ((34.6, -62.0), (43.4, -1.0), high, 1)] {
+        m.bridge(a, b, y, high);
+        m.plank(b, hubs[end], (high, high), 2.2);
+        let back = if y == high { hubs[if end == 1 && a.0 < 0.0 { 0 } else { 2 }] } else if a.1 < -90.0 { (34.0, -104.0) } else { (a.0.signum() * 92.0, 3.0) };
+        m.plank(a, back, (y, y), 2.2);
+    }
+
+    // On the crag: the castle, behind it the great needle, the cathedral on the left, the family crypts on the right.
     m.put("B18", (0.0, -10.0), ROCK, 0.0, [1.0; 3]);
     m.solid((-1.0, -25.5), 0.0, (33.0, 11.5), false, ROCK + 24.0);
     m.put("B23", (0.0, -66.0), ROCK, 0.0, [1.0; 3]);
@@ -82,18 +103,6 @@ pub fn build(m: &mut Mason) {
         for z in [36.0, 8.0] { m.ornament("D02", (s * 10.0, z), 0.0, 1.0, 1.0); m.ornament("D04", (s * 22.0, z), 0.0, 0.5, 0.35); m.bench((s * 16.0, z + 2.0), 180.0); }
     }
 
-    // Streets of the lower town.
-    let star = |k: f32| -> Vec<P> { let mut v: Vec<P> = STAR.iter().map(|p| { let l = p.0.hypot(p.1); (p.0 * k * (300.0 / l).min(1.0), p.1 * k * (300.0 / l).min(1.0)) }).collect(); v.push(v[0]); v };
-    m.street(&[(0.0, 272.0), (0.0, 178.0)], 7.0);
-    m.furnish((0.0, 268.0), (0.0, 184.0), 7.0, 9.0, "");
-    for w in ROAD.windows(2) { m.street(&[(w[0].0, w[0].1), (w[1].0, w[1].1)], 7.0); }
-    for w in ROAD.windows(2) { let (a, b) = ((w[0].0, w[0].1), (w[1].0, w[1].1)); let mut d = 8.0; while d < far(a, b) - 6.0 { for s in [-1.0, 1.0] { let p = go(a, deg_of(a, b), d, s * 7.6); let y = m.ground(p); m.put("D04", p, y, 0.0, [1.0; 3]); m.trunk(p, 0.35); } d += 26.0; } }
-    let inner: Vec<P> = [(0.0, 192.0), (110.0, 180.0), (196.0, 90.0), (206.0, 0.0), (196.0, -120.0), (110.0, -196.0), (0.0, -210.0), (-110.0, -196.0), (-196.0, -120.0), (-206.0, 0.0), (-196.0, 90.0), (-110.0, 180.0), (0.0, 192.0)].to_vec();
-    m.street(&inner, 5.0);
-    let outer = star(0.86);
-    m.street(&outer, 3.6);
-    for s in [-1.0, 1.0] { m.street(&[(s * 312.0, 0.0), (s * 206.0, 0.0)], 7.0); m.furnish((s * 306.0, 0.0), (s * 212.0, 0.0), 7.0, 9.0, ""); }
-    m.street(&[(0.0, -280.0), (0.0, -210.0)], 7.0);
     // Ghoul market, taverns, mills of bone, withered fields.
     for s in [-1.0, 1.0] {
         m.house("B27", (s * 22.0, 226.0), -90.0 * s, (7.0, 5.0), [1.0; 3], &[2, 2, 2]);
@@ -107,6 +116,11 @@ pub fn build(m: &mut Mason) {
     }
     for q in inner.windows(2) { rows(m, q[0], q[1], 5.0, &["B28", "B28", "B11", "B28", "B12"], 0.35, 1.0); }
     for q in outer.windows(2) { rows(m, q[0], q[1], 3.6, &["B28", "B11", "B28"], 0.5, 1.0); }
+
+    // Crooked houses fill the town and lean on its wall.
+    for i in 0..STAR.len() { m.lean(STAR[i], STAR[(i + 1) % STAR.len()], 4.6); }
+    let off = |v: &[P], p: P| (0..v.len()).map(|i| Strip { a: v[i], b: v[(i + 1) % v.len()], y: (0.0, 0.0), w: 0.0, thick: 0.0 }.near(p.0, p.1).0).fold(f32::MAX, f32::min);
+    m.crowd(320.0, |p| off(&EDGE, p) > 12.0 && (within(&EDGE, p) || within(&STAR, p) && off(&STAR, p) > 11.0 && fbm(p.0 / 60.0, p.1 / 60.0, 2, 31) < 0.12));
 
     // Graves in crooked rows wherever there is room, thinner outside the wall.
     for j in -46..=46 {

@@ -8,7 +8,7 @@ const NEAR := 110.0 # metres to the middle of a part, up to which every detail i
 const FAR := 265.0 # from here to the middle of a quarter its plainest version is enough
 const SMALL := ["D05", "D08", "D09", "D10", "D11", "D17", "D18", "D20"] # not drawn at all far away
 ## Pieces that have no model of their own yet.
-const INSTEAD := {"E-B23": ["E-B13", Vector3.ONE * 3.2], "E-D12": ["E-D01", Vector3.ONE * 2.5], "N-B23": ["N-B12", Vector3(5, 12, 5)], "N-B24": ["N-B12", Vector3(4, 5, 7)], "N-B28": ["N-B12", Vector3.ONE], "N-B29": ["N-B13", Vector3.ONE], "N-D06": ["N-B17", Vector3.ONE], "N-D13": ["N-D05", Vector3.ONE]}
+const INSTEAD := {"E-B23": ["E-B13", Vector3.ONE * 3.2], "E-D12": ["E-D01", Vector3.ONE * 2.5], "N-D06": ["N-B17", Vector3.ONE]}
 const LADDER := 8.46 # metres of the model
 var _sim: BattleSim
 var _walls := {} # number of the piece -> {places: [[MultiMesh, place in it]], id, p, view}

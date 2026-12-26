@@ -328,7 +328,7 @@ impl<'a> Mason<'a> {
     pub fn bridge(&mut self, a: P, b: P, ya: f32, yb: f32) {
         if ya > yb { return self.bridge(b, a, yb, ya) }
         let (l, deg) = (far(a, b), deg_of(a, b));
-        let m = ((yb - ya) / 3.2).ceil();
+        let m = ((yb - ya) / 3.2).ceil().min(((l - 8.0) / 16.0).floor());
         let k = (yb - ya) / m.max(1.0);
         let flat = ((l - 16.0 * m) / 17.0).round().max(1.0);
         let step = (l - 16.0 * m) / flat;
@@ -343,7 +343,7 @@ impl<'a> Mason<'a> {
             if d < l - 6.0 {
                 if let Some(q) = [0.0, 2.5, -2.5].map(|s| toward(a, b, d + s)).into_iter().find(|q| self.fits(*q, deg, (2.4, 2.4))) {
                     let g = self.ground(q);
-                    self.put("B28", q, g, deg, [1.0, (y - 1.0 - g) / 10.0, 1.0]);
+                    self.put("B31", q, g, deg, [1.0, (y - 1.0 - g) / 10.0, 1.0]);
                     self.solid(q, deg, (2.0, 2.0), false, y - 1.0);
                 }
             }
@@ -353,25 +353,25 @@ impl<'a> Mason<'a> {
     /// Tower in the air where bridges meet.
     pub fn landing(&mut self, p: P, y: f32) {
         let g = self.ground(p);
-        self.put("B29", p, y, 0.0, [1.0, (y - g) / 18.0, 1.0]);
+        self.put("B32", p, y, 0.0, [1.0, (y - g) / 18.0, 1.0]);
         self.plank(p, (p.0 + 0.01, p.1), (y, y), 4.2);
         self.solid(p, 0.0, (3.6, 3.6), false, y - 1.0);
     }
 
     fn cottage(&mut self, p: P, deg: f32, size: f32) -> bool {
         let (r, up) = (self.rand(), 0.9 + 0.25 * self.rand());
-        let id = ["B11", "B12", "B11", "B12", "B13"][(r * 5.0) as usize % 5];
+        let id = if self.t.works.castles[self.id as usize].race == 2 { ["B28", "B28", "B11", "B28", "B12"] } else { ["B11", "B12", "B11", "B12", "B13"] }[(r * 5.0) as usize % 5];
         let up = if id == "B13" { up * 0.75 } else { up };
         self.house(id, p, deg, (4.0 * size, 3.2 * size), [size, size * up, size], if r * 5.0 % 1.0 < 0.4 { &[7] } else { &[] })
     }
 
-    /// Small houses that lean on the inner side of a wall.
-    pub fn lean(&mut self, a: P, b: P) {
+    /// Small houses along the inner side of a wall. `lane`: ground left open at its foot, so that a breach leads somewhere.
+    pub fn lean(&mut self, a: P, b: P, lane: f32) {
         let (l, deg, mut d) = (far(a, b), deg_of(a, b) - 90.0, 14.0);
         while d < l - 14.0 {
             let size = 1.0 + 0.2 * self.rand();
-            let done = self.cottage(go(toward(a, b, d), deg, -THICK - 0.8 - 3.2 * size, 0.0), deg + 180.0, size);
-            d += if done { 8.0 * size + 1.4 } else { 3.0 };
+            let done = self.cottage(go(toward(a, b, d), deg, -THICK - 0.8 - lane - 3.2 * size, 0.0), deg + 180.0, size);
+            d += if !done { 3.0 } else if lane > 0.0 && self.rand() < 0.4 { 18.0 * size } else { 8.0 * size + 1.4 };
         }
     }
 
@@ -449,7 +449,7 @@ impl<'a> Mason<'a> {
                 }
                 On::Bridge(s) => {
                     gaps.push((s, 4.0));
-                    self.put("B17", p(s), base, deg, [1.0, tall, 1.0]);
+                    self.put("B30", p(s), base, deg, [1.0, tall, 1.0]);
                     self.strips.push(Strip { a: p(s - 4.0), b: p(s + 4.0), y: (h, h), w: 3.2, thick: THICK });
                 }
             }

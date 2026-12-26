@@ -46,6 +46,8 @@ func _ready() -> void:
 			"bridge": [c + l * 92 + Vector3(0, 10.5, 0), c + Vector3(0, 30, 0)],
 			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 22.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
 			"flank": [eye.call(c + o * (h + 230) - l * 120, 24.0), c + Vector3(0, 78, 0)],
+			"lane": [eye.call(c + o * 238 + l * 3, 1.7), c + Vector3(0, 70, 0)],
+			"yard": [eye.call(c + o * 40 + l * 5, 1.7), c + Vector3(0, 34, 0)],
 			"ways": [c + o * 150 + l * 120 + Vector3(0, 62, 0), c + o * 20 + Vector3(0, 55, 0)],
 			"sky": [c + o * (h + 60) + l * 100 + Vector3(0, 95, 0), c],
 		})

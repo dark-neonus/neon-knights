@@ -171,7 +171,7 @@ pub fn build(m: &mut Mason) {
     for q in r3.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B26"], 0.14, 1.3); }
     for (a, b, t) in [(r4[0], r4[1], "D06"), (r4[1], r4[2], "D06"), (r4[7], r4[0], "D06")] { m.furnish(a, b, 3.6, 13.0, t); }
     // Whatever is still empty fills up, from the foot of the walls inwards.
-    for v in [&outer, &middle] { for i in 0..v.len() { m.lean(v[i], v[(i + 1) % v.len()]); } }
+    for (v, lane) in [(&outer, 4.6), (&middle, 0.0)] { for i in 0..v.len() { m.lean(v[i], v[(i + 1) % v.len()], lane); } }
     m.crowd(320.0, |p| octagon_out(OUTER.0, OUTER.1, p.0, p.1) < -9.0 && !(-8.0..14.0).contains(&octagon_out(MIDDLE.0, MIDDLE.1, p.0, p.1)) && octagon_out(UPPER.0, UPPER.1, p.0, p.1) > 14.0);
 }
 

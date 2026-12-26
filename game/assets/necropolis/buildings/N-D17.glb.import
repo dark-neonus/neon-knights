@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cifqrcatfkm8r"
-path="res://.godot/imported/H-B28.glb-f8fe932ebf62eebdb14020ff13a3ddf6.scn"
+uid="uid://dfp06tksx6jta"
+path="res://.godot/imported/N-D17.glb-fadda0fc2d44cb5a8f181fea1ce3d1b6.scn"
 
 [deps]
 
-source_file="res://assets/human/buildings/H-B28.glb"
-dest_files=["res://.godot/imported/H-B28.glb-f8fe932ebf62eebdb14020ff13a3ddf6.scn"]
+source_file="res://assets/necropolis/buildings/N-D17.glb"
+dest_files=["res://.godot/imported/N-D17.glb-fadda0fc2d44cb5a8f181fea1ce3d1b6.scn"]
 
 [params]
 

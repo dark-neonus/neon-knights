@@ -151,7 +151,7 @@ def gatehouse():
             q += [p for i in range(9) for p in move(teeth(-1, 1, 0, 0), *polar(4.85, 21.2, 40 * i), yaw=40 * i)] + [lathe([(3.4, 21.2), (3.3, 26, "trim"), (3.8, 27), (0, 27)], 12, "stone")] + spire(3.75, 27, 13, 12)
             q += [p for y in (8, 14.5) for a in (0, 60 * sx) for p in move(slit(2.4), *polar(4.36, y, a), yaw=a)] + [p for a in (0, 90, 180, 270) for p in move(window(1.1, 2.6), *polar(3.3, 22.4, a), yaw=a)] + move(banner(2.2, 8), 0, 17.6, 4.4)
         elif pieces.R == "N":
-            q = [lathe([(5.8, -1.5, "big"), (5.0, 1.0), (4.6, 4)], 8, "stone", smooth=0)] + needle(4.0, 1.5, 30 + 4 * sx, 26, (6, 13, 20), 4, 8)
+            q = [lathe([(5.8, -1.5, "big"), (5.0, 1.0), (4.6, 4)], 8, "stone", smooth=0)] + needle(4.0, 1.5, 24 + 2 * sx, 15, (6, 13), 4, 8)
             q += [claw([polar(4.6, y, a), polar(7.0, y + 2, a), polar(6.8, y + 6.5, a)], .6, segs=4) for y in (2.0, 9.5) for a in (45, -45)]
         else:
             q = [lathe([(5.2, -1.5, "big"), (4.6, 1.2), (4.2, 6), (4.0, 14), (4.3, 17, "plaster"), (5.0, 18.6, "accent"), (5.0, 19.0, "floor"), (0, 19)], 14, "stone")]
@@ -163,7 +163,7 @@ def gatehouse():
         ps += [p for x in (-2.8, 0, 2.8) for p in move(window(1.3, 3.2), x, H + 1.6, 9.2)] + move(D.figure("angel"), 0, 10.6, 9.6, s=1.3) + [box(-1.2, 1.2, 10.0, 10.6, 8.4, 10.6, "trim", core="trim")]
         ps += [prism([(-5.3, H + 6.4), (5.3, H + 6.4), (0, H + 14.5)], 4.6, 7.6, "z", ["trim", "roof", "roof"], "stone", core="wood")]
     elif pieces.R == "N":
-        ps += [prism([(-5.4, H + 6), (5.4, H + 6), (3.6, H + 12), (0, H + 23), (-3.6, H + 12)], 4.4, 9.4, "z", "stone", core="core")] + [beam((s * 5.6, H + 6, 9.5), (0, H + 24, 9.5), .7, .6, "trim", core="trim") for s in (-1, 1)] + [spike((0, H + 22, 8), (0, H + 29, 8), .4)]
+        ps += [prism([(-5.4, H + 6), (5.4, H + 6), (3.6, H + 12), (0, H + 19), (-3.6, H + 12)], 4.4, 9.4, "z", "stone", core="core")] + [beam((s * 5.6, H + 6, 9.5), (0, H + 20, 9.5), .7, .6, "trim", core="trim") for s in (-1, 1)] + [spike((0, H + 18, 8), (0, H + 23, 8), .4)]
         import cities
         ps += cities.rose(0, H + 8.5, 9.4, 2.4) + [claw([(x, 9.9, 9.4), (x, 8.8, 9.8), (x, 7.6 - abs(x) * .5, 9.6)], .24, "metal", 4) for x in np.linspace(-3.4, 3.4, 9)] + [p for x in (-2.6, 2.6) for p in move(lancet(1.5, 4.4), x, H + .8, 9.2)] + cities.gargoyle(-4.6, H + 6, 9.4, -20, 1.8) + cities.gargoyle(4.6, H + 6, 9.4, 20, 1.8)
     else:  # two trees bow to each other over the gate
@@ -233,7 +233,7 @@ def tower_corner():
         for i in range(6):
             a = 60 * i + 30
             ps += [tube([polar(6.9, H - 1, a), polar(7.8, H + 4, a), polar(7.8, H + 8, a), polar(6.0, H + 12, a), polar(4.0, H + 14, a)], [.9, .66, .58, .66, .8], 5, "trim", smooth=0, core="core"), claw([polar(7.4, 11, a), polar(10.4, 15, a), polar(11.2, 21, a), polar(10.2, 28, a)], .75), claw([polar(8.2, 3, a + 30), polar(11, 5, a + 30), polar(12, 10, a + 30)], .8)]
-        ps += [lathe([(5.0, H + 13, "trim"), (7.6, H + 13.6), (4.6, H + 18), (3.0, H + 28), (1.7, H + 40), (.7, H + 54), (0, H + 66)], 10, "roof", mode="cone", smooth=0, core="wood"), tube([(0, H + 64, 0), (0, H + 70, 0)], [.16, .04], 4, "metal", core="metal")]
+        ps += [lathe([(5.0, H + 13, "trim"), (7.6, H + 13.6), (4.6, H + 16), (2.8, H + 20), (1.4, H + 25), (.6, H + 29), (0, H + 33)], 10, "roof", mode="cone", smooth=0, core="wood"), tube([(0, H + 31, 0), (0, H + 36, 0)], [.16, .04], 4, "metal", core="metal")]
         ps += [p for a in range(0, 360, 60) for p in move(needle(1.0, 0, 6, 12, (), 0, 6), *polar(6.4, H + 13, a))] + [lathe([(0, H + 8.6, "metal"), (1.0, H + 9.4, "metal"), (0, H + 9.5)], 8, "metal"), lathe([(.8, H + 9.4), (.9, H + 10.2), (0, H + 12.4)], 6, "glow", smooth=0)]
         ps += [p for a in range(0, 360, 72) for p in move(lancet(1.6, 5.4), *polar(7.0, 4.6, a), yaw=a)]
     else:
@@ -251,7 +251,7 @@ def tower_front():
         ps += [p.move(0, 0, 6.6) for p in pieces.hip(3.6, 25.2, 9, .4)] + [box(-3.4, 3.4, 24.6, 25.3, 3.2, 10, "stone")] + [D.finial(35.2, 1.6).move(0, 0, 6.6)] + pennant(35.8, h=3, L=2.6)[0:0]
         ps += move(banner(2.8, 9), 0, 18.4, 11.4) + [p for x in (-2.6, 2.6) for y in (7, 13.5) for p in move(slit(2.4), x, y, 11.4)] + [p for s in (-1, 1) for p in move(window(1.2, 2.8), s * 4.2, 17.6, 6.6, yaw=90 * s)] + move(window(1.6, 3.0), 0, 18.8, 11.4)[0:0]
     elif pieces.R == "N":
-        ps = move(needle(3.6, -6, 34, 34, (12, 20, 28), 4, 8), 0, 0, 7) + [lathe([(6, -12, "big"), (4.8, 1, "big"), (4.0, 5)], 8, "stone", smooth=0).move(0, 0, 7)] + move(skull(3.0), 0, 24.4, 10.8)
+        ps = move(needle(3.6, -6, 25, 16, (10, 17), 4, 8), 0, 0, 7) + [lathe([(6, -12, "big"), (4.8, 1, "big"), (4.0, 5)], 8, "stone", smooth=0).move(0, 0, 7)] + move(skull(2.4), 0, 20, 10.8)
         ps += [claw([(s * 3.6, 8, 8), (s * 6.4, 12, 9.6), (s * 6.4, 19, 9.6)], .6) for s in (-1, 1)]
     else:
         ps = [lathe([(6.4, -3, "log"), (4.6, .8, "log"), (3.8, 6, "log"), (3.5, 16, "log"), (4.2, 22, "log")], 12, "log", smooth=70).move(0, 0, 7.4)] + [tube([(np.sin(a) * 7.5, -1.5, 7.4 + np.cos(a) * 6), (np.sin(a) * 4.6, 1.5, 7.4 + np.cos(a) * 4.6), (np.sin(a + .3) * 3.7, 8, 7.4 + np.cos(a + .3) * 3.7)], [.5, .8, .2], 7, "log") for a in np.arange(7) * .9]
