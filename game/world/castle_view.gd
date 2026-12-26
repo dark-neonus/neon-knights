@@ -49,7 +49,8 @@ func set_state(i: int, state: String) -> void:
 ## Turns a piece to rubble; its chunks fly away from `from`, bounce once or twice and sink.
 func shatter(i: int, from: Vector3, power := 7.0) -> void:
 	set_state(i, "rubble")
-	for c: MeshInstance3D in pieces[i].node.get_node("chunks").get_children():
+	var chunks: Node = pieces[i].node.get_node_or_null("chunks")
+	for c: MeshInstance3D in chunks.get_children() if chunks else []: # small pieces only fall to dust
 		var f: MeshInstance3D = c.duplicate()
 		add_child(f)
 		f.global_transform = c.global_transform
