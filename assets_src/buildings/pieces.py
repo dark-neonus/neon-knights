@@ -699,8 +699,21 @@ def cathedral():
             ps += vine([(s * 13, -.5, -9), (s * 11.8, 7, -7.4), (s * 11.7, 13, -2.2), (s * 8, 19, 1.4), (s * 4.6, 26, 1.4), (s * 3.2, 34, 1.4)], .7, 12, 6)
         ps += [clump((s * u(5, 10), u(10, 20), u(-12, 8)), u(1.2, 2.0), rng=rng) for s in (-1, 1) for _ in range(7)]
     if R == "H":
-        return dict(parts=h_inside(ps), whole=True, kind="keep", hp=30000, size=[27, 60, 30], walk=[], bites=[((8, 26, 10), 4)], stump=4, piece=26)
+        return dict(parts=h_inside(ps), ways=h_ways(), whole=True, kind="keep", hp=30000, size=[27, 60, 30], walk=[], bites=[((8, 26, 10), 4)], stump=4, piece=26)
     return dict(parts=ps, kind="keep", hp=30000, size=[27, 60, 30], walk=[], bites=[((8, 26, 10), 4), ((-5, 20, 4), 4), ((0, 40, -3), 4)], stump=4, piece=26)
+
+
+def h_ways():
+    """Ways up inside the cathedral, for game/tests/climb_test.gd."""
+    import towers as TW
+    at = lambda r, y, a, c: [r * np.sin(np.radians(a)) + c[0], y, r * np.cos(np.radians(a)) + c[1]]
+    c, f = (0, -2.8), (8.9, 10)
+    main, e = TW.winding_way(c, 2.6, 1.2, 33.0, 180)
+    side, g = TW.winding_way(f, 2.05, 1.2, 24.0, 230)
+    d, g1 = np.ceil((e + 20) / 90) * 90, np.ceil((g + 10) / 360) * 360 if g % 360 > 150 else g + 40
+    out = {"Cathedral": [[0, 1.2, 14], [0, 1.2, 8], [0, 1.2, 1], at(3.6, 1.2, 60, c), at(3.6, 1.2, 110, c), *main, at(1.7, 33, e + 15, c), at(1.8, 33, d, c), at(5.6, 33, d, c)],
+           "Front tower": [[7.4, 1.2, 2], [8.9, 1.2, 6], [8.9, 1.2, 8.3], *side, at(1.4, 24, g + 20, f), at(1.3, 24, g1, f)]}
+    return {k: [[round(float(x), 2) for x in p] for p in v] for k, v in out.items()}
 
 
 def h_crown():

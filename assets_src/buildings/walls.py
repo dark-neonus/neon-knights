@@ -6,6 +6,7 @@ from kit import *
 from pieces import arch, arch_ring, banner, by, flame, horn, move, pennant, skull, slit, spire, u, vine, window
 from cities import claw, lancet, lantern, needle, spike, swirl
 import decor as D
+import towers as TW
 
 H = 15.0
 FACE = 4.25  # outer side of the battlements
@@ -144,17 +145,32 @@ def gatehouse():
     ps += [q for i in range(3) for q in arch_ring(GW + .42 * i, -.5, GS, GA + .42 * i, 8.4 + .3 * (2 - i), 9.0 + .3 * (2 - i), .46, 12, by("trim", "trim", ("plaster", "accent", "plaster")[i]))] + arch_ring(GW, -.5, GS, GA, -4.3, -3.9, .5, 12)
     ps += [box(-13, 13, H, H + .2, -4.1, -3.65, "trim", core="trim"), box(-5, 5, H - .1, H + 6.5, 4.0, 9.2, "stone") if pieces.R != "E" else box(-5, 5, H - .1, H + 1.2, 6.6, 9.2, "stone")]
     ps += [box(x - .09, x + .09, 6.4, 9.6, 7.0, 7.2, "metal") for x in np.linspace(-3.2, 3.2, 7)] + [box(-3.9, 3.9, y - .09, y + .09, 6.98, 7.22, "metal") for y in (6.9, 8.0)]
+    inner, far, ways = [], [], {}
     for sx in (-1, 1):
         c = (sx * 9.0, 6.6)
         if pieces.R == "H":
-            q = [lathe([(5.4, -1.5, "big"), (4.9, .6, "big"), (4.5, 2.6, "trim"), (4.4, 3.0), (4.4, 9), (4.4, 17.0), (4.4, 18.6, "trim"), (5.1, 19.6), (5.1, 21.3, "trim"), (0, 21.3)], 14, "stone")] + D.corbels(4.4, 19.5, 18, .62)
-            q += [p for i in range(9) for p in move(teeth(-1, 1, 0, 0), *polar(4.85, 21.2, 40 * i), yaw=40 * i)] + [lathe([(3.4, 21.2), (3.3, 26, "trim"), (3.8, 27), (0, 27)], 12, "stone")] + spire(3.75, 27, 13, 12)
-            q += [p for y in (8, 14.5) for a in (0, 60 * sx) for p in move(slit(2.4), *polar(4.36, y, a), yaw=a)] + [p for a in (0, 90, 180, 270) for p in move(window(1.1, 2.6), *polar(3.3, 22.4, a), yaw=a)] + move(banner(2.2, 8), 0, 17.6, 4.4)
+            body = [lathe([(5.4, -1.5, "big"), (4.9, .6, "big"), (4.5, 2.6, "trim"), (4.4, 3.0), (4.4, 9), (4.4, 17.0), (4.4, 18.6, "trim"), (5.1, 19.6), (5.1, 21.3, "trim"), (0, 21.3)], 14, "stone")]
+            q = D.corbels(4.4, 19.5, 18, .62)
+            q += [p for i in range(9) for p in move(teeth(-1, 1, 0, 0), *polar(4.85, 21.2, 40 * i), yaw=40 * i)] + TW.crown((0, 0), 4.7, 21.3, 5.4, 12, 6, w=.3) + spire(4.5, 26.8, 14, 12)
+            q += [p for y in (8, 14.5) for a in (0, 60 * sx) for p in move(slit(2.4), *polar(4.36, y, a), yaw=a)] + move(banner(2.2, 8), 0, 17.6, 4.4)
+            s = TW.Shaft((0, 0), 3.2, H, 180, 4.8).top(21.3, 4.9, None, 4.8).newel()
+            inner += move(s.hollow(body) + s.ps, c[0], 0, c[1])
+            far += move(body, c[0], 0, c[1])
+            ways["Gate tower"] = [[x + c[0], y, z + c[1]] for x, y, z in s.way()]
         elif pieces.R == "N":
-            q = [lathe([(5.8, -1.5, "big"), (5.0, 1.0), (4.6, 4)], 8, "stone", smooth=0)] + needle(4.0, 1.5, 24 + 2 * sx, 15, (6, 13), 4, 8)
+            q = [lathe([(5.8, -1.5, "big"), (5.0, 1.0), (4.6, 4)], 8, "stone", smooth=0)] + []
+            near = TW.lookout(4.0, 1.5, 25 + 2 * sx, 15, 2.75, H, 180)
+            inner += move(near[0], c[0], 0, c[1])
+            far += move(near[1], c[0], 0, c[1])
+            ways["Gate tower"] = [[x + c[0], y, z + c[1]] for x, y, z in near[2]]
             q += [claw([polar(4.6, y, a), polar(7.0, y + 2, a), polar(6.8, y + 6.5, a)], .6, segs=4) for y in (2.0, 9.5) for a in (45, -45)]
         else:
-            q = [lathe([(5.2, -1.5, "big"), (4.6, 1.2), (4.2, 6), (4.0, 14), (4.3, 17, "plaster"), (5.0, 18.6, "accent"), (5.0, 19.0, "floor"), (0, 19)], 14, "stone")]
+            body = [lathe([(5.2, -1.5, "big"), (4.6, 1.2), (4.2, 6), (4.0, 14), (4.3, 17, "plaster"), (5.0, 18.6, "accent"), (5.0, 19.0, "floor"), (0, 19)], 14, "stone")]
+            q = []
+            s = TW.Shaft((0, 0), 2.7, H, 180, 4.4).top(19, 5.0, None, 4.6).newel()
+            inner += move(s.hollow(body) + s.ps, c[0], 0, c[1])
+            far += move(body, c[0], 0, c[1])
+            ways["Gate tower"] = [[x + c[0], y, z + c[1]] for x, y, z in s.way()]
             q += [tube([polar(4.7, 19, a), polar(4.9, 22, a), polar(4.2, 25.6, a)], [.24, .2, .26], 6, "plaster", core="plaster") for a in range(0, 360, 45)] + swept_leaf(5.4, 25, 13)
             q += [p for t in (0, 180) for p in vine([polar(np.interp(k, [0, .2, 1], [6.2, 4.9, 4.3]), -1 + 19 * k, t + sx * 230 * k) for k in np.linspace(0, 1, 10)], .5, 5, 6)] + [p for y in (6, 12) for p in move(window(1.1, 2.8), *polar(4.1, y, 0))] + move(lantern(2.4), 0, 24.6, 0)
         ps += move(q, c[0], 0, c[1])
@@ -172,7 +188,7 @@ def gatehouse():
             ps += [clump((s * x, y, 8.8 + u(-.6, .6)), r, rng=pieces.rng) for x, y, r in ((3.2, 21.5, 2.0), (1.4, 23.8, 2.2), (5.2, 18.5, 1.6), (4.6, 24, 1.8))] + [p for p in move([swirl((0, 0), 1.7, np.pi / 2 - s * 1.2, 1.3, .24, sign=s, strip="accent")], s * 2.6, 13.2, 9.5)]
         ps += [prism([(0, 10.4), (1.7, 12.6), (1.0, 14.6), (0, 17), (-1.0, 14.6), (-1.7, 12.6)], 9.1, 9.5, "z", "accent"), prism([(0, 11.4), (1.0, 12.8), (0, 15.6), (-1.0, 12.8)], 9.3, 9.7, "z", "glow")] + teeth(-4, 4, 8.8, H + 1.2)
     ps = [q for q in ps if not (q.lo[1] >= H - .5 and q.hi[1] <= H + 2.2 and q.lo[2] < 1)] + [box(-13, 13, H, H + .2, -4.1, -3.7, "trim", core="trim")]
-    return dict(parts=ps, whole=True, **rest("gatehouse", 1e6, [28, 45, 16], []))
+    return TW.whole(ps + inner, ps + far, ways, [28, 45, 16], "gatehouse")
 
 
 def swept_leaf(r, y, h):
@@ -224,22 +240,36 @@ def tower_corner():
     """Round tower on a corner. Its floor continues the walk; the roof stands on open arches."""
     R = 7.4
     if pieces.R == "H":
-        ps = [lathe([(9.4, -12, "big"), (8.6, -3, "big"), (8.2, .8, "big"), (R + .2, 2.8, "trim"), (R, 3.2), (R, 9), (R, 13.2, "trim"), (R + .6, 14.4, "trim"), (R + .6, H, "floor"), (0, H)], 18, "stone")] + D.corbels(R, 14.3, 26, .6)
-        ps += [lathe([(.62, H), (.5, H + .8), (.5, H + 5.6), (.8, H + 6.4, "trim")], 8, "stone").move(*polar(6.5, 0, a)) for a in range(20, 380, 40)] + [lathe([(R - .4, H + 6.2, "trim"), (R + .7, H + 7.2, "stone"), (R + .7, H + 9.2, "trim"), (0, H + 9.2)], 18, "stone")]
-        ps += [p for a in range(0, 360, 40) for p in move(window(1.3, 1.6), *polar(R + .6, H + 7.4, a), yaw=a)] + spire(R + .5, H + 9.2, 19, 18) + [p for a in (0, 50, -50) for p in move(slit(2.6), *polar(R - .05, 7, a), yaw=a)] + move(banner(2.6, 7), 0, 13, R)
-        ps += [p for a in (0, 90, -90) for p in move([lathe([(0, 21.4, "trim"), (1.5, 23.4), (1.5, 27, "trim"), (0, 27)], 8, "stone", smooth=0)] + spire(1.7, 27, 8, 8), *polar(R + .8, 0, a))]
+        body = [lathe([(9.4, -12, "big"), (8.6, -3, "big"), (8.2, .8, "big"), (R + .2, 2.8, "trim"), (R, 3.2), (R, 9), (R, 13.2, "trim"), (R + .6, 14.4, "trim"), (R + .6, H, "floor"), (0, H)], 18, "stone")]
+        T = H + 9.2
+        deck = [lathe([(R - .4, H + 6.2, "trim"), (R + .7, H + 7.2, "stone"), (R + .7, T, "floor"), (0, T)], 18, "stone")]
+        ps = D.corbels(R, 14.3, 26, .6) + [lathe([(.62, H), (.5, H + .8), (.5, H + 5.6), (.8, H + 6.4, "trim")], 8, "stone").move(*polar(6.5, 0, a)) for a in range(20, 380, 40)]
+        ps += [p for a in range(0, 360, 40) for p in move(window(1.3, 1.6), *polar(R + .6, H + 7.4, a), yaw=a)] + TW.crown((0, 0), R + .7, T, 3.8, 18, 9, w=.34) + spire(R + .3, T + 3.8, 19, 18) + [p for a in (0, 50, -50) for p in move(slit(2.6), *polar(R - .05, 7, a), yaw=a)] + move(banner(2.6, 7), 0, 13, R)
+        ps += [p for a in (0, 90, -90) for p in move([lathe([(0, 21.4, "trim"), (1.3, 23.4), (1.3, 27, "trim"), (0, 27)], 8, "stone", smooth=0)] + spire(1.5, 27, 8, 8), *polar(R + 1.5, 0, a))]
+        s = TW.Shaft((0, 0), 5.5, .15, 180, 8.6, 1.9).stop(7.6, None, 7.9).top(H, 8.0, None, 7.8, False).newel()
+        k = TW.Shaft((0, 0), 1.9, H, s.a + 90, 2, enter=False).top(T, 8.1).newel()
+        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps, {"Corner tower": s.way() + k.way()}, [16, 50, 16])
     elif pieces.R == "N":
-        ps = [lathe([(10.5, -12, "big"), (8.8, .4, "big"), (7.4, 4), (7.0, 10, "trim"), (7.8, 14, "trim"), (7.8, H, "floor"), (0, H)], 10, "stone", smooth=0)]
+        body = [lathe([(10.5, -12, "big"), (8.8, .4, "big"), (7.4, 4), (7.0, 10, "trim"), (7.8, 14, "trim"), (7.8, H, "floor"), (0, H)], 10, "stone", smooth=0)]
+        ps, T = [], H + 14
         for i in range(6):
             a = 60 * i + 30
-            ps += [tube([polar(6.9, H - 1, a), polar(7.8, H + 4, a), polar(7.8, H + 8, a), polar(6.0, H + 12, a), polar(4.0, H + 14, a)], [.9, .66, .58, .66, .8], 5, "trim", smooth=0, core="core"), claw([polar(7.4, 11, a), polar(10.4, 15, a), polar(11.2, 21, a), polar(10.2, 28, a)], .75), claw([polar(8.2, 3, a + 30), polar(11, 5, a + 30), polar(12, 10, a + 30)], .8)]
-        ps += [lathe([(5.0, H + 13, "trim"), (7.6, H + 13.6), (4.6, H + 16), (2.8, H + 20), (1.4, H + 25), (.6, H + 29), (0, H + 33)], 10, "roof", mode="cone", smooth=0, core="wood"), tube([(0, H + 31, 0), (0, H + 36, 0)], [.16, .04], 4, "metal", core="metal")]
-        ps += [p for a in range(0, 360, 60) for p in move(needle(1.0, 0, 6, 12, (), 0, 6), *polar(6.4, H + 13, a))] + [lathe([(0, H + 8.6, "metal"), (1.0, H + 9.4, "metal"), (0, H + 9.5)], 8, "metal"), lathe([(.8, H + 9.4), (.9, H + 10.2), (0, H + 12.4)], 6, "glow", smooth=0)]
-        ps += [p for a in range(0, 360, 72) for p in move(lancet(1.6, 5.4), *polar(7.0, 4.6, a), yaw=a)]
+            ps += [tube([polar(6.9, H - 1, a), polar(7.8, H + 4, a), polar(7.8, H + 8, a), polar(6.0, H + 12, a), polar(4.6, H + 13.6, a)], [.9, .66, .58, .66, .8], 5, "trim", smooth=0, core="core"), claw([polar(7.4, 11, a), polar(10.4, 15, a), polar(11.2, 21, a), polar(10.2, 28, a)], .75), claw([polar(8.2, 4, a + 30), polar(10.2, 7, a + 30), polar(10.4, 12, a + 30)], .55)]
+        deck = [lathe([(4.6, T - 1.2, "trim"), (7.6, T - .4, "trim"), (7.6, T, "floor"), (0, T)], 10, "stone", smooth=0)]
+        ps += TW.crown((0, 0), 7.6, T, 3.8, 10, 6, phase=30) + move([lathe([(5.0, H + 13, "trim"), (7.6, H + 13.6), (4.6, H + 16), (2.8, H + 20), (1.4, H + 25), (.6, H + 29), (0, H + 33)], 10, "roof", mode="cone", smooth=0, core="wood"), tube([(0, H + 31, 0), (0, H + 36, 0)], [.16, .04], 4, "metal", core="metal"), lathe([(0, H + 11.4), (.9, H + 12.4), (0, H + 13.6)], 6, "glow", smooth=0)], 0, 5, 0)
+        ps += [p for a in range(0, 360, 60) for p in move(needle(.8, 0, 3, 9, (), 0, 6), *polar(7.4, T - .5, a))] + [p for a in range(0, 360, 72) if a != 144 and a != 216 for p in move(lancet(1.6, 5.4), *polar(7.0, 4.6, a), yaw=a)]
+        s = TW.Shaft((0, 0), 5.3, .15, 180, 8.8, 1.9).stop(7.6, None, 7.6).top(H, 7.8, None, 7.6, False).newel()
+        k = TW.Shaft((0, 0), 1.9, H, s.a + 90, 2, enter=False).top(T, 7.6).newel()
+        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps, {"Corner tower": s.way() + k.way()}, [16, 50, 16])
     else:
-        ps = [lathe([(9.2, -4, "big"), (8.2, .6, "big"), (7.3, 3), (7.0, 9), (7.4, 13.4, "plaster"), (8.1, 14.6, "accent"), (8.1, H, "floor"), (0, H)], 18, "stone")]
-        ps += [tube([polar(7.4, H - .4, a), polar(8.0, H + 4, a), polar(7.0, H + 8, a), polar(5.6, H + 9.6, a)], [.42, .34, .34, .5], 7, "plaster", core="plaster") for a in range(18, 378, 36)] + move(swept_leaf(8.2, 0, 17), 0, H + 9, 0)
-        ps += [p for t in (0, 120, 240) for p in vine([polar(np.interp(k, [0, .2, 1], [10.5, 8.2, 7.6]), -2 + 17 * k, t + 200 * k) for k in np.linspace(0, 1, 10)], .7, 6, 7)] + move(lantern(3.2), 0, H + 9.4, 0) + [p for a in range(0, 360, 60) for p in move(window(1.4, 3.6), *polar(7.0, 6, a), yaw=a)]
+        body = [lathe([(9.2, -4, "big"), (8.2, .6, "big"), (7.3, 3), (7.0, 9), (7.4, 13.4, "plaster"), (8.1, 14.6, "accent"), (8.1, H, "floor"), (0, H)], 18, "stone")]
+        T = H + 9.6
+        deck = [lathe([(5.6, T - 1.0, "accent"), (7.6, T - .4, "accent"), (7.6, T, "floor"), (0, T)], 18, "plaster", core="plaster")]
+        ps = [tube([polar(7.4, H - .4, a), polar(8.0, H + 4, a), polar(7.0, H + 8, a), polar(5.8, H + 9.2, a)], [.42, .34, .34, .5], 7, "plaster", core="plaster") for a in range(18, 378, 36)] + move(swept_leaf(7.6, 0, 16), 0, T + 3.8, 0) + TW.crown((0, 0), 7.6, T, 3.8, 18, 9, strip="plaster", w=.24)
+        ps += [p for t in (60, 120, 300) for p in vine([polar(np.interp(k, [0, .2, 1], [10.5, 8.2, 7.6]), -2 + 17 * k, t + 60 * k) for k in np.linspace(0, 1, 10)], .7, 6, 7)] + move(lantern(3.0), 0, T + 3.9, 0) + [p for a in range(0, 360, 60) if a != 180 for p in move(window(1.4, 3.6), *polar(7.0, 6, a), yaw=a)]
+        s = TW.Shaft((0, 0), 5.3, .15, 180, 8.4, 1.9).stop(7.6, None, 7.6).top(H, 8.1, None, 7.6, False).newel()
+        k = TW.Shaft((0, 0), 1.9, H, s.a + 90, 2, enter=False, strip="wood", open_=True).top(T, 7.6).newel()
+        return TW.whole(s.hollow(body) + s.ps + k.ps + k.hollow(deck) + ps, body + deck + ps, {"Corner tower": s.way() + k.way()}, [16, 50, 16])
     return dict(parts=ps, whole=True, **rest("tower", 1e6, [16, 50, 16], []))
 
 
@@ -248,14 +278,19 @@ def tower_front():
     if pieces.R == "H":
         ps = [box(-4.6, 4.6, -12, 1.5, 1, 12.0, "big", (.96, .97)), box(-4.2, 4.2, 1.4, 23, 1.8, 11.4, "stone"), box(-4.4, 4.4, 1.4, 1.9, 1.6, 11.6, "trim", core="trim"), box(-4.9, 4.9, 22.2, 24.6, 1.1, 12.1, "stone"), box(-5.0, 5.0, 24.5, 24.8, 1.0, 12.2, "trim", core="trim")]
         ps += [prism([(0, 20.6), (.7, 22.3), (0, 22.4)], x - .25, x + .25, "x", "trim", core="trim").move(0, 0, 11.4) for x in np.linspace(-3.8, 3.8, 7)] + [p for a in range(4) for p in move(teeth(-4, 4, 4.6, 0), 0, 24.7, 6.6, yaw=90 * a)]
-        ps += [p.move(0, 0, 6.6) for p in pieces.hip(3.6, 25.2, 9, .4)] + [box(-3.4, 3.4, 24.6, 25.3, 3.2, 10, "stone")] + [D.finial(35.2, 1.6).move(0, 0, 6.6)] + pennant(35.8, h=3, L=2.6)[0:0]
-        ps += move(banner(2.8, 9), 0, 18.4, 11.4) + [p for x in (-2.6, 2.6) for y in (7, 13.5) for p in move(slit(2.4), x, y, 11.4)] + [p for s in (-1, 1) for p in move(window(1.2, 2.8), s * 4.2, 17.6, 6.6, yaw=90 * s)] + move(window(1.6, 3.0), 0, 18.8, 11.4)[0:0]
+        ps += [p.move(0, 0, 6.6) for p in pieces.hip(4.0, 28.6, 9, .5)] + [D.finial(38.8, 1.6).move(0, 0, 6.6)] + [box(x - .3, x + .3, 24.7, 28.6, z - .3, z + .3, "stone") for x in (-4, 4) for z in (2.6, 10.6)]
+        ps += move(banner(2.8, 9), 0, 18.4, 11.4) + [p for x in (-2.6, 2.6) for y in (7, 13.5) for p in move(slit(2.4), x, y, 11.4)] + [p for s in (-1, 1) for p in move(window(1.2, 2.8), s * 4.2, 17.6, 6.6, yaw=90 * s)]
+        s = TW.Shaft((0, 6.6), 3.2, H, 180, 5.4).top(24.8, 4.4, None, 0).newel()
+        return TW.whole(s.clear(ps) + s.ps, ps, {"Wall tower": s.way()}, [10, 40, 11])
     elif pieces.R == "N":
-        ps = move(needle(3.6, -6, 25, 16, (10, 17), 4, 8), 0, 0, 7) + [lathe([(6, -12, "big"), (4.8, 1, "big"), (4.0, 5)], 8, "stone", smooth=0).move(0, 0, 7)] + move(skull(2.4), 0, 20, 10.8)
-        ps += [claw([(s * 3.6, 8, 8), (s * 6.4, 12, 9.6), (s * 6.4, 19, 9.6)], .6) for s in (-1, 1)]
+        near, far, way = TW.lookout(3.8, -6, 26, 16, 2.6, H, 180, c=(0, 7.4))
+        ps = [lathe([(6, -12, "big"), (4.8, 1, "big"), (4.0, 5)], 8, "stone", smooth=0).move(0, 0, 7.4)] + move(skull(2.4), 0, 20, 11.4) + [claw([(s * 3.6, 8, 8), (s * 6.4, 12, 9.6), (s * 6.4, 19, 9.6)], .6) for s in (-1, 1)]
+        return TW.whole(near + ps, far + ps, {"Wall tower": way}, [10, 40, 11])
     else:
         ps = [lathe([(6.4, -3, "log"), (4.6, .8, "log"), (3.8, 6, "log"), (3.5, 16, "log"), (4.2, 22, "log")], 12, "log", smooth=70).move(0, 0, 7.4)] + [tube([(np.sin(a) * 7.5, -1.5, 7.4 + np.cos(a) * 6), (np.sin(a) * 4.6, 1.5, 7.4 + np.cos(a) * 4.6), (np.sin(a + .3) * 3.7, 8, 7.4 + np.cos(a + .3) * 3.7)], [.5, .8, .2], 7, "log") for a in np.arange(7) * .9]
         ps += [lathe([(3.4, 20.6, "plaster"), (5.4, 22.4, "accent"), (5.4, 22.8, "floor"), (0, 22.8)], 14, "plaster", core="plaster").move(0, 0, 7.4)] + [tube([(np.sin(a) * 5, 22.6, 7.4 + np.cos(a) * 5), (np.sin(a) * 4.6, 28, 7.4 + np.cos(a) * 4.6)], .2, 6, "plaster", core="plaster") for a in np.arange(8) * np.pi / 4] + move(swept_leaf(5.4, 27.5, 12), 0, 0, 7.4) + move(lantern(2.2), 0, 27.4, 7.4)
+        s = TW.Shaft((0, 7.4), 2.5, H, 180, 4.0, strip="wood").top(22.8, 5.4, None, 4.2).newel()
+        return TW.whole(s.clear(ps) + s.ps, ps, {"Wall tower": s.way()}, [10, 40, 11])
     return dict(parts=ps, whole=True, **rest("tower", 1e6, [10, 40, 11], []))
 
 
@@ -274,7 +309,9 @@ def magic_tower():
     top, ps = 28.0, []
     crystal = lambda y, s: [lathe([(0, y - 1.4 * s), (.7 * s, y), (.5 * s, y + 1.2 * s), (0, y + 2.6 * s)], 6, "glow", smooth=0)]
     seg = by(14, 8, 14)
-    ps += [lathe([(7.0, -3, "big"), (6.0, .6, "big"), (5.0, 3.5), (4.4, 10), (4.2, 19), (4.4, 23.5, "trim"), (5.5, 26.6, "trim"), (5.5, top, "floor"), (0, top)], seg, "stone", smooth=0 if pieces.R == "N" else 40)] + D.corbels(4.4, 26.4, 16, 1.0)
+    body = [lathe([(7.0, -3, "big"), (6.0, .6, "big"), (5.0, 3.5), (4.4, 10), (4.2, 19), (4.4, 23.5, "trim"), (5.5, 26.6, "trim"), (5.5, top, "floor"), (0, top)], seg, "stone", smooth=0 if pieces.R == "N" else 40)]
+    s = TW.Shaft((0, 0), 3.2, .15, 180, 6.4).stop(14, 90, 4.4).top(top, 5.5, 20, 4.6).newel()
+    ps += D.corbels(4.4, 26.4, 16, 1.0)
     for i in range(12):  # low rail, open where the stair arrives
         a, b = 24 + 312 * i / 12, 24 + 312 * (i + 1) / 12
         p, q = polar(5.2, top + .85, a), polar(5.2, top + .85, b)
@@ -293,7 +330,7 @@ def magic_tower():
     ps.append(prism(pts + under, -1.7, 1.7, "x", ["floor", "trim"] * n + ["stone"] * len(under), "stone", core="stone"))
     ps += [prism([(31, H + .9), (4, top + .9), (4, top - .6), (31, H - .6)], s * 1.85 - .18, s * 1.85 + .18, "x", by("trim", "trim", "plaster"), core="trim") for s in (-1, 1)]
     ps += [box(-1.5, 1.5, -2, H + 4.6, 16.4, 18.6, "stone", (.92, .9)), box(-1.9, 1.9, -2, 1, 16, 19, "big")]
-    return dict(parts=ps, whole=True, **rest("tower", 1e6, [12, 44, 40], []))
+    return TW.whole(s.hollow(body) + s.ps + ps, body + ps, {"Tower of the mages": s.way()}, [12, 44, 40])
 
 
 def causeway():

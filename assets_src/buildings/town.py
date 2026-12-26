@@ -1,6 +1,7 @@
 """What people live in and work at, for all three peoples, and the royal keep. Measures as in native/src/land/castle: B24 stands on 10 x 16 m, B25 on 16 x 12 m, B26 and B27 on 14 x 10 m, a field on 19 x 13 m."""
 import numpy as np
 import pieces
+import towers as TW
 from kit import *
 from pieces import arch, arch_ring, banner, bone, by, flame, gable, house, pennant, skull, spire, u, under_roof, vine, window
 from cities import claw, lancet, lantern, needle, rose, spike, swirl
@@ -163,16 +164,20 @@ def hall():
 
 
 # --- the royal keep ---------------------------------------------------------------------------------------------------
-def round_tower(r, y0, y1, h, segs=14, wins=(), foot=1.0):
+def round_tower(r, y0, y1, h, segs=14, wins=(), foot=1.0, high=False):
+    # high: an open platform under the roof
     """White tower: spreading foot, bands, a corbelled head with battlements and a warm roof."""
     ps = [lathe([(r * 1.18 * foot, y0, "big"), (r * 1.06, y0 + 3.5, "trim"), (r, y0 + 4), (r, (y0 + y1) / 2, "trim"), (r * 1.03, (y0 + y1) / 2 + .5), (r * .97, y1 - 4), (r * .97, y1 - 2.2, "trim"), (r * 1.24, y1 - .8), (r * 1.24, y1 + 1.0, "trim"), (0, y1 + 1.0)], segs, "stone")]
     ps += D.corbels(r * .97, y1 - 1.0, int(r * 5), .13 * r + .25)
     n = max(8, int(r * 3.2))
     ps += [p for i in range(n) for p in move([box(-.5, .5, 0, 1.2, -.3, .3, "stone"), box(-.58, .58, 1.2, 1.5, -.38, .38, "trim", core="trim")], *polar(r * 1.17, y1 + .95, 360 * i / n), yaw=360 * i / n)]
-    ps += [lathe([(r * .86, y1 + .9), (r * .86, y1 + 4.2, "trim"), (r * .96, y1 + 4.8), (0, y1 + 4.8)], segs, "stone")] + spire(r * .92, y1 + 4.8, h, segs)
+    if high:
+        ps += TW.crown((0, 0), r * 1.24, y1 + 1, 4, segs, 6, w=.26) + spire(r * 1.1, y1 + 5, h, segs)
+    else:
+        ps += [lathe([(r * .86, y1 + .9), (r * .86, y1 + 4.2, "trim"), (r * .96, y1 + 4.8), (0, y1 + 4.8)], segs, "stone")] + spire(r * .92, y1 + 4.8, h, segs)
     for y in wins:
         ps += [p for a in (0, 90, 180, 270) for p in move(window(min(1.5, r * .34), min(3.6, r * .8)), *polar(r * .98, y, a), yaw=a)]
-    return ps + [p for a in (0, 90, 180, 270) for p in move(window(r * .22, r * .45), *polar(r * .84, y1 + 1.8, a), yaw=a)]
+    return ps + [p for a in (() if high else (0, 90, 180, 270)) for p in move(window(r * .22, r * .45), *polar(r * .84, y1 + 1.8, a), yaw=a)]
 
 
 def great_hall(x0, x1, z0, z1, y0, y1, h, bays=4):
@@ -192,6 +197,7 @@ def great_hall(x0, x1, z0, z1, y0, y1, h, bays=4):
 
 def royal_keep():
     """White keep, 110 m high, on 44 x 38 m: halls step up towards the great tower behind them."""
+    far, rooms, free, ways = [], [], [], {}
     ps = [prism([(-20.5, -.5), (20.5, -.5), (19.0, 7), (-19.0, 7)], -17.5, 16.0, "z", ["big", "big", "trim", "big"], "big")]
     ps += [prism([(16, -.5), (19, -.5), (17.6, 5), (16, 7)], x - 1.1, x + 1.1, "x", ["big", "big", "trim", "big"], "big") for x in (-15, -9.5, 9.5, 15)]
     ps += great_hall(-17, 17, -1, 14.5, 6.8, 26, 13, 5) + great_hall(-13, 13, -16.5, -2, 6.8, 40, 12, 4)
@@ -202,7 +208,11 @@ def royal_keep():
     ps += [p for s in (-1, 1) for p in move(banner(2.6, 13), s * 4.6, 27, 17.7) + move(D.figure("angel"), s * 5.0, 9.6, 18.3, s=1.7) + [box(s * 5 - .8, s * 5 + .8, 9, 9.6, 17.4, 19.2, "trim", core="trim")]]
     # Towers on the corners, each of its own height
     for x, z, r, top, h, w in ((-18.4, 13.6, 4.2, 36, 17, (12, 25)), (18.4, 13.6, 4.2, 40, 18, (14, 28)), (-16.6, -13.6, 4.8, 54, 21, (14, 30, 44)), (16.6, -13.6, 4.4, 62, 20, (16, 34, 50))):
-        ps += move(round_tower(r, -.5, top, h, 14, w, 1.0), x, 0, z)
+        q = move(round_tower(r, -.5, top, h, 14, w, 1.0, True), x, 0, z)
+        d = 0 if z > 0 else 90 * np.sign(x)
+        k = TW.Shaft((x, z), r * .68, .3, d, r * 1.2, w=1.4).stop(top * .5, d + 180).top(top + 1.0, r * 1.24, None, r).newel()
+        ps, far, rooms, free = ps + k.clear(q[1:]), far + q, rooms + k.hollow(q[:1]) + k.ps, free + k.cutters()
+        ways[f"Tower of the keep {len(ways) + 1}"] = k.way()
     # The great tower: square, buttressed, eight-sided above, a crown of turrets
     ps += [box(-7.6, 7.6, 6, 70, -15.4, -.2, "stone", (.94, .94))] + [box(-8.0 + .3 * i, 8.0 - .3 * i, y, y + .8, -15.8 + .3 * i, .2 - .3 * i, "trim", core="trim") for i, y in enumerate((42, 55, 69.4))]
     ps += [p for a in range(4) for s in (-1, 1) for p in move([prism([(7.2, 36), (9.0, 36), (8.6, 52), (8.0, 54), (7.8, 66), (7.0, 69)], s * 6.4 - .7, s * 6.4 + .7, "x", ["stone", "stone", "trim", "stone", "trim", "stone"], "stone")], 0, 0, -7.8, yaw=90 * a)]
@@ -211,8 +221,22 @@ def royal_keep():
     ps += [p for x in (-6.6, 6.6) for z in (-14.4, -1.2) for p in move(round_tower(2.0, 60, 76, 11, 10, (70,), .5), x, 0, z)]
     ps += [lathe([(6.2, 70), (5.6, 86, "trim"), (6.8, 88), (6.8, 89.4, "trim"), (0, 89.4)], 8, "stone", smooth=0).move(0, 0, -7.8)] + move(D.corbels(5.6, 87.8, 24, .9), 0, 0, -7.8) + [p for a in range(0, 360, 45) for p in move(window(2.0, 9), *(np.array([0, 73, -7.8]) + polar(5.6, 0, a)), yaw=a)]
     ps += [tube([(x * .95, 76, -7.8 + z * .95), (x * .8, 82, -7.8 + z * .8), (x * .5, 85.5, -7.8 + z * .5)], [.7, .6, .5], 5, "trim", smooth=0, core="trim") for x in (-6.4, 6.4) for z in (-6.4, 6.4)]
-    ps += [p for i in range(12) for p in move([box(-.6, .6, 0, 1.5, -.3, .3, "trim", core="trim")], *(np.array([0, 89.3, -7.8]) + polar(6.4, 0, 30 * i)), yaw=30 * i)] + move(spire(5.6, 89.4, 24, 8), 0, 0, -7.8)
-    return dict(parts=ps, whole=True, **rest("keep", 1e6, [44, 118, 38], []))
+    ps += [p for i in range(12) for p in move([box(-.6, .6, 0, 1.5, -.3, .3, "trim", core="trim")], *(np.array([0, 89.3, -7.8]) + polar(6.4, 0, 30 * i)), yaw=30 * i)] + move(spire(6.2, 93.4, 24, 8), 0, 0, -7.8) + TW.crown((0, -7.8), 6.8, 89.4, 4, 8, 8, w=.3)
+    # Inside: hall, and the stairs of the great tower from the hall to its top
+    s = TW.Shaft((0, -7.8), 4.3, .9, 0, 8.8, 1.6, w=2.2)
+    s.pts[0][2] += .6
+    for y in (15, 29, 43, 57, 71):
+        s.stop(y)
+    s.top(89.4, 6.7, None, 0).newel()
+    cuts = [box(-15.6, 15.6, .9, 24.6, 1.2, 13.0, "stone"), arch(2.4, .9, 5.2, 8.0, 12, 30, "stone", 12), *s.cutters(), *free]
+    near = [q for p in ps for q in (carve([p], cuts, "stone") if p.closed else [p])]
+    from rooms import pillar
+    rooms += [p for x in (-10.5, -5, 5, 10.5) for p in pillar(x, 7.1, .9, 24.8, .55)] + [box(-1.2, 1.2, .88, .96, 1.6, 13, "cloth", core="cloth")]
+    for k in (-1, 1):
+        rooms += [box(k * 8 - 4, k * 8 + 4, 1.65, 1.8, 3.2, 4.5, "wood", core="wood")] + [box(k * 8 + x - .15, k * 8 + x + .15, .9, 1.7, 3.4, 4.3, "wood", core="wood") for x in (-3, 3)] + [box(k * 8 - 4, k * 8 + 4, 1.3, 1.4, z, z + .4, "wood", core="wood") for z in (2.3, 5.0)]
+        rooms += move(banner(2.4, 10), k * 6, 20, 1.3) + [lathe([(0, 0), (.09, .16), (0, .4)], 5, "glow", smooth=0).move(k * 8 + x, 1.8, 3.9) for x in (-2, 0, 2)]
+    ways["Royal keep"] = [[0, .6, 19.6], [0, .9, 16.5], [0, .9, 12], [0, .9, 6]] + s.way()
+    return TW.whole(near + rooms + s.ps, ps + far, ways, [44, 118, 38], "keep")
 
 
 # --- bridges ----------------------------------------------------------------------------------------------------------

@@ -2,10 +2,11 @@
 import numpy as np
 import pieces
 from kit import *
-from pieces import arch, arch_ring, bone, flame, house, skull, u
+from pieces import arch, arch_ring, banner, bone, flame, house, skull, u
 from cities import bat, claw, gargoyle, lancet, n_slab, needle, rose, skywalk, spike
 from walls import rest
 import cities
+import towers as TW
 
 
 def whole(ps, size, kind="keep", **k):
@@ -63,23 +64,44 @@ def stall():
 
 def great_needle():
     """The giant of the castle, 230 m: one needle held by four lesser ones, on 40 x 34 m."""
-    ps = [lathe([(18.5, -14, "big"), (16.5, .8, "big"), (14.6, 4, "trim"), (12.6, 7), (11.6, 30, "trim"), (12.6, 33, "trim"), (10.4, 35), (0, 35)], 8, "stone", smooth=0)]
-    ps += needle(8.6, 20, 150, 76, (), 8, 8)
+    base = [lathe([(18.5, -14, "big"), (16.5, .8, "big"), (14.6, 4, "trim"), (12.6, 7), (11.6, 30, "trim"), (12.6, 33, "trim"), (12.6, 35), (0, 35)], 8, "stone", smooth=0)]
+    small = [(-14, 11, 68, 44), (14, 11, 86, 50), (14, -11, 104, 54), (-14, -11, 120, 50)]
+    stops, y = [(18, None, False), (35, 0, True)], 52
+    for x, z, top, h in small:
+        stops, y = stops + [(y, TW.side((0, 0), (x, z)), True)], y + 17.5
+    body, ps, shaft = TW.needle_tower(8.6, 20, 150, 76, 6.3, .9, 0, 8, 8, stops + [(134, None, False)], up=4, w=3.2, wide=2.2)
+    shaft.cuts[0] = box(-1.6, 1.6, .9, 6.2, 5.8, 19, "stone")
+    shaft.pts[:2] = [np.array([0, .9, 16.0]), np.array([0, .9, 12.0])]
+    # inside the roof a last stair to a balcony over everything
+    attic = TW.Shaft((0, 0), 1.9, 150, shaft.a + 60, 2, enter=False)
+    attic.stop(168, None, 0).stop(186, 0, 0, 4.2)
+    attic.pts += [attic.at(5.0, 186, a) for a in (0, 60, 130)]
+    roof = [p for p in ps if p.hi[1] > 225 and p.closed and p.hi[0] > 5][:1]
+    ps = [p for p in ps if p is not roof[0]] + [TW.wedge((0, 0), 3.3, 6.0, 15 * i, 15 * i + 15, 185.6, 186, "floor") for i in range(24)] + TW.crown((0, 0), 6.1, 186, 0, posts=False) + TW.crown((0, 0), 12.6, 35, 0, posts=False)
+    ps += [claw([polar(3.9, 178, a), polar(6.2, 182, a), polar(6.6, 189, a)], .5, segs=4) for a in range(0, 360, 60)]
+    inside, ways = shaft.ps + attic.newel().ps + attic.hollow(roof), {"Great needle": shaft.way() + attic.way()}
+    closed = base + body + roof
     for y, r, k in ((36, 8.2, 13), (56, 8.1, 14), (78, 8.0, 14), (100, 8.0, 13), (120, 7.8, 10)):
         ps += [p for a in range(0, 360, 45) for p in move(lancet(2.2, k), *polar(r, y, a), yaw=a)] + [lathe([(8.9, y - 3), (9.8, y - 2.2), (8.6, y - 1.4)], 8, "trim", core="trim", smooth=0)]
     ps += [p for a in (0, 90, 180, 270) for p in move(lancet(3.4, 15), *polar(11.7, 11, a), yaw=a) + move(rose(0, 0, 0, 3.8), *polar(12.2, 30.5, a), yaw=a, s=.8)]
-    # portal without a way in: a wall of skulls
-    ps += [p for i in range(3) for p in arch_ring(2.4 + .6 * i, 0, 5, 8 + .6 * i, 14.4 - .7 * i, 16.6 - .7 * i, .6, 8)] + [arch(2.4, 0, 5, 8, 14, 14.8, "metal", 8)] + [p for x in (-1.3, 0, 1.3) for y in (1.4, 3, 4.6) for p in move(skull(1.2, False), x, y, 14.8)]
-    for i, (x, z, top, h) in enumerate(((-14, 11, 66, 44), (14, 11, 82, 50), (-14, -11, 98, 54), (14, -11, 74, 46))):
-        ps += move(needle(3.3, -14, top, h, tuple(np.arange(8, top - 8, 14)), 4, 8), x, 0, z)
-        for y in (28, top - 14):
+    # portal between skulls
+    ps += [p for i in range(3) for p in arch_ring(2.4 + .6 * i, 0, 5, 8 + .6 * i, 14.4 - .7 * i, 16.6 - .7 * i, .6, 8)] + [p for x in (-2.9, 2.9) for y in (1.4, 3, 4.6) for p in move(skull(1.2, False), x * 1.35, y, 15.6)] + [box(-2.8 - .4 * i, 2.8 + .4 * i, -.6, .9 - .3 * i, 14, 17.0 + .5 * i, "floor", core="floor") for i in range(3)]
+    for i, (x, z, top, h) in enumerate(small):
+        y, d = 52 + 17.5 * i, TW.side((0, 0), (x, z))
+        near, far, way = TW.lookout(3.4, -14, top, h, 2.25, y, d + 180, c=(x, z), wins=tuple(np.arange(8, y - 8, 14)))
+        inside, closed = inside + near, closed + far
+        ways[f"Lesser needle {i + 1}"] = way
+        e = np.array([x, z]) / np.hypot(x, z)
+        ps += TW.footbridge(e * 7.4, e * (np.hypot(x, z) - 2.9), y)
+        for y in (28, 36 + 17.5 * i):
             ps += flying((x * .82, y - 5, z * .82), (x * .46, y + 5, z * .46), 1.1)
         k = np.array([x, 0, z]) / np.hypot(x, z)
         ps += [claw([k * 18 + (0, 2, 0), k * 24 + (0, 9, 0), k * 24.5 + (0, 22, 0), k * 21 + (0, 36, 0)], 1.4)]
     for a in range(0, 360, 45):  # crown of claws over a burning heart
         ps += [claw([polar(9, 118, a), polar(15, 128, a), polar(17, 142, a), polar(13, 158, a), polar(8, 168, a)], 1.3, segs=5), claw([polar(8.6, 88, a + 22), polar(12.5, 92, a + 22), polar(13, 102, a + 22)], .8, segs=4)]
     ps += [p for a in range(22, 360, 90) for p in gargoyle(*polar(11.6, 33, a), a, 2.4)] + [p for i in range(9) for p in move(bat(2.4), *polar(u(18, 30), u(110, 190), 40 * i), yaw=u(0, 360))]
-    return whole(ps, [40, 236, 34])
+    cuts = shaft.cutters()
+    return TW.whole(carve(base + body, cuts, "stone") + inside + shaft.clear(attic.clear(ps)), closed + ps, ways, [40, 236, 34], "keep")
 
 
 def cathedral():
@@ -93,12 +115,25 @@ def cathedral():
             ps += move(lancet(1.9, 7.5), s * 10.6, 3.2, z + 3, yaw=90 * s) + move(lancet(2.2, 8.0), s * 6.4, 20.2, z + 3, yaw=90 * s) if z < 17 else []
         ps += [spike((0, 49, z), (0, 53 + 2 * (i % 2), z), .35)]
     ps += [lathe([(9.5, -14, "big"), (8.4, 1), (8.0, 20, "trim"), (8.6, 21, "roof"), (4, 30), (0, 40)], 9, "stone", smooth=0).move(0, 0, -22)] + [p for a in (120, 150, 180, 210, 240) for p in move(lancet(1.9, 11), *(np.array([0, 5, -22]) + polar(7.8, 0, a)), yaw=a)]
+    inside, closed, ways, free = [], [], {}, []
     for s, top, h in ((-1, 60, 36), (1, 56, 34)):
-        ps += move(needle(4.4, -14, top, h, (10, 22, 34, 45), 4, 8), s * 8.4, 0, 21) + [claw([(s * 12, 6, 23.5), (s * 15.5, 13, 25), (s * 15.4, 25, 25), (s * 13, 36, 24)], 1.0)]
+        body, more, k = TW.needle_tower(4.4, -14, top, h, 3.0, 1.05, 0, c=(s * 8.4, 21), stops=((24, None, False), (46, -90 * s, True)))
+        inside, closed, free = inside + k.hollow(body) + k.ps + more, closed + body + more, free + k.cutters()
+        ways[f"Tower of the cathedral {s}"] = k.way()
+        ps += [box(s * 8.4 - 1.4 - .4 * i, s * 8.4 + 1.4 + .4 * i, -.6, .75 - .25 * i, 25, 25.8 + .5 * i, "floor", core="floor") for i in range(3)] + [claw([(s * 12, 6, 23.5), (s * 15.5, 13, 25), (s * 15.4, 25, 25), (s * 13, 36, 24)], 1.0)]
     ps += [box(-5.2, 5.2, 0, 34, 20, 25.2, "stone"), prism([(-5.6, 34), (5.6, 34), (2.8, 41), (0, 52), (-2.8, 41)], 20.5, 25.4, "z", ["trim", "roof", "roof", "roof", "roof"], "stone", core="wood"), spike((0, 51, 23), (0, 59, 23), .5)] + rose(0, 22, 25.2, 4.0) + move(lancet(2.4, 6.5), 0, 35, 25.3)
     ps += [p for i in range(4) for p in arch_ring(2.2 + .55 * i, 0, 5, 8.6 + .8 * i, 25 + .1 * (4 - i), 27.6 - .55 * i, .56, 8)] + [arch(2.2, 0, 5, 8.6, 25, 25.35, "wood", 8)] + [box(-4.8 - .7 * i, 4.8 + .7 * i, -.6, .75 - .25 * i, 25, 27.6 + .5 * i, "floor", core="floor") for i in range(3)]
-    ps += skywalk(-5.2, 5.2, 46, 21, 21, .9) + [p for s in (-1, 1) for p in gargoyle(s * 5.4, 34, 25.2, s * 15, 2.0) + move(skull(1.6), s * 4.0, 13.5, 25.4)] + move(needle(1.7, 0, 12, 24, (6,), 4, 6), 0, 46, -6)
-    return whole(ps, [26, 98, 54])
+    ps += skywalk(-4.6, 4.6, 46, 21, 21, .9) + [p for s in (-1, 1) for p in gargoyle(s * 5.4, 34, 25.2, s * 15, 2.0) + move(skull(1.6), s * 4.0, 13.5, 25.4)] + move(needle(1.7, 0, 12, 24, (6,), 4, 6), 0, 46, -6)
+    # Inside: nave and aisles, pews, altar.
+    cuts = [box(-9.6, 9.6, 1.05, 12.2, -13.5, 19.6, "stone"), box(-5.4, 5.4, 11, 28.8, -13.5, 19.8, "stone"), arch(2.0, 1.05, 4.7, 8.1, 19, 30, "stone", 8), box(-6, 6, 46, 48.8, 20.2, 21.8, "stone"), *free]
+    near = [q for p in ps for q in ([p] if not p.closed else carve([p], cuts, "stone"))]
+    from rooms import pillar
+    for s in (-1, 1):
+        near += [p for z in (-10, -4, 2, 8, 14) for p in pillar(s * 5.9, z, 1, 12.4, .55)] + [p for z in np.arange(-7, 13, 2.2) for p in (box(s * 3 - 1.5, s * 3 + 1.5, 1.4, 1.55, z, z + .5, "wood", core="wood"), box(s * 3 - 1.5, s * 3 + 1.5, 1, 2.1, z + .5, z + .6, "wood", core="wood"))]
+        near += [p for z in (-10, 2, 14) for p in [flame(1.6).move(s * 5.0, 3.4, z), lathe([(.35, 1, "metal"), (.08, 1.3), (.08, 3.3), (.4, 3.5), (0, 3.5)], 6, "metal", core="metal").move(s * 5.0, 0, z)]] + move(banner(2.2, 8), s * 4.2, 24, -13.3)
+    near += [box(-1.8, 1.8, 1, 2.1, -11.6, -10.2, "trim", (.9, .9), core="trim"), box(-.9, .9, 1.05, 1.12, -10, 18, "cloth", core="cloth")] + move(skull(2.6), 0, 6.5, -13.0) + [p for x in (-1.2, 1.2) for p in [flame(.9).move(x, 2.1, -10.9)]]
+    ways["Black cathedral"] = [[0, .9, 26.5], [0, 1.05, 23], [0, 1.05, 10], [0, 1.05, -8.5]]
+    return TW.whole(near + inside, ps + closed, ways, [26, 98, 54], "keep")
 
 
 def thorns():

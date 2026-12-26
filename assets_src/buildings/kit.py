@@ -520,6 +520,7 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
     key = np.c_[tints, np.round(a[:, :3], 4), np.round(a[:, 3:6], 3), np.round(a[:, 6:], 5), np.round(shades, 3)]
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     a, sh = a[first], np.array(shades)[first]
+    quick = np.concatenate([np.full(n, getattr(p, 'inner', False)) for p, n in zip(ps, counts)])[first]  # rooms: fewer rays
     ao, seen = np.ones(len(a)), {}
     for i, row in enumerate(a):
         k = tuple(np.round(row[:6], 2))
@@ -529,9 +530,10 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
             d = DIRS @ np.stack([x, np.cross(n, x), n])
             o = Vector(row[:3] + n * .04)
             occ, wide = 0, 0
-            for q in d[::3] if far else []:
+            for q in d[::3] if far and not quick[i] else []:
                 hit = bvh.ray_cast(o, Vector(q), 16.0)[3]
                 wide += (1 - hit / 16.0) / len(d[::3]) if hit is not None else 0
+            d = d[::3] if quick[i] else d
             for q in d:
                 hit = bvh.ray_cast(o, Vector(q), 3.5)[3]
                 if hit is not None:
