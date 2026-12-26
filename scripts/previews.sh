@@ -1,7 +1,7 @@
 #!/bin/sh
 # Renders the map pictures of the battle setup page (about a minute): scripts/previews.sh
 cd "$(dirname "$0")/.." || exit 1
-out="$PWD/game/ui/previews"; mkdir -p "$out"
+out="$PWD/game/ui/art/previews"; mkdir -p "$out"
 all=W01,W02,W03,W04,W05,W06,W07,W08
 one() { nice tools/godot/godot --path game --resolution 320x200 -- previews "$out" "$@" 2>&1 | grep -E "ERROR" ; }
 one L01,L02 $all & one L03,L03D $all human & one L03,L03D $all elf & one L03,L03D $all necropolis & wait

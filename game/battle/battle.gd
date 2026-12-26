@@ -8,7 +8,7 @@ const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER } # order of `What` in sim/mod.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
 var magic := MagicView.new()
@@ -38,7 +38,7 @@ var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame:
 func _ready() -> void:
 	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(options.map, options.seed, peoples.find(options.race), peoples.find(options.enemy_race)); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
-	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://battle/plain_world.gd").new(); add_child(world)
+	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://world/plain_world.gd").new(); add_child(world)
 	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race]})
 	var total: int = options.army; var share: float = options.balance
 	var sides := Vector2i(roundi(total * share), roundi(total * (1.0 - share)))
@@ -81,7 +81,7 @@ func _ready() -> void:
 
 func _ui(id: String) -> Node:
 	var layer := CanvasLayer.new(); add_child(layer)
-	var n: Node = (load("res://ui/%s.tscn" % id) as PackedScene).instantiate(); layer.add_child(n)
+	var n: Node = (load("res://ui/%s/%s.tscn" % ["hud" if id == "hud" else "pages", id]) as PackedScene).instantiate(); layer.add_child(n)
 	return n
 
 func _apply() -> void:
@@ -98,7 +98,7 @@ func _capture(on: bool) -> void:
 ## Writes the battle as it is now. `auto`: the one file that is kept on leaving.
 func save(view: Image = null, auto := false) -> String:
 	if _ended or _match.is_empty(): return ""
-	var pages: GDScript = load("res://ui/menu.gd")
+	var pages: GDScript = load("res://ui/pages/menu.gd")
 	var name_in := func(all: Array, id: String) -> String:
 		for e: Array in all:
 			if e[0] == id: return e[1]

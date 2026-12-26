@@ -1,6 +1,5 @@
 class_name Sounds extends Node3D
 ## Battle sound: nearest events first, voices by character and mood, music by what happens around the player.
-const DIR := "res://assets/audio/"
 const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hit", "block": "Shield hit", "bow": "Bow shot", "arrow": "Arrow hit", "step": "Step grass",
 	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured",
 	"hoof": "Hoof", "neigh": "Ghost horse", "wave": "Shockwave", "blast": "Fire burst", "cast": "Fire throw", "bone": "Bone hit", "bark": "Bark hit", "horn_elf": "Elven horn", "horn_necropolis": "Horn of the dead"}
@@ -27,7 +26,7 @@ var _next_word := 3.0
 func _ready() -> void:
 	for b in ["Music", "Effects", "Voices"]:
 		if AudioServer.get_bus_index(b) < 0: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "meta.json"))
+	var meta: Dictionary = Assets.list("audio")
 	for id: String in meta:
 		var m: Dictionary = meta[id]
 		if m.kind == "Effects":
@@ -37,7 +36,7 @@ func _ready() -> void:
 	# The player hears the music of his own people.
 	var r: String = FOLDER[races[0]]
 	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12", r + "-T11"], "sneak": [r + "-T16", r + "-T02"], "march": [r + "-T13", r + "-T03"], "ambient": [r + "-T14", r + "-T15", "X-T04" if r == "H" else r + "-T04"]}
-	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(DIR + id + ".ogg")))
+	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(Assets.sound(id))))
 	var sim: BattleSim = get_parent().get("sim")
 	if sim: _forts = sim.castles()
 	for d: Dictionary in [_sets, _voices, _music]: # reading a file during the fight would hold up a frame
@@ -56,7 +55,7 @@ func _put(d: Dictionary, k: String, id: String) -> void:
 	d[k].append(id)
 
 func _stream(id: String) -> AudioStream:
-	if not _cache.has(id): _cache[id] = load(DIR + id + ".ogg")
+	if not _cache.has(id): _cache[id] = load(Assets.sound(id))
 	return _cache[id]
 
 ## In the world, for example an enemy being hit.

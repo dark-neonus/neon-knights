@@ -181,7 +181,7 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
   - End: with no reserves and fewer than 25 men the weaker side stands together and the stronger one hunts it down.
 - Melee surrounds, ranged keeps distance, spearmen face cavalry, cavalry flanks, mages aim at crowds, defenders man walls, crews man engines. Wounded soldiers seek healing packs if near.
 - **Fronts:** each army marches, forms up out of reach, storms together and draws back when outnumbered. Spearmen stand in front, archers behind and back off while they reload; wings go for the enemy's archers.
-- **Difficulty** (settings, five levels, enemy only): Green, Easy, Medium, Hard, Deadly. It sets only accuracy (scatter, foresight, misses, guard), how far they see and how fast they react, never their plans. Values: `SKILLS` in `native/src/sim.rs`.
+- **Difficulty** (settings, five levels, enemy only): Green, Easy, Medium, Hard, Deadly. It sets only accuracy (scatter, foresight, misses, guard), how far they see and how fast they react, never their plans. Values: `SKILLS` in `native/src/sim/mod.rs`.
 
 ## 11. Progression
 

@@ -13,7 +13,7 @@ The user's wishes are in the section of each worker. Rules of [ARCHITECTURE.md](
 - Add lines for the changelog to your final report, not to the file.
 - Final report under 40 lines: what is done, measured, what is NOT done, requests, changelog lines.
 
-## Units (numbers in sim.rs, `U` id = number + 1)
+## Units (numbers in sim/mod.rs, `U` id = number + 1)
 0 to 11 as before. New for every race:
 
 | No | Id | Human | Elf | Necropolis |
@@ -38,14 +38,47 @@ Water no longer blocks: it is shallow enough to wade at 0.25x speed (`Terrain::w
 ## Castles (owner: castles)
 Footprint 4x in both directions, landmark towers up to 4x their height. Streets, stairs and wall walks at least 3x as wide. Walls clearly higher but still climbable with ladders. Public places are published as `works.places: Vec<Place { x, y, z, yaw, kind: u8, castle: u32 }>`; kinds: 0 field, 1 workshop, 2 market, 3 bench, 4 tavern, 5 well, 6 chapel, 7 bed, 8 guard post, 9 magic tower.
 
-## Owners
-| Worker | Files |
-|---|---|
-| engine | `native/src/sim.rs`, `lib.rs`, `mind.rs`, `siege.rs`, `engines.rs`, new Rust files for the crowd; `game/battle/army.gd`, `battle.gd`, `player.gd`, `game/units/`, `game/bench/`, `game/shaders/soldier*.gdshader` |
-| castles | `native/src/castle.rs`, `cities.rs`, `solid.rs`; `assets_src/buildings/`, `game/assets/buildings/`, `game/world/castles.gd` |
-| world | `native/src/world.rs`; `game/world/` without `castles.gd`; terrain, water, sky and weather shaders; `assets_src/build_props.py` |
-| creatures | `assets_src/races/`, `assets_src/build_units.py`, `forms.py`, `rig.py`, `cast.py`; `game/assets/units/`, `elf/`, `necropolis/`; `game/battle/beast_view.gd`, `ghost_horse.gd` |
-| magic | `native/src/magic.rs`; `game/battle/magic_view.gd`, `effects.gd`, `flames.gd`, `fireball.gd`, `skill_test.gd`; `game/ui/skills.gd`, `tree.gd`, `skills/`, `src/skills.py`, `hud.gd`, new `spellbook.gd` |
-| setup | `game/ui/menu.gd`, `tune.gd`, `veil.gd`, `settings.gd`, `respawn.gd`, `flow_test.gd` |
-| music | `assets_src/build_music.py`, `orchestra.py`, new LMMS sources; `game/assets/audio/` music files, the music part of `sounds.gd` |
-| lead | `docs/`, `CHANGELOG.md`, `game/project.godot` |
+## Owners and wishes
+The wishes are the user's list of 2026-12-26, shortened. First wave: engine, castles, world, creatures, magic, setup, music. Second wave, once those are merged: behaviour and balance.
+
+**engine** (`native/src/sim/` without magic.rs, `lib.rs`, `game/battle/` without the magic files, `game/units/`, benches in `game/tests/`, `soldier.gdshader`)
+- At least 30 FPS with 10000 units of different kinds on the map with two castles while some of them fight, without a noticeable loss in play or looks. If that is impossible, prove it.
+- Everybody 1.5x faster, the hero too. The 16 unit kinds and counts per kind of the contract.
+
+**castles** (`native/src/land/castle/`, `solid.rs`, `assets_src/buildings/`, `<people>/buildings/`, `game/world/castles.gd`, `castle_view.gd`)
+- 4x larger in all directions, wider streets and wall walks, higher walls. Cooler: a real Gothic vampire castle, a better elf forest city, a better human castle (inspiration: Castlevania, Heroes of Might and Magic, Bloodborne, Dark Souls).
+- Houses, workshops, fields and places to rest for the peasants. Several entries for the besiegers. Main magic towers for a few fire mages, who can still be hit there.
+
+**world** (`native/src/land/world.rs`, `game/world/`, land and sky shaders, `assets_src/props/`)
+- A professional, moody look; stronger light. Daylight as in the newer desert Assassin's Creed games, land in the mood of Bloodborne: look at real references.
+- **Relief with clearly visible, sometimes great differences in height**: mountains, cliffs, canyons, waterfalls, **caves one can walk through**, forests, fields, high grass. Sometimes a lone watchtower that anybody can climb, enter and destroy; units do not destroy it while friends are inside.
+- **Beasts with riders climb far greater steps and slopes than other units** (navigation needs its own flow field for them; the rule goes into the contract as `Terrain::steep(kind)`).
+- Water slows to 0.25x instead of blocking; today's shallow crossings become bridges. Optional cycle of day and night.
+
+**creatures** (`assets_src/units/`, `assets_src/base/`, `<people>/units/`, `<people>/arms/`, `beast_view.gd`, `ghost_horse.gd`)
+- The units built on the human body are good. Those made from scratch look like deformed spheres: model them anew in Blender (beasts, horses, giants), first low poly, then once with more detail and better textures. The ghost horse too. Ghosts transparent.
+- New models: generals, flyers (angel knight, elf on an eagle, vampire among bats), peasants.
+
+**magic** (`native/src/sim/magic.rs`, `magic_view.gd`, `effects.gd`, `flames.gd`, `fireball.gd`, `game/profile/skills.gd`, `tree.gd`, `ui/art/skills/`, `game/ui/hud/`)
+- Cooler magic effects. Blood. More interesting skills that do not overlap, more summoning; they cost mana, which returns slowly and a little with every kill. A spellbook to choose from: not full screen, quick. New skill pictures.
+- The hero can turn into the flyer of his people and back.
+
+**setup** (`game/ui/pages/`, `game/profile/settings.gd`, `flow_test.gd`)
+- Number of units of every kind for each team, a box to switch each kind off, a box for equal armies, the heroes apart, day and night, the version number.
+
+**music** (`assets_src/audio/` music, `<people>/music/`, music part of `sounds.gd`)
+- New, better soundtracks made with LMMS: full orchestras; some epic, some calm, some ambient.
+
+**behaviour** (second wave)
+- Generals: a weaker hero for bots with sword, bow, horse and weak fireball, each leading a group. Better hive mind; groups scatter from magic and area harm; Roman formations with shields.
+- Shields used more: they stop bodies and arrows; shield bearers run with shields up. Mages stronger, faster, more aggressive, with less health.
+- Flyers pass walls, dash and harm all on the way, and cannot be hurt during the dash. Peasants work and rest, and fight with fists.
+- Units notice badly who is not in plain view (high on a tower), until he attacks. The enemy has a hero too.
+- Soldiers start spread through the castle, some at their posts.
+
+**balance** (second wave)
+- Archery easier for the player without aiming for him. More harm and reach for shooters who stand high.
+- Fair sieges: attack at several entries, engines stronger, tougher and faster and out of reach of the castle's shooters while able to hit it. All fireballs harm engines, walls and buildings.
+- Bug: men on the ground see and hit the player on the human castle behind a tower wall. Look for others of its kind.
+
+**lead**: `docs/`, `CHANGELOG.md`, `project.godot`, merging, progress pictures.

@@ -1,13 +1,11 @@
 //! Godot binding for the battle simulation.
-pub mod castle;
+pub mod land;
 pub mod sim;
-pub mod solid;
-pub mod world;
 
 use godot::prelude::*;
 use sim::{ANIM_DEATH, ANIMS, DEFS, Input, Sim, angle_delta};
 use std::time::Instant;
-use world::{Map, Terrain};
+use land::world::{Map, Terrain};
 
 struct NkNative;
 
@@ -271,7 +269,7 @@ impl BattleSim {
         let shapes = std::mem::take(&mut self.shapes);
         let s = self.sim.as_mut().expect("setup first");
         let w = &s.terrain.works;
-        s.solid = std::sync::Arc::new(solid::Solid::build(s.terrain.size, &shapes, &w.pieces, |p| format!("{}-{}", ["H", "E", "N"][w.castles[p.castle as usize].race as usize % 3], p.id)));
+        s.solid = std::sync::Arc::new(land::solid::Solid::build(s.terrain.size, &shapes, &w.pieces, |p| format!("{}-{}", ["H", "E", "N"][w.castles[p.castle as usize].race as usize % 3], p.id)));
     }
 
     /// `level`: 1 to 5, how good the enemy is. `mode`: 1 to 6, rules of SPEC section 7. Call before `start`; the level also later.

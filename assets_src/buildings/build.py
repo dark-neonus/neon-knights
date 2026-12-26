@@ -97,11 +97,11 @@ def build(pid, title, d, folder, tex, race):
 
 t0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
-folder, meta = OUT + ("/siege" if RACE == "X" else "/buildings"), {}
+folder, meta = f"{OUT}/{RACES[RACE]}/" + ("machines" if RACE == "X" else "buildings"), {}
 os.makedirs(folder, exist_ok=True)
 if RACE == "X":
     import siege
-    todo = [(f"X-{k}", title, fn, "../buildings/") for k, (title, fn) in siege.ENGINES.items()]
+    todo = [(f"X-{k}", title, fn, "../../human/buildings/") for k, (title, fn) in siege.ENGINES.items()]
 else:
     todo = [(f"H-{k}", q[0], q[3], "") for k, q in pieces.PIECES.items()] if RACE == "H" else [(f"{RACE}-{k}", title, fn, "") for k, (title, fn) in (cities.ELF if RACE == "E" else cities.UNDEAD).items()]
     if ONLY == ["textures"]:

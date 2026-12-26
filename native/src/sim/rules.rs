@@ -1,0 +1,138 @@
+//! The match: armies, flags, points, reinforcements, end.
+use super::*;
+
+impl Sim {
+    /// Starts a Conquest match. `mix` is the share of each unit kind, `army` the soldiers per team, `pool` the reinforcements per team.
+    pub fn start(&mut self, flags: &[(f32, f32)], army: [u32; 2], mix: &[f32], pool: [i32; 2], limit: f32) {
+        let flags = flags.iter().map(|&pos| {
+            // A castle's flag starts in the hands of its garrison.
+            let owner = self.terrain.works.castles.iter().position(|c| c.flag == pos).and_then(|c| self.owners.get(c)).map_or(-1, |t| *t as i8);
+            Flag { pos, owner, progress: [0.0, 1.0, -1.0][(owner + 1) as usize], count: [0; 2], flow: self.terrain.flow_field(pos, f32::MAX) }
+        }).collect();
+        let flags: Vec<Flag> = flags;
+        self.bring_engines(&flags);
+        let mut squads = vec![];
+        self.squad_kind.clear();
+        for team in 0..2u8 {
+            let base = self.base[team as usize];
+            let total: f32 = mix.iter().sum();
+            for (kind, share) in mix.iter().enumerate() {
+                let count = (army[team as usize] as f32 * share / total).round() as usize;
+                for i in 0..count {
+                    if i % SQUAD == 0 {
+                        squads.push(Squad { team, ..Default::default() });
+                        self.squad_kind.push(kind as u8);
+                    }
+                    let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;
+                    self.units[id].squad = squads.len() as u32 - 1;
+                }
+            }
+        }
+        self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        self.command();
+        self.man_walls();
+    }
+
+    /// True once a match with other rules than Conquest has its winner; 2 is a draw.
+    pub(super) fn judge(&self, m: &mut Match) {
+        let time = self.tick as f32 * DT;
+        let over = m.length > 0.0 && time >= m.length;
+        let keep = |team: usize| self.terrain.works.castles.iter().zip(&self.owners).find(|(_, t)| **t as usize == team).and_then(|(c, _)| m.flags.iter().find(|f| f.pos == c.flag)).map(|f| f.owner);
+        let won = match m.mode {
+            3 | 6 if over => Some(if self.kills[0] == self.kills[1] { 2 } else { (self.kills[1] > self.kills[0]) as i8 }),
+            4 if keep(0) == Some(1) => Some(1),
+            5 if keep(1) == Some(0) => Some(0),
+            6 if keep(1) == Some(0) => Some(0),
+            6 if keep(0) == Some(1) => Some(1),
+            4 if over => Some(0),
+            5 if over => Some(1),
+            _ => None,
+        };
+        if let Some(w) = won {
+            (m.winner, m.by_score) = (w, true);
+        }
+        m.score = [self.kills[0] as f32, self.kills[1] as f32];
+    }
+
+    pub(super) fn step_match(&mut self) {
+        let Some(mut m) = self.game.take() else { return };
+        if self.tick % 15 == 0 {
+            self.plan(&mut m);
+        }
+        if self.tick % 6 == 0 {
+            for (k, f) in m.flags.iter_mut().enumerate() {
+                let (units, mut n) = (&self.units, [0u32; 2]);
+                self.coarse.each(f.pos.0, f.pos.1, FLAG_RADIUS, |j| {
+                    let u = &units[j];
+                    if u.alive && (u.pos[0] - f.pos.0).hypot(u.pos[2] - f.pos.1) < FLAG_RADIUS {
+                        n[u.team as usize] += 1;
+                    }
+                });
+                f.count = n;
+                let lead = n[0] as f32 - n[1] as f32;
+                if lead != 0.0 {
+                    f.progress += lead.signum() * (1.0 + (lead.abs() - 1.0).min(10.0) * 0.1) / CAPTURE_TIME * 6.0 * DT;
+                    f.progress = f.progress.clamp(-1.0, 1.0);
+                }
+                let owner = if f.progress >= 1.0 { 0 } else if f.progress <= -1.0 { 1 } else if f.owner == 0 && f.progress <= 0.0 || f.owner == 1 && f.progress >= 0.0 { -1 } else { f.owner };
+                if owner != f.owner {
+                    f.owner = owner;
+                    let y = self.terrain.height(f.pos.0, f.pos.1);
+                    self.events.push(Event { what: What::Flag, pos: [f.pos.0, y, f.pos.1], a: k as f32, b: owner as f32 });
+                }
+            }
+        }
+        if m.winner < 0 && m.mode < 2 {
+            for f in m.flags.iter().filter(|f| f.owner >= 0) {
+                m.score[f.owner as usize] += FLAG_POINTS * DT;
+            }
+        }
+        while m.queue.front().is_some_and(|q| q.0 <= self.tick) {
+            let (_, team, kind, squad) = m.queue.pop_front().unwrap();
+            if m.pool[team as usize] <= 0 {
+                continue;
+            }
+            m.pool[team as usize] -= 1;
+            let goal = m.flags[m.squads[squad as usize].goal].pos;
+            let p = self.gather(&m, team, goal);
+            let id = self.spawn(team, kind, p.0, p.1, 12.0) as usize;
+            self.units[id].squad = squad;
+        }
+        if m.winner < 0 && self.tick % 10 == 0 {
+            if m.mode > 1 {
+                self.judge(&mut m);
+            }
+            let mut left = [0u32; 2];
+            self.units.iter().filter(|u| u.alive).for_each(|u| left[u.team as usize] += 1);
+            for t in 0..2 {
+                if m.winner >= 0 {
+                    break;
+                } else if m.mode < 2 && m.score[t] >= m.limit {
+                    (m.winner, m.by_score) = (t as i8, true);
+                } else if left[1 - t] == 0 && m.pool[1 - t] <= 0 {
+                    m.winner = t as i8;
+                }
+            }
+        }
+        let orders = self.tick % 75 == 0;
+        self.game = Some(m);
+        if orders {
+            self.command();
+            self.man_walls();
+        }
+        if self.tick % 10 == 0 {
+            for (k, g) in self.terrain.works.gates.iter().enumerate() {
+                let n = self.around(g.pos[0], g.pos[2], 7.0);
+                let team = self.gates[k].team as usize;
+                self.gates[k].open = n[team] > 0 && n[1 - team] == 0;
+            }
+        }
+    }
+
+    /// Where reinforcements for a goal appear: the base, or a safe flag that is closer.
+    pub(super) fn gather(&self, m: &Match, team: u8, goal: (f32, f32)) -> (f32, f32) {
+        let far = |p: (f32, f32)| (p.0 - goal.0).hypot(p.1 - goal.1);
+        let safe = m.flags.iter().filter(|f| f.owner == team as i8 && f.count[1 - team as usize] == 0 && far(f.pos) > 1.0).map(|f| f.pos);
+        safe.chain([self.base[team as usize]]).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap()
+    }
+}

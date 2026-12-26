@@ -1,0 +1,546 @@
+//! Tests of whole battles.
+use super::*;
+use crate::land::world::NEIGHBOURS;
+
+fn battle(n: usize) -> Sim {
+    let mut s = Sim::new(Terrain::generate(2048.0, 7), [(1100.0, 1024.0), (1220.0, 1024.0)]);
+    for i in 0..n {
+        let b = s.base[i % 2];
+        s.spawn((i % 2) as u8, [0, 1, 2, 4][i / 2 % 4], b.0, b.1, 30.0);
+    }
+    s
+}
+
+#[test]
+fn hits_stagger_and_heavy_hits_knock_down() {
+    let mut s = battle(2);
+    let front = |s: &Sim| [s.units[0].pos[0] + s.units[0].yaw.sin(), 0.0, s.units[0].pos[2] + s.units[0].yaw.cos()];
+    while s.units[0].poise <= 0.0 {
+        s.units[0].hp = 100.0;
+        let p = front(&s);
+        s.hurt(0, 10.0, Some(p), NONE); // may be blocked
+    }
+    assert!((ANIM_HIT..ANIM_KNOCKDOWN).contains(&s.units[0].anim));
+    s.units[0].poise = 0.0;
+    s.units[0].hp = 100.0;
+    s.hurt(0, 80.0, None, NONE);
+    assert_eq!(s.units[0].anim, ANIM_KNOCKDOWN);
+    s.hurt(0, 80.0, None, NONE);
+    assert_eq!(s.units[0].anim, ANIM_DEATH + 2);
+}
+
+#[test]
+fn blows_drive_men_back() {
+    let mut s = battle(1);
+    for (damage, least, most) in [(20.0, 0.5, 1.2), (70.0, 1.6, 3.0)] {
+        let u = &mut s.units[0];
+        (u.poise, u.stun, u.hp, u.shove, u.vel) = (0.0, 0.0, 1000.0, [0.0; 2], [0.0; 2]);
+        let (from, yaw) = (u.pos, u.yaw);
+        // From behind, so that it cannot be blocked.
+        s.hurt(0, damage, Some([from[0] - yaw.sin(), 0.0, from[2] - yaw.cos()]), NONE);
+        for _ in 0..(STAGGER_TIME / DT) as usize {
+            s.step();
+        }
+        let to = s.units[0].pos;
+        let moved = (to[0] - from[0]) * yaw.sin() + (to[2] - from[2]) * yaw.cos();
+        assert!(moved > least && moved < most, "{damage} damage moved him {moved} m");
+    }
+}
+
+fn conquest(army: u32, pool: i32, limit: f32) -> Sim {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.start(&m.flags, [army; 2], &[0.35, 0.25, 0.25, 0.0, 0.15], [pool; 2], limit);
+    s
+}
+
+#[test]
+fn conquest_is_won_by_score() {
+    let mut s = conquest(100, 1000, 60.0);
+    for _ in 0..30 * 60 * 8 {
+        s.step();
+        s.events.clear();
+        if s.game.as_ref().unwrap().winner >= 0 {
+            break;
+        }
+    }
+    let m = s.game.as_ref().unwrap();
+    assert!(m.winner >= 0 && m.by_score, "score {:?} kills {:?}", m.score, s.kills);
+    assert!(s.kills[0] > 10 && s.kills[1] > 10, "both sides fight: {:?}", s.kills);
+}
+
+#[test]
+fn conquest_is_won_by_empty_pool() {
+    let mut s = conquest(60, 20, 1e9);
+    for _ in 0..30 * 60 * 15 {
+        s.step();
+        s.events.clear();
+        if s.game.as_ref().unwrap().winner >= 0 {
+            break;
+        }
+    }
+    let m = s.game.as_ref().unwrap();
+    assert!(m.winner >= 0 && !m.by_score, "alive {} pool {:?}", s.alive(), m.pool);
+}
+
+/// Many small fights to the last man on every open map: none may end in a stand-off.
+#[test]
+fn no_stand_offs() {
+    let run = |map: &'static str, seed: u32| {
+        let m = crate::land::world::Map::load(map, seed);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.start(&m.flags, [30, 30], &[1.0, 1.0, 1.0, 0.0, 1.0], [10, 10], 1e9);
+        let mut old = vec![];
+        for t in 0..30 * 60 * 12 {
+            s.step();
+            s.events.clear();
+            if s.game.as_ref().unwrap().winner >= 0 {
+                return None;
+            }
+            if t == 30 * 60 * 12 - 300 {
+                old = s.units.iter().map(|u| u.pos).collect();
+            }
+        }
+        let g = s.game.as_ref().unwrap();
+        let left: Vec<_> = s.units.iter().enumerate().filter(|(_, u)| u.alive).map(|(i, u)| {
+            let goal = g.squads[u.squad as usize].goal;
+            let f = &g.flags[goal];
+            (u.team, u.kind, [u.pos[0] as i32, u.pos[2] as i32], goal, (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) as i32, (u.pos[0] - old[i][0]).hypot(u.pos[2] - old[i][2]) as i32, f.flow.ground[s.terrain.cell(u.pos[0], u.pos[2])], u.pos[1] as i32, u.deck as i32, u.post as i32, u.hunt as i32, s.terrain.is_blocked(u.pos[0], u.pos[2]))
+        }).collect();
+        Some(format!("{map} seed {seed} flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, height, deck, post, hunt, blocked: {left:?}", g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
+    };
+    let jobs: Vec<_> = ["L01", "L02", "L03", "L03D"].into_iter().flat_map(|m| (1..=8).map(move |s| (m, s))).collect();
+    let bad: Vec<String> = std::thread::scope(|t| {
+        let hands: Vec<_> = (0..8).map(|k| {
+            let mine: Vec<_> = jobs.iter().copied().skip(k).step_by(8).collect();
+            t.spawn(move || mine.into_iter().filter_map(|(m, s)| run(m, s)).collect::<Vec<_>>())
+        }).collect();
+        hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(bad.is_empty(), "{} of {} stand-offs\n{}", bad.len(), jobs.len(), bad.join("\n"));
+}
+
+fn siege(id: &str, army: u32) -> Sim {
+    besiege(id, army, 0)
+}
+
+fn besiege(id: &str, army: u32, race: u32) -> Sim {
+    let m = crate::land::world::Map::of(id, 5, [race; 2]);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    let mut pool = [400; 2];
+    if m.owners.len() == 1 {
+        pool[1 - m.owners[0] as usize] = 700;
+    }
+    s.start(&m.flags, [army; 2], &[0.35, 0.2, 0.3, 0.0, 0.15], pool, 1e9);
+    s
+}
+
+#[test]
+fn archers_man_the_walls_and_gates_fall() {
+    std::thread::scope(|t| ["L03", "L03D", "L04"].map(|id| t.spawn(move || walls_and_gates(id, 0))).map(|h| h.join().unwrap()));
+}
+
+#[test]
+fn archers_man_the_walls_of_the_elves() {
+    std::thread::scope(|t| ["L03", "L04"].map(|id| t.spawn(move || walls_and_gates(id, 1))).map(|h| h.join().unwrap()));
+}
+
+#[test]
+fn archers_man_the_walls_of_the_dead() {
+    std::thread::scope(|t| ["L03", "L03D"].map(|id| t.spawn(move || walls_and_gates(id, 2))).map(|h| h.join().unwrap()));
+}
+
+fn walls_and_gates(id: &str, race: u32) {
+    {
+        let mut s = besiege(id, 150, race);
+        let (mut manned, mut broken, mut taken) = (0, None, None);
+        for t in 0..30 * 60 * 9 {
+            s.step();
+            s.events.clear();
+            manned = manned.max(s.units.iter().filter(|u| u.alive && u.post != NONE && u.deck != NONE).count());
+            if broken.is_none() && (s.gates.iter().any(|g| g.hp == 0.0) || s.walls.iter().any(|w| *w <= 0.0)) {
+                broken = Some(t / 30);
+            }
+            let c = &s.terrain.works.castles[0];
+            if taken.is_none() && s.game.as_ref().unwrap().flags.iter().any(|f| f.pos == c.flag && f.owner == 1 - s.owners[0] as i8) {
+                taken = Some(t / 30);
+            }
+        }
+        println!("{id} race {race}: {manned} archers on the walls, first way in after {broken:?} s, gates {:?}, walls broken {}, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.gates.iter().map(|g| g.hp as i32).collect::<Vec<_>>(), s.walls.iter().filter(|w| **w <= 0.0).count(), s.kills, s.game.as_ref().unwrap().pool);
+        assert!(manned >= 12 && (id == "L04" || broken.is_some()), "{id}: {manned} {broken:?}");
+    }
+}
+
+#[test]
+fn ghost_horse_is_fast_and_stays_until_dismissed() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    assert!(s.enter(4, 0));
+    let id = s.player.id as usize;
+    let mut run = |horse: bool| {
+        let from = s.units[id].pos;
+        s.player.input = Input { walk: [1.0, 0.0], yaw: std::f32::consts::FRAC_PI_2, run: true, horse, ..Default::default() };
+        for _ in 0..90 {
+            s.step();
+        }
+        s.units[id].pos[0] - from[0]
+    };
+    let (foot, horse) = (run(false), run(true));
+    assert!(horse > foot * 2.0, "{foot} m on foot, {horse} m on the horse");
+    for _ in 0..30 * 90 {
+        s.player.input.walk = [0.0; 2];
+        s.step();
+    }
+    assert!(s.player.horse);
+    for on in [false, true, false] {
+        s.player.input.horse = true;
+        s.step();
+        assert!(s.player.horse == on);
+    }
+}
+
+#[test]
+fn a_saved_battle_goes_on_the_same() {
+    for id in ["L01", "L03D"] {
+        let mut a = siege(id, 150);
+        assert!(a.enter(2, 0));
+        for _ in 0..30 * 60 {
+            a.step();
+        }
+        a.player.input = Input::default();
+        let text = a.save();
+        let m = crate::land::world::Map::load(id, 5);
+        let mut b = Sim::new(m.terrain, m.bases);
+        b.hold(&m.owners);
+        assert!(!b.restore("{}", &m.flags) && !b.restore(&text[..text.len() / 2], &m.flags));
+        assert!(b.restore(&text, &m.flags), "{id}");
+        assert!(b.save() == text, "{id}: not the same battle");
+        for _ in 0..30 * 60 {
+            a.step();
+            b.step();
+        }
+        assert!(a.save() == b.save(), "{id}: goes on differently");
+        println!("{id}: {} kB for {} soldiers", text.len() / 1024, a.units.len());
+        // On another land it still loads and runs.
+        let m = crate::land::world::Map::load(id, 6);
+        let mut c = Sim::new(m.terrain, m.bases);
+        c.hold(&m.owners);
+        assert!(c.restore(&text, &m.flags));
+        for _ in 0..30 * 20 {
+            c.step();
+        }
+    }
+}
+
+#[test]
+fn wounds_close_at_rest() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    assert!(s.enter(4, 0));
+    let id = s.player.id as usize;
+    let full = s.units[id].hp;
+    let wait = |s: &mut Sim, seconds: f32, walk: f32| {
+        let hp = s.units[id].hp;
+        for _ in 0..(seconds / DT) as usize {
+            s.player.input.walk = [walk, 0.0];
+            s.step();
+        }
+        s.units[id].hp - hp
+    };
+    s.hurt(id, 150.0, None, NONE);
+    assert_eq!(wait(&mut s, REST - 0.5, 0.0), 0.0);
+    assert!(wait(&mut s, 3.0, 0.0) > full * 0.1);
+    assert_eq!(wait(&mut s, 6.0, 1.0), 0.0, "not while walking");
+    s.hurt(id, 1.0, None, NONE);
+    assert_eq!(wait(&mut s, 3.0, 0.0), 0.0, "a wound starts the wait again");
+    wait(&mut s, 30.0, 0.0);
+    assert_eq!(s.units[id].hp, full);
+}
+
+#[test]
+fn player_climbs_the_wall_and_jumps_down() {
+    for race in 0..3 {
+        climbs(race);
+    }
+}
+
+fn climbs(race: u32) {
+    let m = crate::land::world::Map::of("L03D", 5, [race; 2]);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    assert!(s.enter(2, 0));
+    let id = s.player.id as usize;
+    for r in 0..s.terrain.works.ramps.len() {
+        let ramp = s.terrain.works.ramps[r].clone();
+        let y = s.terrain.height(ramp.foot.0, ramp.foot.1);
+        s.units[id].pos = [ramp.foot.0, y, ramp.foot.1];
+        s.units[id].hp = 80.0;
+        for _ in 0..30 * 12 {
+            match ramp.lead(&s.units[id].pos, true) {
+                Some(v) => s.player.input.walk = v,
+                None => break,
+            }
+            s.step();
+        }
+        assert!(s.units[id].deck != NONE && s.units[id].pos[1] > y + 5.5, "race {race} stairs {r}: stuck at {:?}, foot {y} {:?}", s.units[id].pos, ramp.foot);
+    }
+    // Off the inner edge: he falls six metres and takes no harm.
+    let c = s.terrain.works.castles[0].centre;
+    if race == 1 {
+        // The last stairs lead to a bridge; from the first ones on the wall it is a jump.
+        let ramp = s.terrain.works.ramps[0].clone();
+        let at = s.terrain.works.decks[ramp.exit as usize].at;
+        s.units[id].pos = [at.0, s.terrain.works.decks[ramp.exit as usize].y, at.1];
+    }
+    for _ in 0..60 {
+        let p = s.units[id].pos;
+        let (dx, dz) = (c.0 - p[0], c.1 - p[2]);
+        s.player.input.walk = if dx.abs() > dz.abs() { [dx.signum(), 0.0] } else { [0.0, dz.signum()] };
+        s.step();
+    }
+    assert!(s.units[id].deck == NONE && s.units[id].hp > 79.0 && s.units[id].alive, "race {race}: {:?} hp {}", s.units[id].pos, s.units[id].hp);
+}
+
+#[test]
+fn hero_uses_all_his_arms() {
+    for item in 0..4u8 {
+        let m = crate::land::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        assert!(s.enter(HERO, 0));
+        let [x, y, z] = s.units[s.player.id as usize].pos;
+        let foes: Vec<usize> = (0..6).map(|k| {
+            let id = s.spawn(1, 0, x, z, 0.0) as usize;
+            s.units[id].pos = [x - 1.5 + 0.6 * k as f32, y, z + if item % 2 == 0 { 2.0 } else { 9.0 }];
+            s.units[id].prev = s.units[id].pos;
+            id
+        }).collect();
+        s.take(item);
+        s.player.input.yaw = 0.0;
+        s.player.input.pitch = -0.08;
+        s.player.wait = [0.0; 4];
+        s.units[s.player.id as usize].cooldown = 0.0;
+        s.player.input.attack = 1.0;
+        for _ in 0..40 {
+            s.step();
+        }
+        let hurt = foes.iter().filter(|f| s.units[**f].hp < 100.0).count();
+        assert!(hurt >= [1, 1, 5, 5][item as usize], "arm {item}: {hurt} hurt");
+    }
+}
+
+#[test]
+fn player_walks_blocks_strikes_and_dies() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    assert!(s.enter(0, 0));
+    let id = s.player.id as usize;
+    let from = s.units[id].pos;
+    s.player.input.walk = [1.0, 0.0];
+    for _ in 0..30 {
+        s.step();
+    }
+    assert!(s.units[id].pos[0] - from[0] > 3.0);
+    s.player.input = Input::default(); // faces +Z
+    let foe = s.spawn(1, 0, 0.0, 0.0, 0.0) as usize;
+    let place = |s: &mut Sim, foe: usize| {
+        let p = s.units[id].pos;
+        s.units[foe].pos = [p[0], p[1], p[2] + 1.5];
+        s.units[foe].cooldown = 9.0;
+    };
+    for _ in 0..4 {
+        place(&mut s, foe);
+        s.player.input.attack = 1.0;
+        for _ in 0..30 {
+            s.step();
+        }
+    }
+    assert!(!s.units[foe].alive && s.player.kills == 1);
+    let ahead = [s.units[id].pos[0], 0.0, s.units[id].pos[2] + 1.0];
+    s.player.input.block = true;
+    let hp = s.units[id].hp;
+    s.hurt(id, 50.0, Some(ahead), NONE);
+    assert!(hp - s.units[id].hp < 12.0, "a block saves most of the blow");
+    s.player.input.block = false;
+    s.hurt(id, 900.0, Some(ahead), NONE);
+    assert!(s.player.id == NONE && s.player.deaths == 1);
+}
+
+#[test]
+fn same_seed_same_map() {
+    assert!(Terrain::generate(512.0, 3).h == Terrain::generate(512.0, 3).h);
+    assert!(Terrain::generate(512.0, 3).h != Terrain::generate(512.0, 4).h);
+}
+
+#[test]
+fn flow_field_leads_to_goal() {
+    let t = Terrain::generate(2048.0, 7);
+    let f = t.flow_field((1220.0, 1024.0), f32::MAX).ground;
+    let (mut x, mut z) = (400.0f32, 1024.0f32); // other side of the river
+    for _ in 0..5000 {
+        let k = f[t.cell(x, z)];
+        if k == 0 {
+            break;
+        }
+        let (dx, dz) = NEIGHBOURS[k as usize - 1];
+        x += dx as f32 * 4.0;
+        z += dz as f32 * 4.0;
+        assert!(!t.is_blocked(x, z));
+    }
+    assert!((x - 1220.0).hypot(z - 1024.0) < 8.0, "ended at {x} {z}");
+}
+
+#[test]
+fn battle_has_a_winner_and_no_bad_numbers() {
+    let mut s = battle(200);
+    for _ in 0..30 * 240 {
+        s.step();
+    }
+    assert!(s.units.iter().all(|u| u.pos.iter().all(|v| v.is_finite())));
+    let a = s.units.iter().filter(|u| u.alive && u.team == 0).count();
+    let b = s.units.iter().filter(|u| u.alive && u.team == 1).count();
+    assert!(a == 0 || b == 0, "still {a} v {b}");
+    assert_eq!(s.kills[0] + s.kills[1] + (a + b) as u32, 200);
+}
+
+#[test]
+fn reinforcements_keep_the_army_size() {
+    let mut s = battle(1000);
+    s.reinforce = true;
+    for _ in 0..30 * 60 {
+        s.step();
+    }
+    assert_eq!(s.alive(), 1000);
+    assert!(s.kills[0] > 20 && s.kills[1] > 20, "{:?}", s.kills);
+}
+
+/// Both sides alike on open land; returns men lost by each side and flags held at the end.
+fn duel(id: &str, seed: u32, level: u8, mode: u8, seconds: u32) -> Sim {
+    let m = crate::land::world::Map::of(id, seed, [0; 2]);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    (s.level, s.mode) = (level, mode);
+    let pool = if mode == 2 { [0; 2] } else { [400; 2] };
+    s.start(&m.flags, [120, 120], &[0.36, 0.24, 0.22, 0.0, 0.18], pool, 500.0);
+    for _ in 0..30 * seconds {
+        s.step();
+        if s.game.as_ref().unwrap().winner >= 0 {
+            break;
+        }
+    }
+    s
+}
+
+#[test]
+fn harder_enemies_kill_more() {
+    // Six lands for each level: single battles between equals differ by a third.
+    let ratio = std::thread::scope(|t| {
+        let hands: Vec<_> = [1, 3, 5].into_iter().map(|l| [11, 12, 13, 14, 15, 16].map(|seed| t.spawn(move || duel("L01", seed, l, 1, 240).kills))).collect();
+        hands.into_iter().map(|h| {
+            let k = h.into_iter().map(|h| h.join().unwrap()).fold([0, 0], |a, k| { eprintln!("  {k:?}"); [a[0] + k[0], a[1] + k[1]] });
+            k[1] as f32 / k[0].max(1) as f32
+        }).collect::<Vec<_>>()
+    });
+    let (easy, middle, hard) = (ratio[0], ratio[1], ratio[2]);
+    eprintln!("ratio {ratio:?}");
+    assert!(easy < 0.75 && easy < middle && middle < hard && hard > 1.25, "{easy} {middle} {hard}");
+}
+
+#[test]
+fn every_mode_ends() {
+    std::thread::scope(|t| {
+        for (id, mode, seconds) in [("L01", 2, 900), ("L02", 2, 900), ("L01", 3, 301), ("L03D", 4, 901), ("L03", 5, 901), ("L04", 6, 901)] {
+            t.spawn(move || {
+                let s = duel(id, 5, 3, mode, seconds);
+                let m = s.game.as_ref().unwrap();
+                eprintln!("mode {mode} {id}: winner {} after {:.0} s, kills {:?} pool {:?}", m.winner, s.tick as f32 * DT, s.kills, m.pool);
+                if m.winner < 0 {
+                    let v: Vec<_> = s.units.iter().filter(|u| u.alive).map(|u| (u.team, u.kind, u.pos[0] as i32, u.pos[2] as i32, if u.squad == NONE { 9 } else { m.squads[u.squad as usize].goal }, u.target)).collect();
+                    eprintln!("{:?} fronts {:?} {v:?}", m.flags.iter().map(|f| (f.pos, f.owner)).collect::<Vec<_>>(), m.fronts.iter().map(|q| (q.stage, q.time, q.men)).collect::<Vec<_>>());
+                }
+                assert!(m.winner >= 0 || mode == 6, "mode {mode} on {id} has no end");
+            });
+        }
+    });
+}
+
+#[test]
+fn fire_clings_and_heads_are_soft() {
+    let mut s = Sim::new(Terrain::generate(256.0, 3), [(60.0, 60.0), (200.0, 200.0)]);
+    assert!(s.enter(HERO, 0));
+    let p = s.units[s.player.id as usize].pos;
+    let near = s.spawn(1, 5, p[0], p[2] + 30.0, 0.0) as usize;
+    let at = s.units[near].pos;
+    s.fine.rebuild(&s.units);
+    s.burst(at, BLAST, 20.0, 0, s.player.id, Some([BURN, BURN_HARM]));
+    let hp = s.units[near].hp;
+    for _ in 0..90 {
+        s.step();
+    }
+    assert!(s.units[near].burn > 0.0 && s.units[near].hp < hp - 30.0);
+    let shot = |s: &mut Sim, y: f32| {
+        let id = s.spawn(1, 10, p[0], p[2] + 30.0, 0.0) as usize;
+        s.beasts = vec![id as u32];
+        let (at, hp, by, k) = (s.units[id].pos, s.units[id].hp, s.player.id, DEFS[10].tall);
+        let pos = [at[0], at[1] + y * k, at[2] - 1.2];
+        s.fine.rebuild(&s.units);
+        s.arrows = vec![Arrow { pos, prev: pos, vel: [0.0, 0.0, 40.0], team: 0, damage: 20.0, life: 2.0, by, ..Default::default() }];
+        let t = s.terrain.clone();
+        s.step_arrows(&t);
+        let harm = hp - s.units[id].hp;
+        s.units[id].alive = false;
+        harm
+    };
+    let (body, head) = (shot(&mut s, 0.55), shot(&mut s, 0.92));
+    assert!(body > 0.0 && (head / body - HEADSHOT).abs() < 0.1, "{body} {head}");
+}
+
+/// `n` of a kind against `m` of another on open ground; how many of each are left after a while.
+fn skirmish(kind: u8, n: usize, other: u8, m: usize, seconds: u32) -> [usize; 2] {
+    let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (262.0, 256.0)]);
+    for _ in 0..n { s.spawn(0, kind, 230.0, 256.0, 6.0); }
+    for _ in 0..m { s.spawn(1, other, 262.0, 256.0, 6.0); }
+    for _ in 0..seconds * 30 {
+        s.step();
+        assert!(s.units.iter().all(|u| u.pos.iter().all(|v| v.is_finite())));
+    }
+    [0, 1].map(|t| s.units.iter().filter(|u| u.alive && u.team == t).count())
+}
+
+#[test]
+fn every_kind_fights() {
+    let mut bad = vec![];
+    for (kind, n) in [(3u8, 12usize), (5, 6), (6, 4), (7, 8), (8, 8), (9, 10), (10, 1)] {
+        let left = skirmish(kind, n, 0, 12, 60);
+        println!("kind {kind}: {n} against 12 swordsmen, left {left:?}");
+        if left[1] > 9 { bad.push(kind); }
+    }
+    println!("12 spearmen against a beast: {:?}, 40: {:?}", skirmish(1, 12, 10, 1, 60), skirmish(1, 40, 10, 1, 90));
+    println!("8 riders against 12 spearmen: {:?}", skirmish(7, 8, 1, 12, 60));
+    assert!(bad.is_empty(), "harmless kinds: {bad:?}");
+}
+
+#[test]
+fn ice_freezes_and_beasts_throw() {
+    let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (262.0, 256.0)]);
+    s.spawn(0, ICE_MAGE, 250.0, 256.0, 0.1);
+    let i = s.spawn(1, 0, 256.0, 256.0, 0.1) as usize;
+    s.coarse.rebuild(&s.units);
+    s.units[i].chill = -9.0;
+    s.units[0].yaw = (s.units[i].pos[0] - s.units[0].pos[0]).atan2(s.units[i].pos[2] - s.units[0].pos[2]);
+    let (u, def) = (s.units[0], DEFS[ICE_MAGE as usize]);
+    s.chill(&u, 0, &def);
+    let before = s.units[i].pos;
+    s.units[i].shove = [0.0; 2];
+    for _ in 0..60 { s.units[0].cooldown = 9.0; s.step(); }
+    let v = s.units[i];
+    assert!(dist2(&before, &v.pos) < 0.3, "frozen men stand still: {before:?} {:?} chill {} stun {} vel {:?} shove {:?} other {:?}", v.pos, v.chill, v.stun, v.vel, v.shove, s.units[0].pos);
+    let b = s.spawn(0, BEAST, 256.0, 250.0, 0.1) as usize;
+    s.units[b].yaw = 0.0;
+    s.units[i].hp = 500.0;
+    let from = s.units[i].pos;
+    let mut high = 0.0f32;
+    for _ in 0..120 { s.step(); high = high.max(s.units[i].pos[1] - from[1]); }
+    assert!(high > 0.8 && dist2(&from, &s.units[i].pos) > 9.0, "thrown {high} m up, {} m away", dist2(&from, &s.units[i].pos).sqrt());
+}

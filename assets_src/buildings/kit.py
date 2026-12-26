@@ -7,8 +7,9 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path += [HERE, os.path.dirname(HERE)]
+sys.path += [HERE, os.path.dirname(HERE) + "/base"]
 from gltf import GlbWriter
+from places import RACES
 from texture import H, NAMES, PPM, STRIPS
 
 UP = np.array([0, 1.0, 0])

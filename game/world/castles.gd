@@ -51,7 +51,7 @@ func build(sim: BattleSim, races: Array) -> void:
 	sim.close_shapes()
 
 static func _mesh(id: String) -> Mesh:
-	var scene: Node = (load(CastleView.DIR + id + ".glb") as PackedScene).instantiate()
+	var scene: Node = (load(Assets.model(id)) as PackedScene).instantiate()
 	var n := scene.find_child("intact", true, false)
 	var m: MeshInstance3D = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
 	var mesh := m.mesh
@@ -91,7 +91,7 @@ func _break() -> void:
 func _lean() -> void:
 	var l := _sim.ladders()
 	while _ladders.size() < l.size() / 7:
-		var scene: Node = (load("res://assets/siege/X-S04.glb") as PackedScene).instantiate()
+		var scene: Node = (load("res://assets/shared/machines/X-S04.glb") as PackedScene).instantiate()
 		var n := MeshInstance3D.new(); n.mesh = (scene.get_node("intact/ladder") as MeshInstance3D).mesh; n.material_override = CastleView.material("H"); scene.free()
 		add_child(n); _ladders.append(n)
 	for i in _ladders.size():

@@ -6,6 +6,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 
 ### Changed
 - Progress pictures numbered again in the order they were made.
+- Files sorted anew: one folder per people, tests and views apart, the simulation split into parts.
 
 ## 0.6.0 - 2026-12-26
 - Hero's skill tree: 28 skills, 14 of them active; experience and levels.

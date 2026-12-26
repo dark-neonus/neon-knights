@@ -1,6 +1,6 @@
 class_name WorldProps
 ## Meshes and materials for the battlefield: CC0 props with three detail levels, and simple camp goods built here.
-const DIR := "res://assets/props/"
+const DIR := "res://assets/shared/props/"
 const TEAM := [Color(.03, .13, .62), Color(.55, .03, .03)]
 const CREAM := Color(.62, .54, .40)
 const WOOD := Color(.20, .115, .055)
@@ -81,7 +81,7 @@ func crowns(id: String) -> Array[ArrayMesh]:
 
 ## One of the castle pieces as a plant.
 func dead_tree() -> Array[ArrayMesh]:
-	var root: Node = (load("res://assets/buildings/N-B17.glb") as PackedScene).instantiate()
+	var root: Node = (load("res://assets/necropolis/buildings/N-B17.glb") as PackedScene).instantiate()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_arrays(0))
 	m.surface_set_material(0, CastleView.material("N"))

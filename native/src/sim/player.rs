@@ -1,0 +1,270 @@
+//! What the player does: entering, walking, fighting.
+use super::*;
+
+impl Sim {
+    /// Puts the player on the field. Point 0 is the base, 1.. are flags. False if that place or the pool is not available.
+    pub fn enter(&mut self, kind: u8, point: usize) -> bool {
+        if kind == BEAST {
+            return self.enter_beast(point);
+        }
+        let mut p = self.base[0];
+        if let Some(m) = &mut self.game {
+            if m.pool[0] <= 0 {
+                // No fresh men: he goes on as one of those who still stand.
+                let Some(id) = (0..self.units.len()).filter(|i| self.units[*i].alive && self.units[*i].team == 0).min_by_key(|i| (self.units[*i].kind != kind, self.units[*i].post != NONE)) else { return false };
+                let u = &mut self.units[id];
+                let share = u.hp / self.defs[0][u.kind as usize].hp;
+                (u.kind, u.squad, u.post, u.hunt, u.target, u.strike) = (kind, NONE, NONE, NONE, NONE, -1.0);
+                u.hp = self.defs[0][kind as usize].hp * share.max(0.5);
+                let yaw = u.yaw;
+                self.fresh();
+                self.player = Player { id: id as u32, input: Input { yaw, ..Default::default() }, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
+                return true;
+            }
+            if point > 0 && m.flags.get(point - 1).is_none_or(|f| f.owner != 0) {
+                return false;
+            }
+            m.pool[0] -= 1;
+            if point > 0 {
+                p = m.flags[point - 1].pos;
+            }
+        }
+        let id = self.spawn(0, kind, p.0, p.1, 6.0);
+        let mid = self.terrain.size / 2.0;
+        let yaw = (mid - p.0).atan2(mid - p.1);
+        (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
+        self.fresh();
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
+        true
+    }
+
+    /// What the player can do with what he holds.
+    pub fn player_def(&self, u: &Unit) -> UnitDef {
+        let def = self.defs[u.team as usize][u.kind as usize];
+        if u.kind == HERO { self.skilled(hero_arms(def, self.player.item), self.player.item) } else { def }
+    }
+
+    /// The hero takes another weapon. Each one keeps its own waiting time.
+    pub fn take(&mut self, item: u8) {
+        let p = &mut self.player;
+        let Some(u) = self.units.get_mut(p.id as usize) else { return };
+        if u.kind == HERO && item < 4 && item != p.item && u.strike < 0.0 {
+            p.wait[p.item as usize] = u.cooldown.max(0.0);
+            p.item = item;
+            u.cooldown = p.wait[item as usize].max(0.25);
+        }
+    }
+
+    pub(super) fn step_player(&mut self, i: usize) {
+        let mut u = self.units[i];
+        let def = self.player_def(&u);
+        let item = if u.kind == HERO { self.player.item } else { 0 };
+        let most = if self.magic.cheat { 0.25 } else { f32::MAX };
+        for w in &mut self.player.wait {
+            *w = w.min(most) - DT;
+        }
+        let input = self.player.input;
+        self.player.input.attack = 0.0;
+        self.player.input.jump = false;
+        self.player.input.horse = false;
+        self.player.input.ladder = false;
+        self.player.input.reins = false;
+        self.player.reins = u.mount != 0 && self.player.reins != input.reins;
+        if self.player.reins {
+            self.player.strike |= input.attack > 0.0;
+        }
+        if self.player.engine != 0 {
+            self.player.strike |= input.attack > 0.0;
+            self.player.power = if input.attack > 0.0 { input.attack } else { self.player.power };
+        }
+        if input.ladder {
+            self.place_ladder(u.team, &u.pos.clone(), 9.0);
+        }
+        let used = input.horse && !self.player.horse && u.kind != RIDER && self.handle(&mut u);
+        // With the reins in his hands he neither shoots nor walks about.
+        let input = Input { horse: input.horse && !used, attack: if self.player.reins || self.player.engine != 0 { 0.0 } else { input.attack }, ..input };
+        u.cooldown -= DT;
+        u.stun -= DT;
+        u.poise -= DT;
+        u.yaw = input.yaw;
+        let stunned = u.stun > 0.0;
+        let busy = input.walk != [0.0; 2] || input.jump || input.attack > 0.0 || input.block || self.player.air > 0.0 || stunned || u.strike >= 0.0;
+        self.player.calm = if busy { 0.0 } else { self.player.calm + DT };
+        if self.player.calm > self.quiet() {
+            u.hp = (u.hp + def.hp * HEALING * DT).min(def.hp);
+        }
+        self.player.horse = u.kind == RIDER || self.player.horse != input.horse; // a horseman never leaves his own
+        let riding = self.player.horse;
+        let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
+        let run = input.run && !input.block && !input.crouch && ahead > 0.3;
+        let pace = if riding { HORSE_SPEED * self.steed() * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
+
+        // Blow or shot.
+        let mut breath = false;
+        if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned {
+            self.player.power = input.attack.min(1.0);
+            self.player.combo = (self.player.combo + 1) % 4;
+            u.anim = ANIM_ATTACK + self.player.combo;
+            u.anim_t = 0.2;
+            u.cooldown = if u.kind == HERO || u.kind >= FIRE_MAGE { def.interval * if u.kind == HERO { 1.0 } else { 0.6 } } else if def.ranged { RELOAD[(def.interval > 3.0) as usize] } else { def.interval * 0.6 };
+            u.cooldown = u.cooldown.min(most);
+            if u.kind == ICE_MAGE {
+                breath = true;
+            } else if def.ranged {
+                let (fire, bolt) = (item == 3 || u.kind == FIRE_MAGE, u.kind == 3);
+                let (p, v) = (self.player.power, if fire { 24.0 + 14.0 * self.player.power } else if bolt { 62.0 } else { 26.0 + 32.0 * self.player.power });
+                let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
+                let from = [u.pos[0] + sy * 0.5, u.pos[1] + 0.86 * def.tall + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt });
+                self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
+            } else {
+                u.strike = 0.16;
+                self.tell(What::Swing, u.pos, u.kind as f32, 0.0);
+            }
+        }
+        let mut struck = false;
+        let mut blows = vec![];
+        let mut wave = false;
+        if u.strike >= 0.0 {
+            u.strike -= DT;
+            if u.strike < 0.0 && (item == 2 || u.kind == 6) {
+                wave = true;
+                u.strike = -1.0;
+            } else if u.strike < 0.0 {
+                struck = true;
+                let (reach, units) = (def.range + if riding { 1.2 } else { 0.7 } + def.wide - 0.45, &self.units);
+                self.bodies(u.pos[0], u.pos[2], reach + 0.5, |j| {
+                    let o = &units[j];
+                    let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
+                    let far = dx.hypot(dz).max(0.01);
+                    let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / far;
+                    let l = gap(o, &DEFS[o.kind as usize], u.pos[0], u.pos[2]);
+                    if o.alive && o.team != u.team && level(&u, o) && l < reach && (facing > 0.72 || l < 0.9 && facing > 0.2) {
+                        blows.push((l * (2.0 - facing), j));
+                    }
+                });
+                blows.sort_by(|a, b| a.0.total_cmp(&b.0));
+            }
+        }
+
+        let mut gate = None;
+        if u.strike < 0.0 && u.strike > -1.0 && !def.ranged && blows.is_empty() {
+            gate = self.gate_near(&u, def.range).filter(|k| {
+                let g = self.terrain.works.gates[*k].pos;
+                (g[0] - u.pos[0]) * u.yaw.sin() + (g[2] - u.pos[2]) * u.yaw.cos() > 0.0
+            });
+            u.strike = -1.0;
+        }
+        let mut landing = 0.0;
+        // On a ladder and on the back of a beast he does not walk on the ground.
+        let held = if u.ladder != 0 {
+            let yaw = u.yaw;
+            self.step_rung(&mut u, if ahead > 0.3 { 1.0 } else if ahead < -0.3 { -1.0 } else { 0.0 });
+            u.yaw = yaw;
+            true
+        } else if self.player.engine != 0 && self.at_engine(&mut u) {
+            true
+        } else {
+            u.mount != 0 && self.carry(&mut u, input.walk.map(|w| if self.player.reins { 0.0 } else { w * pace }))
+        };
+        if held {
+            (self.player.air, self.player.fall) = (0.0, 0.0);
+        } else {
+        let push = self.crowd(i, &u, def.wide.min(1.0));
+        let grip = if self.player.air > 0.0 { 2.0 } else if riding { 4.0 } else { 12.0 };
+        for a in 0..2 {
+            u.vel[a] += (input.walk[a] * pace + push[a] * 3.0 - u.vel[a]) * (grip * DT);
+        }
+        if input.jump && self.player.air <= 0.0 && !stunned {
+            self.player.fall = 4.4;
+        }
+        let terrain = self.terrain.clone();
+        let walk = u.vel;
+        let grounded = self.player.air <= 0.0 && self.player.fall <= 0.0;
+        let shut = &self.shut[u.team as usize];
+        let solid = self.solid.clone();
+        // Without the shapes of the buildings, as in tests, only the coarse cells are known.
+        let real = !solid.is_empty() || terrain.works.castles.is_empty();
+        let tall = if input.crouch { 1.2 } else { (def.tall - 0.05).clamp(crate::land::solid::TALL, 2.2) }; // large men stoop under doors
+        let mut stands = grounded;
+        if real {
+            let v = [(walk[0] + u.shove[0]) * DT, (walk[1] + u.shove[1]) * DT];
+            let n = (v[0].hypot(v[1]) / 0.15).ceil();
+            let closed = |p: &[f32; 3]| terrain.works.gates.iter().enumerate().any(|(k, g)| {
+                let c = terrain.cell(p[0], p[2]) as u32;
+                shut.get(k).copied().unwrap_or(false) && c == g.cell && p[1] < g.pos[1] + 5.0 && c != terrain.cell(u.prev[0], u.prev[2]) as u32
+            });
+            let mut p = u.pos;
+            for _ in 0..n as i32 {
+                solid.walk(&terrain, &mut p, [v[0] / n, v[1] / n], tall, &mut stands, closed);
+            }
+            u.pos = p;
+            u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
+        } else {
+            slide(&mut u, &terrain, walk, true, shut);
+        }
+        let floor = if real { solid.floor(&terrain, u.pos[0], u.pos[2], u.pos[1] + STEP) } else { terrain.floor(u.pos[0], u.pos[2], u.pos[1]) };
+        if grounded && stands && u.pos[1] - floor < 0.7 {
+            u.pos[1] = floor;
+        } else {
+            self.player.fall -= GRAVITY * 1.3 * DT;
+            let y = u.pos[1] + self.player.fall * DT;
+            match solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, y + tall).filter(|_| self.player.fall > 0.0) {
+                Some(c) => {
+                    u.pos[1] = u.pos[1].max(c - tall - 0.01).min(y);
+                    self.player.fall = 0.0;
+                }
+                None => u.pos[1] = y,
+            }
+            if u.pos[1] <= floor {
+                u.pos[1] = floor;
+                landing = (-self.player.fall - SAFE_FALL).max(0.0) * 2.25;
+                self.player.fall = 0.0;
+            }
+        }
+        self.player.air = u.pos[1] - floor;
+        u.deck = terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
+        if u.deck != NONE && u.pos[1] - terrain.works.decks[u.deck as usize].height(u.pos[0], u.pos[2]) > 2.5 {
+            u.deck = NONE; // higher up than any soldier gets
+        }
+        }
+        if u.anim >= ANIM_HIT && !stunned || u.anim < ANIM_HIT && (u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME) {
+            u.anim = if u.vel[0].hypot(u.vel[1]) > 0.6 { ANIM_RUN } else { ANIM_IDLE };
+        }
+        self.units[i] = u;
+        if landing > 0.0 {
+            self.hurt(i, landing, None, NONE);
+        }
+        if u.strike < 0.0 && struck && !def.ranged && blows.is_empty() {
+            if let Some(k) = self.engine_foe(&u, def.range) {
+                self.hurt_engine(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
+            }
+        }
+        if let Some(k) = gate {
+            self.hurt_gate(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
+        }
+        let p = self.player.power;
+        if wave {
+            let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2 * def.scale, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2 * def.scale], if u.kind == HERO { WAVE * self.earth() * (0.45 + 0.55 * p) } else { QUAKE + 1.0 });
+            self.tell(What::Wave, at, radius, p);
+            self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32, None);
+        }
+        if breath {
+            self.chill(&u, i as u32, &def);
+        }
+        // A full-power blow cuts through up to three men, a quick one hits one.
+        let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 6.5 { 2.0 } else { 1.0 };
+        for (n, (_, j)) in blows.into_iter().take(if p > 0.7 || u.kind == 5 { 3 } else { 1 }).enumerate() {
+            let k = charge * against(u.kind, self.units[j].kind);
+            self.hurt(j, def.damage * k * (0.9 + 1.4 * p) * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
+        }
+    }
+
+    /// The player ends his life, whatever protects him.
+    pub fn give_up(&mut self) {
+        let cheat = std::mem::take(&mut self.magic.cheat);
+        (self.magic.bats, self.magic.reborn) = (0.0, true);
+        self.hurt(self.player.id as usize, 1.0e9, None, NONE);
+        self.magic.cheat = cheat;
+    }
+}

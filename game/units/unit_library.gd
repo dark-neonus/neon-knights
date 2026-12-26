@@ -1,13 +1,13 @@
 class_name UnitLibrary
 ## Loads unit meshes and baked clips built by assets_src/build_units.py for the crowd renderer.
-## Race -> [folder, first letter of its IDs]. The order is the race number in sim.rs.
-const RACES := {"human": ["units", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
+## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
+const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
 ## Unit slots U01..U12; slots without a model yet borrow a similar one.
 ## Stand-ins for kinds whose own model (U01 to U12) is missing.
 const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12"]
 const BONES := 23
 const FPS := 30.0
-## Clips per simulation state, in the order of native/src/sim.rs:
+## Clips per simulation state, in the order of native/src/sim/mod.rs:
 ## idle, run, 4 attacks, then SUFFER (5 hits, knockdown, 4 deaths) shared by all.
 const STATES := {
 	"H-U01": ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"],
@@ -25,7 +25,7 @@ var dir: String
 var letter: String
 
 func _init(race := "human") -> void:
-	dir = "res://assets/%s/" % RACES[race][0]; letter = RACES[race][1]
+	dir = "res://assets/%s/units/" % RACES[race][0]; letter = RACES[race][1]
 	meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json"))
 	var data := FileAccess.get_file_as_bytes(dir + "clips.bin")
 	var rows := data.size() / (BONES * 3 * 16)
@@ -46,7 +46,7 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
 
-## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/forms.py.
+## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/base/forms.py.
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.
 func mesh(id: String, lod: int) -> ArrayMesh:
 	var key := "%s/%d" % [id, lod]

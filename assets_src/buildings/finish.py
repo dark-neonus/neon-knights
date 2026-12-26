@@ -1,11 +1,11 @@
-"""Joins the per-race lists into meta.json and writes the castle layouts. Usage: finish.py <game/assets dir>"""
+"""Joins the per-race lists into shared/buildings.json and machines.json and writes the castle layouts. Usage: finish.py <game/assets dir>"""
 import glob, json, os, sys
 
 OUT = sys.argv[1]
-for sub in ("buildings", "siege"):
-    path = f"{OUT}/{sub}/meta.json"
+for sub in ("buildings", "machines"):
+    path = f"{OUT}/shared/{sub}.json"
     meta = json.load(open(path)) if os.path.exists(path) else {}
-    for f in sorted(glob.glob(f"{OUT}/{sub}/.meta_*.json")):
+    for f in sorted(glob.glob(f"{OUT}/*/{sub}/.meta_*.json")):
         meta.update(json.load(open(f)))
         os.remove(f)
     json.dump(dict(sorted(meta.items(), key=lambda k: ("HNEX".index(k[0][0]), k[0]))), open(path, "w"), indent=1)
@@ -39,7 +39,7 @@ class Layout:
             self.put(corner, half, half, 0, 90 * i, at)
 
     def save(self):
-        with open(f"{OUT}/buildings/layouts/{self.d['id']}.json", "w") as f:
+        with open(f"{OUT}/shared/layouts/{self.d['id']}.json", "w") as f:
             head = json.dumps({k: v for k, v in self.d.items() if k != "pieces"})[1:-1]
             f.write("{" + head + ',\n"pieces": [\n' + ",\n".join(json.dumps(p) for p in self.d["pieces"]) + "\n]}\n")
 
@@ -72,7 +72,7 @@ for x in (-1, 1):
 c.save()
 
 # Godot must compress these textures and make mipmaps; its defaults do neither.
-for f in glob.glob(f"{OUT}/buildings/*.png"):
+for f in glob.glob(f"{OUT}/*/buildings/*.png"):
     p = f + ".import"
     if os.path.exists(p):
         s = open(p).read()

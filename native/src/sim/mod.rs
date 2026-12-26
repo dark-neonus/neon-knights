@@ -1,0 +1,1306 @@
+//! Battle simulation: fixed 30 Hz tick, no engine dependency.
+use serde::{Deserialize, Serialize};
+use crate::land::castle::{Flow, STEP};
+use crate::land::world::Terrain;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+pub mod siege;
+pub mod engines;
+use engines::{Engine, Stone};
+pub mod mind;
+pub mod magic;
+use mind::{Hole, Scheme};
+use siege::{Breach, Ladder, Spot};
+
+mod beasts;
+mod combat;
+mod player;
+mod rules;
+mod save;
+#[cfg(test)]
+mod tests;
+
+pub const DT: f32 = 1.0 / 30.0;
+const COARSE: f32 = 16.0;
+const FINE: f32 = 2.0;
+pub const NONE: u32 = u32::MAX;
+const CORPSE_TICKS: u32 = 600;
+const MAX_CORPSES: usize = 300;
+const GRAVITY: f32 = 9.8;
+const RESPAWN_TICKS: u32 = 150;
+const SQUAD: usize = 12;
+pub const FLAG_RADIUS: f32 = 12.0;
+const CAPTURE_TIME: f32 = 8.0;
+/// Points per second for each flag held.
+const FLAG_POINTS: f32 = 0.4;
+const GATE_HP: f32 = 1500.0;
+/// Seconds the player needs to reload a bow and a crossbow. There is no limit of arrows.
+const RELOAD: [f32; 2] = [0.8, 2.0];
+/// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
+pub const REST: f32 = 4.0;
+const HEALING: f32 = 0.06;
+const HORSE_SPEED: f32 = 8.5;
+/// How much higher a rider sits.
+const SADDLE: f32 = 0.95;
+/// Share of a blow that a gate feels.
+const GATE_HARM: f32 = 0.3;
+/// Men this far above or below each other cannot touch.
+const LEVEL: f32 = 1.8;
+
+#[derive(Clone, Copy)]
+pub struct UnitDef {
+    pub hp: f32,
+    pub armour: f32,
+    pub speed: f32,
+    pub damage: f32,
+    pub interval: f32,
+    pub range: f32,
+    pub ranged: bool,
+    pub block: f32,
+    /// How much larger his model is drawn.
+    pub scale: f32,
+    /// Height, half width, and how far the body reaches ahead and behind, in metres.
+    pub tall: f32,
+    pub wide: f32,
+    pub long: f32,
+}
+
+const fn d(hp: f32, armour: f32, speed: f32, damage: f32, interval: f32, range: f32, ranged: bool, block: f32, scale: f32) -> UnitDef {
+    UnitDef { hp, armour, speed, damage, interval, range, ranged, block, scale, tall: MAN * scale, wide: 0.45 * scale, long: 0.0 }
+}
+
+/// Bodies that are not a man's: horse with rider, and beasts.
+const fn body(def: UnitDef, tall: f32, wide: f32, long: f32) -> UnitDef {
+    UnitDef { tall, wide, long, ..def }
+}
+
+const MAN: f32 = 1.8;
+pub const RIDER: u8 = 7;
+const FIRE_MAGE: u8 = 8;
+const ICE_MAGE: u8 = 9;
+/// Elephant, great bear, giant spider.
+pub const BEAST: u8 = 10;
+/// Beasts: how long the swing of the head takes to land and in all, and how far it throws a man.
+const SWEEP: [f32; 2] = [1.08, 2.4];
+/// With the player at the reins: how much faster it goes when urged on, and how many seconds earlier it strikes again.
+const TROT: f32 = 1.7;
+const REINS: f32 = 2.0;
+const THROW: f32 = 11.0;
+/// Fire of a mage: radius, seconds, harm per second.
+const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 5.0];
+/// Breath of ice, vines or fear: freezes up to the first distance, slows up to the second; seconds of both.
+const CHILL: [f32; 4] = [12.0, 20.0, 3.0, 5.0];
+/// Radius of a paladin's shockwave.
+const QUAKE: f32 = 3.0;
+
+/// Speed of what he shoots.
+fn missile(kind: u8) -> f32 {
+    match kind { 3 => 60.0, FIRE_MAGE => 30.0, _ => 38.0 }
+}
+
+/// The hero (U12): only ever the player, never a bot.
+pub const HERO: u8 = 11;
+/// Radius of a fully charged shockwave, and of a fireball's blast.
+const WAVE: f32 = 6.5;
+const BLAST: f32 = 9.0;
+/// Fire clings to whoever a fireball hits: seconds, and strength lost per second.
+const BURN: f32 = 6.0;
+const BURN_HARM: f32 = 14.0;
+/// The player's arrows: harm against those of the soldiers, and what a hit on the head multiplies it by.
+const PLAYER_ARROW: f32 = 1.5;
+const HEADSHOT: f32 = 5.0;
+
+/// The hero's arms: 0 sword, 1 bow, 2 hammer, 3 fireball.
+pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
+    let (damage, interval, range, ranged) = [(50.0, 0.9, 2.5, false), (42.0, 1.0, 100.0, true), (110.0, 1.5, 2.2, false), (255.0, 2.0, 60.0, true)][item as usize % 4];
+    UnitDef { damage, interval, range, ranged, ..def }
+}
+
+/// SPEC section 5, U01..U12.
+pub const DEFS: [UnitDef; 12] = [
+    d(100.0, 0.15, 4.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
+    d(110.0, 0.25, 3.4, 28.0, 1.3, 3.2, false, 0.25, 1.0),
+    d(70.0, 0.05, 4.0, 22.0, 1.8, 80.0, true, 0.0, 1.0),
+    d(80.0, 0.10, 3.4, 45.0, 3.5, 110.0, true, 0.0, 1.0),
+    d(180.0, 0.40, 3.2, 40.0, 1.3, 2.2, false, 0.25, 1.2),
+    d(260.0, 0.50, 2.8, 65.0, 1.8, 2.6, false, 0.1, 1.5),
+    d(380.0, 0.60, 2.4, 90.0, 2.6, 2.8, false, 0.1, 2.5),
+    body(d(200.0, 0.25, 9.0, 35.0, 1.1, 2.5, false, 0.1, 1.0), 2.7, 0.6, 0.9),
+    d(60.0, 0.0, 3.6, 70.0, 3.5, 60.0, true, 0.0, 1.5),
+    d(60.0, 0.0, 3.6, 20.0, 5.0, 20.0, true, 0.0, 1.5),
+    body(d(2500.0, 0.30, 2.6, 80.0, 5.0, 4.0, false, 0.0, 1.0), 12.6, 2.8, 4.2),
+    d(220.0, 0.30, 4.4, 50.0, 0.9, 2.5, false, 0.0, 1.5),
+];
+
+/// What a level of difficulty changes about the enemy.
+pub struct Skill {
+    /// Scatter of his arrows.
+    scatter: f32,
+    /// How much of a running man's way he aims ahead.
+    lead: f32,
+    /// How far he notices someone to fight hand to hand, and share of the bow's reach he uses.
+    sight: f32,
+    reach: f32,
+    /// Seconds until he acts on an enemy he has just noticed; a third of it between two blows.
+    react: f32,
+    /// Share of his blows that miss.
+    miss: f32,
+    /// How often his shield is in the right place.
+    guard: f32,
+}
+
+pub const SKILLS: [Skill; 5] = [
+    Skill { scatter: 3.0, lead: 0.0, sight: 15.0, reach: 0.55, react: 1.3, miss: 0.35, guard: 0.4 },
+    Skill { scatter: 1.8, lead: 0.6, sight: 22.0, reach: 0.8, react: 0.85, miss: 0.25, guard: 0.75 },
+    Skill { scatter: 1.0, lead: 1.0, sight: 30.0, reach: 1.0, react: 0.55, miss: 0.16, guard: 1.0 },
+    Skill { scatter: 0.55, lead: 1.0, sight: 42.0, reach: 1.15, react: 0.25, miss: 0.07, guard: 1.35 },
+    Skill { scatter: 0.25, lead: 1.0, sight: 60.0, reach: 1.3, react: 0.05, miss: 0.0, guard: 1.7 },
+];
+
+/// SPEC section 6: 0 Human, 1 Elf, 2 Necropolis.
+pub fn race(id: u32) -> [UnitDef; 12] {
+    let (hp, speed, reach) = [(1.0, 1.0, 1.0), (0.85, 1.12, 1.2), (1.05, 0.88, 1.0)][id as usize % 3];
+    DEFS.map(|u| UnitDef { hp: u.hp * hp, speed: u.speed * speed, range: if u.ranged { u.range * reach } else { u.range }, ..u })
+}
+
+pub const ANIM_IDLE: u8 = 0;
+pub const ANIM_RUN: u8 = 1;
+/// Several clips per state, picked at random or by hit direction. Order must match game/units/unit_library.gd.
+pub const ANIM_ATTACK: u8 = 2; // 4 variants
+pub const ANIM_HIT: u8 = 6; // front, head, left, right, back
+pub const ANIM_KNOCKDOWN: u8 = 11;
+pub const ANIM_DEATH: u8 = 12; // 4 variants
+pub const ANIMS: usize = 16;
+/// Attack clips are baked so that the blow lands at this moment.
+const CONTACT: f32 = 0.4;
+const ATTACK_TIME: f32 = 1.05;
+const KNOCKDOWN_TIME: f32 = 2.2;
+/// Speed a man lands at without harm, m/s: about 28 m of free fall.
+const SAFE_FALL: f32 = 27.0;
+const STAGGER_TIME: f32 = 0.6;
+/// How fast a shove dies out, 1/s. A shove of speed v carries a man v / SHOVE_DRAG metres. The stagger clips step at this pace.
+const SHOVE_DRAG: f32 = 5.0;
+/// Unarmoured damage of one blow that throws a man off his feet.
+const KNOCKDOWN_DAMAGE: f32 = 65.0;
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Unit {
+    pub kind: u8,
+    pub team: u8,
+    pub alive: bool,
+    pub anim: u8,
+    pub pos: [f32; 3],
+    pub prev: [f32; 3],
+    pub yaw: f32,
+    pub prev_yaw: f32,
+    pub vel: [f32; 2],
+    pub shove: [f32; 2], // speed given by blows, on top of walking
+    pub hp: f32,
+    pub flash: f32,
+    pub anim_t: f32,
+    pub cooldown: f32,
+    strike: f32, // time until the started attack lands; negative = none
+    stun: f32,     // cannot act while positive
+    poise: f32,    // time until the next stagger is possible
+    target: u32,
+    died: u32,
+    pub seed: u32,
+    squad: u32,
+    /// Wall top he stands on.
+    pub deck: u32,
+    /// Shooting place on the wall that he holds, as castle * 4096 + index.
+    pub post: u32,
+    /// Enemy on a wall whom he climbs after.
+    hunt: u32,
+    /// Way to an enemy close by whom he cannot get at from here.
+    seek: [f32; 2],
+    /// Seconds he still burns, and who set him on fire.
+    pub burn: f32,
+    burnt_by: u32,
+    burn_harm: f32,
+    /// Seconds he is still frozen (below 0: seconds until he can be frozen again), and slowed.
+    pub chill: f32,
+    pub slow: f32,
+    /// Seconds he still runs from the hero.
+    pub fear: f32,
+    /// Seconds a rider goes straight on after a blow, before he turns.
+    pass: f32,
+    /// Speed upwards of a man thrown into the air.
+    pub fly: f32,
+    /// Ladder he is on, from 1, and how far up.
+    pub ladder: u32,
+    pub rung: f32,
+    /// Beast he rides on, from 1, and his place on its back.
+    pub mount: u32,
+    /// Place at a siege engine: its number from 1, times four, plus the place.
+    pub crew: u32,
+    pub seat: [f32; 2],
+}
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Arrow {
+    pub pos: [f32; 3],
+    pub prev: [f32; 3],
+    pub vel: [f32; 3],
+    pub team: u8,
+    damage: f32,
+    life: f32,
+    by: u32,
+    /// A fireball: bursts where it lands, this wide.
+    pub fire: bool,
+    blast: f32,
+    /// Goes through half of the armour.
+    pierce: bool,
+}
+
+/// Something that can be heard or shown. Meaning of `a` and `b` depends on the kind.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum What {
+    Swing,      // a: unit kind
+    Steel,      // a blow on heavy armour; a: kind of the victim, b: his team, the same for all hits
+    Flesh,
+    Block,
+    Shoot,
+    ArrowHit,
+    ArrowMiss,
+    Death,      // a: unit kind + 100 * team, b: seed
+    Fall,
+    Hurt,       // a: unit kind + 100 * team, b: seed
+    Cry,        // a: -1, b: team; a squad gets new orders
+    PlayerHit,  // the player hurt someone; a: 1 if it killed
+    PlayerHurt, // a: angle to the attacker, b: damage
+    PlayerDied, // a: kind of the killer or -1
+    Flag,       // a: flag, b: new owner or -1
+    Kill,       // a: killer kind, b: victim kind + 100 * victim team
+    Gate,       // a: gate, b: share of its strength left
+    Wave,       // the hero's hammer hits the ground; a: radius
+    Blast,      // a fireball bursts; a: radius, b: team
+    Cast,       // a fireball is thrown; b: team
+    Head,       // the player's arrow hit a head
+    Chill,      // breath of ice, vines or fear; a: direction, b: team
+    Sweep,      // a beast swings its head; a: direction, b: team
+    Wall,       // a: piece of the castle, b: share of its strength left
+    Ladder,     // a: 1 raised, 0 pushed over
+    Engine,     // a: kind of siege engine, b: 1 released, 0 destroyed
+    Crash,      // a stone lands; a: radius, b: team
+    Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it
+    Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
+    Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
+}
+
+#[derive(Clone, Copy)]
+pub struct Event {
+    pub what: What,
+    pub pos: [f32; 3],
+    pub a: f32,
+    pub b: f32,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Flag {
+    pub pos: (f32, f32),
+    pub owner: i8, // -1 nobody
+    /// 1 = team 0 holds it fully, -1 = team 1.
+    pub progress: f32,
+    pub count: [u32; 2],
+    #[serde(skip)]
+    flow: Flow,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Gate {
+    pub hp: f32,
+    pub team: u8,
+    /// Shown open: its own men are passing.
+    pub open: bool,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Squad {
+    team: u8,
+    goal: usize,
+    /// Side of the flag it strikes from: 0 front, 1 left, 2 right.
+    wing: u8,
+    /// Out of the castle against the engines.
+    sally: bool,
+}
+
+/// How the squads of one side go about one flag: they march, form up out of reach, storm it together, and draw back if too few are left.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Front {
+    stage: u8,
+    /// Ticks since the stage began or, while forming, since the first men arrived.
+    time: u32,
+    /// Where they form up, and the direction to the flag.
+    at: (f32, f32),
+    face: (f32, f32),
+    men: u32,
+    /// Defenders: the hole they stand behind, from 1. Besiegers: how many they were when they stormed.
+    hold: u32,
+}
+const MARCH: u8 = 0;
+const FORM: u8 = 1;
+const STORM: u8 = 2;
+const DRAW_BACK: u8 = 3;
+/// Distance from the flag at which they form up.
+const MUSTER: f32 = 46.0;
+
+/// Conquest: flags give points, the dead return from a shared pool.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Match {
+    pub flags: Vec<Flag>,
+    pub score: [f32; 2],
+    pub limit: f32,
+    pub pool: [i32; 2],
+    pub winner: i8, // -1 while fighting
+    pub by_score: bool,
+    squads: Vec<Squad>,
+    schemes: Vec<Scheme>,
+    /// By team, then flag.
+    fronts: Vec<Front>,
+    /// Rules, see `Sim::mode`.
+    pub mode: u8,
+    /// Seconds the match may last, 0 for no end.
+    pub length: f32,
+    queue: std::collections::VecDeque<(u32, u8, u8, u32)>, // tick, team, kind, squad
+}
+
+/// What the player's hands and feet do this tick.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Input {
+    pub walk: [f32; 2], // world direction, length <= 1
+    pub yaw: f32,
+    pub pitch: f32,
+    pub run: bool,
+    pub crouch: bool,
+    pub jump: bool,
+    pub block: bool,
+    /// Call or dismiss the ghost horse; take hold of a ladder, push it over, step on a beast or off.
+    pub horse: bool,
+    /// Set up a ladder.
+    pub ladder: bool,
+    /// Take the reins of the beast he rides on, or give them back.
+    pub reins: bool,
+    /// Strength of a blow or shot released since the last tick, 0 = none, 1 = full.
+    pub attack: f32,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Player {
+    pub id: u32, // NONE while dead
+    pub input: Input,
+    pub air: f32,
+    pub fall: f32,
+    power: f32,
+    combo: u8,
+    pub kills: u32,
+    pub deaths: u32,
+    /// He rides the ghost horse.
+    pub horse: bool,
+    /// He steers the beast he rides on.
+    pub reins: bool,
+    /// A blow of his beast or engine has been ordered.
+    strike: bool,
+    /// Siege engine he works, from 1.
+    pub engine: u32,
+    /// What the hero holds, see `hero_arms`.
+    pub item: u8,
+    /// Seconds until each of the hero's arms can be used again.
+    pub wait: [f32; 4],
+    /// Seconds without walking, fighting or wounds.
+    pub calm: f32,
+}
+
+/// Moves a unit by its walking speed plus what is left of the last shove. `free`: he may go over an edge. The height is left to the caller.
+fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bool]) {
+    let v = [walk[0] + u.shove[0], walk[1] + u.shove[1]];
+    if v == [0.0; 2] {
+        return;
+    }
+    let (nx, nz) = (u.pos[0] + v[0] * DT, u.pos[2] + v[1] * DT);
+    if terrain.passable(nx, u.pos[2], u.pos[1], free, shut) {
+        u.pos[0] = nx;
+    }
+    if terrain.passable(u.pos[0], nz, u.pos[1], free, shut) {
+        u.pos[2] = nz;
+    }
+    terrain.trunks_push(&mut u.pos);
+    u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
+}
+
+/// Feet follow the ground, and fall where there is none.
+fn settle(u: &mut Unit, terrain: &Terrain) {
+    let y = terrain.floor(u.pos[0], u.pos[2], u.pos[1]);
+    if u.fly != 0.0 {
+        u.pos[1] += u.fly * DT;
+        u.fly -= GRAVITY * DT;
+        if u.pos[1] > y {
+            return;
+        }
+        u.fly = 0.0;
+    }
+    u.pos[1] = if y < u.pos[1] - 1.0 { u.pos[1] - 0.35 } else { y };
+}
+
+/// Can he shoot over, or walk straight to, that place?
+fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8, shut: &[bool]) -> bool {
+    let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
+    let dist = dx.hypot(dz);
+    if dist <= def.range && !def.ranged {
+        return true;
+    }
+    if !def.ranged && terrain.works.castles.iter().any(|c| (c.centre.0 - a[0]).abs().max((c.centre.1 - a[2]).abs()) < c.half + 60.0) {
+        // Walk there in thought, over stairs and walls.
+        let (n, mut y) = ((dist / 0.5) as u32, a[1]);
+        return (1..n).all(|i| {
+            let s = i as f32 / n as f32;
+            let (x, z) = (a[0] + dx * s, a[2] + dz * s);
+            let ok = terrain.passable(x, z, y, false, shut);
+            y = terrain.floor(x, z, y);
+            ok
+        }) && (y - b[1]).abs() < LEVEL;
+    }
+    let flight = dist / missile(kind);
+    let n = (dist / if dist < 20.0 { 0.8 } else { 2.0 }) as u32; // close by, a gate must not be missed
+    (1..n).all(|i| {
+        let s = i as f32 / n as f32;
+        let (x, z) = (a[0] + dx * s, a[2] + dz * s);
+        if def.ranged {
+            terrain.cover(x, z) < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
+        } else {
+            !terrain.is_blocked(x, z)
+        }
+    })
+}
+
+/// Share of its weight that a fireball feels.
+const FLOAT: f32 = 0.45;
+
+/// Distance from a place to the middle of a body, as if it were a man's: how far a blow has to reach.
+fn gap(o: &Unit, def: &UnitDef, x: f32, z: f32) -> f32 {
+    let (dx, dz) = (x - o.pos[0], z - o.pos[2]);
+    let d = if def.long == 0.0 { dx.hypot(dz) } else {
+        let (sin, cos) = o.yaw.sin_cos();
+        let k = (dx * sin + dz * cos).clamp(-def.long, def.long);
+        (dx - sin * k).hypot(dz - cos * k)
+    };
+    (d - (def.wide - 0.45)).max(0.0)
+}
+
+/// Can they touch each other, going by height? The taller one bends down, and is hit where he can be reached.
+fn level(a: &Unit, b: &Unit) -> bool {
+    let (low, high) = if a.pos[1] < b.pos[1] { (a, b) } else { (b, a) };
+    high.pos[1] - low.pos[1] < LEVEL + DEFS[low.kind as usize % 12].tall - MAN
+}
+
+struct Grid {
+    cell: f32,
+    n: usize,
+    head: Vec<u32>,
+    next: Vec<u32>,
+}
+
+impl Grid {
+    fn new(size: f32, cell: f32) -> Self {
+        let n = (size / cell).ceil() as usize;
+        Grid { cell, n, head: vec![NONE; n * n], next: vec![] }
+    }
+    fn at(&self, v: f32) -> usize {
+        ((v / self.cell).max(0.0) as usize).min(self.n - 1)
+    }
+    fn rebuild(&mut self, units: &[Unit]) {
+        self.head.fill(NONE);
+        self.next.clear();
+        self.next.resize(units.len(), NONE);
+        for (i, u) in units.iter().enumerate().filter(|(_, u)| u.alive) {
+            let c = self.at(u.pos[2]) * self.n + self.at(u.pos[0]);
+            self.next[i] = self.head[c];
+            self.head[c] = i as u32;
+        }
+    }
+    fn each(&self, x: f32, z: f32, r: f32, mut f: impl FnMut(usize)) {
+        for cz in self.at(z - r)..=self.at(z + r) {
+            for cx in self.at(x - r)..=self.at(x + r) {
+                let mut i = self.head[cz * self.n + cx];
+                while i != NONE {
+                    f(i as usize);
+                    i = self.next[i as usize];
+                }
+            }
+        }
+    }
+}
+
+pub struct Sim {
+    /// Unit values per team, changed by its race.
+    pub defs: [[UnitDef; 12]; 2],
+    /// How good the enemy is, 1 to 5.
+    pub level: u8,
+    /// Rules of the next match, 1 to 6 as in SPEC section 7.
+    pub mode: u8,
+    /// The buildings as the player sees them.
+    pub solid: Arc<crate::land::solid::Solid>,
+    pub terrain: Arc<Terrain>,
+    pub units: Vec<Unit>,
+    pub arrows: Vec<Arrow>,
+    pub base: [(f32, f32); 2],
+    pub reinforce: bool,
+    pub kills: [u32; 2],
+    pub tick: u32,
+    free: Vec<u32>,
+    /// Living beasts, too large for the fine grid.
+    beasts: Vec<u32>,
+    corpses: std::collections::VecDeque<u32>,
+    flow: [Arc<Flow>; 2],
+    flow_tx: Sender<(usize, Flow)>,
+    flow_rx: Receiver<(usize, Flow)>,
+    /// Way to the foot of each stairs.
+    to_stairs: Vec<Flow>,
+    /// Team that holds each castle, and who stands on its shooting places.
+    owners: Vec<u8>,
+    posts: Vec<Vec<u32>>,
+    pub gates: Vec<Gate>,
+    /// Strength of every piece of the castles, those that have just fallen, and the world without them.
+    pub walls: Vec<f32>,
+    falling: Vec<usize>,
+    mending: Option<Receiver<Box<Breach>>>,
+    pub spots: Vec<Spot>,
+    pub ladders: Vec<Ladder>,
+    pub engines: Vec<Engine>,
+    pub magic: magic::Magic,
+    pub stones: Vec<Stone>,
+    /// Gates and breaches with the ways to them.
+    holes: Vec<Hole>,
+    /// What each squad consists of.
+    squad_kind: Vec<u8>,
+    /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
+    pub decks: [[f32; 4]; 2],
+    mark: u64,
+    /// Gates closed to each team.
+    shut: [Vec<bool>; 2],
+    fine: Grid,
+    coarse: Grid,
+    rng: u32,
+    pub events: Vec<Event>,
+    pub game: Option<Match>,
+    pub player: Player,
+}
+
+impl Sim {
+    pub fn new(terrain: Terrain, base: [(f32, f32); 2]) -> Self {
+        let (flow_tx, flow_rx) = channel();
+        let flow = [Arc::new(terrain.flow_field(base[1], f32::MAX)), Arc::new(terrain.flow_field(base[0], f32::MAX))];
+        let size = terrain.size;
+        Sim {
+            terrain: Arc::new(terrain),
+            units: vec![],
+            arrows: vec![],
+            base,
+            reinforce: false,
+            kills: [0; 2],
+            tick: 0,
+            free: vec![],
+            beasts: vec![],
+            corpses: Default::default(),
+            flow,
+            flow_tx,
+            flow_rx,
+            to_stairs: vec![],
+            owners: vec![],
+            posts: vec![],
+            gates: vec![],
+            walls: vec![],
+            falling: vec![],
+            mending: None,
+            spots: vec![],
+            ladders: vec![],
+            engines: vec![],
+            stones: vec![],
+            holes: vec![],
+            magic: Default::default(),
+            squad_kind: vec![],
+            decks: [[0.0; 4]; 2],
+            mark: 0,
+            shut: [vec![], vec![]],
+            fine: Grid::new(size, FINE),
+            coarse: Grid::new(size, COARSE),
+            rng: 0x1234_5678,
+            events: vec![],
+            game: None,
+            defs: [DEFS; 2],
+            solid: Default::default(),
+            level: 3,
+            mode: 1,
+            player: Player { id: NONE, ..Default::default() },
+        }
+    }
+
+    /// Gives the castles to their teams and closes the gates.
+    pub fn hold(&mut self, owners: &[u8]) {
+        let w = &self.terrain.works;
+        self.to_stairs = std::thread::scope(|s| {
+            let t = &self.terrain;
+            let hands: Vec<_> = w.ramps.chunks(w.ramps.len().div_ceil(8).max(1)).map(|c| s.spawn(move || c.iter().map(|r| t.flow_field(r.foot, 400.0)).collect::<Vec<_>>())).collect();
+            hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        self.owners = owners.to_vec();
+        self.posts = w.castles.iter().map(|c| vec![NONE; c.posts.len()]).collect();
+        self.gates = w.gates.iter().map(|g| Gate { hp: GATE_HP, team: owners[g.castle as usize], open: false }).collect();
+        self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t).collect());
+        self.build_siege();
+        self.holes = mind::holes(&self.terrain, &[]);
+        self.mark = self.land();
+    }
+
+    fn rand(&mut self) -> f32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        (self.rng >> 8) as f32 / (1u32 << 24) as f32
+    }
+
+    /// Spawns one unit near a point, on walkable ground.
+    pub fn spawn(&mut self, team: u8, kind: u8, x: f32, z: f32, spread: f32) -> u32 {
+        let (mut px, mut pz) = (x, z);
+        for _ in 0..20 {
+            px = x + (self.rand() - 0.5) * spread * 2.0;
+            pz = z + (self.rand() - 0.5) * spread * 2.0;
+            if !self.terrain.is_blocked(px, pz) && self.flow[team as usize].ground[self.terrain.cell(px, pz)] != 0 {
+                break;
+            }
+        }
+        let p = [px, self.terrain.height(px, pz), pz];
+        let seed = (self.rand() * 1e6) as u32;
+        let yaw = self.rand() * 6.28;
+        let u = Unit {
+            kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
+            hp: self.defs[team as usize][kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
+            target: NONE, died: 0, seed, squad: NONE, deck: NONE, post: NONE, hunt: NONE, seek: [0.0; 2], burnt_by: NONE, ..Default::default()
+        };
+        match self.free.pop() {
+            Some(i) => {
+                self.units[i as usize] = u;
+                i
+            }
+            None => {
+                self.units.push(u);
+                self.units.len() as u32 - 1
+            }
+        }
+    }
+
+    /// The own side always fights at the middle level.
+    fn skill(&self, team: u8) -> &'static Skill {
+        &SKILLS[if team == 1 { self.level.clamp(1, 5) as usize - 1 } else { 2 }]
+    }
+
+    fn tell(&mut self, what: What, pos: [f32; 3], a: f32, b: f32) {
+        self.events.push(Event { what, pos, a, b });
+    }
+
+    // --- match ---------------------------------------------------------------------------------------------------
+    /// Sends part of each garrison's shooters to the free places on the wall nearest to the enemy.
+    fn man_walls(&mut self) {
+        let terrain = self.terrain.clone();
+        let share = if self.owners.len() == 1 { 0.7 } else { 0.34 };
+        for (c, castle) in terrain.works.castles.iter().enumerate().take(self.owners.len()) {
+            let team = self.owners[c];
+            let near = |p: &[f32; 3]| (p[0] - castle.centre.0).hypot(p[2] - castle.centre.1);
+            for (k, id) in self.posts[c].iter_mut().enumerate() {
+                let mine = (c * 4096 + k) as u32;
+                if *id != NONE && self.units.get(*id as usize).is_none_or(|u| !u.alive || u.post != mine) {
+                    *id = NONE;
+                }
+            }
+            // The enemy is where most of his men near the castle are, else in front.
+            let (mut at, mut n) = ((0.0, 0.0), 0.0f32);
+            for u in self.units.iter().filter(|u| u.alive && u.team != team && near(&u.pos) < castle.half + 130.0) {
+                at = (at.0 + u.pos[0], at.1 + u.pos[2]);
+                n += 1.0;
+            }
+            let threat = if n > 0.0 { (at.0 / n, at.1 / n) } else { (castle.centre.0 + castle.turn.0 * 200.0, castle.centre.1 + castle.turn.1 * 200.0) };
+            let far = |k: usize| (castle.posts[k].at.0 - threat.0).hypot(castle.posts[k].at.1 - threat.1);
+            let shooter = |u: &Unit| u.alive && u.team == team && u.squad != NONE && DEFS[u.kind as usize].ranged;
+            let all = self.units.iter().filter(|u| shooter(u)).count();
+            let mut wanted = (all as f32 * share) as usize;
+            if self.game.as_ref().is_some_and(|m| m.schemes.get(team as usize).is_some_and(|s| s.kind == mind::HUNT)) {
+                // The battle is won: down from the walls and after them.
+                for id in self.posts[c].iter_mut().filter(|id| **id != NONE) {
+                    self.units[*id as usize].post = NONE;
+                    *id = NONE;
+                }
+                continue;
+            }
+            wanted = wanted.saturating_sub(self.posts[c].iter().filter(|p| **p != NONE).count());
+            let mut moves = 6;
+            for i in 0..self.units.len() {
+                let u = &self.units[i];
+                if !shooter(u) || i as u32 == self.player.id || u.mount != 0 || near(&u.pos) > castle.half + 50.0 {
+                    continue;
+                }
+                let (old, p) = (u.post, u.pos);
+                if old == NONE && wanted == 0 || old != NONE && (moves == 0 || (i + self.tick as usize / 75) % 4 != 0) {
+                    continue;
+                }
+                let jitter = |k: usize| (k * 37 + i * 11) % 24;
+                let best = (0..castle.posts.len()).filter(|k| self.posts[c][*k] == NONE && castle.posts[*k].deck != NONE && !terrain.works.decks[castle.posts[*k].deck as usize].dead)
+                    .map(|k| (far(k) + jitter(k) as f32 + 0.25 * (castle.posts[k].at.0 - p[0]).hypot(castle.posts[k].at.1 - p[2]), k)).min_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((_, k)) = best else { break };
+                if old != NONE {
+                    let o = old as usize % 4096;
+                    if far(o) < far(k) + 45.0 {
+                        continue;
+                    }
+                    self.posts[c][o] = NONE;
+                    moves -= 1;
+                } else {
+                    wanted -= 1;
+                }
+                self.posts[c][k] = i as u32;
+                self.units[i].post = (c * 4096 + k) as u32;
+            }
+        }
+    }
+
+    /// Way to a wall top: to the stairs, up and along the wall.
+    fn climb(&self, u: &Unit, deck: u32) -> [f32; 2] {
+        let t = &self.terrain;
+        if u.deck != NONE && t.along_wall(u.deck, u.deck).is_none() {
+            if let Some(q) = t.along_wall(u.deck, deck) {
+                let (dx, dz) = (q.0 - u.pos[0], q.1 - u.pos[2]);
+                let l = dx.hypot(dz).max(0.05);
+                return [dx / l, dz / l];
+            }
+        }
+        let mut r = t.ramp_at(u.pos[0], u.pos[2], u.pos[1]);
+        if r == NONE {
+            r = t.stairs_to(&u.pos, deck);
+            if r == NONE {
+                return [0.0; 2];
+            }
+            if t.cell(u.pos[0], u.pos[2]) as u32 != t.works.ramps[r as usize].entry {
+                return t.follow(&self.to_stairs[r as usize], &u.pos);
+            }
+        }
+        t.works.ramps[r as usize].lead(&u.pos, true).unwrap_or([0.0; 2])
+    }
+
+    /// The nearest enemy on the walls of a castle he is in.
+    fn prey(&self, u: &Unit) -> u32 {
+        for (c, castle) in self.terrain.works.castles.iter().enumerate().take(self.owners.len()) {
+            if self.owners[c] == u.team && (castle.centre.0 - u.pos[0]).abs().max((castle.centre.1 - u.pos[2]).abs()) < castle.half {
+                // Up to those who came over the wall.
+                let mut best = (45.0f32 * 45.0, NONE);
+                self.coarse.each(u.pos[0], u.pos[2], 45.0, |j| {
+                    let o = &self.units[j];
+                    let d = dist2(&o.pos, &u.pos);
+                    if o.alive && o.team != u.team && o.deck != NONE && d < best.0 {
+                        best = (d, j as u32);
+                    }
+                });
+                return best.1;
+            }
+            if self.owners[c] != u.team && (castle.centre.0 - u.pos[0]).abs().max((castle.centre.1 - u.pos[2]).abs()) < castle.half {
+                let far = |j: &u32| dist2(&self.units[*j as usize].pos, &u.pos);
+                return self.posts[c].iter().copied().filter(|j| *j != NONE && self.units[*j as usize].alive && self.units[*j as usize].deck != NONE).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(NONE);
+            }
+        }
+        NONE
+    }
+
+    /// Closed enemy gate within reach.
+    fn gate_near(&self, u: &Unit, reach: f32) -> Option<usize> {
+        let w = &self.terrain.works;
+        (0..self.gates.len()).find(|k| {
+            let (g, c) = (&w.gates[*k], w.gates[*k].cell as usize);
+            let (x, z) = ((c % self.terrain.n) as f32 * 4.0 + 2.0, (c / self.terrain.n) as f32 * 4.0 + 2.0);
+            self.shut[u.team as usize][*k] && (u.pos[1] - g.pos[1]).abs() < LEVEL && (x - u.pos[0]).hypot(z - u.pos[2]) < reach + 2.2
+        })
+    }
+
+    pub fn hurt_gate(&mut self, k: usize, damage: f32) {
+        let g = &mut self.gates[k];
+        if g.hp > 0.0 {
+            g.hp = (g.hp - damage).max(0.0);
+            if g.hp == 0.0 {
+                self.shut.iter_mut().for_each(|s| s[k] = false);
+            }
+            let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / GATE_HP);
+            self.tell(What::Gate, pos, k as f32, left);
+        }
+    }
+
+    // --- player --------------------------------------------------------------------------------------------------
+    /// Push from bodies that stand too close.
+    fn crowd(&self, i: usize, u: &Unit, r: f32) -> [f32; 2] {
+        let mut push = [0.0f32; 2];
+        self.fine.each(u.pos[0], u.pos[2], r + 1.0, |j| {
+            let o = &self.units[j];
+            if j == i || o.kind == BEAST || (o.pos[1] - u.pos[1]).abs() > LEVEL {
+                return; // men walk between the legs of a beast
+            }
+            let (dx, dz) = (u.pos[0] - o.pos[0], u.pos[2] - o.pos[2]);
+            let min = r + DEFS[o.kind as usize].wide * 1.1;
+            let d2 = dx * dx + dz * dz;
+            if d2 < min * min {
+                let l = d2.sqrt().max(0.05);
+                let f = (min - l) / min / l;
+                push[0] += dx * f;
+                push[1] += dz * f;
+            }
+        });
+        push
+    }
+
+    /// Walking direction from a place to a flag.
+    pub fn way(&self, p: [f32; 3], flag: usize) -> (f32, f32) {
+        let Some(f) = self.game.as_ref().and_then(|m| m.flags.get(flag)) else { return (0.0, 0.0) };
+        match self.terrain.follow(&f.flow, &p) {
+            [0.0, 0.0] => (f.pos.0 - p[0], f.pos.1 - p[2]),
+            v => (v[0], v[1]),
+        }
+    }
+
+    /// Everyone whose body may lie within `r` of a place, beasts too.
+    fn bodies(&self, x: f32, z: f32, r: f32, mut f: impl FnMut(usize)) {
+        self.fine.each(x, z, r + 0.8, |j| if self.units[j].kind != BEAST { f(j) });
+        for &j in &self.beasts {
+            let o = &self.units[j as usize];
+            if o.alive && (o.pos[0] - x).hypot(o.pos[2] - z) < r + 12.0 {
+                f(j as usize);
+            }
+        }
+    }
+
+    /// Living soldiers of each team near a point.
+    pub fn around(&self, x: f32, z: f32, r: f32) -> [u32; 2] {
+        let mut n = [0; 2];
+        self.coarse.each(x, z, r, |j| {
+            let u = &self.units[j];
+            if u.alive && (u.pos[0] - x).hypot(u.pos[2] - z) < r {
+                n[u.team as usize] += 1;
+            }
+        });
+        n
+    }
+
+    pub fn alive(&self) -> usize {
+        self.units.iter().filter(|u| u.alive).count()
+    }
+
+    /// Recomputes a team's flow field on a worker thread; it is swapped in when ready.
+    pub fn retarget(&self, team: usize, goal: (f32, f32)) {
+        let (t, tx) = (self.terrain.clone(), self.flow_tx.clone());
+        std::thread::spawn(move || {
+            let _ = tx.send((team, t.flow_field(goal, f32::MAX)));
+        });
+    }
+
+    pub fn step(&mut self) {
+        self.tick += 1;
+        if self.events.len() > 4000 {
+            self.events.clear(); // nobody listens
+        }
+        while let Ok((team, f)) = self.flow_rx.try_recv() {
+            self.flow[team] = Arc::new(f);
+        }
+        while let Some(&c) = self.corpses.front() {
+            if self.corpses.len() <= MAX_CORPSES && self.tick - self.units[c as usize].died < CORPSE_TICKS {
+                break;
+            }
+            self.corpses.pop_front();
+            self.units[c as usize].kind = u8::MAX; // hidden, slot reusable
+            self.free.push(c);
+        }
+        self.fine.rebuild(&self.units);
+        self.coarse.rebuild(&self.units);
+        self.beasts = (0..self.units.len() as u32).filter(|i| self.units[*i as usize].alive && self.units[*i as usize].kind == BEAST).collect();
+
+        let terrain = self.terrain.clone();
+        self.step_walls();
+        let terrain = if Arc::ptr_eq(&terrain, &self.terrain) { terrain } else { self.terrain.clone() };
+        self.step_match();
+        self.step_ladders();
+        self.step_engines();
+        if self.tick % 60 == 1 {
+            self.man_beasts();
+        }
+        let mut hits: Vec<(usize, f32, [f32; 3], u32)> = vec![];
+        for i in 0..self.units.len() {
+            let mut u = self.units[i];
+            if u.kind == u8::MAX {
+                continue;
+            }
+            u.prev = u.pos;
+            u.prev_yaw = u.yaw;
+            u.anim_t += DT;
+            u.flash = (u.flash - DT * 5.0).max(0.0);
+            if !u.alive {
+                u.burn -= DT;
+                slide(&mut u, &terrain, [0.0; 2], true, &[]); // bodies fly too
+                settle(&mut u, &terrain);
+                self.units[i] = u;
+                continue;
+            }
+            u.chill -= DT;
+            u.slow -= DT;
+            u.pass -= DT;
+            if u.chill > 0.0 {
+                u.stun = u.stun.max(2.0 * DT);
+                u.anim_t -= DT; // stands still in the middle of a step
+            }
+            if u.burn > 0.0 {
+                u.burn -= DT;
+                u.hp -= if u.burn_harm > 0.0 { u.burn_harm } else { BURN_HARM } * DT;
+                if u.hp <= 0.0 {
+                    u.hp = 0.01;
+                    self.units[i] = u;
+                    self.hurt(i, 5.0, None, u.burnt_by);
+                    continue;
+                }
+            }
+            if i as u32 == self.player.id {
+                self.units[i] = u;
+                self.step_magic();
+                self.step_player(i);
+                continue;
+            }
+            let def = self.defs[u.team as usize][u.kind as usize];
+            u.cooldown -= DT;
+            u.stun -= DT;
+            u.poise -= DT;
+            let stunned = u.stun > 0.0;
+            let skill = self.skill(u.team);
+            let mut reach = if def.ranged { def.range * skill.reach } else { def.range };
+            // Where to go on the walls: his shooting place, or after an enemy up there.
+            let mut up = None;
+            if !self.owners.is_empty() {
+                u.deck = terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
+                if def.ranged && u.deck != NONE {
+                    reach *= 1.25;
+                }
+                if u.post != NONE {
+                    let p = &terrain.works.castles[u.post as usize / 4096].posts[u.post as usize % 4096];
+                    up = Some((p.deck, p.at));
+                } else if (self.tick + i as u32) % 30 == 0 {
+                    let guard = self.game.as_ref().filter(|_| u.squad != NONE).is_none_or(|m| {
+                        let f = m.flags[m.squads[u.squad as usize].goal].pos;
+                        (f.0 - u.pos[0]).hypot(f.1 - u.pos[2]) < 22.0
+                    });
+                    u.hunt = if guard || u.seed % 4 == 0 { self.prey(&u) } else { NONE };
+                }
+                if u.post == NONE && u.hunt != NONE {
+                    let t = &self.units[u.hunt as usize];
+                    if t.alive && t.team != u.team && t.deck != NONE {
+                        up = Some((t.deck, (t.pos[0], t.pos[2])));
+                    }
+                }
+            }
+            if u.kind == BEAST {
+                self.units[i] = u;
+                self.step_beast(i, &terrain);
+                continue;
+            }
+            if u.ladder != 0 {
+                self.step_rung(&mut u, 1.0);
+                if u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME {
+                    if u.anim != ANIM_RUN {
+                        (u.anim, u.anim_t) = (ANIM_RUN, 0.0);
+                    }
+                }
+                self.units[i] = u;
+                continue;
+            }
+            let settled = u.post == NONE || up.is_some_and(|p| (p.1.0 - u.pos[0]).hypot(p.1.1 - u.pos[2]) < 1.5 && u.deck != NONE);
+
+            let lost = u.target == NONE || {
+                let t = &self.units[u.target as usize];
+                !t.alive || t.team == u.team
+            };
+            if (self.tick + i as u32) % 6 == 0 {
+                let front = self.game.as_ref().filter(|_| u.squad != NONE && u.post == NONE).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal));
+                // In the line he keeps his place, drawing back he only defends himself.
+                let sight = match front.map_or(MARCH, |q| q.stage) { FORM => 14.0f32.min(skill.sight), DRAW_BACK => 4.0, _ => skill.sight };
+                let wing = u.kind == RIDER || !def.ranged && u.squad != NONE && u.squad % 3 != 0;
+                let seen = u.target;
+                u.target = self.find_target(&u, if !settled { 10.0 } else if def.ranged { reach } else { sight }, !def.ranged, wing);
+                if u.target != NONE && !clear(&terrain, &u.pos, &self.units[u.target as usize].pos, &def, u.kind, &self.shut[u.team as usize]) {
+                    let p = self.units[u.target as usize].pos;
+                    let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
+                    let l = dx.hypot(dz).max(0.1);
+                    // Not straight at him, there is something in between.
+                    let (sin, cos) = (2.2 * ((self.tick / 60 + u.seed) as f32 * 2.4).sin()).sin_cos();
+                    u.seek = if l < 24.0 && (p[1] - u.pos[1]).abs() < LEVEL { [(dx * cos + dz * sin) / l, (dz * cos - dx * sin) / l] } else { [0.0; 2] };
+                    u.target = NONE; // go on along the route instead
+                } else {
+                    u.seek = [0.0; 2];
+                    if u.target != NONE && seen == NONE {
+                        u.cooldown = u.cooldown.max(skill.react * (0.6 + 0.008 * (u.seed % 100) as f32));
+                    }
+                }
+            } else if lost {
+                u.target = NONE;
+            }
+
+            let over = if !self.owners.is_empty() && self.game.is_some() && u.squad != NONE && u.post == NONE && u.mount == 0 && u.crew == 0 && (u.target == NONE || self.ladders.iter().any(|l| dist2(&self.spot(l).foot, &u.pos) < 16.0)) && !def.ranged && u.stun <= 0.0 && u.strike < 0.0 { self.storm(&mut u, i) } else { None };
+            if u.ladder != 0 {
+                self.units[i] = u;
+                continue;
+            }
+            let duty = if u.crew != 0 { self.duty(&u) } else { None };
+            if duty.is_some() {
+                u.target = NONE;
+            }
+            let mut want = [0.0f32; 2];
+            let mut leap = false;
+            let mut in_range = false;
+            let gate = if u.target == NONE && u.post == NONE { self.gate_near(&u, def.range.min(3.0)) } else { None };
+            if u.target != NONE {
+                let t = self.units[u.target as usize];
+                let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
+                let far = (dx * dx + dz * dz).sqrt().max(0.01);
+                // Between the bodies, whatever their size.
+                let dist = if def.ranged { far } else { (gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) - (def.wide - 0.45)).max(0.01) };
+                in_range = dist <= if u.kind == RIDER { reach + CONTACT * u.vel[0].hypot(u.vel[1]) } else { reach };
+                if u.kind == RIDER {
+                    want = [dx / far, dz / far]; // never stops among them
+                } else if in_range {
+                    u.yaw = turn(u.yaw, dx.atan2(dz), 8.0 * DT);
+                    // Bowmen give way to blades while they reload.
+                    if def.ranged && u.post == NONE && dist < 8.0 && u.cooldown > 0.4 && u.strike < 0.0 && !DEFS[t.kind as usize].ranged {
+                        want = [-dx / far * 0.85, -dz / far * 0.85];
+                    }
+                } else {
+                    want = [dx / far, dz / far];
+                }
+                if u.pass > 0.0 {
+                    want = [u.yaw.sin(), u.yaw.cos()]; // rides through them and turns behind
+                    in_range = false;
+                }
+                if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
+                    u.cooldown = def.interval * (0.9 + 0.2 * self.rand()) + skill.react * 0.33;
+                    u.strike = CONTACT;
+                    u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
+                    u.anim_t = 0.0;
+                    if !def.ranged {
+                        self.events.push(Event { what: What::Swing, pos: u.pos, a: u.kind as f32, b: 0.0 });
+                    }
+                }
+            } else if let Some(v) = duty.or(over) {
+                want = v;
+            } else if let Some(k) = gate {
+                let g = terrain.works.gates[k].pos;
+                in_range = true;
+                u.yaw = turn(u.yaw, (g[0] - u.pos[0]).atan2(g[2] - u.pos[2]), 8.0 * DT);
+                if !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
+                    u.cooldown = def.interval * (0.9 + 0.2 * self.rand()) + skill.react * 0.33;
+                    u.strike = CONTACT;
+                    u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
+                    u.anim_t = 0.0;
+                }
+            } else if let Some((deck, at)) = up {
+                if u.deck == deck {
+                    let (dx, dz) = (at.0 - u.pos[0], at.1 - u.pos[2]);
+                    let l = dx.hypot(dz);
+                    let k = if l < 0.3 { 0.0 } else { l.min(1.0) / l };
+                    want = [dx * k, dz * k];
+                } else {
+                    want = self.climb(&u, deck);
+                }
+            } else {
+                let goal = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty()).map(|m| &m.flags[m.squads[u.squad as usize].goal]);
+                // Near his flag every man has his own place on guard.
+                let post = goal.map(|f| {
+                    let (a, d) = ((u.seed % 628) as f32 * 0.01, 2.5 + (u.seed / 628 % 80) as f32 * 0.1);
+                    [f.pos.0 + a.sin() * d - u.pos[0], f.pos.1 + a.cos() * d - u.pos[2]]
+                });
+                let left = post.map_or(f32::MAX, |p| p[0].hypot(p[1]));
+                let level = goal.is_none_or(|f| (terrain.height(f.pos.0, f.pos.1) - u.pos[1]).abs() < 3.0);
+                let station = self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged));
+                if let Some(v) = station {
+                    want = v;
+                    if v == [0.0; 2] {
+                        u.yaw = turn(u.yaw, post.map_or(u.yaw, |p| p[0].atan2(p[1])), 4.0 * DT);
+                    }
+                } else if left < 22.0 && (level || self.owners.is_empty()) {
+                    let p = post.unwrap();
+                    leap = u.deck != NONE; // down from the terrace
+                    if u.seek != [0.0; 2] {
+                        want = u.seek;
+                    } else {
+                    let k = if left < 0.7 { 0.0 } else { (left / 2.0).min(1.0) * 0.8 / left };
+                    want = [p[0] * k, p[1] * k];
+                    }
+                } else {
+                    let [mut x, mut z] = terrain.follow(goal.map_or(&self.flow[u.team as usize], |f| &f.flow), &u.pos);
+                    if let Some(f) = goal.filter(|_| u.deck != NONE && [x, z] == [0.0; 2]) {
+                        // No way leads on from this wall: he jumps.
+                        let (dx, dz) = (f.pos.0 - u.pos[0], f.pos.1 - u.pos[2]);
+                        let l = dx.hypot(dz).max(1.0);
+                        ([x, z], leap) = ([dx / l, dz / l], true);
+                    }
+                    // A small personal offset keeps columns from marching in one line. On stairs and walls there is no room for it.
+                    let narrow = u.deck != NONE || terrain.is_blocked(u.pos[0], u.pos[2]);
+                    let a = if narrow { 0.0 } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
+                    want = [x * a.cos() - z * a.sin(), x * a.sin() + z * a.cos()];
+                }
+            }
+
+            if u.strike >= 0.0 {
+                u.strike -= DT;
+                if u.strike < 0.0 && u.kind == RIDER && gate.is_none() {
+                    // In full ride he hits whoever is nearest.
+                    let (mut best, units) = ((def.range + 0.9, NONE), &self.units);
+                    self.bodies(u.pos[0], u.pos[2], def.range + 1.0, |j| {
+                        let (o, l) = (&units[j], gap(&u, &def, units[j].pos[0], units[j].pos[2]));
+                        if o.alive && o.team != u.team && level(&u, o) && l - (DEFS[o.kind as usize].wide - 0.45) < best.0 {
+                            best = (l, j as u32);
+                        }
+                    });
+                    u.target = best.1;
+                }
+                if u.strike < 0.0 && u.target == NONE {
+                    if let Some(k) = gate {
+                        self.hurt_gate(k, def.damage * GATE_HARM);
+                    }
+                } else if u.strike < 0.0 {
+                    let t = self.units[u.target as usize];
+                    let k = def.damage * against(u.kind, t.kind);
+                    if u.kind == ICE_MAGE {
+                        self.chill(&u, i as u32, &def);
+                    } else if def.ranged {
+                        self.shoot(&u, &t, &def, i as u32);
+                        self.tell(if u.kind == FIRE_MAGE { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
+                    } else if u.kind == 6 {
+                        // The great hammer shakes the ground.
+                        let at = [u.pos[0] + u.yaw.sin() * 2.2, u.pos[1], u.pos[2] + u.yaw.cos() * 2.2];
+                        self.tell(What::Wave, at, QUAKE, 0.5);
+                        self.burst(at, QUAKE, def.damage, u.team, i as u32, None);
+                    } else if gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (skill.miss == 0.0 || self.rand() > skill.miss) {
+                        let fast = u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 0.7 * def.speed;
+                        hits.push((u.target as usize, k * if fast { 2.0 } else { 1.0 }, u.pos, i as u32));
+                        if u.kind == RIDER {
+                            u.pass = 1.6 + 0.01 * (u.seed % 100) as f32;
+                        }
+                        if u.kind == 5 {
+                            // The long blade goes on through two more.
+                            let units = &self.units;
+                            let mut more = vec![];
+                            self.fine.each(u.pos[0], u.pos[2], def.range + 1.0, |j| {
+                                let o = &units[j];
+                                let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
+                                if j as u32 != u.target && o.alive && o.team != u.team && level(&u, o) && dx.hypot(dz) < def.range + 0.8 && dx * u.yaw.sin() + dz * u.yaw.cos() > 0.3 * dx.hypot(dz) {
+                                    more.push(j);
+                                }
+                            });
+                            hits.extend(more.into_iter().take(2).map(|j| (j, k * 0.7, u.pos, i as u32)));
+                        }
+                    }
+                }
+            }
+
+            if u.fear > 0.0 {
+                // Away from the hero, whoever stands in the way.
+                u.fear -= DT;
+                u.target = NONE;
+                if let Some(h) = self.units.get(self.player.id as usize) {
+                    let (dx, dz) = (u.pos[0] - h.pos[0], u.pos[2] - h.pos[2]);
+                    let l = dx.hypot(dz).max(0.1);
+                    want = [1.4 * dx / l, 1.4 * dz / l];
+                }
+            } else if stunned {
+                want = [0.0; 2];
+            }
+            let push = if u.kind == BEAST { [0.0; 2] } else { self.crowd(i, &u, def.wide * 1.1) };
+            let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 };
+            for a in 0..2 {
+                u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
+            }
+            let walk = u.vel;
+            let shut = &self.shut[u.team as usize];
+            let aboard = u.mount != 0 && self.carry(&mut u, [0.0; 2]);
+            if !aboard {
+                slide(&mut u, &terrain, walk, leap, shut);
+                settle(&mut u, &terrain);
+            }
+            let moving = !aboard && u.vel[0].hypot(u.vel[1]) > 0.6;
+            if moving && !in_range && !stunned {
+                u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 8.0 * DT);
+            }
+            let attacking = (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) && u.anim_t < ATTACK_TIME.min(def.interval * 0.9);
+            let busy = stunned || attacking && (!moving || u.strike >= 0.0 || u.kind == RIDER);
+            if !busy {
+                let a = if moving { ANIM_RUN } else { ANIM_IDLE };
+                if a != u.anim {
+                    u.anim = a;
+                    u.anim_t = (u.seed % 100) as f32 * 0.01;
+                }
+            }
+            self.units[i] = u;
+        }
+        for (t, dmg, from, by) in hits {
+            self.hurt(t, dmg, Some(from), by);
+        }
+        self.step_arrows(&terrain);
+    }
+
+    /// `touch`: only men he could walk up to without changing between ground and wall.
+    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool) -> u32 {
+        // Growing search rings: most soldiers find someone close and stop early.
+        let mut r = 8.0f32;
+        loop {
+            let r_now = r.min(range);
+            let (mut best, mut bd) = (NONE, r_now * r_now);
+            self.coarse.each(u.pos[0], u.pos[2], r_now, |j| {
+                let o = &self.units[j];
+                let near = !touch || (o.deck == NONE) == (u.deck == NONE) || level(u, o);
+                if o.team != u.team && near {
+                    // Men on the wings go for the bows.
+                    let d = dist2(&u.pos, &o.pos) * if wing && DEFS[o.kind as usize].ranged { 0.4 } else { 1.0 };
+                    if d < bd {
+                        bd = d;
+                        best = j as u32;
+                    }
+                }
+            });
+            if best != NONE || r_now >= range {
+                return best;
+            }
+            r *= 2.5;
+        }
+    }
+
+}
+
+/// Spears are good against horses and beasts.
+fn against(kind: u8, victim: u8) -> f32 {
+    if kind == 1 && matches!(victim, RIDER | BEAST) { 2.0 } else { 1.0 }
+}
+
+/// A blow is given from the attacker's feet, an arrow from its last place in the air.
+fn from_arrow(from: Option<[f32; 3]>, pos: [f32; 3]) -> bool {
+    from.is_some_and(|f| f[1] - pos[1] > 0.3)
+}
+
+fn dist2(a: &[f32; 3], b: &[f32; 3]) -> f32 {
+    (a[0] - b[0]).powi(2) + (a[2] - b[2]).powi(2)
+}
+
+pub fn angle_delta(a: f32, b: f32) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    (b - a + PI).rem_euclid(TAU) - PI
+}
+
+fn turn(a: f32, b: f32, max: f32) -> f32 {
+    a + angle_delta(a, b).clamp(-max, max)
+}

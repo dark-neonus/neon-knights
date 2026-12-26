@@ -1,6 +1,6 @@
 # Asset register
 
-Every third-party or generated asset must be listed here before it is used. ID rules: SPEC section 14. Per-asset name, source and triangles: `game/assets/*/meta.json`, shown in the viewer (`./viewer.sh`).
+Every third-party or generated asset must be listed here before it is used. ID rules: SPEC section 14. Per-asset name, source and triangles: `game/assets/shared/*.json` and `game/assets/<people>/units/meta.json`, shown in the viewer (`./viewer.sh`).
 
 ## Third-party sources
 
@@ -26,7 +26,7 @@ All from OpenGameArt, CC0 (licence shown on each page). `scripts/fetch_sounds.py
 - Bow and swings: [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects), [Swishes](https://opengameart.org/content/swishes-sound-pack)
 - Steps: [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone), [Metal footsteps](https://opengameart.org/content/metal-footsteps-on-concrete), [Leather, Cloth, Armor](https://opengameart.org/content/footsteps-leather-cloth-armor)
 
-Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `game/ui/fonts/`).
+Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `game/ui/kit/fonts/`).
 
 Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by the viewer only.
 
@@ -34,25 +34,25 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 
 | IDs | Generator | Notes |
 |---|---|---|
-| H-U01 H-U02 H-U03 H-U05 | `assets_src/build_units.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
-| H-U04 H-U06 to H-U11 and their arms | `assets_src/races/human2.py`, `more.py`, `giants.py` (`scripts/more_units.sh`) | Bodies and clothes from the packs above; armour, robes, weapons, horse, elephant and all their animations generated |
-| E-U04 E-U06 to E-U11, N-U04 N-U06 to N-U11 and their arms | `assets_src/races/elf2.py`, `necropolis2.py`, `more.py`, `giants.py` (`scripts/races.sh`) | Dendroid, bears, abomination, ghost, unicorn, black horse and spider generated; elf bodies and hair from the packs above |
-| E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/races/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
-| Proportions, stance, gait and own clips of every unit; robes of the lich, the ghost and Dracula; baked shade | `assets_src/forms.py` | One row of numbers per unit (`FORMS`). The mesh and its bones are stretched together, then all 16 clips are made again for that body. `COLOR.r` = shade, `COLOR.g` = worn edges, `COLOR.b` = height in a flame |
-| N-U12 Dracula | `n_dracula` in `assets_src/races/necropolis2.py` | Own model in the spirit of the character; no asset copied. Hands from the packs above |
+| H-U01 H-U02 H-U03 H-U05 | `assets_src/units/human.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
+| H-U04 H-U06 to H-U11 and their arms | `assets_src/units/human2.py`, `more.py`, `giants.py` (`scripts/more_units.sh`) | Bodies and clothes from the packs above; armour, robes, weapons, horse, elephant and all their animations generated |
+| E-U04 E-U06 to E-U11, N-U04 N-U06 to N-U11 and their arms | `assets_src/units/elf2.py`, `necropolis2.py`, `more.py`, `giants.py` (`scripts/races.sh`) | Dendroid, bears, abomination, ghost, unicorn, black horse and spider generated; elf bodies and hair from the packs above |
+| E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/units/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
+| Proportions, stance, gait and own clips of every unit; robes of the lich, the ghost and Dracula; baked shade | `assets_src/base/forms.py` | One row of numbers per unit (`FORMS`). The mesh and its bones are stretched together, then all 16 clips are made again for that body. `COLOR.r` = shade, `COLOR.g` = worn edges, `COLOR.b` = height in a flame |
+| N-U12 Dracula | `n_dracula` in `assets_src/units/necropolis2.py` | Own model in the spirit of the character; no asset copied. Hands from the packs above |
 | H-U11-rig E-U11-rig N-U11-rig | `giants.py`, `more.py` | Beasts with real bones; their legs are described in `rig` of meta.json |
-| E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
+| E-W, N-W 01 02 03 05 06 07 | `assets_src/units/` | Weapons and shields |
 | H-B 01 to 19, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Human castle pieces and siege engines with their textures; no third-party parts |
 | H-S 01 to 03, E-S 01 to 03, N-S 01 to 03 | `assets_src/buildings/machines.py` (`scripts/machines.sh`) | War machines of each race (catapult, trebuchet, ram) with their own textures and poses, all generated: Lion Catapult, Royal Trebuchet, Golden Ram; Bending Willow, Rooted Giant, Stag Ram; Grave Hurler, Tower of Bones, Horned Hearse. X-S01 to X-S03 are the fallback |
 | E-B 01 02 04 to 08 11 12 18 20 21 22 | `assets_src/buildings/cities.py` | Elf city: spike wall, gate, lookouts, wooden houses, giant trees (foliage from X-P01 and X-P02), hanging bridge, stairs round trunks |
 | N-B 01 02 04 to 08 11 to 14 16 17 18 21 | `assets_src/buildings/cities.py` | Necropolis: dark wall, thorn towers, vampire's castle, arched bridge, tombs, graves, dead trees |
 | Other E-B and N-B numbers | older set | No longer used by the game |
-| Terrain, sky, water, grass, camps, weather | `native/src/world.rs`, `game/world/`, `game/shaders/` | Made by code |
-| `game/assets/first_person/` | `assets_src/first_person.py` (`scripts/first_person.sh`) | Close-up arms, weapons and shields made from the unit models above |
-| Interface frames, buttons, portraits, menu pictures | `game/ui/src/` | Rendered in Blender from the game's own models and finished with `tools/art` |
-| H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
-| Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |
-| H-T10 to H-T18, E-T10 to E-T18, N-T10 to N-T18 | `assets_src/build_music.py` with `assets_src/orchestra.py`; instruments fetched by `scripts/fetch_orchestra.py` | Own compositions, played on recorded instruments of [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios, CC0 1.0). The choir and the great bell are synthesised. -16 LUFS |
-| H-T, X-T, X-F20 to X-F22 | `assets_src/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
-| X-F01 to X-F19, X-F23 to X-F72 | `assets_src/build_effects.py` | Combat effects: layers of the CC0 recordings below, 5 variants each, equal loudness |
-| H-V<unit><1 man, 2 woman><nn> | `scripts/voices.sh` | Lines 01-19 (and women's deaths and war cries) by Qwen3-TTS VoiceDesign (Apache-2.0) from written descriptions in `assets_src/cast.py`; no real person is imitated. Other shouts are cut from the CC0 recordings below. Qwen takes are picked with Whisper and the Chatterbox voice encoder (both MIT) |
+| Terrain, sky, water, grass, camps, weather | `native/src/land/`, `game/world/`, `game/shaders/` | Made by code |
+| `game/assets/<people>/arms/` | `assets_src/units/first_person.py` (`scripts/first_person.sh`) | Close-up arms, weapons and shields made from the unit models above |
+| Interface frames, buttons, portraits, menu pictures | `assets_src/ui/` | Rendered in Blender from the game's own models and finished with `tools/art` |
+| H-W01 to H-W07, X-W01, X-P00 | `assets_src/base/shapes.py` | Weapons, shields, flag |
+| Bow, crossbow, spear and shield-run clips | `assets_src/base/rig.py` | Inverse kinematics on library clips |
+| H-T10 to H-T18, E-T10 to E-T18, N-T10 to N-T18 | `assets_src/audio/build_music.py` with `assets_src/audio/orchestra.py`; instruments fetched by `scripts/fetch_orchestra.py` | Own compositions, played on recorded instruments of [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios, CC0 1.0). The choir and the great bell are synthesised. -16 LUFS |
+| H-T, X-T, X-F20 to X-F22 | `assets_src/audio/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
+| X-F01 to X-F19, X-F23 to X-F72 | `assets_src/audio/build_effects.py` | Combat effects: layers of the CC0 recordings below, 5 variants each, equal loudness |
+| H-V<unit><1 man, 2 woman><nn> | `scripts/voices.sh` | Lines 01-19 (and women's deaths and war cries) by Qwen3-TTS VoiceDesign (Apache-2.0) from written descriptions in `assets_src/audio/cast.py`; no real person is imitated. Other shouts are cut from the CC0 recordings below. Qwen takes are picked with Whisper and the Chatterbox voice encoder (both MIT) |
