@@ -461,6 +461,10 @@ def write_clips(rig, path):
                 an["samplers"].append({"input": t, "output": w.acc(v, kind)})
                 an["channels"].append({"sampler": len(an["samplers"]) - 1, "target": {"node": n, "path": path_}})
         w.add("animations", an)
+    for name, (m, loop) in getattr(rig, "beast_clips", {}).items():  # skin matrices of beasts with a skeleton of their own; their models carry the animation
+        rows.append(m[:, :, :3, :].reshape(len(m), -1).astype("<f4"))
+        info[name] = {"start": row, "frames": len(m), "loop": loop}
+        row += len(m)
     np.concatenate(rows).tofile(os.path.splitext(path)[0] + ".bin")
     w.save(path)
     return info

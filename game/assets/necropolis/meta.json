@@ -264,9 +264,271 @@
     "attack_lunge"
    ],
    "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U04": {
+   "name": "Bone Crossbowman",
+   "race": "Necropolis",
+   "tris": [
+    3846,
+    1125,
+    299
+   ],
+   "clips": [
+    "xbow_idle",
+    "xbow_run",
+    "xbow_shoot",
+    "xbow_high",
+    "xbow_snap",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "xbow_idle",
+    "xbow_run",
+    "xbow_shoot",
+    "xbow_shoot",
+    "xbow_high",
+    "xbow_snap"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U06": {
+   "name": "Dread Guard",
+   "race": "Necropolis",
+   "tris": [
+    3547,
+    1151,
+    289
+   ],
+   "clips": [
+    "great_idle",
+    "great_run",
+    "great_slash",
+    "great_back",
+    "great_over",
+    "great_stab",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "great_idle",
+    "great_run",
+    "great_slash",
+    "great_back",
+    "great_over",
+    "great_stab"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U07": {
+   "name": "Abomination",
+   "race": "Necropolis",
+   "tris": [
+    3472,
+    1154,
+    276
+   ],
+   "clips": [
+    "great_idle",
+    "great_run",
+    "maul_over",
+    "maul_slash",
+    "maul_back",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "great_idle",
+    "great_run",
+    "maul_over",
+    "maul_slash",
+    "maul_back",
+    "maul_over"
+   ],
+   "source": "Generated; animations Quaternius (CC0), adapted"
+  },
+  "N-U08": {
+   "name": "Black Knight",
+   "race": "Necropolis",
+   "tris": [
+    3816,
+    1139,
+    299
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Generated horse, rider and armour",
+   "own_rig": true
+  },
+  "N-U09": {
+   "name": "Lich",
+   "race": "Necropolis",
+   "tris": [
+    3586,
+    1175,
+    300
+   ],
+   "clips": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U10": {
+   "name": "Ghost",
+   "race": "Necropolis",
+   "tris": [
+    2980,
+    1089,
+    285
+   ],
+   "clips": [
+    "ghost_idle",
+    "ghost_run",
+    "ghost_scream",
+    "ghost_wail",
+    "ghost_reach",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "ghost_idle",
+    "ghost_run",
+    "ghost_scream",
+    "ghost_wail",
+    "ghost_reach",
+    "ghost_scream"
+   ],
+   "source": "Generated; animations Quaternius (CC0), adapted"
   }
  },
  "weapons": {
+  "N-W14": {
+   "name": "Tomb hammer",
+   "race": "Necropolis",
+   "tris": [
+    204
+   ],
+   "source": "Generated"
+  },
   "N-W01": {
    "name": "Rusted sword",
    "race": "Necropolis",
@@ -315,11 +577,43 @@
    ],
    "source": "Generated"
   },
-  "N-W14": {
-   "name": "Tomb hammer",
+  "N-W04": {
+   "name": "Bone crossbow",
    "race": "Necropolis",
    "tris": [
-    204
+    324
+   ],
+   "source": "Generated"
+  },
+  "N-W08": {
+   "name": "Dread blade",
+   "race": "Necropolis",
+   "tris": [
+    216
+   ],
+   "source": "Generated"
+  },
+  "N-W09": {
+   "name": "Grave cross",
+   "race": "Necropolis",
+   "tris": [
+    258
+   ],
+   "source": "Generated"
+  },
+  "N-W10": {
+   "name": "Grave blade",
+   "race": "Necropolis",
+   "tris": [
+    208
+   ],
+   "source": "Generated"
+  },
+  "N-W11": {
+   "name": "Staff of soul fire",
+   "race": "Necropolis",
+   "tris": [
+    864
    ],
    "source": "Generated"
   }
@@ -573,6 +867,201 @@
   "claw_both": {
    "start": 2127,
    "frames": 33,
+   "loop": false
+  },
+  "xbow_run": {
+   "start": 2160,
+   "frames": 28,
+   "loop": true
+  },
+  "xbow_high": {
+   "start": 2188,
+   "frames": 60,
+   "loop": false
+  },
+  "xbow_snap": {
+   "start": 2248,
+   "frames": 60,
+   "loop": false
+  },
+  "great_idle": {
+   "start": 2308,
+   "frames": 60,
+   "loop": true
+  },
+  "great_run": {
+   "start": 2368,
+   "frames": 28,
+   "loop": true
+  },
+  "great_slash": {
+   "start": 2396,
+   "frames": 37,
+   "loop": false
+  },
+  "great_back": {
+   "start": 2433,
+   "frames": 37,
+   "loop": false
+  },
+  "great_over": {
+   "start": 2470,
+   "frames": 39,
+   "loop": false
+  },
+  "great_stab": {
+   "start": 2509,
+   "frames": 34,
+   "loop": false
+  },
+  "maul_slash": {
+   "start": 2543,
+   "frames": 49,
+   "loop": false
+  },
+  "maul_back": {
+   "start": 2592,
+   "frames": 49,
+   "loop": false
+  },
+  "maul_over": {
+   "start": 2641,
+   "frames": 52,
+   "loop": false
+  },
+  "staff_idle": {
+   "start": 2693,
+   "frames": 75,
+   "loop": true
+  },
+  "staff_run": {
+   "start": 2768,
+   "frames": 28,
+   "loop": true
+  },
+  "cast_throw": {
+   "start": 2796,
+   "frames": 42,
+   "loop": false
+  },
+  "cast_sweep": {
+   "start": 2838,
+   "frames": 42,
+   "loop": false
+  },
+  "cast_raise": {
+   "start": 2880,
+   "frames": 44,
+   "loop": false
+  },
+  "cast_slam": {
+   "start": 2924,
+   "frames": 44,
+   "loop": false
+  },
+  "fist_idle": {
+   "start": 2968,
+   "frames": 60,
+   "loop": true
+  },
+  "fist_run": {
+   "start": 3028,
+   "frames": 28,
+   "loop": true
+  },
+  "fist_right": {
+   "start": 3056,
+   "frames": 40,
+   "loop": false
+  },
+  "fist_left": {
+   "start": 3096,
+   "frames": 40,
+   "loop": false
+  },
+  "fist_both": {
+   "start": 3136,
+   "frames": 40,
+   "loop": false
+  },
+  "ghost_idle": {
+   "start": 3176,
+   "frames": 80,
+   "loop": true
+  },
+  "ghost_run": {
+   "start": 3256,
+   "frames": 40,
+   "loop": true
+  },
+  "ghost_scream": {
+   "start": 3296,
+   "frames": 44,
+   "loop": false
+  },
+  "ghost_wail": {
+   "start": 3340,
+   "frames": 44,
+   "loop": false
+  },
+  "ghost_reach": {
+   "start": 3384,
+   "frames": 44,
+   "loop": false
+  },
+  "ride_idle": {
+   "start": 3428,
+   "frames": 72,
+   "loop": true
+  },
+  "ride_run": {
+   "start": 3500,
+   "frames": 16,
+   "loop": true
+  },
+  "ride_slash_right": {
+   "start": 3516,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_slash_left": {
+   "start": 3549,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_thrust": {
+   "start": 3582,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_rear_strike": {
+   "start": 3615,
+   "frames": 39,
+   "loop": false
+  },
+  "ride_hit_a": {
+   "start": 3654,
+   "frames": 20,
+   "loop": false
+  },
+  "ride_hit_b": {
+   "start": 3674,
+   "frames": 20,
+   "loop": false
+  },
+  "ride_rear_back": {
+   "start": 3694,
+   "frames": 60,
+   "loop": false
+  },
+  "ride_death_left": {
+   "start": 3754,
+   "frames": 56,
+   "loop": false
+  },
+  "ride_death_right": {
+   "start": 3810,
+   "frames": 56,
    "loop": false
   }
  }

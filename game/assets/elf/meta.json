@@ -227,9 +227,271 @@
     "attack_lunge"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U04": {
+   "name": "Ranger",
+   "race": "Elf",
+   "tris": [
+    3964,
+    1166,
+    288
+   ],
+   "clips": [
+    "xbow_idle",
+    "xbow_run",
+    "xbow_shoot",
+    "xbow_high",
+    "xbow_snap",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "xbow_idle",
+    "xbow_run",
+    "xbow_shoot",
+    "xbow_shoot",
+    "xbow_high",
+    "xbow_snap"
+   ],
+   "source": "Quaternius (CC0) body, ranger outfit and animations; hat, leaves and crossbow generated"
+  },
+  "E-U06": {
+   "name": "Dendroid",
+   "race": "Elf",
+   "tris": [
+    3840,
+    1150,
+    270
+   ],
+   "clips": [
+    "fist_idle",
+    "fist_run",
+    "fist_right",
+    "fist_left",
+    "fist_both",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "fist_idle",
+    "fist_run",
+    "fist_right",
+    "fist_left",
+    "fist_both",
+    "fist_right"
+   ],
+   "source": "Generated; animations Quaternius (CC0), adapted"
+  },
+  "E-U07": {
+   "name": "Great Bear",
+   "race": "Elf",
+   "tris": [
+    3047,
+    1150,
+    292
+   ],
+   "clips": [
+    "great_idle",
+    "great_run",
+    "maul_over",
+    "maul_slash",
+    "maul_back",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "great_idle",
+    "great_run",
+    "maul_over",
+    "maul_slash",
+    "maul_back",
+    "maul_over"
+   ],
+   "source": "Generated; animations Quaternius (CC0), adapted"
+  },
+  "E-U08": {
+   "name": "Unicorn Knight",
+   "race": "Elf",
+   "tris": [
+    3855,
+    1130,
+    275
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Generated unicorn, clothes and sword; rider's body and hair Quaternius (CC0)",
+   "own_rig": true
+  },
+  "E-U09": {
+   "name": "Sun Druid",
+   "race": "Elf",
+   "tris": [
+    3929,
+    1162,
+    278
+   ],
+   "clips": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U10": {
+   "name": "Dryad",
+   "race": "Elf",
+   "tris": [
+    3907,
+    1101,
+    288
+   ],
+   "clips": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   }
  },
  "weapons": {
+  "E-W14": {
+   "name": "Heartwood hammer",
+   "race": "Elf",
+   "tris": [
+    204
+   ],
+   "source": "Generated"
+  },
   "E-W01": {
    "name": "Willow blade",
    "race": "Elf",
@@ -278,11 +540,43 @@
    ],
    "source": "Generated"
   },
-  "E-W14": {
-   "name": "Heartwood hammer",
+  "E-W04": {
+   "name": "Heartwood crossbow",
    "race": "Elf",
    "tris": [
-    204
+    324
+   ],
+   "source": "Generated"
+  },
+  "E-W09": {
+   "name": "Log",
+   "race": "Elf",
+   "tris": [
+    311
+   ],
+   "source": "Generated"
+  },
+  "E-W10": {
+   "name": "Rider's blade",
+   "race": "Elf",
+   "tris": [
+    156
+   ],
+   "source": "Generated"
+  },
+  "E-W11": {
+   "name": "Staff of sunfire",
+   "race": "Elf",
+   "tris": [
+    632
+   ],
+   "source": "Generated"
+  },
+  "E-W12": {
+   "name": "Flowering staff",
+   "race": "Elf",
+   "tris": [
+    670
    ],
    "source": "Generated"
   }
@@ -516,6 +810,201 @@
   "death_crumple": {
    "start": 1987,
    "frames": 30,
+   "loop": false
+  },
+  "xbow_run": {
+   "start": 2017,
+   "frames": 24,
+   "loop": true
+  },
+  "xbow_high": {
+   "start": 2041,
+   "frames": 60,
+   "loop": false
+  },
+  "xbow_snap": {
+   "start": 2101,
+   "frames": 60,
+   "loop": false
+  },
+  "great_idle": {
+   "start": 2161,
+   "frames": 60,
+   "loop": true
+  },
+  "great_run": {
+   "start": 2221,
+   "frames": 24,
+   "loop": true
+  },
+  "great_slash": {
+   "start": 2245,
+   "frames": 37,
+   "loop": false
+  },
+  "great_back": {
+   "start": 2282,
+   "frames": 37,
+   "loop": false
+  },
+  "great_over": {
+   "start": 2319,
+   "frames": 39,
+   "loop": false
+  },
+  "great_stab": {
+   "start": 2358,
+   "frames": 34,
+   "loop": false
+  },
+  "maul_slash": {
+   "start": 2392,
+   "frames": 49,
+   "loop": false
+  },
+  "maul_back": {
+   "start": 2441,
+   "frames": 49,
+   "loop": false
+  },
+  "maul_over": {
+   "start": 2490,
+   "frames": 52,
+   "loop": false
+  },
+  "staff_idle": {
+   "start": 2542,
+   "frames": 75,
+   "loop": true
+  },
+  "staff_run": {
+   "start": 2617,
+   "frames": 24,
+   "loop": true
+  },
+  "cast_throw": {
+   "start": 2641,
+   "frames": 42,
+   "loop": false
+  },
+  "cast_sweep": {
+   "start": 2683,
+   "frames": 42,
+   "loop": false
+  },
+  "cast_raise": {
+   "start": 2725,
+   "frames": 44,
+   "loop": false
+  },
+  "cast_slam": {
+   "start": 2769,
+   "frames": 44,
+   "loop": false
+  },
+  "fist_idle": {
+   "start": 2813,
+   "frames": 60,
+   "loop": true
+  },
+  "fist_run": {
+   "start": 2873,
+   "frames": 24,
+   "loop": true
+  },
+  "fist_right": {
+   "start": 2897,
+   "frames": 40,
+   "loop": false
+  },
+  "fist_left": {
+   "start": 2937,
+   "frames": 40,
+   "loop": false
+  },
+  "fist_both": {
+   "start": 2977,
+   "frames": 40,
+   "loop": false
+  },
+  "ghost_idle": {
+   "start": 3017,
+   "frames": 80,
+   "loop": true
+  },
+  "ghost_run": {
+   "start": 3097,
+   "frames": 40,
+   "loop": true
+  },
+  "ghost_scream": {
+   "start": 3137,
+   "frames": 44,
+   "loop": false
+  },
+  "ghost_wail": {
+   "start": 3181,
+   "frames": 44,
+   "loop": false
+  },
+  "ghost_reach": {
+   "start": 3225,
+   "frames": 44,
+   "loop": false
+  },
+  "ride_idle": {
+   "start": 3269,
+   "frames": 72,
+   "loop": true
+  },
+  "ride_run": {
+   "start": 3341,
+   "frames": 16,
+   "loop": true
+  },
+  "ride_slash_right": {
+   "start": 3357,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_slash_left": {
+   "start": 3390,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_thrust": {
+   "start": 3423,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_rear_strike": {
+   "start": 3456,
+   "frames": 39,
+   "loop": false
+  },
+  "ride_hit_a": {
+   "start": 3495,
+   "frames": 20,
+   "loop": false
+  },
+  "ride_hit_b": {
+   "start": 3515,
+   "frames": 20,
+   "loop": false
+  },
+  "ride_rear_back": {
+   "start": 3535,
+   "frames": 60,
+   "loop": false
+  },
+  "ride_death_left": {
+   "start": 3595,
+   "frames": 56,
+   "loop": false
+  },
+  "ride_death_right": {
+   "start": 3651,
+   "frames": 56,
    "loop": false
   }
  }

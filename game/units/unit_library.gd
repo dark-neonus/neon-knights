@@ -3,6 +3,7 @@ class_name UnitLibrary
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim.rs.
 const RACES := {"human": ["units", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
 ## Unit slots U01..U12; slots without a model yet borrow a similar one.
+## Stand-ins for kinds whose own model (U01 to U12) is missing.
 const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12"]
 const BONES := 23
 const FPS := 30.0
@@ -33,11 +34,14 @@ func _init(race := "human") -> void:
 	material.set_shader_parameter("bones", ImageTexture.create_from_image(img))
 	material.set_shader_parameter("atlas", load(dir + "atlas.png"))
 
-func id_of(kind: int) -> String: return "%s-%s" % [letter, SLOTS[kind]]
+func id_of(kind: int) -> String:
+	var own := "%s-U%02d" % [letter, kind + 1]
+	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
 func name_of(kind: int) -> String: return meta.units[id_of(kind)].name
 
 func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
-	var names: Array = meta.units[id].get("states", STATES.get(id, [])) + SUFFER
+	var names: Array = meta.units[id].get("states", STATES.get(id, []))
+	if names.size() == 6: names = names + SUFFER # horses and giants bring all 16 of their own
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)

@@ -42,8 +42,8 @@ def tile(name, rng):
     alpha = np.zeros((n, n))
     col = {"steel": (.56, .59, .63), "darksteel": (.30, .32, .36), "leather": (.33, .19, .11), "wood": (.45, .29, .16), "cloth": (.62, .62, .62),
            "quarter": (.80, .77, .70), "mail": (.42, .44, .47), "gold": (.80, .58, .20), "bone": (.80, .75, .60), "bark": (.33, .24, .15),
-           "leaf": (.25, .42, .14), "black": (.13, .12, .15), "hair": (.28, .17, .09), "white": (.85, .83, .78),
-           "glow": (.45, 1.0, .45)}[name]
+           "leaf": (.50, .82, 1.0), "black": (.13, .12, .15), "hair": (.28, .17, .09), "white": (.85, .83, .78),
+           "glow": (1.0, .52, .13)}[name]
     if name in ("steel", "darksteel", "gold", "black"):
         shade = 0.78 + 0.25 * soft + 0.22 * brush + 0.12 * (noise(n, 40, rng) > 0.86)
     elif name == "wood":

@@ -54,6 +54,7 @@ def material(folder):
     b.inputs["Roughness"].default_value = .8
     l.new(mix.outputs[2], b.inputs["Base Color"]); l.new(mix.outputs[2], b.inputs["Emission Color"]); l.new(math("MULTIPLY", sep.outputs[1], 2.0), b.inputs["Emission Strength"])
     m.use_backface_culling = True
+    m.cycles.emission_sampling = "NONE"
     nt_mat[folder] = m
     return m
 

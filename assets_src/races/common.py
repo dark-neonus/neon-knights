@@ -416,7 +416,10 @@ def add_mesh(w, name, d):
     x, y, s = atlas.RECT["glow"]
     u = d["uv"] * atlas.SIZE
     d["tint"] = d["tint"].astype(float)
-    glow = ((u >= [x, y]) & (u <= [x + s, y + s])).all(1).astype(float)
+    lit = d["tint"] > 1.5  # tint 2 makes any tile shine, 1.5 to 2 a little
+    shine = np.where(lit, np.clip((d["tint"] - 1.5) * 2, 0, 1), 0)
+    d["tint"][lit] = 0
+    glow = np.maximum(((u >= [x, y]) & (u <= [x + s, y + s])).all(1), shine).astype(float)
     a = {"POSITION": w.acc(d["pos"], "VEC3", minmax=True, target=34962), "NORMAL": w.acc(d["nor"], "VEC3", target=34962),
          "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962), "TEXCOORD_1": w.acc(np.c_[d["tint"], glow], "VEC2", target=34962)}
     if d.get("j") is not None:
@@ -458,13 +461,19 @@ def write(out, race, rig, looks, recolour, units, weapons):
     only = [a for a in sys.argv[sys.argv.index("--") + 2:]]  # build just these units while working on them
     os.makedirs(out, exist_ok=True)
     old = json.load(open(out + "/meta.json")) if only else {"units": {}, "weapons": {}}
+    if not looks and not only:
+        old = json.load(open(out + "/meta.json"))
     if only and "clips" not in only:
         meta = old
     else:
         meta = {**old, "clips": write_clips(rig, out + "/clips.glb")}
-    build_atlas(out + "/atlas.png", looks, recolour)
+    if looks:
+        build_atlas(out + "/atlas.png", looks, recolour)
     for uid, u in units.items():
         if only and uid not in only:
+            continue
+        if "beast" in u:
+            u["beast"].write(out, uid, u, race, meta)
             continue
         w = GlbWriter()
         _, sk = add_skeleton(w, rig)
@@ -489,5 +498,6 @@ def write(out, race, rig, looks, recolour, units, weapons):
         w.j["scenes"][0]["nodes"].append(w.node(name=wid, mesh=add_mesh(w, wid, d)))
         w.save(f"{out}/{wid}.glb")
         meta["weapons"][wid] = {"name": title, "race": race, "tris": [len(d["idx"]) // 3], "source": "Generated"}
-    meta["units"] = {k: meta["units"][k] for k in units if k in meta["units"]}
+    order = list(units) if looks else sorted(meta["units"])
+    meta["units"] = {k: meta["units"][k] for k in order if k in meta["units"]}
     json.dump(meta, open(out + "/meta.json", "w"), indent=1)

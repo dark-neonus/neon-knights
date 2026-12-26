@@ -5,7 +5,7 @@ races=${1:-necropolis elf}
 [ $# -gt 0 ] && shift
 log=$(mktemp)
 for r in $races; do
-	nice -n 10 tools/blender/blender -b -t 2 --python-exit-code 1 -P "assets_src/races/$r.py" -- "$PWD/game/assets/$r" "$@" >"$log" 2>&1
+	nice -n 10 tools/blender/blender -b -t 2 --python-exit-code 1 -P "assets_src/races/${r}2.py" -- "$PWD/game/assets/$r" "$@" >"$log" 2>&1
 	code=$?
 	grep -vE '^Blender|^$' "$log"
 	[ $code -eq 0 ] || { rm "$log"; exit $code; }

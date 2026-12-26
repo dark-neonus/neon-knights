@@ -229,6 +229,201 @@
    "start": 2003,
    "frames": 30,
    "loop": false
+  },
+  "xbow_run": {
+   "start": 2033,
+   "frames": 28,
+   "loop": true
+  },
+  "xbow_high": {
+   "start": 2061,
+   "frames": 60,
+   "loop": false
+  },
+  "xbow_snap": {
+   "start": 2121,
+   "frames": 60,
+   "loop": false
+  },
+  "great_idle": {
+   "start": 2181,
+   "frames": 60,
+   "loop": true
+  },
+  "great_run": {
+   "start": 2241,
+   "frames": 28,
+   "loop": true
+  },
+  "great_slash": {
+   "start": 2269,
+   "frames": 37,
+   "loop": false
+  },
+  "great_back": {
+   "start": 2306,
+   "frames": 37,
+   "loop": false
+  },
+  "great_over": {
+   "start": 2343,
+   "frames": 39,
+   "loop": false
+  },
+  "great_stab": {
+   "start": 2382,
+   "frames": 34,
+   "loop": false
+  },
+  "maul_slash": {
+   "start": 2416,
+   "frames": 49,
+   "loop": false
+  },
+  "maul_back": {
+   "start": 2465,
+   "frames": 49,
+   "loop": false
+  },
+  "maul_over": {
+   "start": 2514,
+   "frames": 52,
+   "loop": false
+  },
+  "staff_idle": {
+   "start": 2566,
+   "frames": 75,
+   "loop": true
+  },
+  "staff_run": {
+   "start": 2641,
+   "frames": 28,
+   "loop": true
+  },
+  "cast_throw": {
+   "start": 2669,
+   "frames": 42,
+   "loop": false
+  },
+  "cast_sweep": {
+   "start": 2711,
+   "frames": 42,
+   "loop": false
+  },
+  "cast_raise": {
+   "start": 2753,
+   "frames": 44,
+   "loop": false
+  },
+  "cast_slam": {
+   "start": 2797,
+   "frames": 44,
+   "loop": false
+  },
+  "fist_idle": {
+   "start": 2841,
+   "frames": 60,
+   "loop": true
+  },
+  "fist_run": {
+   "start": 2901,
+   "frames": 28,
+   "loop": true
+  },
+  "fist_right": {
+   "start": 2929,
+   "frames": 40,
+   "loop": false
+  },
+  "fist_left": {
+   "start": 2969,
+   "frames": 40,
+   "loop": false
+  },
+  "fist_both": {
+   "start": 3009,
+   "frames": 40,
+   "loop": false
+  },
+  "ghost_idle": {
+   "start": 3049,
+   "frames": 80,
+   "loop": true
+  },
+  "ghost_run": {
+   "start": 3129,
+   "frames": 40,
+   "loop": true
+  },
+  "ghost_scream": {
+   "start": 3169,
+   "frames": 44,
+   "loop": false
+  },
+  "ghost_wail": {
+   "start": 3213,
+   "frames": 44,
+   "loop": false
+  },
+  "ghost_reach": {
+   "start": 3257,
+   "frames": 44,
+   "loop": false
+  },
+  "ride_idle": {
+   "start": 3301,
+   "frames": 72,
+   "loop": true
+  },
+  "ride_run": {
+   "start": 3373,
+   "frames": 16,
+   "loop": true
+  },
+  "ride_slash_right": {
+   "start": 3389,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_slash_left": {
+   "start": 3422,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_thrust": {
+   "start": 3455,
+   "frames": 33,
+   "loop": false
+  },
+  "ride_rear_strike": {
+   "start": 3488,
+   "frames": 39,
+   "loop": false
+  },
+  "ride_hit_a": {
+   "start": 3527,
+   "frames": 20,
+   "loop": false
+  },
+  "ride_hit_b": {
+   "start": 3547,
+   "frames": 20,
+   "loop": false
+  },
+  "ride_rear_back": {
+   "start": 3567,
+   "frames": 60,
+   "loop": false
+  },
+  "ride_death_left": {
+   "start": 3627,
+   "frames": 56,
+   "loop": false
+  },
+  "ride_death_right": {
+   "start": 3683,
+   "frames": 56,
+   "loop": false
   }
  },
  "units": {
@@ -341,6 +536,48 @@
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   },
+  "H-U04": {
+   "name": "Crossbowman",
+   "race": "Human",
+   "tris": [
+    3632,
+    1174,
+    296
+   ],
+   "clips": [
+    "xbow_idle",
+    "xbow_run",
+    "xbow_shoot",
+    "xbow_high",
+    "xbow_snap",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "xbow_idle",
+    "xbow_run",
+    "xbow_shoot",
+    "xbow_shoot",
+    "xbow_high",
+    "xbow_snap"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+  },
   "H-U05": {
    "name": "Knight",
    "race": "Human",
@@ -381,6 +618,219 @@
     "death_crumple"
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+  },
+  "H-U06": {
+   "name": "Heavy Knight",
+   "race": "Human",
+   "tris": [
+    3528,
+    1166,
+    297
+   ],
+   "clips": [
+    "great_idle",
+    "great_run",
+    "great_slash",
+    "great_back",
+    "great_over",
+    "great_stab",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "great_idle",
+    "great_run",
+    "great_slash",
+    "great_back",
+    "great_over",
+    "great_stab"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+  },
+  "H-U07": {
+   "name": "Paladin",
+   "race": "Human",
+   "tris": [
+    3752,
+    1155,
+    297
+   ],
+   "clips": [
+    "great_idle",
+    "great_run",
+    "maul_over",
+    "maul_slash",
+    "maul_back",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "great_idle",
+    "great_run",
+    "maul_over",
+    "maul_slash",
+    "maul_back",
+    "maul_over"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+  },
+  "H-U08": {
+   "name": "Horseman",
+   "race": "Human",
+   "tris": [
+    3573,
+    1157,
+    298
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Generated horse and armour; rider's body Quaternius (CC0)",
+   "own_rig": true
+  },
+  "H-U09": {
+   "name": "Fire Mage",
+   "race": "Human",
+   "tris": [
+    3604,
+    1171,
+    290
+   ],
+   "clips": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+  },
+  "H-U10": {
+   "name": "Ice Mage",
+   "race": "Human",
+   "tris": [
+    3538,
+    1179,
+    286
+   ],
+   "clips": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam",
+    "idle",
+    "walk",
+    "run",
+    "sprint",
+    "crouch_idle",
+    "crouch_walk",
+    "jump",
+    "hit_front",
+    "hit_head",
+    "hit_left",
+    "hit_right",
+    "hit_back",
+    "knockdown",
+    "death_forward",
+    "death_twist",
+    "death_thrown",
+    "death_crumple"
+   ],
+   "states": [
+    "staff_idle",
+    "staff_run",
+    "cast_throw",
+    "cast_sweep",
+    "cast_raise",
+    "cast_slam"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
   },
   "H-U12": {
    "name": "King",
@@ -491,6 +941,54 @@
    "race": "Shared",
    "tris": [
     152
+   ],
+   "source": "Generated"
+  },
+  "H-W04": {
+   "name": "Crossbow",
+   "race": "Human",
+   "tris": [
+    324
+   ],
+   "source": "Generated"
+  },
+  "H-W08": {
+   "name": "Greatsword",
+   "race": "Human",
+   "tris": [
+    84
+   ],
+   "source": "Generated"
+  },
+  "H-W09": {
+   "name": "Great maul",
+   "race": "Human",
+   "tris": [
+    196
+   ],
+   "source": "Generated"
+  },
+  "H-W10": {
+   "name": "Rider's sword",
+   "race": "Human",
+   "tris": [
+    84
+   ],
+   "source": "Generated"
+  },
+  "H-W11": {
+   "name": "Staff of fire",
+   "race": "Human",
+   "tris": [
+    620
+   ],
+   "source": "Generated"
+  },
+  "H-W12": {
+   "name": "Staff of ice",
+   "race": "Human",
+   "tris": [
+    488
    ],
    "source": "Generated"
   }
