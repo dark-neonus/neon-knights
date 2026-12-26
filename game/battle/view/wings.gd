@@ -89,9 +89,9 @@ func ride(p: Node3D, dt: float) -> void:
 	var ahead := Vector3(sin(p.yaw), 0, cos(p.yaw)); var go := Vector3(v.x, 0, v.y); var soft := 1 - exp(-6 * dt)
 	_tilt = lerpf(_tilt, 1.15 + p.pitch * -.6 if dash > 0 else clampf(go.dot(ahead) * .045, -.25, .85), soft); _bank = lerpf(_bank, clampf(go.dot(Vector3(ahead.z, 0, -ahead.x)) * .05, -.5, .5), soft)
 	_beat += dt * (3.2 if dash > 0 else 5.5 + (2.5 if speed < 3 else 0.))
-	position = at + Vector3(0, sin(_t * 2.1) * .12, 0); basis = Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, _tilt) * Basis(Vector3.FORWARD, _bank)
-	var c: Dictionary = _clips[2 if dash > 0 else 1 if speed > 3 else 0]; var frame := fmod(_t * UnitLibrary.FPS, c.frames); var big: float = 1. if own else 1.5
-	body.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * big), Vector3(0, -1.2 if _tilt > .3 else 0., 0) * absf(sin(_tilt)))); body.multimesh.set_instance_custom_data(0, Color(c.start + floorf(frame), 0, 0, 0))
+	position = at + Vector3(0, sin(_t * 2.1) * .12, 0); basis = Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, _tilt * (.2 if own else 1.)) * Basis(Vector3.FORWARD, _bank)
+	var c: Dictionary = _clips[2 if dash > 0 else 1 if speed > 3 else 0]; var frame := 12. + fmod(_t * UnitLibrary.FPS, 10.) if own and dash > 0 else fmod(_t * UnitLibrary.FPS, c.frames); var big: float = 1. if own else 1.5
+	body.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * big), Vector3(0, -1.2 if _tilt > .3 and not own else 0., 0) * absf(sin(_tilt)))); body.multimesh.set_instance_custom_data(0, Color(c.start + floorf(frame), 0, 0, 0))
 	if not own:
 		wings.position = Vector3(0, 2.0 - 1.2 * absf(sin(_tilt)), -.28); var m: ShaderMaterial = wings.material_override; m.set_shader_parameter("beat", .12 if dash > 0 else sin(_beat) * .55 + .18); m.set_shader_parameter("fold", 1. if dash > 0 else 0.)
 	var look := Vector3(sin(p.yaw) * cos(p.pitch), sin(p.pitch), cos(p.yaw) * cos(p.pitch)); var mid := at + Vector3(0, 2.4, 0); var want := mid - look * 7.2 * _far + Vector3(0, .9 * _far, 0)

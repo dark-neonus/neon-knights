@@ -18,6 +18,7 @@ const STATES := {
 }
 const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 var material := ShaderMaterial.new()
+var ghost: ShaderMaterial
 var meta: Dictionary
 var _cache := {}
 
@@ -33,6 +34,11 @@ func _init(race := "human") -> void:
 	material.shader = load("res://shaders/soldier.gdshader")
 	material.set_shader_parameter("bones", ImageTexture.create_from_image(img))
 	material.set_shader_parameter("atlas", load(dir + "atlas.png"))
+	material.set_shader_parameter("beasts", load(dir + "beasts.png"))
+	ghost = material.duplicate(); ghost.shader = load("res://shaders/ghost.gdshader")
+
+## What a unit is drawn with: ghosts let the light through.
+func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else material
 
 func id_of(kind: int) -> String:
 	var own := "%s-U%02d" % [letter, kind + 1]
