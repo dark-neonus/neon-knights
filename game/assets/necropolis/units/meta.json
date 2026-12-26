@@ -369,9 +369,9 @@
    "name": "Abomination",
    "race": "Necropolis",
    "tris": [
-    3472,
-    1154,
-    276
+    4350,
+    1680,
+    568
    ],
    "clips": [
     "u07_great_idle",
@@ -414,9 +414,9 @@
    "name": "Black Knight",
    "race": "Necropolis",
    "tris": [
-    3816,
-    1139,
-    299
+    5730,
+    1738,
+    422
    ],
    "clips": [
     "ride_idle",
@@ -541,15 +541,16 @@
     "u10_death_thrown",
     "u10_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted"
+   "source": "Generated; animations Quaternius (CC0), adapted",
+   "ghost": true
   },
   "N-U11": {
    "name": "Black Widow",
    "race": "Necropolis",
    "tris": [
-    5340,
-    2224,
-    756
+    10604,
+    3510,
+    976
    ],
    "clips": [
     "giant_idle",
@@ -831,6 +832,94 @@
    "own_rig": true,
    "spirit": true
   },
+  "N-U13": {
+   "name": "Captain of the Dead",
+   "race": "Necropolis",
+   "tris": [
+    4218,
+    1766,
+    604
+   ],
+   "clips": [
+    "u13_sword_idle",
+    "u13_run",
+    "u13_attack_slash",
+    "u13_attack_backhand",
+    "u13_attack_overhead",
+    "u13_attack_lunge",
+    "u13_hit_front",
+    "u13_hit_head",
+    "u13_hit_left",
+    "u13_hit_right",
+    "u13_hit_back",
+    "u13_knockdown",
+    "u13_death_forward",
+    "u13_death_twist",
+    "u13_death_thrown",
+    "u13_death_crumple"
+   ],
+   "states": [
+    "u13_sword_idle",
+    "u13_run",
+    "u13_attack_slash",
+    "u13_attack_backhand",
+    "u13_attack_overhead",
+    "u13_attack_lunge",
+    "u13_hit_front",
+    "u13_hit_head",
+    "u13_hit_left",
+    "u13_hit_right",
+    "u13_hit_back",
+    "u13_knockdown",
+    "u13_death_forward",
+    "u13_death_twist",
+    "u13_death_thrown",
+    "u13_death_crumple"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+  },
+  "N-U13r": {
+   "name": "Captain of the Dead on his horse",
+   "race": "Necropolis",
+   "tris": [
+    7068,
+    2573,
+    868
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
+   "own_rig": true
+  },
   "N-U14": {
    "name": "Vampire",
    "race": "Necropolis",
@@ -869,6 +958,125 @@
    ],
    "source": "Generated, except the hands (Quaternius, CC0)",
    "own_rig": true
+  },
+  "N-U15": {
+   "name": "Skeleton",
+   "race": "Necropolis",
+   "tris": [
+    3727,
+    1130,
+    288
+   ],
+   "clips": [
+    "u15_idle",
+    "u15_run",
+    "u15_box_right",
+    "u15_box_left",
+    "u15_box_hook",
+    "u15_hit_front",
+    "u15_hit_head",
+    "u15_hit_left",
+    "u15_hit_right",
+    "u15_hit_back",
+    "u15_knockdown",
+    "u15_death_forward",
+    "u15_death_twist",
+    "u15_death_thrown",
+    "u15_death_crumple",
+    "u15_walk",
+    "u15_carry",
+    "u15_hoe",
+    "u15_hammer",
+    "u15_harvest",
+    "u15_sow",
+    "u15_mend",
+    "u15_sit",
+    "u15_sit_talk",
+    "u15_talk",
+    "u15_arms_folded"
+   ],
+   "states": [
+    "u15_idle",
+    "u15_run",
+    "u15_box_right",
+    "u15_box_left",
+    "u15_box_hook",
+    "u15_box_left",
+    "u15_hit_front",
+    "u15_hit_head",
+    "u15_hit_left",
+    "u15_hit_right",
+    "u15_hit_back",
+    "u15_knockdown",
+    "u15_death_forward",
+    "u15_death_twist",
+    "u15_death_thrown",
+    "u15_death_crumple"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
+   "work": {
+    "walk": "u15_walk",
+    "carry": "u15_carry",
+    "hoe": "u15_hoe",
+    "hammer": "u15_hammer",
+    "harvest": "u15_harvest",
+    "sow": "u15_sow",
+    "mend": "u15_mend",
+    "sit": "u15_sit",
+    "sit_talk": "u15_sit_talk",
+    "talk": "u15_talk",
+    "arms_folded": "u15_arms_folded"
+   }
+  },
+  "N-U16": {
+   "name": "Ghost of the Town",
+   "race": "Necropolis",
+   "tris": [
+    2000,
+    906,
+    292
+   ],
+   "clips": [
+    "u16_ghost_idle",
+    "u16_ghost_run",
+    "u16_ghost_scream",
+    "u16_ghost_wail",
+    "u16_ghost_reach",
+    "u16_hit_front",
+    "u16_hit_head",
+    "u16_hit_left",
+    "u16_hit_right",
+    "u16_hit_back",
+    "u16_knockdown",
+    "u16_death_forward",
+    "u16_death_twist",
+    "u16_death_thrown",
+    "u16_death_crumple"
+   ],
+   "states": [
+    "u16_ghost_idle",
+    "u16_ghost_run",
+    "u16_ghost_scream",
+    "u16_ghost_wail",
+    "u16_ghost_reach",
+    "u16_ghost_scream",
+    "u16_hit_front",
+    "u16_hit_head",
+    "u16_hit_left",
+    "u16_hit_right",
+    "u16_hit_back",
+    "u16_knockdown",
+    "u16_death_forward",
+    "u16_death_twist",
+    "u16_death_thrown",
+    "u16_death_crumple"
+   ],
+   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
+   "ghost": true,
+   "work": {
+    "walk": "u16_ghost_run",
+    "sit": "u16_ghost_idle"
+   }
   }
  },
  "weapons": {
@@ -2447,6 +2655,291 @@
   },
   "u10_death_crumple": {
    "start": 13179,
+   "frames": 30,
+   "loop": false
+  },
+  "u15_idle": {
+   "start": 13209,
+   "frames": 75,
+   "loop": true
+  },
+  "u15_run": {
+   "start": 13284,
+   "frames": 29,
+   "loop": true
+  },
+  "u15_box_right": {
+   "start": 13313,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_box_left": {
+   "start": 13337,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_box_hook": {
+   "start": 13361,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_front": {
+   "start": 13385,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_head": {
+   "start": 13409,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_left": {
+   "start": 13433,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_right": {
+   "start": 13457,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_back": {
+   "start": 13481,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_knockdown": {
+   "start": 13505,
+   "frames": 72,
+   "loop": false
+  },
+  "u15_death_forward": {
+   "start": 13577,
+   "frames": 73,
+   "loop": false
+  },
+  "u15_death_twist": {
+   "start": 13650,
+   "frames": 73,
+   "loop": false
+  },
+  "u15_death_thrown": {
+   "start": 13723,
+   "frames": 33,
+   "loop": false
+  },
+  "u15_death_crumple": {
+   "start": 13756,
+   "frames": 30,
+   "loop": false
+  },
+  "u15_walk": {
+   "start": 13786,
+   "frames": 40,
+   "loop": true
+  },
+  "u15_carry": {
+   "start": 13826,
+   "frames": 60,
+   "loop": true
+  },
+  "u15_hoe": {
+   "start": 13886,
+   "frames": 47,
+   "loop": true
+  },
+  "u15_hammer": {
+   "start": 13933,
+   "frames": 24,
+   "loop": true
+  },
+  "u15_harvest": {
+   "start": 13957,
+   "frames": 71,
+   "loop": true
+  },
+  "u15_sow": {
+   "start": 14028,
+   "frames": 79,
+   "loop": true
+  },
+  "u15_mend": {
+   "start": 14107,
+   "frames": 152,
+   "loop": true
+  },
+  "u15_sit": {
+   "start": 14259,
+   "frames": 50,
+   "loop": true
+  },
+  "u15_sit_talk": {
+   "start": 14309,
+   "frames": 88,
+   "loop": true
+  },
+  "u15_talk": {
+   "start": 14397,
+   "frames": 88,
+   "loop": true
+  },
+  "u15_arms_folded": {
+   "start": 14485,
+   "frames": 75,
+   "loop": true
+  },
+  "u16_ghost_idle": {
+   "start": 14560,
+   "frames": 80,
+   "loop": true
+  },
+  "u16_ghost_run": {
+   "start": 14640,
+   "frames": 40,
+   "loop": true
+  },
+  "u16_ghost_scream": {
+   "start": 14680,
+   "frames": 44,
+   "loop": false
+  },
+  "u16_ghost_wail": {
+   "start": 14724,
+   "frames": 44,
+   "loop": false
+  },
+  "u16_ghost_reach": {
+   "start": 14768,
+   "frames": 44,
+   "loop": false
+  },
+  "u16_hit_front": {
+   "start": 14812,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_head": {
+   "start": 14836,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_left": {
+   "start": 14860,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_right": {
+   "start": 14884,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_back": {
+   "start": 14908,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_knockdown": {
+   "start": 14932,
+   "frames": 72,
+   "loop": false
+  },
+  "u16_death_forward": {
+   "start": 15004,
+   "frames": 73,
+   "loop": false
+  },
+  "u16_death_twist": {
+   "start": 15077,
+   "frames": 73,
+   "loop": false
+  },
+  "u16_death_thrown": {
+   "start": 15150,
+   "frames": 33,
+   "loop": false
+  },
+  "u16_death_crumple": {
+   "start": 15183,
+   "frames": 30,
+   "loop": false
+  },
+  "u13_sword_idle": {
+   "start": 15213,
+   "frames": 100,
+   "loop": true
+  },
+  "u13_run": {
+   "start": 15313,
+   "frames": 28,
+   "loop": true
+  },
+  "u13_attack_slash": {
+   "start": 15341,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_attack_backhand": {
+   "start": 15374,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_attack_overhead": {
+   "start": 15407,
+   "frames": 38,
+   "loop": false
+  },
+  "u13_attack_lunge": {
+   "start": 15445,
+   "frames": 36,
+   "loop": false
+  },
+  "u13_hit_front": {
+   "start": 15481,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_head": {
+   "start": 15505,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_left": {
+   "start": 15529,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_right": {
+   "start": 15553,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_back": {
+   "start": 15577,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_knockdown": {
+   "start": 15601,
+   "frames": 72,
+   "loop": false
+  },
+  "u13_death_forward": {
+   "start": 15673,
+   "frames": 73,
+   "loop": false
+  },
+  "u13_death_twist": {
+   "start": 15746,
+   "frames": 73,
+   "loop": false
+  },
+  "u13_death_thrown": {
+   "start": 15819,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_death_crumple": {
+   "start": 15852,
    "frames": 30,
    "loop": false
   }
