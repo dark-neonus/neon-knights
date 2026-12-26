@@ -50,11 +50,11 @@ func _ways(race: String, id: String) -> Array:
 		return [["Cathedral", Vector3(0, 1.2, 14), Vector3(0, 1.2, 8), Vector3(0, 1.2, 1), polar(3.6, 1.2, 60, c), polar(3.6, 1.2, 110, c)] + t + [polar(1.7, 33, e + 15, c), polar(1.8, 33, d, c), polar(5.6, 33, d, c)],
 			["Front tower", Vector3(7.4, 1.2, 2), Vector3(8.9, 1.2, 6), Vector3(8.9, 1.2, 8.3)] + q + [polar(1.4, 24, g + 20, f), polar(1.3, 24, ceilf((g + 10) / 360) * 360 if fposmod(g, 360) > 150 else g + 40, f)]]
 	if id == "B20":
-		var t := trunk(2.95, 6, 40, [[7.4, 1.9], [6.2, 1.7], [6.6, 1.6]], 1.6); t.resize(t.size() - 2); return [["Giant tree"] + t]
-	var t := trunk(6.6, 6, 100, [[9, 2.7], [8, 2.3], [9, 2.6], [8, 2.2]], 1.9); var a: float = t.pop_back(); var y: float = t.pop_back(); var n := int(7 / .34)
-	for i in n: t.append(polar(7.6, y + (i + 1.0) * 7 / n, a + rad_to_deg(.62 / 6.6) * i))
-	a += rad_to_deg(.62 / 6.6) * n
-	return [["Great tree"] + t + [polar(7.7, y + 7, a + 15), polar(7.7, y + 7, a + 60), polar(7.7, y + 7, a + 110), polar(7.7, y + 7, a + 160)]]
+		var t := trunk(4.4, 20, 25, [[8, 1.9], [7, 1.7], [7, 1.6]], 1.8); t.resize(t.size() - 2); return [["Giant tree"] + t]
+	var t := trunk(10, 30, 100, [[11, 3.0], [11, 2.6], [12, 2.8], [11, 2.4]], 2.2); var a: float = t.pop_back(); var y: float = t.pop_back(); var n := int(9 / .34)
+	for i in n: t.append(polar(11.2, y + (i + 1.0) * 9 / n, a + rad_to_deg(.62 / 10) * i))
+	a += rad_to_deg(.62 / 10) * n
+	return [["Great tree"] + t + [polar(11.4, y + 9, a + 15), polar(11.4, y + 9, a + 60), polar(11.4, y + 9, a + 110), polar(11.4, y + 9, a + 160)]]
 
 func _world(v: Vector3) -> Vector3: return _piece.pos + Basis(Vector3.UP, deg_to_rad(_piece.yaw)) * (v * _piece.scale)
 

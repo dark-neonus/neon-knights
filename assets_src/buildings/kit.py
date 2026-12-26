@@ -509,13 +509,15 @@ def scene(ps, ground=True):
 def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
     """far: strength of the wide shadows between the towers of a great building.
     Triangles with indices, normals, UVs and baked soft shadows as vertex colour."""
-    data, shades = [], []
+    data, shades, counts = [], [], []
     for p in ps:
         t = layout(p)
         data += t
         shades += [p.shade] * (3 * len(t))
+        counts.append(3 * len(t))
     a = np.array(data).reshape(-1, 8)
-    key = np.c_[np.round(a[:, :3], 4), np.round(a[:, 3:6], 3), np.round(a[:, 6:], 5), np.round(shades, 3)]
+    tints = np.concatenate([np.full(n, sum(getattr(p, 'tint', (1, 1, 1)))) for p, n in zip(ps, counts)])
+    key = np.c_[tints, np.round(a[:, :3], 4), np.round(a[:, 3:6], 3), np.round(a[:, 6:], 5), np.round(shades, 3)]
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     a, sh = a[first], np.array(shades)[first]
     ao, seen = np.ones(len(a)), {}
@@ -542,6 +544,8 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
     damp = np.clip(1 - y / 1.4, 0, 1)[:, None] * .5
     moss = np.array({"H": (.86, .98, .78), "N": (.85, .95, .95), "E": (.80, 1.0, .68)}[race])
     col = np.clip(k * (1 - damp + damp * moss), 0, 1)
+    t = np.concatenate([np.repeat([getattr(p, 'tint', (1, 1, 1))], n, 0) for p, n in zip(ps, counts)])[first]  # water and the like
+    col = col * t
     return {"v": a[:, :3] - origin, "n": a[:, 3:6], "uv": a[:, 6:], "c": np.c_[col, np.ones(len(col))], "i": inv.reshape(-1)}
 
 

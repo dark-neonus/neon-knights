@@ -337,7 +337,7 @@ impl<'a> Mason<'a> {
             let up = (i as f32) < m;
             let (long, y1) = if up { (16.0, y + k) } else { (step, y) };
             let mid = toward(a, b, d + long / 2.0);
-            self.put(if up { "B21" } else { "B20" }, mid, y1, deg + 90.0, [long / 16.0, if up { k / 3.0 } else { 1.0 }, 1.0]);
+            self.put(if up { "B21" } else if self.t.works.castles[self.id as usize].race == 1 { "B33" } else { "B20" }, mid, y1, deg + 90.0, [long / 16.0, if up { k / 3.0 } else { 1.0 }, 1.0]);
             self.plank(toward(a, b, d), toward(a, b, d + long), (y, y1), 2.2);
             (d, y) = (d + long, y1);
             if d < l - 6.0 {

@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 from kit import *
-import cities, decor, gothic, pieces, texture, town, walls
+import cities, decor, gothic, pieces, sylvan, texture, town, walls
 
 OUT, RACE, ONLY = sys.argv[sys.argv.index("--") + 1], sys.argv[sys.argv.index("--") + 2], sys.argv[sys.argv.index("--") + 3:]
 TITLE = {"H": "Human", "N": "Necropolis", "E": "Elf", "X": "Shared"}
@@ -120,6 +120,9 @@ def walls_and_town(race):
     if race == "N":
         g = gothic
         all_ |= {"B20": ("Flying bridge", g.span(0)), "B21": ("Climbing flying bridge", g.span(3.0)), "B23": ("Great needle", g.great_needle), "B24": ("Black cathedral", g.cathedral), "B28": ("Crooked house", g.home), "B29": ("Slab with candles", cities.n_slab), "B31": ("Slender pier", g.pier), "D13": ("Ghoul's stall", g.stall)}
+    if race == "E":
+        g = sylvan
+        all_ |= {"B18": ("Great tree", g.great_tree), "B20": ("Giant tree", g.giant_tree), "B21": ("Climbing bridge of boughs", g.span(3.0)), "B23": ("Hall of the moon", g.moon_hall), "B31": ("Living pier", g.pier), "B33": ("Bridge of boughs", g.span(0)), "D12": ("Waterfall", g.falls)}
     return all_
 
 

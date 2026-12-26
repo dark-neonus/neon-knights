@@ -8,7 +8,7 @@ const NEAR := 110.0 # metres to the middle of a part, up to which every detail i
 const FAR := 265.0 # from here to the middle of a quarter its plainest version is enough
 const SMALL := ["D05", "D08", "D09", "D10", "D11", "D17", "D18", "D20"] # not drawn at all far away
 ## Pieces that have no model of their own yet.
-const INSTEAD := {"E-B23": ["E-B13", Vector3.ONE * 3.2], "E-D12": ["E-D01", Vector3.ONE * 2.5], "N-D06": ["N-B17", Vector3.ONE]}
+const INSTEAD := {"N-D06": ["N-B17", Vector3.ONE]}
 const LADDER := 8.46 # metres of the model
 var _sim: BattleSim
 var _walls := {} # number of the piece -> {places: [[MultiMesh, place in it]], id, p, view}
@@ -21,7 +21,7 @@ var _gates := {} # number -> {view, hinges, open, whole}
 const LAMPS := {
 	"N": [[Vector3(0, 6, 1), 16.0], [Vector3(0, 10, -12.5), 24.0], [Vector3(-22, 5, -13), 16.0], [Vector3(22, 5, -13), 16.0], [Vector3(6, 22, -15), 17.0], [Vector3(-12, 27, -15), 14.0], [Vector3(-6, 35, -16), 15.0], [Vector3(-13, 52, -17), 13.0]],
 	"H": [[Vector3(0, 5, 17), 14.0], [Vector3(0, 10, 4), 20.0], [Vector3(0, 9, -9), 18.0], [Vector3(0, 22, -2.8), 15.0], [Vector3(8, 6, -2.8), 13.0], [Vector3(-8, 6, -2.8), 13.0], [Vector3(8.9, 14, 9), 11.0], [Vector3(-8.9, 14, 9), 11.0]],
-	"E": [[Vector3(0, 9.5, 12), 15.0], [Vector3(9, 50, 0), 14.0], [Vector3(-9, 50, 0), 14.0]]}
+	"E": [[Vector3(0, 6, 18), 20.0], [Vector3(14, 90, 0), 18.0], [Vector3(-14, 90, 0), 18.0], [Vector3(0, 36, 18), 18.0]]}
 const GLOW := {"N": Color(1, .42, .22), "H": Color(1, .74, .42), "E": Color(1, .80, .45)}
 
 func _lamps(race: String, p: Dictionary) -> void:
