@@ -65,6 +65,7 @@ func play(b: Battle, dt: float) -> void:
 	if _clock > WARM + .5:
 		if _frames.is_empty() and _last: b.sim.take_tick_stats(); b.sim.take_probe()
 		_frames.append((now - _last) / 1000.0)
+		if _more.has("slow") and now - _last > 30000: print("  slow: %.0f ms | scripts of the last frame, us %s look %s gpu %.1f cpu %.1f" % [_frames[-1], b.spent, b._slow > .08, RenderingServer.viewport_get_measured_render_time_gpu(_rid), RenderingServer.viewport_get_measured_render_time_cpu(_rid) + RenderingServer.get_frame_setup_time_cpu()])
 		_add("gpu", RenderingServer.viewport_get_measured_render_time_gpu(_rid)); _add("cpu", RenderingServer.viewport_get_measured_render_time_cpu(_rid) + RenderingServer.get_frame_setup_time_cpu())
 		_add("bot", b.spent[0] / 1000.0); _add("events", b.spent[2] / 1000.0); _add("men", b.army.spent.x / 1000.0); _add("beasts", b.army.spent.y / 1000.0)
 		_add("sim", b.spent[1] / 1000.0); _add("draw", b.spent[3] / 1000.0); _add("hud", b.spent[4] / 1000.0)

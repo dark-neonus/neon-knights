@@ -397,10 +397,10 @@ impl BattleSim {
         self.events(|_| true)
     }
 
-    /// The same without what nobody notices at `ear`: blows and cries beyond 90 m or in a din of 15 others, and most deaths beyond 45 m.
+    /// The same without what nobody notices at `ear`: blows and cries beyond 90 m or in a din of 15 others, more than a few fires at once, and most deaths beyond 45 m.
     #[func]
     fn take_events_near(&mut self, ear: Vector3) -> PackedFloat32Array {
-        let (mut heard, mut dead) = (0, self.dead);
+        let (mut heard, mut dead, mut fires, mut distant) = (0, self.dead, 0, 0);
         let v = self.events(|e| {
             let far = Vector3::from_array(e.pos).distance_to(ear);
             match e.what {
@@ -408,7 +408,13 @@ impl BattleSim {
                     dead += (far >= 45.0) as u32;
                     far < 45.0 || dead % 16 == 0
                 }
-                What::Swing | What::Steel | What::Flesh | What::Block | What::Shoot | What::ArrowHit | What::ArrowMiss | What::Death | What::Fall | What::Hurt => {
+                // Fire, quakes and frost of the soldiers; those of the player are larger.
+                What::Blast | What::Wave | What::Chill if e.what == What::Chill || e.a <= sim::SMALL => {
+                    let count = if far <= 90.0 { &mut fires } else { &mut distant };
+                    *count += 1;
+                    far <= 300.0 && *count <= if far <= 90.0 { 4 } else { 1 }
+                }
+                What::Swing | What::Cast | What::Steel | What::Flesh | What::Block | What::Shoot | What::ArrowHit | What::ArrowMiss | What::Death | What::Fall | What::Hurt => {
                     let near = far <= 90.0 && heard < 15;
                     heard += near as u32;
                     near

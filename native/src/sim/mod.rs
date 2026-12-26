@@ -96,6 +96,8 @@ const THROW: f32 = 11.0;
 const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 5.0];
 /// Breath of ice, vines or fear: freezes up to the first distance, slows up to the second; seconds of both.
 const CHILL: [f32; 4] = [12.0, 20.0, 3.0, 5.0];
+/// The widest blast of a common soldier.
+pub const SMALL: f32 = 4.0;
 /// Radius of a paladin's shockwave.
 const QUAKE: f32 = 3.0;
 

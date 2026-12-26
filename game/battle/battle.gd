@@ -180,7 +180,7 @@ func _process(dt: float) -> void:
 	if _down >= 0.0 and not _ended:
 		_down += dt
 		if _down > 1.6 and not respawn.visible: _ask()
-	if _acc + dt >= TICK: _ahead.call_deferred() # probably due in the next picture
+	if _acc + dt * 1.25 >= TICK: _ahead.call_deferred() # probably due in the next picture
 
 ## The next tick runs while this picture is drawn. If it comes a little early, `_acc` is below 0 for a moment.
 func _ahead() -> void:
