@@ -368,9 +368,9 @@
    "name": "Unicorn Knight",
    "race": "Elf",
    "tris": [
-    3922,
-    1156,
-    282
+    5850,
+    1735,
+    417
    ],
    "clips": [
     "ride_idle",
@@ -699,6 +699,94 @@
    "own_rig": true,
    "spirit": true
   },
+  "E-U13": {
+   "name": "Warden",
+   "race": "Elf",
+   "tris": [
+    4526,
+    1828,
+    604
+   ],
+   "clips": [
+    "u13_sword_idle",
+    "u13_run",
+    "u13_attack_slash",
+    "u13_attack_backhand",
+    "u13_attack_finisher",
+    "u13_attack_lunge",
+    "u13_hit_front",
+    "u13_hit_head",
+    "u13_hit_left",
+    "u13_hit_right",
+    "u13_hit_back",
+    "u13_knockdown",
+    "u13_death_forward",
+    "u13_death_twist",
+    "u13_death_thrown",
+    "u13_death_crumple"
+   ],
+   "states": [
+    "u13_sword_idle",
+    "u13_run",
+    "u13_attack_slash",
+    "u13_attack_backhand",
+    "u13_attack_finisher",
+    "u13_attack_lunge",
+    "u13_hit_front",
+    "u13_hit_head",
+    "u13_hit_left",
+    "u13_hit_right",
+    "u13_hit_back",
+    "u13_knockdown",
+    "u13_death_forward",
+    "u13_death_twist",
+    "u13_death_thrown",
+    "u13_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U13r": {
+   "name": "Warden on a white horse",
+   "race": "Elf",
+   "tris": [
+    7283,
+    2583,
+    844
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated",
+   "own_rig": true
+  },
   "E-U14": {
    "name": "Eagle Rider",
    "race": "Elf",
@@ -737,6 +825,144 @@
    ],
    "source": "Generated eagle, clothes and spear; rider's body and hair Quaternius (CC0)",
    "own_rig": true
+  },
+  "E-U15": {
+   "name": "Elf",
+   "race": "Elf",
+   "tris": [
+    3962,
+    1182,
+    297
+   ],
+   "clips": [
+    "u15_idle",
+    "u15_run",
+    "u15_box_right",
+    "u15_box_left",
+    "u15_box_hook",
+    "u15_hit_front",
+    "u15_hit_head",
+    "u15_hit_left",
+    "u15_hit_right",
+    "u15_hit_back",
+    "u15_knockdown",
+    "u15_death_forward",
+    "u15_death_twist",
+    "u15_death_thrown",
+    "u15_death_crumple",
+    "u15_walk",
+    "u15_carry",
+    "u15_hoe",
+    "u15_hammer",
+    "u15_harvest",
+    "u15_sow",
+    "u15_mend",
+    "u15_sit",
+    "u15_sit_talk",
+    "u15_talk",
+    "u15_arms_folded"
+   ],
+   "states": [
+    "u15_idle",
+    "u15_run",
+    "u15_box_right",
+    "u15_box_left",
+    "u15_box_hook",
+    "u15_box_left",
+    "u15_hit_front",
+    "u15_hit_head",
+    "u15_hit_left",
+    "u15_hit_right",
+    "u15_hit_back",
+    "u15_knockdown",
+    "u15_death_forward",
+    "u15_death_twist",
+    "u15_death_thrown",
+    "u15_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, hair, clothes and animations; sash and wreath generated",
+   "work": {
+    "walk": "u15_walk",
+    "carry": "u15_carry",
+    "hoe": "u15_hoe",
+    "hammer": "u15_hammer",
+    "harvest": "u15_harvest",
+    "sow": "u15_sow",
+    "mend": "u15_mend",
+    "sit": "u15_sit",
+    "sit_talk": "u15_sit_talk",
+    "talk": "u15_talk",
+    "arms_folded": "u15_arms_folded"
+   }
+  },
+  "E-U16": {
+   "name": "Elf Woman",
+   "race": "Elf",
+   "tris": [
+    3291,
+    1191,
+    296
+   ],
+   "clips": [
+    "u16_idle",
+    "u16_run",
+    "u16_box_right",
+    "u16_box_left",
+    "u16_box_hook",
+    "u16_hit_front",
+    "u16_hit_head",
+    "u16_hit_left",
+    "u16_hit_right",
+    "u16_hit_back",
+    "u16_knockdown",
+    "u16_death_forward",
+    "u16_death_twist",
+    "u16_death_thrown",
+    "u16_death_crumple",
+    "u16_walk",
+    "u16_carry",
+    "u16_hoe",
+    "u16_hammer",
+    "u16_harvest",
+    "u16_sow",
+    "u16_mend",
+    "u16_sit",
+    "u16_sit_talk",
+    "u16_talk",
+    "u16_arms_folded"
+   ],
+   "states": [
+    "u16_idle",
+    "u16_run",
+    "u16_box_right",
+    "u16_box_left",
+    "u16_box_hook",
+    "u16_box_left",
+    "u16_hit_front",
+    "u16_hit_head",
+    "u16_hit_left",
+    "u16_hit_right",
+    "u16_hit_back",
+    "u16_knockdown",
+    "u16_death_forward",
+    "u16_death_twist",
+    "u16_death_thrown",
+    "u16_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, hair and animations; dress generated",
+   "work": {
+    "walk": "u16_walk",
+    "carry": "u16_carry",
+    "hoe": "u16_hoe",
+    "hammer": "u16_hammer",
+    "harvest": "u16_harvest",
+    "sow": "u16_sow",
+    "mend": "u16_mend",
+    "sit": "u16_sit",
+    "sit_talk": "u16_sit_talk",
+    "talk": "u16_talk",
+    "arms_folded": "u16_arms_folded"
+   }
   }
  },
  "weapons": {
@@ -2222,6 +2448,346 @@
    "start": 12278,
    "frames": 30,
    "loop": false
+  },
+  "u13_sword_idle": {
+   "start": 12308,
+   "frames": 100,
+   "loop": true
+  },
+  "u13_run": {
+   "start": 12408,
+   "frames": 24,
+   "loop": true
+  },
+  "u13_attack_slash": {
+   "start": 12432,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_attack_backhand": {
+   "start": 12465,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_attack_finisher": {
+   "start": 12498,
+   "frames": 42,
+   "loop": false
+  },
+  "u13_attack_lunge": {
+   "start": 12540,
+   "frames": 36,
+   "loop": false
+  },
+  "u13_hit_front": {
+   "start": 12576,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_head": {
+   "start": 12600,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_left": {
+   "start": 12624,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_right": {
+   "start": 12648,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_back": {
+   "start": 12672,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_knockdown": {
+   "start": 12696,
+   "frames": 72,
+   "loop": false
+  },
+  "u13_death_forward": {
+   "start": 12768,
+   "frames": 73,
+   "loop": false
+  },
+  "u13_death_twist": {
+   "start": 12841,
+   "frames": 73,
+   "loop": false
+  },
+  "u13_death_thrown": {
+   "start": 12914,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_death_crumple": {
+   "start": 12947,
+   "frames": 30,
+   "loop": false
+  },
+  "u15_idle": {
+   "start": 12977,
+   "frames": 75,
+   "loop": true
+  },
+  "u15_run": {
+   "start": 13052,
+   "frames": 23,
+   "loop": true
+  },
+  "u15_box_right": {
+   "start": 13075,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_box_left": {
+   "start": 13099,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_box_hook": {
+   "start": 13123,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_front": {
+   "start": 13147,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_head": {
+   "start": 13171,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_left": {
+   "start": 13195,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_right": {
+   "start": 13219,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_back": {
+   "start": 13243,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_knockdown": {
+   "start": 13267,
+   "frames": 72,
+   "loop": false
+  },
+  "u15_death_forward": {
+   "start": 13339,
+   "frames": 73,
+   "loop": false
+  },
+  "u15_death_twist": {
+   "start": 13412,
+   "frames": 73,
+   "loop": false
+  },
+  "u15_death_thrown": {
+   "start": 13485,
+   "frames": 33,
+   "loop": false
+  },
+  "u15_death_crumple": {
+   "start": 13518,
+   "frames": 30,
+   "loop": false
+  },
+  "u15_walk": {
+   "start": 13548,
+   "frames": 40,
+   "loop": true
+  },
+  "u15_carry": {
+   "start": 13588,
+   "frames": 60,
+   "loop": true
+  },
+  "u15_hoe": {
+   "start": 13648,
+   "frames": 47,
+   "loop": true
+  },
+  "u15_hammer": {
+   "start": 13695,
+   "frames": 24,
+   "loop": true
+  },
+  "u15_harvest": {
+   "start": 13719,
+   "frames": 71,
+   "loop": true
+  },
+  "u15_sow": {
+   "start": 13790,
+   "frames": 79,
+   "loop": true
+  },
+  "u15_mend": {
+   "start": 13869,
+   "frames": 152,
+   "loop": true
+  },
+  "u15_sit": {
+   "start": 14021,
+   "frames": 50,
+   "loop": true
+  },
+  "u15_sit_talk": {
+   "start": 14071,
+   "frames": 88,
+   "loop": true
+  },
+  "u15_talk": {
+   "start": 14159,
+   "frames": 88,
+   "loop": true
+  },
+  "u15_arms_folded": {
+   "start": 14247,
+   "frames": 75,
+   "loop": true
+  },
+  "u16_idle": {
+   "start": 14322,
+   "frames": 75,
+   "loop": true
+  },
+  "u16_run": {
+   "start": 14397,
+   "frames": 23,
+   "loop": true
+  },
+  "u16_box_right": {
+   "start": 14420,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_box_left": {
+   "start": 14444,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_box_hook": {
+   "start": 14468,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_front": {
+   "start": 14492,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_head": {
+   "start": 14516,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_left": {
+   "start": 14540,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_right": {
+   "start": 14564,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_back": {
+   "start": 14588,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_knockdown": {
+   "start": 14612,
+   "frames": 72,
+   "loop": false
+  },
+  "u16_death_forward": {
+   "start": 14684,
+   "frames": 73,
+   "loop": false
+  },
+  "u16_death_twist": {
+   "start": 14757,
+   "frames": 73,
+   "loop": false
+  },
+  "u16_death_thrown": {
+   "start": 14830,
+   "frames": 33,
+   "loop": false
+  },
+  "u16_death_crumple": {
+   "start": 14863,
+   "frames": 30,
+   "loop": false
+  },
+  "u16_walk": {
+   "start": 14893,
+   "frames": 40,
+   "loop": true
+  },
+  "u16_carry": {
+   "start": 14933,
+   "frames": 60,
+   "loop": true
+  },
+  "u16_hoe": {
+   "start": 14993,
+   "frames": 47,
+   "loop": true
+  },
+  "u16_hammer": {
+   "start": 15040,
+   "frames": 24,
+   "loop": true
+  },
+  "u16_harvest": {
+   "start": 15064,
+   "frames": 71,
+   "loop": true
+  },
+  "u16_sow": {
+   "start": 15135,
+   "frames": 79,
+   "loop": true
+  },
+  "u16_mend": {
+   "start": 15214,
+   "frames": 152,
+   "loop": true
+  },
+  "u16_sit": {
+   "start": 15366,
+   "frames": 50,
+   "loop": true
+  },
+  "u16_sit_talk": {
+   "start": 15416,
+   "frames": 88,
+   "loop": true
+  },
+  "u16_talk": {
+   "start": 15504,
+   "frames": 88,
+   "loop": true
+  },
+  "u16_arms_folded": {
+   "start": 15592,
+   "frames": 75,
+   "loop": true
   }
  }
 }
