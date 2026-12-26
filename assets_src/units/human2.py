@@ -162,9 +162,9 @@ def h_u08(lod):
     return HORSE.flesh(lod) + HORSE.tack(lod) + HORSE.mount(rider(lod))
 
 
-PICTURES = lambda: [animals.picture("horse")]
 RIG = HumanRig()
 HORSE, GIANT_ = Horse(RIG), Elephant(RIG)
+PICTURES = lambda: [animals.picture("horse"), animals.picture("elephant")]
 RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
 SRC_ = "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
 kind = lambda *a, source=SRC_: soldier(*a, source)

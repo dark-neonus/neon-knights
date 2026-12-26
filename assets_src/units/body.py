@@ -83,6 +83,22 @@ def slope(fn, p, e):
     return g / (2 * e)
 
 
+def sparse(fn, step=4):
+    """The same function on a grid, computed only near the surface."""
+    def on(P):
+        c = P[::step, ::step, ::step]
+        d = fn(c.reshape(-1, 3)).reshape(c.shape[:3])
+        full = np.repeat(np.repeat(np.repeat(d, step, 0), step, 1), step, 2)[:P.shape[0], :P.shape[1], :P.shape[2]].copy()
+        near_ = np.abs(d) < step * np.linalg.norm(P[1, 1, 1] - P[0, 0, 0]) * 1.5
+        for ax in range(3):  # a block on each side for safety
+            near_ |= np.roll(near_, 1, ax) | np.roll(near_, -1, ax)
+        m = np.repeat(np.repeat(np.repeat(near_, step, 0), step, 1), step, 2)[:P.shape[0], :P.shape[1], :P.shape[2]]
+        q = P[m]
+        full[m] = np.concatenate([fn(q[i:i + 150000]) for i in range(0, len(q), 150000)])
+        return full
+    return on
+
+
 def unwrap(v, f, angle=60, margin=.006):
     """UVs by angle, both halves of a symmetrical body share the same picture."""
     me = bpy.data.meshes.new("u")
@@ -158,35 +174,41 @@ class Body:
     LO, HI, CELL = (-1, 0, -1), (1, 2, 1), .012
     TRIS = (9000, 2600, 700)
     SIZE = 2048
-    KEEP = None  # (function of points -> share of triangles kept), optional
+    NAME, BUMPS = "", True
 
-    def __init__(self, slot, weights):
+    def __init__(self, slot=None, weights=None):
         self.slot, self.weights, self.made = slot, weights, None
 
     def dist(self, p):
         return self.part(p)[0]
 
-    def levels(self):
-        """Pieces of the three levels, with their UVs in the picture `slot`."""
-        if self.made:
-            return self.made
-        base = sculpt(self.dist, self.LO, self.HI, self.CELL, self.TRIS[0], "white", self.weights, smooth=80)
+    def forge(self):
+        """Makes the levels from the distance function; slow, so forge.py keeps the result in animals/."""
+        base = sculpt(sparse(self.dist), self.LO, self.HI, self.CELL, self.TRIS[0], "white", "root", smooth=80)
         base["f"], base["uv"] = unwrap(base["v"], base["f"])
         base["tint"] = np.zeros(len(base["f"]))
+        base["w"] = np.eye(len(BONES))[np.zeros(len(base["v"]), int)]
         out = [base]
         for n in self.TRIS[1:]:
             q = U.decimate(base, n)
             q["uv"] = carry(base, q)
-            q["w"] = self.weights(q["v"])
             out.append(q)
-        self.raw = base
-        self.made = [{**p, "uv": atlas.remap(np.clip(p["uv"], 0, 1), self.slot), "keep": True, "smooth": 80} for p in out]
+        return out
+
+    def levels(self):
+        """Pieces of the three levels, with their UVs in the picture `slot`."""
+        if not self.made:
+            d = np.load(animals.HERE + self.NAME + ".npz")
+            self.raw = {k: d[k + "0"].astype(int if k == "f" else float) for k in ("v", "f")}
+            self.made = []
+            for i in range(3):
+                v, f, uv = d[f"v{i}"].astype(float), d[f"f{i}"].astype(int), d[f"uv{i}"].astype(float)
+                self.made.append({"v": v, "f": f, "uv": atlas.remap(np.clip(uv, 0, 1), self.slot), "tint": np.zeros(len(f)), "w": self.weights(v), "keep": True, "smooth": 80})
         return self.made
 
-    def picture(self, size=None, bumps=False):
+    def picture(self, b, size=None, bumps=False):
         """Colour of every point of the skin, and with bumps the normal map for the bodies with real bones."""
-        self.levels()
-        size, b = size or self.SIZE, self.raw
+        size = size or self.SIZE
         v, f, uv = b["v"], b["f"], b["uv"]
         nn = U.corners({**b, "smooth": 80})
         e1, e2 = v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]

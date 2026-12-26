@@ -368,9 +368,9 @@
    "name": "Unicorn Knight",
    "race": "Elf",
    "tris": [
-    3855,
-    1130,
-    275
+    3922,
+    1156,
+    282
    ],
    "clips": [
     "ride_idle",

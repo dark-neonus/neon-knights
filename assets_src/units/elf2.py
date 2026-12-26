@@ -316,9 +316,9 @@ def e_u08(lod):
     return ps + list(HORSE.mount(e_rider(lod)))
 
 
-PICTURES = lambda: [animals.horse_white()]
 RIG = ElfMore()
 HORSE, GIANT_ = Horse(RIG), Bear(RIG)
+PICTURES = lambda: [animals.horse_white(), animals.picture("bear")]
 RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
 WOOD = "Generated; animations Quaternius (CC0), adapted"
 UNITS |= {

@@ -1610,9 +1610,9 @@
    "name": "Horseman",
    "race": "Human",
    "tris": [
-    3573,
-    1157,
-    298
+    3813,
+    1174,
+    299
    ],
    "clips": [
     "ride_idle",
