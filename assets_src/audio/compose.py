@@ -8,7 +8,7 @@ from score_file import Score, Track
 STEP = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
 KINDS = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "m7": (0, 3, 7, 10), "maj7": (0, 4, 7, 11), "dim": (0, 3, 6), "dim7": (0, 3, 6, 9), "m7b5": (0, 3, 6, 10), "sus4": (0, 5, 7), "sus2": (0, 2, 7), "add9": (0, 4, 7, 2), "madd9": (0, 3, 7, 2), "6": (0, 4, 7, 9), "m6": (0, 3, 7, 9), "5": (0, 7), "aug": (0, 4, 8), "9": (0, 4, 10, 2)}
 MODES = {"major": (0, 2, 4, 5, 7, 9, 11), "minor": (0, 2, 3, 5, 7, 8, 10), "dorian": (0, 2, 3, 5, 7, 9, 10), "phrygian": (0, 1, 3, 5, 7, 8, 10), "lydian": (0, 2, 4, 6, 7, 9, 11), "mixolydian": (0, 2, 4, 5, 7, 9, 10), "harmonic": (0, 2, 3, 5, 7, 8, 11)}
-RANGE = {"vln": (55, 100), "vla": (48, 86), "vlc": (36, 74), "cb": (24, 52), "solo": (55, 98), "horn": (41, 77), "tpt": (55, 84), "tbn": (40, 71), "tuba": (26, 57), "flute": (60, 96), "oboe": (58, 88), "clar": (50, 89), "bsn": (34, 69), "picc": (74, 102), "harp": (26, 98), "glock": (76, 103), "xylo": (60, 96), "marimba": (45, 88), "organ": (30, 91), "vox": (55, 81), "vox_low": (40, 64), "bells": (55, 79), "timp": (38, 57), "piano": (24, 100), "synth": (24, 90)}
+RANGE = {"vln_t": (55, 86), "vln": (55, 100), "vla": (48, 86), "vlc": (36, 74), "cb": (24, 52), "solo": (55, 98), "horn": (41, 77), "tpt": (55, 84), "tbn": (40, 71), "tuba": (26, 57), "flute": (60, 96), "oboe": (58, 88), "clar": (50, 89), "bsn": (34, 69), "picc": (74, 102), "harp": (26, 98), "glock": (76, 103), "xylo": (60, 96), "marimba": (45, 88), "organ": (30, 91), "vox": (55, 81), "vox_low": (40, 64), "bells": (55, 79), "timp": (38, 57), "piano": (24, 100), "synth": (24, 90)}
 
 
 def pc(s): return (STEP[s[0].lower()] + s.count("#") - s[1:].count("b")) % 12
@@ -35,6 +35,9 @@ def fold(who, n):
     while n > hi: n -= 12
     while n < lo: n += 12
     return n
+
+
+def rub(n, pcs): return any((n - q) % 12 in (1, 11) for q in pcs)
 
 
 def names(parts): # "vln:74:.5:2" -> who, middle or octave, strength, voices
@@ -64,7 +67,7 @@ class Section:
             for j, c in enumerate(each):
                 if c != ".": r, pcs, low = chord(c); old = ((r + up) % 12, [(q + up) % 12 for q in pcs], (low + up) % 12)
                 self.ch.append((i * self.B + j * d, d, old))
-        self.n = len(words); self.t0 = piece.at * self.B; self.end = self.t0 + self.n * self.B; self.mel = []; self.used = set()
+        self.n = len(words); self.t0 = piece.at * self.B; self.end = self.t0 + self.n * self.B; self.mel = []; self.used = set(); self.held = {}
 
     def at(self, beat): return next(c for a, d, c in reversed(self.ch) if a <= beat + 1e-6)
 
@@ -100,7 +103,7 @@ class Section:
             pcs, mel, new = self.at(t)[1], sound(t), {}; strong = t % (self.B / 2) == 0; was = sound(slots[i - 1]) if i else None; row = {}
             for n in notes:
                 if n % 12 not in (pcs if strong or t % 1 == 0 and step >= 1 else self.scale) and not (not strong and n % 12 in self.scale): continue
-                own = .5 * (n % 12 not in pcs) + .02 * abs(n - first) ** 1.3
+                own = (.5 + 1.5 * rub(n, pcs)) * (n % 12 not in pcs) + .02 * abs(n - first) ** 1.3
                 if mel is not None: gap = abs(mel - n) % 12; own += {0: 1.6, 1: 6, 2: 2, 3: 0, 4: 0, 5: .8, 6: 1.2, 7: .6, 8: 0, 9: 0, 10: 1.5, 11: 5}[gap]
                 if not cost: new[n] = own; row[n] = None; continue
                 best = None
@@ -127,7 +130,7 @@ class Section:
             used = []
             for s, (who, center, v, i) in enumerate(seats):
                 old = last.get(s, center + 5 * i); same = [m for m in (last.get((s, "now")),) if m]; c = [q for q in range(center - 9, center + 13) if q % 12 in pcs]
-                third = pcs[1] if len(pcs) > 1 else root; m = min(c, key=lambda q: abs(q - old) + .25 * abs(q - center - 5 * i) + (9 if q in used else 3 if q % 12 in [u % 12 for u in used] and q % 12 != root else 1.5 if q % 12 in [u % 12 for u in used] else 0) + (2 if q % 12 == third and third in [u % 12 for u in used] else 0)); used.append(m); last[s] = m
+                third = pcs[1] if len(pcs) > 1 else root; m = min(c, key=lambda q: abs(q - old) + .25 * abs(q - center - 5 * i) + (9 if q in used else 3 if q % 12 in [u % 12 for u in used] and q % 12 != root else 1.5 if q % 12 in [u % 12 for u in used] else 0) + (6 if any(abs(q - u) in (1, 13) for u in used + self.held.get(a, [])) else 0) + (2 if q % 12 == third and third in [u % 12 for u in used] else 0)); used.append(m); last[s] = m; self.held.setdefault(a, []).append(m)
                 r = run.get(s)
                 if r and r[1] == m and not split and a + d - r[0] <= 4 * self.B: r[2] = a + d
                 else:
@@ -155,7 +158,7 @@ class Section:
             root, pcs, low = self.at(a); base = 36 + (low - 4) % 12 + 4
             if base > 47: base -= 12
             if c == "w":
-                nxt = self.at(min(a + d, self.n * self.B - .01))[2]; goal = min((q for q in range(24, 60) if q % 12 == nxt), key=lambda q: abs(q - base)); m = min((q for q in range(goal - 3, goal + 4) if q != goal and q % 12 in self.scale), key=lambda q: abs(q - base) + abs(q - goal))
+                last = a + d >= self.n * self.B - .01; nxt = pcs[-1 if len(pcs) == 3 else 2] if last and len(pcs) > 2 else self.at(min(a + d, self.n * self.B - .01))[2]; goal = min((q for q in range(24, 60) if q % 12 == nxt), key=lambda q: abs(q - base)); m = min((q for q in range(goal - 3, goal + 4) if (last or q != goal) and q % 12 in self.scale), key=lambda q: abs(q - base) + abs(q - goal) + (9 if rub(q, pcs) else 0) + (9 if last and q != goal else 0))
             else: m = base + (0 if c == "1" else 12 if c == "8" else next((q for q in ((pcs[2 if c == "5" else 1] - low) % 12,)), 0) if len(pcs) > 2 else 0)
             for who, octave, v, _ in names(parts): self.add(who, a, m + 12 * octave, d * .97, v * (1 if on == 0 else .9 if on % 1 == 0 else .8), "bass", False, "bass")
         return self

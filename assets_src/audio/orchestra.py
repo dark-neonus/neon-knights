@@ -151,12 +151,14 @@ class Player:
             if self.kind == "sus" and not organ and name != "timp_r":
                 if legato: skip = late * .85
                 elif d < .45: skip = late * .5
-            rel = .35 if organ else .12 if tied else .30 if self.kind == "sus" else .25; need = int((d + rel) * SR) + int((late - skip) * SR); full = self.kind == "hit"
+            rel = .35 if organ else .12 if tied else .22 if self.kind == "sus" else .16; need = int((d + rel) * SR) + int((late - skip) * SR); full = self.kind == "hit"
             y = shift(x, rate, int(skip * SR * rate), len(x) if full else need)
             if self.kind == "sus" and len(y) < need: y = hold(shift(x, rate, int(skip * SR * rate)), need)[:need]
             y = y.copy(); a = int((.05 if legato else .012 if skip else .001) * SR); a = min(a, len(y)); y[:a] *= np.linspace(0, 1, a, dtype="f4")[:, None] ** .7
             if not full: k = min(int(rel * SR), len(y)); y[len(y) - k:] *= np.linspace(1, 0, k, dtype="f4")[:, None] ** 1.6
-            if self.kind == "sus" and d > .9 and not organ and name != "timp_r": # a long note breathes: comes in, blooms, gives way
+            if self.kind == "sus" and hard > .62 and not organ and name != "timp_r" and not name.startswith("vox"): # loud playing is struck: a strong start, then less
+                t = np.arange(len(y), dtype="f4") / SR; k = min((hard - .62) * 3, 1); y *= (1 + k * (.35 * np.exp(-t / .12) - .30 * (1 - np.exp(-t / .3))))[:, None]
+            if self.kind == "sus" and d > .9 and hard <= .75 and not organ and name != "timp_r": # a long note breathes: comes in, blooms, gives way
                 t = np.linspace(0, 1, len(y), dtype="f4"); y *= (.86 + .22 * np.sin(3.14159 * np.minimum(t * 1.25, 1)) ** .8)[:, None]
             if man: late -= r.uniform(-.004, .016)
             w = 0 if self.men == 1 else (man - (self.men - 1) / 2) * .16; out.append((late - skip, y * (vel ** 1.4 * self.level / self.men ** .6), np.clip(self.pan + w, -.9, .9)))
@@ -174,7 +176,7 @@ class Drums:
         s = self.sets[min(int(np.clip(hard, 0, .99) * len(self.sets)), len(self.sets) - 1)]; self.turn += 1; f = s[self.turn % len(s)]
         if f not in self.raw:
             x = body(stereo(f)); x = x[:int(12 * SR)]; k = loudest(x.mean(1)); late = float(np.argmax(smooth(np.abs(x).mean(1), 2000))) / SR if self.name == "swell" else min(speak(x), .02); self.raw[f] = (eq(x, 28) * 10 ** ((-17 - k) / 20), late)
-        x, late = self.raw[f]; return [(late, x * vel ** 1.4 * self.level * 1.25, self.pan)] # a swell reaches its peak on its beat
+        x, late = self.raw[f]; return [(late, x * vel ** 1.4 * self.level * 1.5, self.pan)] # a swell reaches its peak on its beat
 
 
 def room(seconds, seed=7):
@@ -199,14 +201,28 @@ def peak(x):
     return top
 
 
-def master(y, lufs=sound.MUSIC_LUFS, top=.84):
+def master(y, lufs=sound.MUSIC_LUFS, top=.82):
     for _ in range(3): y = y * 10 ** ((lufs - sound.lufs(y)) / 20); m = np.abs(y).max(1) + 1e-9; y = y * (sound.limit(m, top) / m)[:, None]
-    p = peak(y); return y * min(1, .885 / p)
+    p = peak(y); return y * min(1, .83 / p)
 
 
-def perform(score, loop=True, seconds=2.4, wet=.4, tune_db=1.5, seed=3, extra=None):
+def ride(y, loop, share):
+    """The hand on the fader: takes away a share of the difference between quiet and loud parts, so that a quiet part is still heard under a battle."""
+    k = SR // 4; n = len(y) // k; e = np.add.reduceat((y.astype(float) ** 2).mean(1), np.arange(0, n * k, k)); m = np.hanning(25); m /= m.sum(); db = 10 * np.log10(np.convolve(np.pad(e, 12, mode="wrap" if loop else "edge"), m, "valid") + 1e-9)
+    if not loop: return y
+    g = np.clip((np.percentile(db, 80) - db) * share, -4, 9); g = np.interp(np.arange(len(y)) / k, np.arange(-1, n + 1) + .5, np.r_[g[-1], g, g[0]]); return y * (10 ** (g / 20))[:, None].astype("f4")
+
+
+def balance(y):
+    """Peaks for eq() that bring the share of each band halfway to that of a well mixed orchestra."""
+    f = np.fft.rfftfreq(8192, 1 / SR); p = sum(np.abs(np.fft.rfft(y[a:a + 8192].mean(1) * np.hanning(8192))) ** 2 for a in range(0, len(y) - 8192, 16384)); out = []
+    for lo, hi, want in ((20, 80, -14), (80, 250, -5), (250, 800, -4), (800, 2500, -7.5), (2500, 6000, -13), (6000, 16000, -22)): have = 10 * np.log10(p[(f >= lo) & (f < hi)].sum() / p.sum() + 1e-9); out.append(((lo * hi) ** .5, np.log2(hi / lo), float(np.clip((want - have) * .6, -7, 4))))
+    return out
+
+
+def perform(score, loop=True, seconds=2.4, wet=.4, tune_db=1.5, seed=3, extra=None, calm=.5):
     """Plays a Score into the hall. Depth decides how much hall, how dull and how late a section reaches the ear. extra: ready stereo layer (LMMS synthesizers)."""
-    r = np.random.default_rng(seed); beat = 60 / score.bpm; size = int(score.beats * beat * SR); x = {k: np.zeros((size + int(14 * SR), 2), "f4") for k in ("dry", "wet", "fdry", "fwet")}
+    r = np.random.default_rng(seed); beat = 60 / score.bpm; size = int(score.beats * beat * SR); x = {k: np.zeros((size + int(26 * SR), 2), "f4") for k in ("dry", "wet", "fdry", "fwet")}
     for t in score.tracks:
         if t.who == "synth": continue
         p = Drums(t.who) if t.who in DRUM else Player(t.who); blow = Player(BLOW[t.who]) if t.front and t.who in BLOW else None; pre = "f" if t.front else ""; notes = sorted(t.notes)
@@ -239,7 +255,8 @@ def perform(score, loop=True, seconds=2.4, wet=.4, tune_db=1.5, seed=3, extra=No
     if extra is not None: n = min(len(extra), len(y)); y[:n] += extra[:n]
     if loop: tail = y[size:]; y = y[:size].copy(); y[:len(tail)] += tail[:size]
     else: e = np.abs(y).max(1); y = y[:len(e) - int(np.argmax(e[::-1] > e.max() * .003))]; k = min(SR, len(y)); y[-k:] *= np.linspace(1, 0, k, dtype="f4")[:, None]
-    y = eq(np.concatenate([y[-4096:], y, y[:4096]]) if loop else y, 28, None, [(4500, 3.0)], [(260, 1.6, -2.0), (3000, 1.2, .8)]); y = y[4096:-4096] if loop else y
+    y = eq(np.concatenate([y[-4096:], y, y[:4096]]) if loop else y, 28, None, [(4500, 2.0)]); y = y[4096:-4096] if loop else y
+    y = ride(y, loop, calm); y = eq(np.concatenate([y[-4096:], y, y[:4096]]), None, None, (), balance(y))[4096:-4096]
     return master(y), moved
 
 

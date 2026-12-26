@@ -36,7 +36,7 @@ def synth(i, score):
 
 def make(job):
     from orchestra import perform
-    i, out = job; fn, name, room, *more = PIECES[i]; o = more[0] if more else {}; s = score_file.load(lmms(i)); x, moved = perform(s, o.get("loop", True), room, extra=synth(i, s), tune_db=o.get("tune", 1.5), wet=o.get("wet", .16 + .1 * room))
+    i, out = job; fn, name, room, *more = PIECES[i]; o = more[0] if more else {}; s = score_file.load(lmms(i)); x, moved = perform(s, o.get("loop", True), room, extra=synth(i, s), tune_db=o.get("tune", 1.5), calm=o.get("calm", .5), wet=o.get("wet", .1 * room))
     if os.environ.get("KEEP"): x.astype("<f4").tofile(os.path.join(os.environ["KEEP"], i + ".f32"))
     sound.write(x, place(i, "ogg", out), quality=o.get("q", QUALITY)); return i, moved, {"name": name, "kind": "Music", "file": i + ".ogg", "seconds": round(len(x) / SR, 2), "units": [], "source": SOURCE}
 

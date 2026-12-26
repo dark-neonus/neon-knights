@@ -3880,129 +3880,129 @@
   "name": "Human siege: Stone and Iron",
   "kind": "Music",
   "file": "H-T12.ogg",
-  "seconds": 55.65,
+  "seconds": 160.0,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T13": {
   "name": "Human march: The King's Road",
   "kind": "Music",
   "file": "H-T13.ogg",
-  "seconds": 73.85,
+  "seconds": 129.23,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T14": {
-  "name": "Meadow: Evening Fields",
+  "name": "Meadow by day: Evening Fields",
   "kind": "Music",
   "file": "H-T14.ogg",
-  "seconds": 85.71,
+  "seconds": 174.55,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T15": {
-  "name": "Meadow: Far from Home",
+  "name": "Meadow by night: Watch on the Wall",
   "kind": "Music",
   "file": "H-T15.ogg",
-  "seconds": 106.67,
+  "seconds": 169.66,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T16": {
-  "name": "Human sneaking: Soft Steps",
+  "name": "Human stealth: Under the Wall",
   "kind": "Music",
   "file": "H-T16.ogg",
-  "seconds": 72.0,
+  "seconds": 114.29,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T17": {
   "name": "Human victory",
   "kind": "Music",
   "file": "H-T17.ogg",
-  "seconds": 23.77,
+  "seconds": 20.69,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T18": {
   "name": "Human defeat",
   "kind": "Music",
   "file": "H-T18.ogg",
-  "seconds": 37.46,
+  "seconds": 25.42,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T10": {
-  "name": "Elf town: Houses in the Crowns",
+  "name": "Elven town: Silver Boughs",
   "kind": "Music",
   "file": "E-T10.ogg",
-  "seconds": 85.71,
+  "seconds": 147.27,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T11": {
-  "name": "Battle: Leaves like Blades",
+  "name": "Elven battle: Storm of Leaves",
   "kind": "Music",
   "file": "E-T11.ogg",
-  "seconds": 61.54,
+  "seconds": 166.4,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T12": {
-  "name": "Elf siege: The Roots Rise",
+  "name": "Elven siege: Roots Break Stone",
   "kind": "Music",
   "file": "E-T12.ogg",
-  "seconds": 55.38,
+  "seconds": 146.44,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T13": {
-  "name": "Elf march: The Green Host",
+  "name": "Elven march: The Green Road",
   "kind": "Music",
   "file": "E-T13.ogg",
-  "seconds": 69.23,
+  "seconds": 128.57,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T14": {
-  "name": "Forest: Moon Glade",
+  "name": "Forest by day: Light through Leaves",
   "kind": "Music",
   "file": "E-T14.ogg",
-  "seconds": 100.0,
+  "seconds": 168.0,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T15": {
-  "name": "Forest: Old Songs",
+  "name": "Forest by night: Fireflies",
   "kind": "Music",
   "file": "E-T15.ogg",
-  "seconds": 102.86,
+  "seconds": 177.78,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T16": {
-  "name": "Elf sneaking: Between the Ferns",
+  "name": "Elven stealth: Between the Trees",
   "kind": "Music",
   "file": "E-T16.ogg",
-  "seconds": 68.57,
+  "seconds": 109.57,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T17": {
-  "name": "Elf victory",
+  "name": "Elven victory",
   "kind": "Music",
   "file": "E-T17.ogg",
-  "seconds": 23.32,
+  "seconds": 23.7,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "E-T18": {
-  "name": "Elf defeat",
+  "name": "Elven defeat",
   "kind": "Music",
   "file": "E-T18.ogg",
-  "seconds": 43.61,
+  "seconds": 29.46,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T10": {
   "name": "Necropolis town: The Black Spires",

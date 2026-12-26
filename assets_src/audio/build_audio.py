@@ -284,44 +284,6 @@ def march():
     return m.done()
 
 
-def sneak():
-    m = Mix(12, 72)
-    for bar in range(12):
-        o = bar * 4
-        m.add(o, strings(38 + (1 if bar % 4 == 3 else 0), m.b * 4.3, 1.0), .5, -.2, .4)
-        m.add(o, taiko(44), .5, 0, .5); m.add(o + .4, taiko(44), .35, 0, .5)
-        for k, n in enumerate([62, 65, 63, 57][: 2 + bar % 3]): m.add(o + 1 + k * .75, harp(n + 12), .35, .5 - k * .3, .7)
-        if bar % 2: m.add(o + 1.5, strings(74 + (bar % 4 == 3), m.b * 2.2, .9), .13, .5, .8)
-        for k in range(8): m.add(o + k / 2, pluck(hz(38 + (k % 4 == 3)), .2, .2, .98), .30, -.3, .2)
-    return m.done(3.0, .8)
-
-
-def ambient():
-    m = Mix(16, 70)
-    ch = [(50, 57, 62, 65), (46, 53, 58, 62), (53, 57, 60, 65), (48, 55, 60, 64)]
-    for bar in range(16):
-        o, c = bar * 4, ch[bar % 4]
-        for i, n in enumerate(c): m.add(o, strings(n, m.b * 4.6, 1.2), .32, i * .4 - .6, .5)
-        for k in range(8): m.add(o + k / 2, harp(c[[0, 2, 1, 3, 2, 3, 1, 2][k]] + 12), .3, .4 * np.sin(k), .5)
-    for t, n, d in [(8, 69, 3), (11, 72, 1), (12, 70, 2), (14, 69, 1), (15, 67, 1), (16, 65, 3), (20, 67, 2), (22, 64, 2), (32, 74, 3), (35, 72, 1), (36, 70, 2), (38, 69, 2), (40, 72, 3), (43, 69, 1), (44, 67, 4), (52, 69, 2), (54, 67, 1), (55, 64, 1), (56, 62, 4)]:
-        m.add(t, flute(n, d * m.b), .34, .2, .7)
-    return m.done(3.2, .75)
-
-
-def town():
-    m = Mix(16, 112, 3)
-    ch = [(50, 57, 62), (48, 55, 60), (53, 57, 60), (45, 52, 57)]
-    for bar in range(16):
-        o, c = bar * 3, ch[bar % 4]
-        m.add(o, harp(c[0]), .55, -.2, .3)
-        for k in (1, 2):
-            for n in c[1:]: m.add(o + k, harp(n + 12, .6), .28, .2, .3)
-        m.add(o, taiko(90), .22, -.1, .3); m.add(o + 2, hat(), .3, .4)
-    for t, n, d in [(0, 74, 2), (2, 72, 1), (3, 72, 1), (4, 76, 1), (5, 79, 1), (6, 77, 2), (8, 76, .5), (8.5, 74, .5), (9, 73, 3), (12, 74, 1), (13, 77, 1), (14, 81, 1), (15, 79, 2), (17, 76, 1), (18, 77, 1), (19, 76, 1), (20, 72, 1), (21, 74, 3)]:
-        m.add(t, flute(n, d * m.b * .95), .4, .1, .4); m.add(24 + t, flute(n, d * m.b * .95), .4, .1, .4); m.add(24 + t, strings(n - 12, d * m.b, .08), .3, -.3, .4)
-    return m.done(1.6, .8)
-
-
 # --- elves: E minor, dorian; harp, flute, fiddles, high choir, light quick drums --------------------------------------------------
 def fiddle(n, d):
     t = T(d)
@@ -357,52 +319,6 @@ def elf_battle():
         m.add(48 + t, fiddle(n, L), .55, .25, .35); m.add(48 + t, flute(n + 12, L), .30, -.4, .5)
         m.add(96 + t, fiddle(n, L), .5, .3, .35); m.add(96 + t, brass(n - 12, L), .5, -.25, .5); m.add(96 + t, choir(n, L, "a"), .8, 0, .7)
     return m.done(2.8, 1.1)
-
-
-def elf_march():
-    m = Mix(16, 104)
-    ch = [(52, 59, 64, 67), (50, 57, 62, 66), (48, 55, 60, 64), (47, 54, 59, 63)]
-    for bar in range(16):
-        o, c = bar * 4, ch[bar % 4]
-        for k, f in ((0, 58), (1.5, 88), (2, 66), (3, 88), (3.5, 96)): m.add(o + k, taiko(f), .55 if f < 70 else .32, (f - 74) / 60, .35)
-        for k in range(8): m.add(o + k / 2, harp(c[[0, 2, 1, 3, 2, 3, 1, 2][k]] + 12, 1.1), .4, .5 * np.sin(k), .4)
-        for i, n in enumerate(c): m.add(o, strings(n, m.b * 4.2, .3), .36, i * .4 - .6, .4)
-        m.add(o, bass(c[0] - 12, m.b * 3.6), .32)
-        if bar >= 8: [m.add(o, choir(n + 12, m.b * 4.2, "a"), .6, .4 - i * .3, .7) for i, n in enumerate(c[1:])]
-    tune = [(0, 71, 1.5), (1.5, 74, .5), (2, 76, 2), (4, 78, 1), (5, 76, .5), (5.5, 74, .5), (6, 71, 2), (8, 72, 1.5), (9.5, 74, .5), (10, 76, 1), (11, 79, 1), (12, 78, 1.5), (13.5, 76, .5), (14, 75, 2)]
-    for rep in range(4):
-        for t, n, d in tune:
-            m.add(rep * 16 + t, (flute if rep in (0, 2) else fiddle)(n, d * m.b * .96), .42, .15, .5)
-            if rep > 1: m.add(rep * 16 + t, brass(n - 12, d * m.b * .96), .5, -.2, .5)
-    return m.done(2.6)
-
-
-def elf_sneak():
-    m = Mix(12, 80)
-    for bar in range(12):
-        o = bar * 4
-        m.add(o, strings(52, m.b * 4.4, 1.0), .4, -.2, .5); m.add(o, strings(59 + (bar % 4 == 2), m.b * 4.4, 1.2), .26, .3, .6)
-        for k in range(8):
-            if (k * 5 + bar) % 8 < 5: m.add(o + k / 2, harp([64, 71, 67, 74, 66, 78, 71, 62][(k + bar) % 8] + 12, .9), .28, .6 * np.sin(k * 2), .7)
-        for k in (0, 1.75, 2.5): m.add(o + k, clap_wood(420), .28, -.4, .8)
-        m.add(o, taiko(52), .38, 0, .5)
-        if bar % 3 == 1: m.add(o + 1, flute(83, m.b * 1.4), .16, .5, .9); m.add(o + 2.5, flute(82, m.b * 1.4), .14, .5, .9)
-    return m.done(3.4, .8)
-
-
-def elf_ambient():
-    m = Mix(16, 66)
-    ch = [(52, 59, 66, 71), (48, 55, 64, 71), (50, 57, 66, 69), (45, 52, 64, 67)]
-    r = np.random.default_rng(3)
-    for bar in range(16):
-        o, c = bar * 4, ch[bar % 4]
-        for i, n in enumerate(c): m.add(o, strings(n, m.b * 4.7, 1.3), .26, i * .4 - .6, .5); m.add(o, choir(n + 12, m.b * 4.7, "a"), .30, .6 - i * .4, .8)
-        for k in range(8): m.add(o + k / 2, harp(c[[0, 1, 2, 3, 2, 1, 3, 2][k]] + 12), .3, .5 * np.sin(k), .6)
-        for _ in range(2):  # birds
-            f, q = r.uniform(2600, 4200), T(.14); m.add(o + r.uniform(0, 3.5), np.sin(2 * np.pi * np.cumsum(f + 900 * np.sin(2 * np.pi * r.uniform(9, 16) * q)) / SR) * np.sin(np.pi * q / .14) * .07, 1, r.uniform(-.8, .8), 1.0)
-    for t, n, d in [(4, 78, 3), (7, 76, 1), (8, 79, 2), (10, 78, 1), (11, 74, 1), (12, 76, 4), (24, 83, 3), (27, 81, 1), (28, 78, 2), (30, 76, 2), (36, 79, 2), (38, 78, 2), (40, 81, 3), (43, 78, 1), (44, 76, 4), (56, 74, 2), (58, 76, 2), (60, 71, 4)]:
-        m.add(t, flute(n, d * m.b), .36, -.2, .8)
-    return m.done(3.8, .75)
 
 
 # --- the dead: C minor with a flat second; organ, bells, low choir, slow great drums ----------------------------------------------
@@ -446,53 +362,6 @@ def dead_battle():
         m.add(32 + t, blast([n - 12], L), .6, -.2, .45); m.add(32 + t, organ(n, L), .6, .1, .5)
         m.add(64 + t, blast([n - 12], L), .55, -.25, .45); m.add(64 + t, choir(n, L, "a"), 1.2, 0, .8); m.add(64 + t, choir(n - 12, L, "o"), 1.2, .3, .8); m.add(64 + t, organ(n + 12, L), .5, .25, .5)
     return m.done(3.4, 1.15)
-
-
-def dead_march():
-    """Funeral march of an army that does not tire."""
-    m = Mix(16, 84)
-    ch = [(36, 48, 51, 55), (32, 44, 51, 56), (37, 49, 53, 56), (31, 43, 50, 55)]
-    for bar in range(16):
-        o, c = bar * 4, ch[bar % 4]
-        for k, f in ((0, 42), (2, 42), (3, 56), (3.5, 56)): m.add(o + k, taiko(f), .85 if f < 50 else .5, 0, .45)
-        for k in (1, 2.5, 3, 3.25, 3.5, 3.75): m.add(o + k, snare(), .20, .3, .4)
-        for i, n in enumerate(c): m.add(o, organ(n, m.b * 4.05, .5), .42, i * .3 - .4, .5); m.add(o, choir(n, m.b * 4.1), .8, .4 - i * .3, .7)
-        m.add(o, growl(c[0] - 0, m.b * 1.8), .35); m.add(o + 2, growl(c[0] - 0, m.b * 1.8), .3)
-        if bar % 2 == 0: m.add(o, bell(c[1] + 12), .5, .4, .7)
-    tune = [(0, 60, 1.5), (1.5, 60, .5), (2, 63, 1), (3, 61, 1), (4, 60, 3), (7, 59, 1), (8, 61, 1.5), (9.5, 61, .5), (10, 65, 1), (11, 63, 1), (12, 62, 3), (15, 59, 1)]
-    for rep in range(4):
-        for t, n, d in tune:
-            m.add(rep * 16 + t, brass(n - 12, d * m.b * .96), .6, -.2, .5)
-            if rep: m.add(rep * 16 + t, organ(n + 12, d * m.b * .96), .4, .3, .5)
-            if rep > 1: m.add(rep * 16 + t, choir(n, d * m.b, "a"), 1.0, 0, .8)
-    return m.done(3.4)
-
-
-def dead_sneak():
-    m = Mix(12, 66)
-    for bar in range(12):
-        o = bar * 4
-        m.add(o, organ(36, m.b * 4.2, .15), .5, 0, .5); m.add(o, choir(48 + (bar % 4 == 3), m.b * 4.3), .8, -.3, .9); m.add(o, strings(60 + (bar % 2), m.b * 4.3, 1.4), .16, .5, .9)
-        for k in (0, .35): m.add(o + k, taiko(40), .5, 0, .5)
-        for k, n in enumerate([72, 75, 73, 78, 71][:2 + bar % 4]): m.add(o + 1 + k * .5, ring([hz(n + 12), hz(n + 12) * 3.01], 1.4, 5) * .3, .5, .6 - k * .3, .9)
-        if bar % 4 == 0: m.add(o, bell(48), .32, -.5, .9)
-        for k in range(3): m.add(o + 2.6 + k * .11, clap_wood(1500 + 300 * k), .16, .7, .8)
-    m.x[:m.len] += np.stack([wind(m.len / SR + .1)[:m.len], wind(m.len / SR + .1)[:m.len]], 1) * .25
-    return m.done(4.0, .8)
-
-
-def dead_ambient():
-    m = Mix(16, 60)
-    ch = [(36, 51, 55, 60), (32, 51, 56, 60), (37, 49, 56, 61), (31, 50, 55, 59)]
-    for bar in range(16):
-        o, c = bar * 4, ch[bar % 4]
-        for i, n in enumerate(c): m.add(o, choir(n, m.b * 4.8), .9, i * .4 - .6, .9); m.add(o, organ(n, m.b * 4.6, .1), .22, .4 - i * .3, .7)
-        if bar % 4 == 0: m.add(o, bell(48, 5), .4, -.3, .9)
-        if bar % 4 == 2: m.add(o + 2, bell(55, 5), .22, .5, .9)
-    for t, n, d in [(8, 72, 3), (11, 75, 1), (12, 73, 4), (24, 79, 2), (26, 77, 1), (27, 75, 1), (28, 74, 4), (40, 72, 2), (42, 68, 2), (44, 73, 4), (56, 75, 2), (58, 74, 2), (60, 71, 4)]:
-        m.add(t, fiddle(n - 12, d * m.b), .34, .2, .9)
-    m.x[:m.len] += np.stack([wind(m.len / SR + .1)[:m.len], wind(m.len / SR + .1)[:m.len]], 1) * .35
-    return m.done(4.4, .75)
 
 
 # --- effects --------------------------------------------------------------------------------------------------------------
@@ -560,10 +429,9 @@ def capture():
 # --- catalogue: id -> (name, kind, function, units that use it) --------------------------------------------------------------
 ALL = ["H-U01", "H-U02", "H-U03", "H-U05"]
 CAT = {
-    "H-T01": ("Battle: Iron Tide", "Music", battle_iron, []), "H-T08": ("Battle: Legion", "Music", battle_legion, []), "H-T02": ("Human sneaking", "Music", sneak, []), "H-T03": ("Human war march", "Music", march, []),
-    "X-T04": ("Meadow ambient", "Music", ambient, []), "H-T05": ("Human town", "Music", town, []),
-    "E-T01": ("Battle: Wrath of the Wood", "Music", elf_battle, []), "E-T02": ("Elf sneaking", "Music", elf_sneak, []), "E-T03": ("Elf war march", "Music", elf_march, []), "E-T04": ("Living forest ambient", "Music", elf_ambient, []),
-    "N-T01": ("Battle: The Black Mass", "Music", dead_battle, []), "N-T02": ("Necropolis sneaking", "Music", dead_sneak, []), "N-T03": ("March of the dead", "Music", dead_march, []), "N-T04": ("Graveyard ambient", "Music", dead_ambient, []),
+    "H-T01": ("Battle: Iron Tide", "Music", battle_iron, []), "H-T08": ("Battle: Legion", "Music", battle_legion, []),
+    "E-T01": ("Battle: Wrath of the Wood", "Music", elf_battle, []),
+    "N-T01": ("Battle: The Black Mass", "Music", dead_battle, []),
     "E-F01": ("Elven horn", "Effects", horn_elf, []), "N-F01": ("Horn of the dead", "Effects", horn_dead, []), "X-F90": ("Ghost horse", "Effects", neigh, []),
     **{f"X-F{91 + k}": (f"Hoof {k + 1}", "Effects", (hoof, k), []) for k in range(4)}, **{f"E-F{11 + k}": (f"Bark hit {k + 1}", "Effects", (bark, k), []) for k in range(3)}, **{f"N-F{11 + k}": (f"Bone hit {k + 1}", "Effects", (bones, k), []) for k in range(3)},
     "X-F20": ("Battle horn", "Effects", horn, []), "X-F21": ("Flag captured", "Effects", capture, []), "X-F22": ("Interface click", "Effects", ui, []),
