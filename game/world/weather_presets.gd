@@ -16,9 +16,12 @@ const BASE := {
 }
 const WEATHER := {
 	# Sunny: bright, warm, colourful.
-	"W01": {cover = .66, cloud_light = Color(1.35, 1.30, 1.22), tips = 1.0, sparkle = 1.0, shade = .42, smoke = .12},
+	"W01": {sun = Color(1, .77, .49), sun_energy = 2.35, sun_height = 29.0, ambient = .40, zenith = Color(.075, .19, .40), horizon = Color(.66, .64, .58),
+		cover = .72, crisp = .11, cloud_light = Color(1.35, 1.22, 1.04), cloud_dark = Color(.36, .42, .52), glow = Color(1.1, .72, .36), disc = Color(1.8, 1.4, .9, .8),
+		fog = Color("8fa6bd"), air = Vector2(.0019, 50), most = .62, fog_sky = .30, sun_fog = Color(.30, .19, .085), mist = Vector2(.0035, 7), mist_noise = .8,
+		saturation = .88, contrast = 1.14, vignette = .20, cool = Color(.93, .98, 1.09), warm = Color(1.06, 1.0, .92), tips = .8, sparkle = 1.0, shade = .50, smoke = .16},
 	# Gloomy: mist in front of the hills, campfires visible.
-	"W02": {sun = Color(.84, .86, .88), sun_energy = .62, sun_height = 52.0, ambient = .85, zenith = Color(.235, .265, .30), horizon = Color(.46, .48, .49),
+	"W02": {sun = Color(.90, .88, .84), sun_energy = .80, sun_height = 40.0, ambient = .72, zenith = Color(.235, .265, .30), horizon = Color(.46, .48, .49),
 		cloud_light = Color(.66, .67, .66), cloud_dark = Color(.16, .18, .205), cover = .95, crisp = .16, glow = Color(.10, .10, .09), shade = .12,
 		fog = Color("aab0b4"), air = Vector2(.0021, 45), most = .70, fog_sky = .55, mist = Vector2(.0110, 5), mist_noise = .7, saturation = .84, vignette = .22, grain = .014,
 		lamps = .7, halo = .8, smoke = .40},
@@ -68,4 +71,39 @@ static func flat(id: String) -> Dictionary:
 static func mixed(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	var out := b.duplicate()
 	for k in BASE: out[k] = lerp(a[k], b[k], t)
+	return out
+
+const DAY := 720.0 # seconds from midnight to midnight
+## Weathers that are dusk or night by themselves lend the light of these by day.
+const BY_DAY := {"W06": "W02", "W08": "W04"}
+
+## The look of a weather at an hour from 0 to 24.
+static func at_hour(w: Dictionary, id: String, hour: float) -> Dictionary:
+	var out := w.duplicate()
+	if BY_DAY.has(id):
+		var d := flat(BY_DAY[id])
+		for k in ["sun", "sun_energy", "ambient", "zenith", "horizon", "cloud_light", "cloud_dark", "glow", "disc", "fog", "sun_fog", "saturation", "vignette", "contrast", "cool", "warm"]: out[k] = d[k]
+	var s := sin((hour - 6.0) / 12.0 * PI) # height of the sun, -1 to 1
+	var night := smoothstep(.10, -.16, s); var low := smoothstep(.55, .06, absf(s)) * (1.0 - night * .7); var clear := 1.0 - .75 * smoothstep(.7, 1.0, out.cover)
+	out.ahead = 0.0
+	if s >= -.02:
+		out.sun_height = 5.0 + 57.0 * maxf(s, 0.0); out.sun_yaw = fposmod(35.0 + (hour - 6.0) * 15.0, 360.0)
+		out.sun = (out.sun as Color).lerp(Color(1, .46, .17), low * .85); out.sun_energy *= smoothstep(-.02, .14, s) * lerpf(1.0, .8, low)
+	else: # the moon
+		out.sun_height = 12.0 + 34.0 * -s; out.sun_yaw = fposmod(35.0 + (fposmod(hour - 18.0, 24.0)) * 15.0, 360.0)
+		out.sun = Color(.52, .68, 1); out.sun_energy = lerpf(.30, .52, clear) * smoothstep(-.02, -.20, s)
+	var dark := Color(.050, .078, .135)
+	for k in ["zenith", "horizon", "cloud_light", "cloud_dark"]:
+		var c: Color = out[k]; var l := c.get_luminance()
+		var warm: Color = c.lerp(Color(1.0, .47, .20) * maxf(l, .12) * 1.5, low * clear * {"zenith": .12, "horizon": .75, "cloud_light": .75, "cloud_dark": .35}[k])
+		out[k] = warm.lerp(dark * (.25 + 1.5 * l) * {"zenith": .8, "horizon": 1.6, "cloud_light": 1.5, "cloud_dark": .9}[k], night)
+	var f: Color = out.fog
+	out.fog = f.lerp(Color(.80, .55, .38) * lerpf(.6, 1.0, clear), low * .55 * clear).lerp(Color(.13, .17, .25) * (.55 + .5 * f.get_luminance()), night)
+	out.sun_fog = (out.sun_fog as Color).lerp(Color(.34, .15, .045), low * clear * .9).lerp(Color(.02, .03, .05), night)
+	out.glow = (out.glow as Color).lerp(Color(1, .42, .12), low * clear).lerp(Color(.10, .14, .22), night)
+	out.disc = Color(1.5, .85, .40, .9 * clear * smoothstep(-.02, .05, s) * low).lerp(Color(1.4, 1.6, 1.9, .95 * maxf(clear, .5)), night)
+	out.ambient = lerpf(out.ambient * lerpf(1.0, .85, low), 1.15, night)
+	out.tips *= 1.0 - night; out.sparkle *= 1.0 - night; out.shade *= 1.0 - .7 * night
+	out.saturation = lerpf(out.saturation, .72, night); out.vignette = lerpf(out.vignette, .30, night)
+	out.lamps = maxf(out.lamps, maxf(night * 1.9, low * .9)); out.halo = maxf(out.halo, maxf(night * 1.3, low * .5)); out.smoke = maxf(out.smoke, .15 * night)
 	return out
