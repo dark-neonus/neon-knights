@@ -253,7 +253,7 @@ impl Sim {
             self.chill(&u, i as u32, &def);
         }
         // A full-power blow cuts through up to three men, a quick one hits one.
-        let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 6.5 { 2.0 } else { 1.0 };
+        let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 9.75 { 2.0 } else { 1.0 };
         for (n, (_, j)) in blows.into_iter().take(if p > 0.7 || u.kind == 5 { 3 } else { 1 }).enumerate() {
             let k = charge * against(u.kind, self.units[j].kind);
             self.hurt(j, def.damage * k * (0.9 + 1.4 * p) * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);

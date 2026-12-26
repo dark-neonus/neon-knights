@@ -4,6 +4,12 @@ use super::*;
 impl Sim {
     /// Starts a Conquest match. `mix` is the share of each unit kind, `army` the soldiers per team, `pool` the reinforcements per team.
     pub fn start(&mut self, flags: &[(f32, f32)], army: [u32; 2], mix: &[f32], pool: [i32; 2], limit: f32) {
+        let total: f32 = mix.iter().sum();
+        self.start_counts(flags, army.map(|n| mix.iter().map(|share| (n as f32 * share / total).round() as u32).collect()), pool, limit);
+    }
+
+    /// The same with the number of soldiers of every kind for each team.
+    pub fn start_counts(&mut self, flags: &[(f32, f32)], counts: [Vec<u32>; 2], pool: [i32; 2], limit: f32) {
         let flags = flags.iter().map(|&pos| {
             // A castle's flag starts in the hands of its garrison.
             let owner = self.terrain.works.castles.iter().position(|c| c.flag == pos).and_then(|c| self.owners.get(c)).map_or(-1, |t| *t as i8);
@@ -15,9 +21,8 @@ impl Sim {
         self.squad_kind.clear();
         for team in 0..2u8 {
             let base = self.base[team as usize];
-            let total: f32 = mix.iter().sum();
-            for (kind, share) in mix.iter().enumerate() {
-                let count = (army[team as usize] as f32 * share / total).round() as usize;
+            for (kind, count) in counts[team as usize].iter().enumerate().take(KINDS) {
+                let count = if kind == HERO as usize { (*count).min(1) } else { *count } as usize;
                 for i in 0..count {
                     if i % SQUAD == 0 {
                         squads.push(Squad { team, ..Default::default() });

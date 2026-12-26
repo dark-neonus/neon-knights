@@ -14,6 +14,7 @@ use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
 
 mod beasts;
+pub mod probe;
 mod combat;
 mod player;
 mod rules;
@@ -40,7 +41,7 @@ const RELOAD: [f32; 2] = [0.8, 2.0];
 /// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
 pub const REST: f32 = 4.0;
 const HEALING: f32 = 0.06;
-const HORSE_SPEED: f32 = 8.5;
+const HORSE_SPEED: f32 = 12.75;
 /// How much higher a rider sits.
 const SADDLE: f32 = 0.95;
 /// Share of a blow that a gate feels.
@@ -99,7 +100,7 @@ fn missile(kind: u8) -> f32 {
     match kind { 3 => 60.0, FIRE_MAGE => 30.0, _ => 38.0 }
 }
 
-/// The hero (U12): only ever the player, never a bot.
+/// The hero (U12): the player, or one bot of the enemy.
 pub const HERO: u8 = 11;
 /// Radius of a fully charged shockwave, and of a fireball's blast.
 const WAVE: f32 = 6.5;
@@ -117,20 +118,26 @@ pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
     UnitDef { damage, interval, range, ranged, ..def }
 }
 
-/// SPEC section 5, U01..U12.
-pub const DEFS: [UnitDef; 12] = [
-    d(100.0, 0.15, 4.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
-    d(110.0, 0.25, 3.4, 28.0, 1.3, 3.2, false, 0.25, 1.0),
-    d(70.0, 0.05, 4.0, 22.0, 1.8, 80.0, true, 0.0, 1.0),
-    d(80.0, 0.10, 3.4, 45.0, 3.5, 110.0, true, 0.0, 1.0),
-    d(180.0, 0.40, 3.2, 40.0, 1.3, 2.2, false, 0.25, 1.2),
-    d(260.0, 0.50, 2.8, 65.0, 1.8, 2.6, false, 0.1, 1.5),
-    d(380.0, 0.60, 2.4, 90.0, 2.6, 2.8, false, 0.1, 2.5),
-    body(d(200.0, 0.25, 9.0, 35.0, 1.1, 2.5, false, 0.1, 1.0), 2.7, 0.6, 0.9),
-    d(60.0, 0.0, 3.6, 70.0, 3.5, 60.0, true, 0.0, 1.5),
-    d(60.0, 0.0, 3.6, 20.0, 5.0, 20.0, true, 0.0, 1.5),
-    body(d(2500.0, 0.30, 2.6, 80.0, 5.0, 4.0, false, 0.0, 1.0), 12.6, 2.8, 4.2),
-    d(220.0, 0.30, 4.4, 50.0, 0.9, 2.5, false, 0.0, 1.5),
+/// Number of kinds. After the hero: general, flyer, peasant man and woman.
+pub const KINDS: usize = 16;
+/// SPEC section 5, U01..U16.
+pub const DEFS: [UnitDef; KINDS] = [
+    d(100.0, 0.15, 6.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
+    d(110.0, 0.25, 5.1, 28.0, 1.3, 3.2, false, 0.25, 1.0),
+    d(70.0, 0.05, 6.0, 22.0, 1.8, 80.0, true, 0.0, 1.0),
+    d(80.0, 0.10, 5.1, 45.0, 3.5, 110.0, true, 0.0, 1.0),
+    d(180.0, 0.40, 4.8, 40.0, 1.3, 2.2, false, 0.25, 1.2),
+    d(260.0, 0.50, 4.2, 65.0, 1.8, 2.6, false, 0.1, 1.5),
+    d(380.0, 0.60, 3.6, 90.0, 2.6, 2.8, false, 0.1, 2.5),
+    body(d(200.0, 0.25, 13.5, 35.0, 1.1, 2.5, false, 0.1, 1.0), 2.7, 0.6, 0.9),
+    d(60.0, 0.0, 5.4, 70.0, 3.5, 60.0, true, 0.0, 1.5),
+    d(60.0, 0.0, 5.4, 20.0, 5.0, 20.0, true, 0.0, 1.5),
+    body(d(2500.0, 0.30, 3.9, 80.0, 5.0, 4.0, false, 0.0, 1.0), 12.6, 2.8, 4.2),
+    d(220.0, 0.30, 6.6, 50.0, 0.9, 2.5, false, 0.0, 1.5),
+    d(200.0, 0.35, 6.3, 45.0, 1.0, 2.4, false, 0.2, 1.3),
+    d(140.0, 0.15, 6.9, 35.0, 1.2, 2.4, false, 0.0, 1.2),
+    d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
+    d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
 ];
 
 /// What a level of difficulty changes about the enemy.
@@ -159,7 +166,7 @@ pub const SKILLS: [Skill; 5] = [
 ];
 
 /// SPEC section 6: 0 Human, 1 Elf, 2 Necropolis.
-pub fn race(id: u32) -> [UnitDef; 12] {
+pub fn race(id: u32) -> [UnitDef; KINDS] {
     let (hp, speed, reach) = [(1.0, 1.0, 1.0), (0.85, 1.12, 1.2), (1.05, 0.88, 1.0)][id as usize % 3];
     DEFS.map(|u| UnitDef { hp: u.hp * hp, speed: u.speed * speed, range: if u.ranged { u.range * reach } else { u.range }, ..u })
 }
@@ -500,7 +507,7 @@ fn gap(o: &Unit, def: &UnitDef, x: f32, z: f32) -> f32 {
 /// Can they touch each other, going by height? The taller one bends down, and is hit where he can be reached.
 fn level(a: &Unit, b: &Unit) -> bool {
     let (low, high) = if a.pos[1] < b.pos[1] { (a, b) } else { (b, a) };
-    high.pos[1] - low.pos[1] < LEVEL + DEFS[low.kind as usize % 12].tall - MAN
+    high.pos[1] - low.pos[1] < LEVEL + DEFS[low.kind as usize % KINDS].tall - MAN
 }
 
 struct Grid {
@@ -543,7 +550,7 @@ impl Grid {
 
 pub struct Sim {
     /// Unit values per team, changed by its race.
-    pub defs: [[UnitDef; 12]; 2],
+    pub defs: [[UnitDef; KINDS]; 2],
     /// How good the enemy is, 1 to 5.
     pub level: u8,
     /// Rules of the next match, 1 to 6 as in SPEC section 7.
@@ -594,6 +601,8 @@ pub struct Sim {
     pub events: Vec<Event>,
     pub game: Option<Match>,
     pub player: Player,
+    /// Where the time of a tick goes, only while a benchmark asks for it.
+    pub probe: probe::Probe,
 }
 
 impl Sim {
@@ -642,6 +651,7 @@ impl Sim {
             level: 3,
             mode: 1,
             player: Player { id: NONE, ..Default::default() },
+            probe: Default::default(),
         }
     }
 
@@ -922,19 +932,24 @@ impl Sim {
             self.units[c as usize].kind = u8::MAX; // hidden, slot reusable
             self.free.push(c);
         }
+        self.probe.start();
         self.fine.rebuild(&self.units);
         self.coarse.rebuild(&self.units);
         self.beasts = (0..self.units.len() as u32).filter(|i| self.units[*i as usize].alive && self.units[*i as usize].kind == BEAST).collect();
+        self.probe.lap(probe::GRID);
 
         let terrain = self.terrain.clone();
         self.step_walls();
         let terrain = if Arc::ptr_eq(&terrain, &self.terrain) { terrain } else { self.terrain.clone() };
+        self.probe.lap(probe::SIEGE);
         self.step_match();
+        self.probe.lap(probe::MATCH);
         self.step_ladders();
         self.step_engines();
         if self.tick % 60 == 1 {
             self.man_beasts();
         }
+        self.probe.lap(probe::SIEGE);
         let mut hits: Vec<(usize, f32, [f32; 3], u32)> = vec![];
         for i in 0..self.units.len() {
             let mut u = self.units[i];
@@ -972,7 +987,9 @@ impl Sim {
             if i as u32 == self.player.id {
                 self.units[i] = u;
                 self.step_magic();
+                self.probe.lap(probe::MEN);
                 self.step_player(i);
+                self.probe.lap(probe::PLAYER);
                 continue;
             }
             let def = self.defs[u.team as usize][u.kind as usize];
@@ -1027,6 +1044,7 @@ impl Sim {
                 let t = &self.units[u.target as usize];
                 !t.alive || t.team == u.team
             };
+            self.probe.lap(probe::MEN);
             if (self.tick + i as u32) % 6 == 0 {
                 let front = self.game.as_ref().filter(|_| u.squad != NONE && u.post == NONE).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal));
                 // In the line he keeps his place, drawing back he only defends himself.
@@ -1051,6 +1069,7 @@ impl Sim {
             } else if lost {
                 u.target = NONE;
             }
+            self.probe.lap(probe::TARGETS);
 
             let over = if !self.owners.is_empty() && self.game.is_some() && u.squad != NONE && u.post == NONE && u.mount == 0 && u.crew == 0 && (u.target == NONE || self.ladders.iter().any(|l| dist2(&self.spot(l).foot, &u.pos) < 16.0)) && !def.ranged && u.stun <= 0.0 && u.strike < 0.0 { self.storm(&mut u, i) } else { None };
             if u.ladder != 0 {
@@ -1156,6 +1175,7 @@ impl Sim {
                 }
             }
 
+            self.probe.lap(probe::WAYS);
             if u.strike >= 0.0 {
                 u.strike -= DT;
                 if u.strike < 0.0 && u.kind == RIDER && gate.is_none() {
@@ -1221,7 +1241,9 @@ impl Sim {
             } else if stunned {
                 want = [0.0; 2];
             }
+            self.probe.lap(probe::MEN);
             let push = if u.kind == BEAST { [0.0; 2] } else { self.crowd(i, &u, def.wide * 1.1) };
+            self.probe.lap(probe::CROWD);
             let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 };
             for a in 0..2 {
                 u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
@@ -1233,6 +1255,7 @@ impl Sim {
                 slide(&mut u, &terrain, walk, leap, shut);
                 settle(&mut u, &terrain);
             }
+            self.probe.lap(probe::MOVE);
             let moving = !aboard && u.vel[0].hypot(u.vel[1]) > 0.6;
             if moving && !in_range && !stunned {
                 u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 8.0 * DT);
@@ -1251,7 +1274,9 @@ impl Sim {
         for (t, dmg, from, by) in hits {
             self.hurt(t, dmg, Some(from), by);
         }
+        self.probe.lap(probe::MEN);
         self.step_arrows(&terrain);
+        self.probe.lap(probe::ARROWS);
     }
 
     /// `touch`: only men he could walk up to without changing between ground and wall.

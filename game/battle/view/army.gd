@@ -19,21 +19,18 @@ var _arrows := MultiMesh.new()
 var _fire: Array[Fireball] = []
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
-func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> void:
+func build(s: BattleSim, libs: Array[UnitLibrary], counts: Array[PackedInt32Array]) -> void:
 	sim = s; _libs = libs; add_child(_beasts)
 	var size := sim.map_size()
 	for team in 2:
 		var lib := libs[team]
 		lib.material.set_shader_parameter("chill", CHILL[races[1 - team]])
-		for kind: int in kinds:
-			if kind == Player.HERO: # one body at most, when he has fallen
-				lib.set_clips(sim, team, kind, lib.id_of(kind))
-				if team == 1: continue
+		for kind in 16:
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
 			if kind == 10 and lib.meta.units.get(lib.letter + "-U11", {}).has("rig"): continue # beasts have bones of their own
 			for lod in 3:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most if kind < 3 else 8 if kind == Player.HERO else 40 if kind == 10 else most / 2
+				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = counts[team][kind] + 350
 				_mm.append([team, kind, lod, mm])
 				_show(mm, lib.material, lod < 2, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D

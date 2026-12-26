@@ -2,9 +2,9 @@ class_name UnitLibrary
 ## Loads unit meshes and baked clips built by assets_src/build_units.py for the crowd renderer.
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
 const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
-## Unit slots U01..U12; slots without a model yet borrow a similar one.
-## Stand-ins for kinds whose own model (U01 to U12) is missing.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12"]
+## Stand-ins for kinds whose own model (U01 to U16) is missing.
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01"]
+const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
 const BONES := 23
 const FPS := 30.0
 ## Clips per simulation state, in the order of native/src/sim/mod.rs:
@@ -37,7 +37,8 @@ func _init(race := "human") -> void:
 func id_of(kind: int) -> String:
 	var own := "%s-U%02d" % [letter, kind + 1]
 	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
-func name_of(kind: int) -> String: return meta.units[id_of(kind)].name
+func name_of(kind: int) -> String:
+	return NAMES[letter][kind - 12] if kind > 11 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
 
 func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	var names: Array = meta.units[id].get("states", STATES.get(id, []))

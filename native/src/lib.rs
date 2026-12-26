@@ -3,7 +3,7 @@ pub mod land;
 pub mod sim;
 
 use godot::prelude::*;
-use sim::{ANIM_DEATH, ANIMS, DEFS, Input, Sim, angle_delta};
+use sim::{ANIM_DEATH, ANIM_RUN, ANIMS, DEFS, Input, Sim, angle_delta};
 use std::time::Instant;
 use land::world::{Map, Terrain};
 
@@ -14,6 +14,8 @@ unsafe impl ExtensionLibrary for NkNative {}
 
 const LOD_DIST: [f32; 2] = [25.0, 80.0];
 const STRIDE: usize = 16;
+/// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
+const RUN_PACE: f32 = 1.5;
 
 /// One animation clip inside the baked bone texture.
 #[derive(Clone, Copy, Default)]
@@ -229,6 +231,13 @@ impl BattleSim {
     fn start(&mut self, army: Vector2i, mix: PackedFloat32Array, pool: Vector2i, limit: f32) {
         let s = self.sim.as_mut().expect("setup first");
         s.start(&self.flags, [army.x as u32, army.y as u32], mix.as_slice(), [pool.x, pool.y], limit);
+    }
+
+    /// Starts Conquest with the number of soldiers of every kind, U01 first, for each team.
+    #[func]
+    fn start_counts(&mut self, own: PackedInt32Array, enemy: PackedInt32Array, pool: Vector2i, limit: f32) {
+        let s = self.sim.as_mut().expect("setup first");
+        s.start_counts(&self.flags, [own, enemy].map(|c| c.as_slice().iter().map(|n| (*n).max(0) as u32).collect()), [pool.x, pool.y], limit);
     }
 
     /// The whole battle, packed, for a file.
@@ -458,6 +467,35 @@ impl BattleSim {
         }
     }
 
+    /// For benchmarks: puts a share of both armies face to face at a flag, and times the parts of the ticks from now on.
+    #[func]
+    fn clash(&mut self, flag: u32, share: f32) {
+        let s = self.sim.as_mut().expect("setup first");
+        s.clash(flag as usize, share);
+        s.probe.on = true;
+    }
+
+    /// For benchmarks: the place around (x, z) where most men of both sides stand together.
+    #[func]
+    fn thick(&self, x: f32, z: f32) -> Vector4 {
+        let s = self.sim.as_ref().expect("setup first");
+        let spots = (-20..=20).flat_map(|i| (-20..=20).map(move |j| (x + i as f32 * 8.0, z + j as f32 * 8.0)));
+        let (p, n) = spots.map(|p| (p, s.around(p.0, p.1, 9.0))).max_by_key(|(_, n)| n[0].min(n[1]) * 4 + n[0] + n[1]).unwrap();
+        Vector4::new(p.0, s.terrain.height(p.0, p.1), p.1, (n[0] + n[1]) as f32)
+    }
+
+    /// Milliseconds spent in every part of the ticks since the last call, by name.
+    #[func]
+    fn take_probe(&mut self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        if let Some(s) = &mut self.sim {
+            for (name, t) in sim::probe::PARTS.iter().zip(std::mem::take(&mut s.probe.spent)) {
+                d.set(*name, t * 1000.0);
+            }
+        }
+        d
+    }
+
     #[func]
     fn step(&mut self) {
         let t = Instant::now();
@@ -525,7 +563,7 @@ impl BattleSim {
             // Below 0: how frozen he is.
             let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
             let c = &self.clips[u.team as usize][u.kind as usize][u.anim as usize];
-            let t = (u.anim_t + f * sim::DT) * c.fps;
+            let t = (u.anim_t + f * sim::DT) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
             let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
             self.buffers[(u.team as usize * DEFS.len() + u.kind as usize) * 3 + lod].extend_from_slice(&[
                 cy, 0.0, sy, p[0], //
