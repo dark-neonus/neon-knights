@@ -10,7 +10,7 @@ layout(set = 0, binding = 3, std140) uniform P {
 	vec4 lens; // half width and height at distance 1, two depth numbers of the projection
 	vec4 size; // pixels, time, how much rust and gold leaves keep their colour
 	vec4 air; vec4 mist; vec4 fog; // fog.a: noise in the mist
-	vec4 sun; vec4 sun_fog; // direction; colour and sharpness
+	vec4 sun; vec4 sun_fog; // direction; colour and sharpness. sun, cool and warm carry the colour of the sky above the fog in their last number
 	vec4 grade; // saturation, contrast, vignette, grain
 	vec4 cool; vec4 warm; // colour of shadows and highlights
 };
@@ -33,13 +33,20 @@ void main() {
 	vec3 eye = cam[3].xyz;
 	vec4 low = mist;
 	if (fog.a > 0.0 && z > 0.0) {
-		vec2 p = eye.xz + ray.xz * min(d, 160.0) * 0.8;
-		float n = textureLod(noise_map, p / 170.0 - size.z * vec2(0.012, 0.005) * (1.0 + 7.0 * mist.w), 0.0).r;
-		low.x *= mix(1.0, smoothstep(0.30, 0.66, n) * 2.0, fog.a);
+		// Banks of mist: the mean of some places along the way to the thing seen, two layers that drift apart. Far places blur, so no edges.
+		vec2 wind = size.z * vec2(0.012, 0.005) * (1.0 + 7.0 * mist.w);
+		float n = 0.0;
+		for (int i = 0; i < 4; i++) {
+			float t = min(d, 420.0) * (0.16 + 0.28 * float(i));
+			vec2 p = eye.xz + ray.xz * t;
+			float blur = log2(1.0 + t * 0.05);
+			n += textureLod(noise_map, p / 230.0 - wind, blur + 1.0).r * 0.65 + textureLod(noise_map, p / 90.0 + wind.yx * 1.7, blur + 2.0).r * 0.35;
+		}
+		low.x *= mix(1.0, 0.25 + 1.5 * smoothstep(0.30, 0.68, n * 0.25), fog.a);
 	}
 	float f = fog_amount(d, ray, eye.y, z <= 0.0, air, low);
 	float s = pow(max(dot(ray, sun.xyz), 0.0), sun_fog.a);
-	c = mix(c, fog.rgb + sun_fog.rgb * s, f);
+	c = mix(c, fog_tint(ray, fog.rgb, vec3(sun.a, cool.a, warm.a), air) + sun_fog.rgb * s, f);
 
 	c = curve(c);
 	c = mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, greaterThan(c, vec3(0.0031308)));

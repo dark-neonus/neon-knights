@@ -8,7 +8,7 @@ uniform float swirl = 0.0;
 uniform vec4 colour = vec4(0.7, 0.78, 0.88, 0.35);
 #include "fog.gdshaderinc"
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
-uniform vec4 air; uniform vec4 mist; uniform vec3 fog_colour;
+uniform vec4 air; uniform vec4 mist; uniform vec3 fog_colour; uniform vec3 fog_above;
 uniform float opacity = 1.0;
 uniform float mixed = 0.0; // how different the cards are in size
 varying float fade;
@@ -35,7 +35,7 @@ void fragment() {
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	float f = fog_amount(length(q.xyz / q.w), normalize(way_out), CAMERA_POSITION_WORLD.y, z <= 0.0, air, mist);
 	// The full-screen fog comes later and must not swallow what is near.
-	ALBEDO = (colour.rgb - fog_colour * f) / max(1.0 - f, 0.05);
+	ALBEDO = (colour.rgb - fog_tint(normalize(way_out), fog_colour, fog_above, air) * f) / max(1.0 - f, 0.03);
 	float edge = card.y > card.x * 3.0 ? 1.0 - abs(UV.x - 0.5) * 2.0 : 1.0 - smoothstep(0.25, 0.5, length(UV - 0.5));
 	ALPHA = colour.a * fade * edge * opacity;
 }

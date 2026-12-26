@@ -135,11 +135,12 @@ func _look(w: Dictionary) -> void:
 	var thin := clampf(700.0 / _size, .45, 1.0)
 	var air := Vector4(w.air.x * thin, w.air.y, w.most, w.fog_sky); var mist := Vector4(w.mist.x * thin, w.mist.y, _floor, w.gust)
 	var glow: Vector3 = three.call(w.sun_fog)
+	var above: Vector3 = three.call(w.horizon.lerp(w.zenith, .45)).lerp(three.call(w.cloud_dark.lerp(w.cloud_light, .35)), .75 * w.cover)
 	_pass.leaves = w.autumn
 	_castles.weather(w.wet, w.snow)
 	_pass.values = PackedFloat32Array([air.x, air.y, air.z, air.w, mist.x, mist.y, mist.z, mist.w, fog.x, fog.y, fog.z, w.mist_noise,
-		to_sun.x, to_sun.y, to_sun.z, 0, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
-		w.cool.r, w.cool.g, w.cool.b, 1, w.warm.r, w.warm.g, w.warm.b, 1])
+		to_sun.x, to_sun.y, to_sun.z, above.x, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
+		w.cool.r, w.cool.g, w.cool.b, above.y, w.warm.r, w.warm.g, w.warm.b, above.z])
 	var sky := {zenith = three.call(w.zenith), horizon = three.call(w.horizon), cloud_light = three.call(w.cloud_light), cloud_dark = three.call(w.cloud_dark),
 		cover = w.cover, crisp = w.crisp, sun_glow = three.call(w.glow), sun_dir = to_sun}
 	for k in sky: _env.sky.sky_material.set_shader_parameter(k, sky[k])
@@ -150,7 +151,7 @@ func _look(w: Dictionary) -> void:
 	for m in _ground:
 		for k in sky: m.set_shader_parameter(k, sky[k])
 	for m: ShaderMaterial in _mists + [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
-		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog)
+		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog); m.set_shader_parameter("fog_above", above)
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
 	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5

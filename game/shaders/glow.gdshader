@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_dis
 #include "fog.gdshaderinc"
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
-uniform vec4 air; uniform vec4 mist; uniform vec3 fog_colour;
+uniform vec4 air; uniform vec4 mist; uniform vec3 fog_colour; uniform vec3 fog_above;
 uniform float smoke = 0.0;
 uniform float strength = 1.0;
 uniform vec3 colour = vec3(1.0, 0.42, 0.10);
@@ -44,6 +44,6 @@ void fragment() {
 		a = (0.55 * pow(max(1.0 - r, 0.0), 2.2) + 0.65 * pow(max(1.0 - r * 2.6, 0.0), 2.0)) * strength * (0.88 + 0.12 * sin(TIME * 9.0 + seed * 40.0) * sin(TIME * 5.3 + seed * 17.0));
 		c = mix(c, vec3(1.6, 1.0, 0.45), pow(max(1.0 - r * 3.0, 0.0), 1.5));
 	}
-	ALBEDO = (c - fog_colour * f) / max(1.0 - f, 0.05);
+	ALBEDO = (c - fog_tint(ray, fog_colour, fog_above, air) * f) / max(1.0 - f, 0.03);
 	ALPHA = clamp(a, 0.0, 1.0) * soft;
 }
