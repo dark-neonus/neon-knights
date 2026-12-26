@@ -249,19 +249,19 @@ def n_rider(lod):
 
 def n_u08(lod):
     """Black knight; soul fire burns in the horse's mane and hooves."""
-    ps = list(HORSE.flesh(lod, "black", "glow", "darksteel", wild=True)) + list(HORSE.tack(lod, "leather", "darksteel", y0=.62, tear=.26, seed=71, length=.78))
+    ps = HORSE.flesh(lod, "glow", wild=True) + HORSE.tack(lod, "leather", "darksteel", y0=.60, tear=.26, seed=71, length=.20)
     h, w = HORSE.w("head"), HORSE.w("body")
     if lod < 2:
-        ps.append(skin(S.place(strip(plate([(-.06, .22), (-.085, .02), (-.035, -.24), (.035, -.24), (.085, .02), (.06, .22)], .014, "darksteel", None, .030)), aim((0, 2.10, 1.27), (0, .62, -.72), (0, .75, .66))), h))
-        ps += [spike(V(0, 2.27 - .10 * i, 1.16 + .10 * i), V(0, 2.42 - .10 * i, 1.24 + .12 * i), .020, "bone", h) for i in range(pick(lod, 3, 2))]
+        ps.append(skin(S.place(strip(plate([(-.06, .22), (-.085, .02), (-.035, -.24), (.035, -.24), (.085, .02), (.06, .22)], .014, "darksteel", None, .030)), aim((0, 1.90, 1.318), (0, .88, -.40), (0, .40, .88))), h))
+        ps += [spike(V(0, 2.04 - .09 * i, 1.235 + .045 * i), V(0, 2.13 - .09 * i, 1.36 + .05 * i), .020, "bone", h) for i in range(pick(lod, 3, 2))]
     for s, sx in (("l", 1), ("r", -1)):
-        ps.append(skin(S.lathe([(0, -.016), (.018, 0), (0, .016)], pick(lod, 6, 4, 3), "glow", center=(sx * .088, 2.10, 1.17)), h))
-        for leg, z in (("ff_", .53), ("hf_", -.72)) if lod < 2 else ():  # fire over the hooves
+        ps.append(skin(S.lathe([(0, -.016), (.018, 0), (0, .016)], pick(lod, 6, 4, 3), "glow", center=(sx * .102, 1.925, 1.220)), h))
+        for leg, z in (("ff_", 0), ("hf_", 0)) if lod < 2 else ():  # fire over the hooves
             at = HORSE.at[HORSE.i[leg + s]]
             for i in range(pick(lod, 4, 3, 1)):
                 a = 2.1 * i + .6
                 d = V(np.sin(a), 0, np.cos(a))
-                o = V(at[0], .08, at[2] + .03) + d * .05
+                o = V(at[0], .08, at[2] + .03) + d * .095
                 ps.append(sweep([o, o + d * .055 + UP * .09, o + d * .045 + UP * .20 + V(0, 0, -.05)], [.026, .024, .002], pick(lod, 4, 3, 3), "glow", HORSE.w(leg + s), tint=3.0))
     return ps + list(HORSE.mount(n_rider(lod)))
 
@@ -386,6 +386,7 @@ def count_sword(lod=0):
                     S.lathe([(0, -.03), (.024, 0), (0, .026)], pick(lod, 7, 5, 3), "gold", center=(0, -.14, 0))] + ([lit(S.lathe([(0, -.014), (.013, 0), (0, .014)], 6, "leaf", center=(.012, .125, 0)))] if lod < 2 else []))
 
 
+PICTURES = lambda: [animals.horse_black(Horse.mesh() | {"uv": Horse.mesh()["raw"]})]
 RIG = NecroMore()
 HORSE, GIANT_ = Horse(RIG), Widow(RIG)
 RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
@@ -396,4 +397,4 @@ UNITS["N-U12"] = dict(name="Dracula", make=n_dracula, states=COUNT, clips=[], so
 UNITS["N-U11"] = giant("Black Widow", GIANT_, widow, lambda lod: n_u01(lod)[:-1], "Generated")
 WEAPONS |= {"N-W05": ("Count's sword", count_sword()), "N-W04": ("Bone crossbow", n_xbow(0)), "N-W08": ("Dread blade", dread_blade()), "N-W09": ("Grave cross", cross()), "N-W10": ("Grave blade", grave_blade()), "N-W11": ("Staff of soul fire", soul_staff())}
 if __name__ == "__main__":
-    write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS)
+    write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS, PICTURES)

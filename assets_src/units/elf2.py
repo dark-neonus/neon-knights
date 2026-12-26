@@ -302,20 +302,21 @@ def e_rider(lod):
 
 
 def e_u08(lod):
-    ps = list(HORSE.flesh(lod, "white", "gold", "gold")) + list(HORSE.tack(lod, "leather", "gold", y0=.86, length=.70))
+    ps = HORSE.flesh(lod, "white") + HORSE.tack(lod, "white", "gold", y0=.74, length=.84)
     h = HORSE.w("head")
     t = np.linspace(0, 1, pick(lod, 9, 5, 2))
-    base, tip = V(0, 2.20, 1.17), V(0, 2.62, 1.50)  # horn
+    base, tip = V(0, 2.03, 1.20), V(0, 2.44, 1.58)  # horn
     ps.append(keep(lit(sweep([base + (tip - base) * q for q in t], (.034 * (1 - t) + .002) * (1 + .22 * (np.arange(len(t)) % 2)), pick(lod, 7, 5, 3), "gold", h))))
     if lod < 2:
         for i in range(pick(lod, 9, 5)):  # garland on the breast
             a = (i - (pick(lod, 9, 5) - 1) / 2) / pick(lod, 4.6, 2.6)
-            o = V(np.sin(a * 1.3) * .25, 1.36 + .13 * a * a, .50 + .33 * np.cos(a * 1.25))
+            o = V(np.sin(a * 1.3) * .25, 1.19 + .10 * a * a, .50 + .37 * np.cos(a * 1.25))
             d = V(np.sin(a * 1.3), .1, np.cos(a * 1.25))
             ps.append(skin(S.place(leaf(.17, .10, "leaf" if i % 2 else "cloth", bend=.2, tint=float(i % 2 == 0), n=2), aim(o, V(d[0] * .3, -1, .15), d)), HORSE.w("body")))
     return ps + list(HORSE.mount(e_rider(lod)))
 
 
+PICTURES = lambda: [animals.horse_white()]
 RIG = ElfMore()
 HORSE, GIANT_ = Horse(RIG), Bear(RIG)
 RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
@@ -327,4 +328,4 @@ UNITS |= {
 UNITS["E-U11"] = giant("Gigantic Bear", GIANT_, bear_quad, lambda lod: e_u02(lod)[:-2], "Generated; driver's body Quaternius (CC0)")
 WEAPONS |= {"E-W04": ("Heartwood crossbow", e_xbow(0)), "E-W09": ("Log", log_club(0)), "E-W10": ("Rider's blade", leaf_sword(0, .95, .050, .10, True)), "E-W11": ("Staff of sunfire", e_fire(0)), "E-W12": ("Flowering staff", e_vine(0))}
 if __name__ == "__main__":
-    write(U.OUT, "Elf", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS)
+    write(U.OUT, "Elf", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS, PICTURES)

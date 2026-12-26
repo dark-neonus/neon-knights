@@ -159,13 +159,10 @@ def rider(lod):
 
 
 def h_u08(lod):
-    def bay(c, n):
-        m = np.full(len(c), "leather", object)
-        m[((c[:, 2] > 1.16) & (np.abs(c[:, 0]) < .035) & (n[:, 1] + n[:, 2] > .5)) | (c[:, 1] < .34)] = "white"
-        return m
-    return list(HORSE.flesh(lod, bay, "hair")) + list(HORSE.tack(lod)) + list(HORSE.mount(rider(lod)))
+    return HORSE.flesh(lod) + HORSE.tack(lod) + HORSE.mount(rider(lod))
 
 
+PICTURES = lambda: [animals.picture("horse")]
 RIG = HumanRig()
 HORSE, GIANT_ = Horse(RIG), Elephant(RIG)
 RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
@@ -178,4 +175,4 @@ UNITS["H-U11"] = giant("War Elephant", GIANT_, elephant, lambda lod: soft(U.swor
 WEAPONS = {"H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
 if __name__ == "__main__":
     U.atlas.build(U.OUT + "/atlas.png")
-    write(U.OUT, "Human", RIG, None, None, UNITS, WEAPONS)
+    write(U.OUT, "Human", RIG, None, None, UNITS, WEAPONS, PICTURES)

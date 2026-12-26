@@ -1,5 +1,5 @@
 """The three giants, built at a seventh of their size: war elephant, gigantic bear, black widow. Each has a driver and a deck for riders."""
-from more import *
+from horse import *
 
 SIZE = 7.0  # 12.6 m to the tips of the flags, seven times a swordsman
 BIG = (9000, 2500, 800)

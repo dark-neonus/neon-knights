@@ -493,7 +493,7 @@ def write_unit(out, uid, rig, base, states, packs, own):
     return [pre + n for n in names]
 
 
-def write(out, race, rig, looks, recolour, units, weapons):
+def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
     """units: id -> dict(name, make(lod) -> pieces, states, clips, scale). weapons: id -> (name, piece)."""
     only = [a for a in sys.argv[sys.argv.index("--") + 2:]]  # build just these units while working on them
     os.makedirs(out, exist_ok=True)
@@ -502,8 +502,14 @@ def write(out, race, rig, looks, recolour, units, weapons):
     rig.made = rig.all_clips()
     if looks:
         build_atlas(out + "/atlas.png", looks, recolour)
+    if pictures and (not only or "pictures" in only):
+        import animals
+        animals.write_pictures(out + "/beasts.png", pictures())
     for uid, u in units.items():
         if only and uid not in only:
+            continue
+        if "special" in u:
+            u["special"](out, uid)
             continue
         if "beast" in u:
             u["beast"].write(out, uid, u, race, meta)
