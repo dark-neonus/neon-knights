@@ -142,6 +142,24 @@ impl BattleSim {
         })).collect()
     }
 
+    /// Eleven numbers per siege engine: kind (0 catapult, 1 trebuchet, 2 ram), team, x, y, z, yaw, share of health, seconds since it was released, share still to load, metres rolled, hands at work.
+    #[func]
+    fn engines(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| &s.engines).flat_map(|e| {
+            let m = &sim::engines::MAKES[e.kind as usize];
+            [e.kind as f32, e.team as f32, e.pos[0], e.pos[1], e.pos[2], e.yaw, (e.hp / m.hp).max(0.0), e.fired, (e.wait / m.reload).clamp(0.0, 1.0), e.rolled, e.hands as f32]
+        }).collect()
+    }
+
+    /// Stones in the air, between two ticks.
+    #[func]
+    fn stones(&self, f: f32) -> PackedVector3Array {
+        self.sim.iter().flat_map(|s| &s.stones).map(|a| {
+            let l = |i: usize| a.prev[i] + (a.pos[i] - a.prev[i]) * f;
+            Vector3::new(l(0), l(1), l(2))
+        }).collect()
+    }
+
     /// Place for riders on a team's beasts: half width, height, half length, middle.
     #[func]
     fn set_deck(&mut self, team: u32, deck: Vector4) {
@@ -296,7 +314,7 @@ impl BattleSim {
         vdict! {
             "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
+            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }

@@ -8,7 +8,7 @@ const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -18,6 +18,7 @@ var player := Player.new()
 var sounds := Sounds.new()
 var effects := Effects.new()
 var flames := Flames.new() # on men who burn
+var engines := EnginesView.new()
 var bot: RefCounted # plays by itself in tests
 var hud: Node
 var respawn: Node
@@ -55,7 +56,7 @@ func _ready() -> void:
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; add_child(engines); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -141,7 +142,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
-	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK))
+	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK)
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
@@ -183,7 +184,7 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	var pos := player.cam.position
 	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
@@ -221,6 +222,14 @@ func _events(e: PackedFloat32Array) -> void:
 			WALL:
 				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); hud.announce("A wall has fallen", 0 if sim.castle_pieces()[int(a)].team == 1 else 1); player._shake += .8 * clampf(1 - far / 60, 0, 1)
 				else: sounds.at(pos + Vector3(0, 3, 0), "block", 2.0, .6); if far < 80: effects.burst("dust", pos + Vector3(0, 3, 0))
+				continue
+			ENGINE:
+				if b > 0: sounds.at(pos + Vector3(0, 2, 0), "block" if a == 2 else "swing", 5.0, .5); if far < 60: effects.burst("dust", pos)
+				else: sounds.at(pos, "fall", 5.0, .7); effects.burst("wood", pos + Vector3(0, 1.5, 0))
+				continue
+			CRASH:
+				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
+				for k in 5: effects.burst("dust", pos + Vector3(randf_range(-2, 2), randf_range(.2, 1.5), randf_range(-2, 2)))
 				continue
 			LADDER: sounds.at(pos, "block" if a > 0 else "fall", 0.0, .8); continue
 			FLAG:

@@ -351,13 +351,16 @@ impl Sim {
         u.ladder != 0
     }
 
-    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go; and whether F raises a ladder.
+    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it; and whether F raises a ladder.
     pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
         if u.mount != 0 {
             return (5, false);
         }
         if u.ladder != 0 {
             return (6, false);
+        }
+        if self.player.engine != 0 {
+            return (8, false);
         }
         for l in &self.ladders {
             let s = self.spot(l);
@@ -369,7 +372,7 @@ impl Sim {
             }
         }
         let place = !self.owners.is_empty() && self.can_place(u.team, &u.pos, 9.0).is_some();
-        (if self.mount_near(u).is_some() { 4 } else { 0 }, place)
+        (if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else { 0 }, place)
     }
 
     /// The player's keys at ladders and beasts. True if they had a meaning here.
@@ -403,6 +406,8 @@ impl Sim {
                 (u.mount, u.prev) = (0, u.pos);
             }
             6 => u.ladder = 0,
+            7 => self.player.engine = self.engine_near(u).map_or(0, |k| k as u32 + 1),
+            8 => self.player.engine = 0,
             _ => return false,
         }
         true

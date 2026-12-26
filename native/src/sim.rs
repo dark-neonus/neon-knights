@@ -7,6 +7,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 #[path = "siege.rs"]
 pub mod siege;
+#[path = "engines.rs"]
+pub mod engines;
+use engines::{Engine, Stone};
 use siege::{Breach, Ladder, Spot};
 
 pub const DT: f32 = 1.0 / 30.0;
@@ -220,6 +223,8 @@ pub struct Unit {
     pub rung: f32,
     /// Beast he rides on, from 1, and his place on its back.
     pub mount: u32,
+    /// Place at a siege engine: its number from 1, times four, plus the place.
+    pub crew: u32,
     pub seat: [f32; 2],
 }
 
@@ -268,6 +273,8 @@ pub enum What {
     Sweep,      // a beast swings its head; a: direction, b: team
     Wall,       // a: piece of the castle, b: share of its strength left
     Ladder,     // a: 1 raised, 0 pushed over
+    Engine,     // a: kind of siege engine, b: 1 released, 0 destroyed
+    Crash,      // a stone lands; a: radius, b: team
 }
 
 #[derive(Clone, Copy)]
@@ -381,8 +388,10 @@ pub struct Player {
     pub horse: bool,
     /// He steers the beast he rides on.
     pub reins: bool,
-    /// Its next blow has been ordered.
+    /// A blow of his beast or engine has been ordered.
     strike: bool,
+    /// Siege engine he works, from 1.
+    pub engine: u32,
     /// What the hero holds, see `hero_arms`.
     pub item: u8,
     /// Seconds until each of the hero's arms can be used again.
@@ -529,6 +538,8 @@ struct Saved {
     player: Player,
     walls: Vec<f32>,
     ladders: Vec<Ladder>,
+    engines: Vec<Engine>,
+    stones: Vec<Stone>,
 }
 
 pub struct Sim {
@@ -566,6 +577,8 @@ pub struct Sim {
     mending: Option<Receiver<Box<Breach>>>,
     pub spots: Vec<Spot>,
     pub ladders: Vec<Ladder>,
+    pub engines: Vec<Engine>,
+    pub stones: Vec<Stone>,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
     pub decks: [[f32; 4]; 2],
     mark: u64,
@@ -607,6 +620,8 @@ impl Sim {
             mending: None,
             spots: vec![],
             ladders: vec![],
+            engines: vec![],
+            stones: vec![],
             decks: [[0.0; 4]; 2],
             mark: 0,
             shut: [vec![], vec![]],
@@ -654,7 +669,7 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(),
+            posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
@@ -685,6 +700,7 @@ impl Sim {
                 self.ladders = s.ladders;
             }
             walls = s.walls;
+            (self.engines, self.stones) = (s.engines, s.stones);
         } else {
             // The map looks different now: whoever would stand inside something returns to his base.
             let t = &self.terrain;
@@ -763,6 +779,8 @@ impl Sim {
             let owner = self.terrain.works.castles.iter().position(|c| c.flag == pos).and_then(|c| self.owners.get(c)).map_or(-1, |t| *t as i8);
             Flag { pos, owner, progress: [0.0, 1.0, -1.0][(owner + 1) as usize], count: [0; 2], flow: self.terrain.flow_field(pos, f32::MAX) }
         }).collect();
+        let flags: Vec<Flag> = flags;
+        self.bring_engines(&flags);
         let mut squads = vec![];
         for team in 0..2u8 {
             let base = self.base[team as usize];
@@ -1230,6 +1248,7 @@ impl Sim {
         for k in gates {
             self.hurt_gate(k, damage);
         }
+        self.hurt_engines(at, radius, damage * 0.5, team);
     }
 
     fn step_player(&mut self, i: usize) {
@@ -1249,12 +1268,16 @@ impl Sim {
         if self.player.reins {
             self.player.strike |= input.attack > 0.0;
         }
+        if self.player.engine != 0 {
+            self.player.strike |= input.attack > 0.0;
+            self.player.power = if input.attack > 0.0 { input.attack } else { self.player.power };
+        }
         if input.ladder {
             self.place_ladder(u.team, &u.pos.clone(), 9.0);
         }
         let used = input.horse && !self.player.horse && u.kind != RIDER && self.handle(&mut u);
         // With the reins in his hands he neither shoots nor walks about.
-        let input = Input { horse: input.horse && !used, attack: if self.player.reins { 0.0 } else { input.attack }, ..input };
+        let input = Input { horse: input.horse && !used, attack: if self.player.reins || self.player.engine != 0 { 0.0 } else { input.attack }, ..input };
         u.cooldown -= DT;
         u.stun -= DT;
         u.poise -= DT;
@@ -1293,6 +1316,7 @@ impl Sim {
                 self.tell(What::Swing, u.pos, u.kind as f32, 0.0);
             }
         }
+        let mut struck = false;
         let mut blows = vec![];
         let mut wave = false;
         if u.strike >= 0.0 {
@@ -1301,6 +1325,7 @@ impl Sim {
                 wave = true;
                 u.strike = -1.0;
             } else if u.strike < 0.0 {
+                struck = true;
                 let (reach, units) = (def.range + if riding { 1.2 } else { 0.7 } + def.wide - 0.45, &self.units);
                 self.bodies(u.pos[0], u.pos[2], reach + 0.5, |j| {
                     let o = &units[j];
@@ -1330,6 +1355,8 @@ impl Sim {
             let yaw = u.yaw;
             self.step_rung(&mut u, if ahead > 0.3 { 1.0 } else if ahead < -0.3 { -1.0 } else { 0.0 });
             u.yaw = yaw;
+            true
+        } else if self.player.engine != 0 && self.at_engine(&mut u) {
             true
         } else {
             u.mount != 0 && self.carry(&mut u, input.walk.map(|w| if self.player.reins { 0.0 } else { w * pace }))
@@ -1401,6 +1428,11 @@ impl Sim {
         self.units[i] = u;
         if landing > 0.0 {
             self.hurt(i, landing, None, NONE);
+        }
+        if u.strike < 0.0 && struck && !def.ranged && blows.is_empty() {
+            if let Some(k) = self.engine_foe(&u, def.range) {
+                self.hurt_engine(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
+            }
         }
         if let Some(k) = gate {
             self.hurt_gate(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
@@ -1640,6 +1672,7 @@ impl Sim {
         let terrain = if Arc::ptr_eq(&terrain, &self.terrain) { terrain } else { self.terrain.clone() };
         self.step_match();
         self.step_ladders();
+        self.step_engines();
         if self.tick % 60 == 1 {
             self.man_beasts();
         }
@@ -1755,10 +1788,14 @@ impl Sim {
                 u.target = NONE;
             }
 
-            let over = if !self.owners.is_empty() && self.game.is_some() && u.squad != NONE && u.post == NONE && u.mount == 0 && (u.target == NONE || self.ladders.iter().any(|l| dist2(&self.spot(l).foot, &u.pos) < 16.0)) && !def.ranged && u.stun <= 0.0 && u.strike < 0.0 { self.storm(&mut u, i) } else { None };
+            let over = if !self.owners.is_empty() && self.game.is_some() && u.squad != NONE && u.post == NONE && u.mount == 0 && u.crew == 0 && (u.target == NONE || self.ladders.iter().any(|l| dist2(&self.spot(l).foot, &u.pos) < 16.0)) && !def.ranged && u.stun <= 0.0 && u.strike < 0.0 { self.storm(&mut u, i) } else { None };
             if u.ladder != 0 {
                 self.units[i] = u;
                 continue;
+            }
+            let duty = if u.crew != 0 { self.duty(&u) } else { None };
+            if duty.is_some() {
+                u.target = NONE;
             }
             let mut want = [0.0f32; 2];
             let mut leap = false;
@@ -1795,7 +1832,7 @@ impl Sim {
                         self.events.push(Event { what: What::Swing, pos: u.pos, a: u.kind as f32, b: 0.0 });
                     }
                 }
-            } else if let Some(v) = over {
+            } else if let Some(v) = duty.or(over) {
                 want = v;
             } else if let Some(k) = gate {
                 let g = terrain.works.gates[k].pos;
