@@ -129,7 +129,8 @@ class Shaft:
 
     def clear(s, ps):
         """Bands and other things around the tower that would close the shaft."""
-        lo, hi = np.array([s.c[0] - .5, s.bottom, s.c[1] - .5]), np.array([s.c[0] + .5, s.y, s.c[1] + .5])
+        k = s.ri if s.open_ else .5
+        lo, hi = np.array([s.c[0] - k, s.bottom, s.c[1] - k]), np.array([s.c[0] + k, s.y, s.c[1] + k])
         return [q for p in ps for q in (carve([p], s.cutters(), "stone") if p.closed and np.all(p.lo < hi) and np.all(p.hi > lo) else [p])]
 
     def cutters(s):
@@ -199,7 +200,7 @@ def mast(r, y, deg, y1, ri, core, every, hat):
         s.stop(at)
     s.top(y1, ri + 2.2).newel()
     from cities import lantern, swept
-    deck = [wedge((0, 0), ri - .02, ri + 2.2, 15 * i, 15 * i + 15, y1 - .3, y1, "wood") for i in range(24)] + [tube([polar(core, y1 - 5, a), polar(ri + 1.2, y1 - 2.4, a), polar(ri + 2.0, y1 - .3, a)], [.3, .22, .16], 5, "log") for a in range(20, 380, 60)]
+    deck = [wedge((0, 0), ri - .02, ri + 2.2, 15 * i, 15 * i + 15, y1 - .3, y1, "wood") for i in range(24)] + [tube([polar(ri + .15, y1 - 4.2, a), polar(ri + .7, y1 - 1.9, a), polar(ri + 2.0, y1 - .3, a)], [.3, .22, .16], 5, "log") for a in range(20, 380, 60)]
     return s, deck + crown((0, 0), ri + 2.3, y1, 3.6, 14, 7, strip="plaster", w=.2) + swept(ri + 2.6, y1 + 3.6, hat, 12) + move(lantern(2.0), 0, y1 + 3.5, 0)
 
 

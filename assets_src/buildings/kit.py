@@ -235,7 +235,7 @@ def cut(p, cutter, op="DIFFERENCE", inside=None):
     bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-4)
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="BEAUTY")
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4 or len(f.verts) == 4 and not all(c.is_convex for c in f.loops)], quad_method="BEAUTY", ngon_method="BEAUTY")
     bm.verts.index_update()
     out = p.like(np.array([tuple(v.co) for v in bm.verts]).reshape(-1, 3), [tuple(v.index for v in f.verts) for f in bm.faces], [NAMES[f.material_index] for f in bm.faces])
     bm.free()
