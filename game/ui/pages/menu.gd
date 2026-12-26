@@ -8,6 +8,7 @@ const Preview := preload("res://ui/pages/preview.gd")
 const Muster := preload("res://ui/pages/setup/muster.gd")
 const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
+const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
 const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
@@ -87,6 +88,7 @@ func _open(new_page: String) -> void:
 		"title": _title_page()
 		"setup": _setup_page()
 		"armies": _armies_page()
+		"gallery": _gallery_page()
 		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
 		"skills": _skills(_open.bind("title"))
 		"controls": _controls(_open.bind("title"))
@@ -107,7 +109,7 @@ func _title_page() -> void:
 	var y := 330.
 	var first: Button
 	var last := Saves.newest()
-	var list: Array = [["Battle", _open.bind("setup")], ["Hero's skills", _open.bind("skills")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
+	var list: Array = [["Battle", _open.bind("setup")], ["Hero's skills", _open.bind("skills")], ["Gallery", _open.bind("gallery")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
 	if last: # goes on where the player stopped
 		list.insert(1, ["Load a battle", _open.bind("saves")])
 		list.push_front(["Continue", func() -> void: load_file.emit(last)])
@@ -218,6 +220,15 @@ func _armies_page() -> void:
 	a.go.connect(_to_battle)
 	_put(a, Vector2.ZERO)
 	_focus(a.go_button)
+
+
+func _gallery_page() -> void:
+	var g := Gallery.new()
+	g.race = race
+	g.back.connect(func() -> void: _open.call_deferred("title"))
+	g.sounding.connect(func(on: bool) -> void: tune.stream_paused = on)
+	g.tree_exiting.connect(func() -> void: tune.stream_paused = false)
+	_put(g, Vector2.ZERO)
 
 
 func _head(s: String, at: Vector2) -> void:

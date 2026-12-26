@@ -14,7 +14,11 @@ func run(main: Node, folder: String) -> void:
 	DirAccess.remove_absolute(Muster.path)
 	_main._menu() # the menu has read the player's choice already
 	await _wait(1.5)
-	await _shot("title"); await _click("Battle"); await _wait(.6)
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 3 and args[2] == "tour": return await _tour(args[3]) # `-- flow <folder> tour <people>`: the longer look at the new pages
+	await _shot("title")
+	await _gallery(false)
+	await _click("Battle"); await _wait(.6)
 	await _click("Castle Defence"); await _wait(.4); _check("castle defence goes to our castle", _main._scene.options.map == "L03D"); await _click("Elf"); await _click("Stormy dusk"); await _wait(.8); await _shot("setup_defence")
 	await _click("Two Kingdoms"); await _wait(.4); _check("two kingdoms bring the grand war", _main._scene.options.mode == "M06"); await _click("Snow"); await _wait(.8); await _shot("setup_grand")
 	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
@@ -61,6 +65,53 @@ func run(main: Node, folder: String) -> void:
 	for s in Saves.list(): Saves.remove(s.file)
 	_end()
 
+## The gallery: one unit with a movement, one building, one sound, and back. With `all` also the other kinds of model.
+func _gallery(all: bool) -> void:
+	await _click("Gallery"); await _wait(.6)
+	var page: Control = _main._scene.stage.find_children("*", "Control", false, false).filter(func(c: Control) -> bool: return c.get_script() == _main._scene.Gallery)[0]
+	var letter: String = _main._scene.options.race.left(1).to_upper()
+	await _pick(page, "Units", letter + "-U05"); await _click("attack chop" if letter == "H" else "attack bash"); await _wait(1.0)
+	_check("a unit moves in the gallery", "attack_" in page.stage.clip and page.stage.triangles() > 500)
+	if all:
+		await _click("Red"); await _click("LOD2"); await _wait(.2); _check("a lighter level of detail", page.stage.triangles() < 1000)
+		await _click("LOD0"); await _wait(.6); await _shot("gallery_unit")
+		await _pick(page, "Units", letter + "-U11"); await _click("walk"); await _wait(1.2)
+		_check("a beast walks on its own bones", page.stage.is_beast() and page.stage.clip == "walk"); await _shot("gallery_beast")
+	await _pick(page, "Buildings", letter + "-B01"); await _click("Damaged"); await _wait(.3)
+	_check("a building is damaged", page.stage.state == "damaged")
+	await _click("Break"); await _wait(.6); await _shot("gallery_building")
+	if all:
+		await _pick(page, "Machines", letter + "-S01"); await _wait(.8); await _shot("gallery_machine")
+		await _pick(page, "Weapons", letter + "-W05"); await _pick(page, "Arms", letter + "-U01-arms"); await _wait(.8); await _shot("gallery_arms")
+		await _pick(page, "Maps", "L01_W01"); await _wait(.3); await _shot("gallery_map")
+		await _pick(page, "Props", "X-P01"); await _wait(.8); await _shot("gallery_prop")
+	await _pick(page, "Music", letter + "-T01"); await _wait(1.0)
+	_check("a sound plays and the theme rests", page.bar.player.playing and page.bar.player.get_playback_position() > 0.2 and _main._scene.tune.stream_paused)
+	await _shot("gallery_sound")
+	await _click("Stop"); await _wait(.3); _check("and stops", not page.bar.player.playing and not _main._scene.tune.stream_paused)
+	await _click("Back"); await _wait(.5); _check("back to the title page", _main._scene.page == "title" and not is_instance_valid(page))
+
+## The new pages in the skin of one people, for looking at them.
+func _tour(people: String) -> void:
+	_main._scene.demo("", people); await _wait(.8); await _shot("title")
+	await _gallery(true)
+	await _click("Battle"); await _wait(.8); await _shot("setup")
+	await _click("200 against 200"); await _wait(.8); await _shot("armies")
+	_end()
+
+## Chooses a kind, searches for the ID and clicks its row.
+func _pick(page: Control, kind: String, id: String) -> void:
+	await _click(kind)
+	if page.kind != kind: await _click(kind) # a click can be lost while a heavy frame is drawn
+	page.search.text = id; page.search.text_changed.emit(id); await _wait(.2)
+	var found: Array = page.shown.filter(func(it: Dictionary) -> bool: return it.id == id)
+	_check("%s is listed" % id, not found.is_empty())
+	if found.is_empty(): return
+	var list: ItemList = page.list
+	list.ensure_current_is_visible(); await _wait(.05)
+	var i: int = page.shown.find(found[0])
+	list.select(i); list.item_selected.emit(i)
+
 ## The page of the armies: numbers, equal armies, a kind switched off; then a small battle.
 func _armies() -> void:
 	await _click("200 against 200"); await _wait(.6)
@@ -104,6 +155,9 @@ func _click(text: String, node: Control = null) -> void:
 		for c: Control in get_tree().root.find_children("*", "BaseButton", true, false):
 			if c.is_visible_in_tree() and c.get("caption") == text: node = c; break
 	if not node: _check("button \"%s\" exists" % text, false); return
+	var up := node.get_parent()
+	while up and not up is ScrollContainer: up = up.get_parent()
+	if up: up.ensure_control_visible(node); await _wait(.05) # a click beside the list would hit something else
 	var at := node.get_global_transform_with_canvas() * (node.size * .5)
 	at = get_tree().root.get_final_transform() * at
 	for down in [true, false]:
@@ -113,4 +167,5 @@ func _click(text: String, node: Control = null) -> void:
 
 func _shot(id: String) -> void:
 	await RenderingServer.frame_post_draw
+	print("flow: at %d s, %s" % [Time.get_ticks_msec() / 1000, id])
 	_n += 1; get_viewport().get_texture().get_image().save_png("%s/flow%d_%s.png" % [_folder, _n, id])
