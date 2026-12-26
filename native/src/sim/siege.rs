@@ -315,7 +315,7 @@ impl Sim {
         let f = m.flags[m.squads[u.squad as usize].goal].pos;
         let c = self.terrain.works.castles.iter().position(|c| c.flag == f)?;
         let castle = &self.terrain.works.castles[c];
-        if self.owners[c] == u.team || u.kind == RIDER || u.deck != NONE || (u.pos[0] - castle.centre.0).hypot(u.pos[2] - castle.centre.1) > castle.half + 70.0 {
+        if self.owners[c] == u.team || matches!(u.kind, RIDER | MOUNTED) || u.deck != NONE || (u.pos[0] - castle.centre.0).hypot(u.pos[2] - castle.centre.1) > castle.half + 70.0 {
             return None;
         }
         // Up a ladder that stands close by.

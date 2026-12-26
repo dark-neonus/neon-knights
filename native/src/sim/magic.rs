@@ -513,7 +513,7 @@ impl Sim {
                 for c in dead {
                     let o = self.units[c as usize];
                     self.bury(c);
-                    self.summon(h, o.kind, o.pos, o.yaw, Task::Follow, 35.0, 1.0, 0.8, false);
+                    self.summon(h, groups::named(o.kind), o.pos, o.yaw, Task::Follow, 35.0, 1.0, 0.8, false);
                     self.tell(What::Skill, o.pos, RAISE as f32, 1.0);
                 }
             }

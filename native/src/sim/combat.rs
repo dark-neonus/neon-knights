@@ -105,7 +105,7 @@ impl Sim {
             away = [-dx / l, -dz / l];
         }
         let small = def.scale < 2.0 && kind_of != BEAST;
-        let down = damage >= KNOCKDOWN_DAMAGE * def.scale * def.scale && small && kind_of != RIDER && !blocked && !mine;
+        let down = damage >= KNOCKDOWN_DAMAGE * def.scale * def.scale && small && !matches!(kind_of, RIDER | MOUNTED) && !blocked && !mine;
         let stagger = !blocked && u.poise <= 0.0 && small;
         // Metres the blow carries him: a shield block shifts him, a clean hit drives him back, a heavy one throws him.
         let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
@@ -117,6 +117,7 @@ impl Sim {
         let u = &mut self.units[i];
         u.flash = 1.0;
         let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
+        let kind = groups::named(kind);
         let arrow = from_arrow(from, pos);
         if arrow {
             self.alarm(squad);
@@ -137,7 +138,7 @@ impl Sim {
         }
         if dead {
             self.feast(by);
-            let killer = self.units.get(by as usize).map_or(-1.0, |k| k.kind as f32);
+            let killer = self.units.get(by as usize).map_or(-1.0, |k| groups::named(k.kind) as f32);
             self.events.push(Event { what: What::Death, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
             self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
             if mine {
@@ -243,7 +244,7 @@ impl Sim {
                 }
                 // Battlements stop every second arrow.
                 if hit != NONE && !own && a.pos[1] > a.prev[1] - 0.3 && self.units[hit as usize].deck != NONE && self.rand() < 0.5 {
-                    self.tell(What::Block, a.pos, self.units[hit as usize].kind as f32, 0.0);
+                    self.tell(What::Block, a.pos, groups::named(self.units[hit as usize].kind) as f32, 0.0);
                     return false;
                 }
                 if hit != NONE {

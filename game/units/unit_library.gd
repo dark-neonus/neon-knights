@@ -3,7 +3,7 @@ class_name UnitLibrary
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
 const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
 ## Stand-ins for kinds whose own model (U01 to U16) is missing.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01"]
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13"]
 const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
 const BONES := 23
 const FPS := 30.0
@@ -17,6 +17,10 @@ const STATES := {
 	"H-U05": ["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"],
 }
 const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
+## Shield bearers: standing and running with the shield low, then with it raised.
+const SHIELDS := {1: ["spear_rest", "u02_spear_run", "block", "guard_run_spear"], 4: ["u01_sword_idle", "u01_run", "u05_block", "guard_run"]}
+const SPINE := 4
+const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
 var ghost: ShaderMaterial
 var meta: Dictionary
@@ -28,7 +32,7 @@ var letter: String
 func _init(race := "human") -> void:
 	dir = "res://assets/%s/units/" % RACES[race][0]; letter = RACES[race][1]
 	meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json"))
-	var data := FileAccess.get_file_as_bytes(dir + "clips.bin")
+	var data := Poses.add(FileAccess.get_file_as_bytes(dir + "clips.bin"), meta.clips)
 	var rows := data.size() / (BONES * 3 * 16)
 	var img := Image.create_from_data(BONES * 3, rows, false, Image.FORMAT_RGBAF, data)
 	material.shader = load("res://shaders/soldier.gdshader")
@@ -41,7 +45,7 @@ func _init(race := "human") -> void:
 func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else material
 
 func id_of(kind: int) -> String:
-	var own := "%s-U%02d" % [letter, kind + 1]
+	var own := "%s-U13r" % letter if kind == 16 else "%s-U%02d" % [letter, kind + 1]
 	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
 func name_of(kind: int) -> String:
 	return NAMES[letter][kind - 12] if kind > 11 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
@@ -52,10 +56,10 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
-	if kind == 1: # raised shield, standing and running
-		for k in 2:
-			var c: Dictionary = meta.clips[["block", "shield_run"][k]]
-			sim.set_clip(team, kind, 16 + k, c.start, c.frames, FPS, c.loop)
+	if SHIELDS.has(kind):
+		for k in 4:
+			var c: Dictionary = meta.clips[SHIELDS[kind][k]]
+			sim.set_clip(team, kind, [0, 1, 16, 17][k], c.start, c.frames, FPS, c.loop)
 
 ## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/base/forms.py.
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.
@@ -95,3 +99,57 @@ func _far(id: String) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 	_cache["%s/3" % id] = m
 	return m
+
+## The captain as a bowman: the archer's clips, and his own wounds and deaths. The second attack is a throw.
+func set_bow_clips(sim: BattleSim, team: int, slot: int) -> void:
+	set_clips(sim, team, slot, id_of(12))
+	var names: Array = meta.units[id_of(2)].get("states", STATES["H-U03"]).slice(0, 4)
+	if meta.clips.has("cast_throw"): names[3] = "cast_throw"
+	for k in 4:
+		var c: Dictionary = meta.clips[names[k]]
+		sim.set_clip(team, slot, k, c.start, c.frames, FPS, c.loop)
+
+## The captain without his sword, with the bow of the archers in his left hand.
+func with_bow(lod: int) -> ArrayMesh:
+	var key := "bow/%d" % lod
+	if _cache.has(key): return _cache[key]
+	var man := mesh(id_of(12), lod).surface_get_arrays(0); var archer := mesh(id_of(2), lod).surface_get_arrays(0)
+	var sword := _held(man, 14); var bow := _held(archer, 10)
+	sword.merge(_held(man, SPINE, .9, 2.0)) # the bow on his back, but not the banner
+	var keep := PackedInt32Array()
+	for i in man[Mesh.ARRAY_INDEX]:
+		if not sword.has(i): keep.append(i)
+	var base: int = man[Mesh.ARRAY_VERTEX].size()
+	for i in archer[Mesh.ARRAY_INDEX]:
+		if bow.has(i): keep.append(base + i)
+	for k in Mesh.ARRAY_MAX:
+		if k != Mesh.ARRAY_INDEX and man[k] != null and archer[k] != null: man[k].append_array(archer[k])
+	man[Mesh.ARRAY_INDEX] = keep
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_cache[key] = m
+	return m
+
+## Corners of the long things a hand holds: joined pieces that hang on that hand alone. Bones as in poses.gd.
+static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var first := {}; var up := PackedInt32Array(); up.resize(at.size())
+	for i in at.size(): # corners in one place belong together
+		var p := at[i].snapped(Vector3.ONE * .0005)
+		up[i] = first.get_or_add(p, i)
+	var root := func(i: int) -> int:
+		while up[i] != i: i = up[i]
+		return i
+	for t in range(0, index.size(), 3):
+		for k in 2: up[root.call(index[t + k + 1])] = root.call(index[t])
+	var size := {}; var alone := {}
+	for i in at.size():
+		var r: int = root.call(i)
+		size[r] = (size[r] as AABB).expand(at[i]) if size.has(r) else AABB(at[i], Vector3.ZERO)
+		var on := c[i * 4] == hand and c[i * 4 + 2] > .99 or c[i * 4 + 1] == hand and c[i * 4 + 3] > .99
+		alone[r] = alone.get(r, true) and on
+	var out := {}
+	for i in at.size():
+		var r: int = root.call(i)
+		if alone[r] and (size[r] as AABB).get_longest_axis_size() > least and (size[r] as AABB).end.y < top: out[i] = true
+	return out

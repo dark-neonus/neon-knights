@@ -31,6 +31,16 @@ pub(super) fn luck(n: u32) -> f32 {
     ((h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> 16) as f32 / 65536.0
 }
 
+/// The kind he counts as, on foot or mounted.
+pub fn named(kind: u8) -> u8 {
+    if kind == MOUNTED { CAPTAIN } else { kind }
+}
+
+/// How fast he goes in a column, so that the shields come to its head.
+pub(super) fn haste(kind: u8) -> f32 {
+    [1.0, 0.97, 0.88, 0.82][row_of(kind)]
+}
+
 /// Who carries a shield.
 pub fn bears(kind: u8) -> bool {
     matches!(kind, 1 | 4)
@@ -54,7 +64,7 @@ impl Sim {
     /// Twice a second: who leads, who has fallen behind, whether there is room for a line and an enemy to face.
     pub(super) fn lead(&mut self, m: &mut Match) {
         let mut leads = vec![0u32; m.squads.len()];
-        for (i, u) in self.units.iter().enumerate().filter(|(_, u)| u.alive && u.kind == CAPTAIN && u.squad != NONE) {
+        for (i, u) in self.units.iter().enumerate().filter(|(_, u)| u.alive && named(u.kind) == CAPTAIN && u.squad != NONE) {
             if leads[u.squad as usize] == 0 {
                 leads[u.squad as usize] = i as u32 + 1;
             }
@@ -76,6 +86,7 @@ impl Sim {
             t.1 = t.1.min(self.defs[u.team as usize][u.kind as usize].speed);
             t.2[row_of(u.kind)] += 1;
         }
+        let mut saddle = vec![];
         for (k, s) in m.squads.iter_mut().enumerate() {
             if leads[k] == 0 {
                 if s.lead != 0 {
@@ -98,9 +109,9 @@ impl Sim {
             }
             // On stairs, bridges, in gates and in castles everybody goes as he can.
             let (f, side) = (s.face, (s.face.1, -s.face.0));
-            s.shape = c.deck == NONE && c.ladder == 0
-                && !self.terrain.works.castles.iter().any(|w| (w.centre.0 - c.pos[0]).hypot(w.centre.1 - c.pos[2]) < w.half + 15.0)
-                && [-5.0f32, 0.0, 5.0].iter().all(|a| [-3.0f32, 3.0, 8.0].iter().all(|d| !self.terrain.shut_for(CAPTAIN, c.pos[0] + f.0 * d + side.0 * a, c.pos[2] + f.1 * d + side.1 * a)));
+            let castle = |more: f32| self.terrain.works.castles.iter().any(|w| (w.centre.0 - c.pos[0]).hypot(w.centre.1 - c.pos[2]) < w.half + more);
+            s.shape = c.deck == NONE && c.ladder == 0 && !castle(15.0)
+                && [-5.0f32, 0.0, 5.0].iter().all(|a| [-3.0f32, 3.0, 8.0].iter().all(|d| !self.terrain.shut_for(c.kind, c.pos[0] + f.0 * d + side.0 * a, c.pos[2] + f.1 * d + side.1 * a)));
             if n[2] * 6 > n[0] || foe.is_some_and(|p| p.0.hypot(p.1) < BREAK) {
                 s.charge = self.tick + 4 * 30;
             }
@@ -112,9 +123,20 @@ impl Sim {
             s.form = if s.magic > self.tick || beast { WIDE } else if s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if away < 40.0 { OPEN } else { CROWD };
             // Some groups strike from two sides.
             s.split = matches!(s.form, OPEN | CROWD) && away < LOST && luck(k as u32 + s.goal as u32 * 97) < 0.4;
+            // Every second captain rides where there is room; at castles and on walls he goes on foot.
+            let afoot = c.deck != NONE || c.ladder != 0 || c.post != NONE || c.crew != 0 || c.mount != 0 || castle(30.0);
+            s.calm = if s.shape && !afoot && foe.is_none_or(|p| p.0.hypot(p.1) > 25.0) { s.calm + 1 } else { 0 };
+            if s.lead - 1 != self.player.id && c.strike < 0.0 && (c.kind == MOUNTED && afoot || c.kind == CAPTAIN && s.calm > 4 && luck(c.seed) < 0.5) {
+                saddle.push(s.lead as usize - 1);
+            }
             let whole = n[1] * 10 >= n[0] * 7;
             s.halt = !whole && s.shape && s.wait < WAIT && s.charge <= self.tick;
             s.wait = if whole { 0 } else { s.wait + 15 };
+        }
+        for i in saddle {
+            let u = &mut self.units[i];
+            u.kind = if u.kind == CAPTAIN { MOUNTED } else { CAPTAIN };
+            (u.anim, u.anim_t, u.arm, u.bow) = (ANIM_IDLE, 0.0, 0, 0.0);
         }
         // Everybody's place in the line.
         let mut taken = vec![[0u32; 4]; m.squads.len()];

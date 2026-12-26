@@ -10,7 +10,7 @@ impl Sim {
 
     /// The same with the number of soldiers of every kind for each team.
     pub fn start_counts(&mut self, flags: &[(f32, f32)], counts: [Vec<u32>; 2], pool: [i32; 2], limit: f32) {
-        let part = [Climber::Horse, Climber::Beast].map(|class| counts.iter().any(|c| c.iter().enumerate().any(|(k, n)| *n > 0 && Climber::of(k as u8) == class)));
+        let part = [Climber::Horse, Climber::Beast].map(|class| counts.iter().any(|c| c.iter().enumerate().any(|(k, n)| *n > 0 && (Climber::of(k as u8) == class || class == Climber::Horse && k == groups::CAPTAIN as usize))));
         let (t, base) = (self.terrain.clone(), self.base);
         let ways;
         (ways, self.kin) = std::thread::scope(|s| {

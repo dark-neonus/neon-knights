@@ -7,6 +7,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ### Added
 - Captains lead groups that march, wait and attack together; groups change shape with what happens, and many soldiers roam alone or in small bands.
 - Shields are raised against arrows and blows and stop them from the front; groups form shield walls.
+- Captains ride in open field and shoot the bow; shield bearers visibly lower and lift their shields; groups pass bridges and stairs in a column.
 - Castles four times larger: a royal city, a Gothic vampire castle and an elven forest city, with high keeps, bridges between walls and towers, crowded streets, houses, markets and fields. Every tower and keep can be climbed to the top.
 - New land on every map: mountains, canyons, caves, waterfalls, bridges and lone watchtowers; dead land around the Necropolis, magical land around the elves. L03 and L04 are 3 km wide.
 - Sharp ground at your feet, new cliffs, moodier light and haze; optional day and night, with music that follows the hour.

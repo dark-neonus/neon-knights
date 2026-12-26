@@ -64,7 +64,7 @@ impl Sim {
         if s.land == self.land() {
             Arc::make_mut(&mut self.terrain).set_tower_hp(&s.towers);
         }
-        self.kin = kin_ways(&self.terrain, self.base, flags, [Climber::Horse, Climber::Beast].map(|c| s.units.iter().any(|u| Climber::of(u.kind) == c)));
+        self.kin = kin_ways(&self.terrain, self.base, flags, [Climber::Horse, Climber::Beast].map(|c| s.units.iter().any(|u| Climber::of(u.kind) == c || c == Climber::Horse && u.kind == groups::CAPTAIN)));
         for (f, pos) in game.flags.iter_mut().zip(flags) {
             (f.pos, f.flow) = (*pos, self.terrain.flow_field(*pos, f32::MAX));
         }
