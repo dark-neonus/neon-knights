@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from necropolis import *
-from more import *
+from giants import *
 from more_clips import More
 
 
@@ -267,11 +267,12 @@ def n_u08(lod):
 
 
 RIG = NecroMore()
-HORSE = Horse(RIG)
-RIG.beast_clips = HORSE.baked()
+HORSE, GIANT_ = Horse(RIG), Widow(RIG)
+RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
 UNITS |= {"N-U04": soldier("Bone Crossbowman", n_u04, XBOW, SRC_BONES), "N-U06": soldier("Dread Guard", n_u06, GREAT, SRC_BONES), "N-U07": soldier("Abomination", n_u07, MAUL, "Generated; animations Quaternius (CC0), adapted"),
           "N-U08": dict(name="Black Knight", beast=HORSE, make=n_u08, arms=n_rider, states=HORSE_STATES, source="Generated horse, rider and armour"),
           "N-U09": soldier("Lich", n_u09, CAST, SRC_BONES), "N-U10": soldier("Ghost", n_u10, GHOST, "Generated; animations Quaternius (CC0), adapted")}
+UNITS["N-U11"] = giant("Black Widow", GIANT_, widow, lambda lod: n_u01(lod)[:-1], "Generated")
 WEAPONS |= {"N-W04": ("Bone crossbow", n_xbow(0)), "N-W08": ("Dread blade", dread_blade()), "N-W09": ("Grave cross", cross()), "N-W10": ("Grave blade", grave_blade()), "N-W11": ("Staff of soul fire", soul_staff())}
 if __name__ == "__main__":
     write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS)

@@ -518,6 +518,52 @@
     "ghost_scream"
    ],
    "source": "Generated; animations Quaternius (CC0), adapted"
+  },
+  "N-U11": {
+   "name": "Black Widow",
+   "race": "Necropolis",
+   "tris": [
+    5340,
+    2224,
+    756
+   ],
+   "clips": [
+    "giant_idle",
+    "giant_walk",
+    "giant_swing_left",
+    "giant_swing_right",
+    "giant_toss",
+    "giant_stomp",
+    "giant_flinch",
+    "giant_stumble",
+    "giant_death"
+   ],
+   "states": [
+    "giant_idle",
+    "giant_walk",
+    "giant_swing_left",
+    "giant_swing_right",
+    "giant_toss",
+    "giant_stomp",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_stumble",
+    "giant_death",
+    "giant_death",
+    "giant_death",
+    "giant_death"
+   ],
+   "source": "Generated",
+   "own_rig": true,
+   "deck": [
+    2.03,
+    9.41,
+    1.89,
+    -4.06
+   ]
   }
  },
  "weapons": {
@@ -1062,6 +1108,51 @@
   "ride_death_right": {
    "start": 3810,
    "frames": 56,
+   "loop": false
+  },
+  "giant_idle": {
+   "start": 3866,
+   "frames": 90,
+   "loop": true
+  },
+  "giant_walk": {
+   "start": 3956,
+   "frames": 54,
+   "loop": true
+  },
+  "giant_swing_left": {
+   "start": 4010,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_swing_right": {
+   "start": 4082,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_toss": {
+   "start": 4154,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_stomp": {
+   "start": 4226,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_flinch": {
+   "start": 4298,
+   "frames": 26,
+   "loop": false
+  },
+  "giant_stumble": {
+   "start": 4324,
+   "frames": 80,
+   "loop": false
+  },
+  "giant_death": {
+   "start": 4404,
+   "frames": 100,
    "loop": false
   }
  }

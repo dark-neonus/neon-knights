@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from elf import *
-from more import *
+from giants import *
 from more_clips import More
 
 
@@ -316,13 +316,14 @@ def e_u08(lod):
 
 
 RIG = ElfMore()
-HORSE = Horse(RIG)
-RIG.beast_clips = HORSE.baked()
+HORSE, GIANT_ = Horse(RIG), Bear(RIG)
+RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
 WOOD = "Generated; animations Quaternius (CC0), adapted"
 UNITS |= {
     "E-U04": soldier("Ranger", e_u04, XBOW, "Quaternius (CC0) body, ranger outfit and animations; hat, leaves and crossbow generated"), "E-U06": soldier("Dendroid", e_u06, FISTS, WOOD), "E-U07": soldier("Great Bear", e_u07, MAUL, WOOD),
     "E-U08": dict(name="Unicorn Knight", beast=HORSE, make=e_u08, arms=e_rider, states=HORSE_STATES, source="Generated unicorn, clothes and sword; rider's body and hair Quaternius (CC0)"),
     "E-U09": soldier("Sun Druid", e_u09, CAST, SRC_ALL), "E-U10": soldier("Dryad", e_u10, CAST, SRC_ALL)}
+UNITS["E-U11"] = giant("Gigantic Bear", GIANT_, bear_quad, lambda lod: e_u02(lod)[:-2], "Generated; driver's body Quaternius (CC0)")
 WEAPONS |= {"E-W04": ("Heartwood crossbow", e_xbow(0)), "E-W09": ("Log", log_club(0)), "E-W10": ("Rider's blade", leaf_sword(0, .95, .050, .10, True)), "E-W11": ("Staff of sunfire", e_fire(0)), "E-W12": ("Flowering staff", e_vine(0))}
 if __name__ == "__main__":
     write(U.OUT, "Elf", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS)

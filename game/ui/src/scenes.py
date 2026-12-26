@@ -18,7 +18,8 @@ def soldier_mat():
     n = Nodes("soldier")
     t = n("TexImage", image=bpy.data.images.load(f"{A}/{FOLDER}/atlas.png", check_existing=True))
     t.image.alpha_mode = "CHANNEL_PACKED"
-    tint = n("SeparateXYZ", {0: n("UVMap", uv_map="UVMap.001").outputs[0]}).outputs[0]
+    marks = n("SeparateXYZ", {0: n("UVMap", uv_map="UVMap.001").outputs[0]}).outputs
+    tint, glow = marks[0], n.math("SUBTRACT", 1.0, marks[1])
     k = n.math("MAXIMUM", tint, n.math("DIVIDE", n.math("SUBTRACT", 1.0, t.outputs["Alpha"]), .8))
     hsv = n("SeparateColor", {"Color": t.outputs["Color"]}, mode="HSV").outputs
     lum = n("RGBToBW", {0: t.outputs["Color"]}).outputs[0]
@@ -27,7 +28,7 @@ def soldier_mat():
     met = n.math("MULTIPLY", n.ramp(hsv[1], .2, .1), n.math("SUBTRACT", 1.0, k))
     grime = n.noise(14, 7, .7)
     c = n.mix(n.math("MULTIPLY", n.ramp(grime, .5, .8), .5), c, (.03, .02, .012))
-    return n.done(Base_Color=c, Metallic=n.math("MULTIPLY", met, .85), Roughness=n.math("SUBTRACT", .8, n.math("MULTIPLY", met, .4)), Normal=n.bump(grime, .3, .01))
+    return n.done(Base_Color=c, Metallic=n.math("MULTIPLY", met, .85), Roughness=n.math("SUBTRACT", .8, n.math("MULTIPLY", met, .4)), Normal=n.bump(grime, .3, .01), Emission_Color=c, Emission_Strength=n.math("MULTIPLY", glow, 1.6, False))
 
 
 def load(path):
@@ -94,7 +95,12 @@ def shot(name, w, h):
     print("DONE", name, flush=True)
 
 
-CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3)}
+CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3),
+        "U04": ("xbow_run", .3), "U06": ("great_idle", .3), "U07": ("great_idle", .3), "U08": ("ride_idle", .1), "U09": ("staff_idle", .3), "U10": ("staff_idle", .3), "U11": ("giant_idle", .1)}
+if RACE == "elf": CLIP["U06"] = ("fist_idle", .3)
+if RACE == "necropolis": CLIP["U10"] = ("ghost_scream", .4)
+# Riders and giants: size, point to look at (ahead, above the ground), turn.
+BIG = {"U08": (.46, .45, 2.25, 38), "U11": {"human": (.083, 3.15, 8.0, 40), "elf": (.083, 3.15, 8.0, 40), "necropolis": (.074, 1.05, 6.0, 38)}[RACE]}
 reset(); setup(96); world(strength=.35)
 bpy.context.scene.render.film_transparent = False
 m = soldier_mat()
@@ -103,8 +109,15 @@ for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.it
     for o in [o for o in bpy.data.objects if o.name.startswith("i") and o.type == "MESH" or o.type in ("LIGHT", "CAMERA")]:
         bpy.data.objects.remove(o)
     me = posed(u, clip, at, m)
-    place(me, 0, 0, 0, math.radians(18))
-    top = max(v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3)
+    if u in BIG:
+        k, ahead, up, turn = BIG[u]
+        a, top = math.radians(turn), 1.85
+        place(me, -k * ahead * math.sin(a), k * ahead * math.cos(a), top - .33 - k * up, a, k)
+    else:
+        place(me, 0, 0, 0, math.radians(-38 if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
+        top = max(v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3)
+        if u in ("U04", "U06", "U07", "U09", "U10"):
+            top = min(top, 1.95)  # tall hats and plumes may leave the picture
     # Painted dark ground behind the bust.
     back = Nodes("back")
     c = back.mix(back.ramp(back.noise(1.3, 7, .7), .38, .66), tuple(x * .05 + .003 for x in HAZE), tuple(x * .22 + .05 * y for x, y in zip(HAZE, SUN)))

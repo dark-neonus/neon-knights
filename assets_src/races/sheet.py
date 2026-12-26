@@ -110,7 +110,7 @@ for r, u in enumerate(units):
         add(f, *d, u, p, np.array([k * cell, 0, -r * height]))
         pl = bpy.data.meshes.new("floor")
         x0, z0 = k * cell, -r * height
-        pl.from_pydata([(x0 - cell / 2, -1.5, z0), (x0 + cell / 2, -1.5, z0), (x0 + cell / 2, 1.5, z0), (x0 - cell / 2, 1.5, z0)], [], [(0, 1, 2, 3)])
+        pl.from_pydata([(x0 - cell / 2, -.65 * height, z0), (x0 + cell / 2, -.65 * height, z0), (x0 + cell / 2, .65 * height, z0), (x0 - cell / 2, .65 * height, z0)], [], [(0, 1, 2, 3)])
         fm = bpy.data.materials.get("floor") or bpy.data.materials.new("floor")
         fm.use_nodes = True
         fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.12, .13, .10, 1)
@@ -121,9 +121,10 @@ for r, u in enumerate(units):
 W, H = cell * len(poses), height * len(units)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.type, cam.data.ortho_scale = "ORTHO", max(W, H)
-tilt = .20
+tilt, far = .20, max(12, 4 * height)
+cam.data.clip_end = 3 * far
 mid = Vector((W / 2 - cell / 2, 0, -H / 2 + height * .90))
-cam.location = mid + Vector((0, -12 * np.cos(tilt), 12 * np.sin(tilt)))
+cam.location = mid + Vector((0, -far * np.cos(tilt), far * np.sin(tilt)))
 cam.rotation_euler = (np.pi / 2 - tilt, 0, 0)
 sc.collection.objects.link(cam)
 sc.camera = cam

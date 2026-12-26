@@ -35,6 +35,8 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | IDs | Generator | Notes |
 |---|---|---|
 | H-U01 H-U02 H-U03 H-U05 | `assets_src/build_units.py` | Armour, helmets, boots generated; bodies and clothes from the packs above |
+| H-U04 H-U06 to H-U11 and their arms | `assets_src/races/human2.py`, `more.py`, `giants.py` (`scripts/more_units.sh`) | Bodies and clothes from the packs above; armour, robes, weapons, horse, elephant and all their animations generated |
+| E-U04 E-U06 to E-U11, N-U04 N-U06 to N-U11 and their arms | `assets_src/races/elf2.py`, `necropolis2.py`, `more.py`, `giants.py` (`scripts/races.sh`) | Dendroid, bears, abomination, ghost, unicorn, black horse and spider generated; elf bodies and hair from the packs above |
 | E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/races/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
 | E-W, N-W 01 02 03 05 06 07 | `assets_src/races/` | Weapons and shields |
 | H-B 01 to 19, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Human castle pieces and siege engines with their textures; no third-party parts |

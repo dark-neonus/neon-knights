@@ -1,7 +1,7 @@
-"""Later Human units: crossbowman, heavy knight, paladin, horseman, mages. Run: scripts/more_units.sh [ids] (after the first ones, scripts/units.sh)"""
+"""Later Human units: crossbowman, heavy knight, paladin, horseman, mages, war elephant. Run: scripts/more_units.sh [ids] (after the first ones, scripts/units.sh)"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from more import *
+from giants import *
 from more_clips import More
 
 FIRE, ICE = "glow", "leaf"
@@ -167,13 +167,14 @@ def h_u08(lod):
 
 
 RIG = HumanRig()
-HORSE = Horse(RIG)
-RIG.beast_clips = HORSE.baked()
+HORSE, GIANT_ = Horse(RIG), Elephant(RIG)
+RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
 SRC_ = "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
 kind = lambda *a, source=SRC_: soldier(*a, source)
 UNITS = {"H-U04": kind("Crossbowman", h_u04, XBOW), "H-U06": kind("Heavy Knight", h_u06, GREAT), "H-U07": kind("Paladin", h_u07, MAUL),
          "H-U08": dict(name="Horseman", beast=HORSE, make=h_u08, arms=rider, states=HORSE_STATES, source="Generated horse and armour; rider's body Quaternius (CC0)"),
          "H-U09": kind("Fire Mage", h_u09, CAST), "H-U10": kind("Ice Mage", h_u10, CAST)}
+UNITS["H-U11"] = giant("War Elephant", GIANT_, elephant, lambda lod: soft(U.swordsman()[:-1]), "Generated; driver's body Quaternius (CC0)")
 WEAPONS = {"H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
 if __name__ == "__main__":
     U.atlas.build(U.OUT + "/atlas.png")

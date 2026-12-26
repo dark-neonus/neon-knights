@@ -424,6 +424,51 @@
    "start": 3683,
    "frames": 56,
    "loop": false
+  },
+  "giant_idle": {
+   "start": 3739,
+   "frames": 120,
+   "loop": true
+  },
+  "giant_walk": {
+   "start": 3859,
+   "frames": 90,
+   "loop": true
+  },
+  "giant_swing_left": {
+   "start": 3949,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_swing_right": {
+   "start": 4021,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_toss": {
+   "start": 4093,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_stomp": {
+   "start": 4165,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_flinch": {
+   "start": 4237,
+   "frames": 26,
+   "loop": false
+  },
+  "giant_stumble": {
+   "start": 4263,
+   "frames": 80,
+   "loop": false
+  },
+  "giant_death": {
+   "start": 4343,
+   "frames": 100,
+   "loop": false
   }
  },
  "units": {
@@ -831,6 +876,52 @@
     "cast_slam"
    ],
    "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+  },
+  "H-U11": {
+   "name": "War Elephant",
+   "race": "Human",
+   "tris": [
+    5280,
+    2120,
+    766
+   ],
+   "clips": [
+    "giant_idle",
+    "giant_walk",
+    "giant_swing_left",
+    "giant_swing_right",
+    "giant_toss",
+    "giant_stomp",
+    "giant_flinch",
+    "giant_stumble",
+    "giant_death"
+   ],
+   "states": [
+    "giant_idle",
+    "giant_walk",
+    "giant_swing_left",
+    "giant_swing_right",
+    "giant_toss",
+    "giant_stomp",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_stumble",
+    "giant_death",
+    "giant_death",
+    "giant_death",
+    "giant_death"
+   ],
+   "source": "Generated; driver's body Quaternius (CC0)",
+   "own_rig": true,
+   "deck": [
+    2.17,
+    10.5,
+    2.1,
+    -1.19
+   ]
   },
   "H-U12": {
    "name": "King",

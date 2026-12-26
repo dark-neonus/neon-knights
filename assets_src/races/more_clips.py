@@ -47,6 +47,9 @@ class More:
         run, wide, idle = c["run"][0], c["block"][0], c["idle"][0]
         each = lambda m, fn: np.array([(lambda g: (fn(g, 2 * np.pi * i / len(m)), g)[1])(m[i].copy()) for i in range(len(m))])
         up, out = np.array([0, 1.0, 0]), {}
+        heavy = run.copy()  # big units would sail through the air: keeps a foot near the ground
+        for g in heavy:
+            g[1:, 1, 3] -= .85 * max(min(g[IDX["ball_" + q], 1, 3] - self.bind["ball_" + q][1, 3] for q in "lr"), 0)
         chest = lambda g: g[IDX["spine_03"], :3, 3] - [0, 1.311, 0]
 
         # crossbow
@@ -68,7 +71,7 @@ class More:
         # great swords, hammers, logs
         still = np.repeat(wide[:1], 60, 0)
         out["great_idle"] = np.array([(lambda g, a: (self.both(g, np.array(GUARD[:3]) + [0, .012 * np.sin(a), 0], np.array(GUARD[3:6]) + [.04 * np.sin(a), 0, 0]), g)[1])(still[i].copy(), 2 * np.pi * i / 60) for i in range(60)]), True
-        out["great_run"] = each(run, lambda g, a: self.both(g, chest(g) + [-.17, 1.24, .20], [-.22, .80, -.50])), True
+        out["great_run"] = each(heavy, lambda g, a: self.both(g, chest(g) + [-.17, 1.24, .20], [-.22, .80, -.50])), True
         for n, k in (("great_slash", SLASH), ("great_back", BACK), ("great_over", OVER), ("great_stab", STAB)):
             out[n] = self.two_hand(k, wide), False
         slow = lambda k: [(f if f <= CONTACT else round(CONTACT + (f - CONTACT) * 1.5), q) for f, q in k]
@@ -83,7 +86,7 @@ class More:
             if l is not None: self.hold(g, "l", l, [-.7, .5, .2], [.1, .9, .5], [1, -.8, -.2])
         rest = (-.36, 1.10, .22, 0, 1, .06, .22, .98, .16, 0, 0)
         out["staff_idle"] = each(idle, lambda g, a: staff(g, (-.36, 1.10 + .006 * np.sin(a), .22), (0, 1, .06))), True
-        out["staff_run"] = each(run, lambda g, a: self.hold(g, "r", chest(g) + [-.34, 1.10, .20], [.1, .85, .55], [0, -.3, 1], [-1, -.7, -.3])), True
+        out["staff_run"] = each(heavy, lambda g, a: self.hold(g, "r", chest(g) + [-.34, 1.10, .20], [.1, .85, .55], [0, -.3, 1], [-1, -.7, -.3])), True
         sets = {"cast_throw": [(0, rest), (7, (-.42, 1.42, -.02, -.1, .85, -.5, .25, 1.35, .42, -.5, -.08)), (CONTACT, (-.12, 1.36, .50, .0, .45, .9, .32, 1.10, .12, .35, .18)), (18, (-.12, 1.34, .48, .0, .4, .9, .32, 1.08, .12, .35, .18)), (40, rest)],
                 "cast_sweep": [(0, rest), (7, (.05, 1.40, .32, .8, .7, -.2, .34, 1.2, .25, .5, .0)), (CONTACT, (-.30, 1.30, .42, -.25, .5, .85, .20, 1.38, .46, -.2, .12)), (18, (-.42, 1.20, .25, -.7, .6, .4, .28, 1.32, .40, -.45, .1)), (40, rest)],
                 "cast_raise": [(0, rest), (6, (-.34, 1.12, .25, 0, 1, .2, .25, 1.05, .30, 0, .15)), (CONTACT, (-.28, 1.86, .18, .0, 1, .1, .30, 1.80, .20, 0, -.18)), (22, (-.28, 1.84, .18, .0, 1, .1, .30, 1.78, .20, 0, -.18)), (42, rest)],
@@ -110,7 +113,7 @@ class More:
             self.twist(g, "spine_01", rot(X, .10) @ rot(Z, .09 * np.sin(a)))
             for s, sx in (("l", 1), ("r", -1)):
                 self.hold(g, s, chest(g) + [sx * .42, .92, .10 - sx * .26 * np.sin(a)], [-sx * .2, -.35, 1], [sx * -.2, -1, -.2], [sx, .1, -.8])
-        out["fist_run"] = each(run, stride), True
+        out["fist_run"] = each(heavy, stride), True
         low = {s: (sx * .40, .88, .16) for s, sx in (("l", 1), ("r", -1))}
 
         def blow(hit, turn, over=False):

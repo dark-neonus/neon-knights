@@ -481,6 +481,52 @@
     "cast_slam"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+  },
+  "E-U11": {
+   "name": "Gigantic Bear",
+   "race": "Elf",
+   "tris": [
+    5677,
+    2254,
+    756
+   ],
+   "clips": [
+    "giant_idle",
+    "giant_walk",
+    "giant_swing_left",
+    "giant_swing_right",
+    "giant_toss",
+    "giant_stomp",
+    "giant_flinch",
+    "giant_stumble",
+    "giant_death"
+   ],
+   "states": [
+    "giant_idle",
+    "giant_walk",
+    "giant_swing_left",
+    "giant_swing_right",
+    "giant_toss",
+    "giant_stomp",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_flinch",
+    "giant_stumble",
+    "giant_death",
+    "giant_death",
+    "giant_death",
+    "giant_death"
+   ],
+   "source": "Generated; driver's body Quaternius (CC0)",
+   "own_rig": true,
+   "deck": [
+    2.1,
+    10.5,
+    1.96,
+    -1.4
+   ]
   }
  },
  "weapons": {
@@ -1005,6 +1051,51 @@
   "ride_death_right": {
    "start": 3651,
    "frames": 56,
+   "loop": false
+  },
+  "giant_idle": {
+   "start": 3707,
+   "frames": 120,
+   "loop": true
+  },
+  "giant_walk": {
+   "start": 3827,
+   "frames": 80,
+   "loop": true
+  },
+  "giant_swing_left": {
+   "start": 3907,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_swing_right": {
+   "start": 3979,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_toss": {
+   "start": 4051,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_stomp": {
+   "start": 4123,
+   "frames": 72,
+   "loop": false
+  },
+  "giant_flinch": {
+   "start": 4195,
+   "frames": 26,
+   "loop": false
+  },
+  "giant_stumble": {
+   "start": 4221,
+   "frames": 80,
+   "loop": false
+  },
+  "giant_death": {
+   "start": 4301,
+   "frames": 100,
    "loop": false
   }
  }

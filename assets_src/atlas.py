@@ -41,7 +41,7 @@ def tile(name, rng):
     shade = 0.82 + 0.36 * soft
     alpha = np.zeros((n, n))
     col = {"steel": (.56, .59, .63), "darksteel": (.30, .32, .36), "leather": (.33, .19, .11), "wood": (.45, .29, .16), "cloth": (.62, .62, .62),
-           "quarter": (.80, .77, .70), "mail": (.42, .44, .47), "gold": (.80, .58, .20), "bone": (.80, .75, .60), "bark": (.33, .24, .15),
+           "quarter": (.80, .77, .70), "mail": (.42, .44, .47), "gold": (.80, .58, .20), "bone": (.45, .43, .42), "bark": (.33, .24, .15),
            "leaf": (.50, .82, 1.0), "black": (.13, .12, .15), "hair": (.28, .17, .09), "white": (.85, .83, .78),
            "glow": (1.0, .52, .13)}[name]
     if name in ("steel", "darksteel", "gold", "black"):
