@@ -7,6 +7,7 @@ uniform float sparkle = 0.0;
 uniform vec3 shallow = vec3(0.045, 0.27, 0.28);
 uniform vec3 deep = vec3(0.008, 0.100, 0.165);
 uniform float rain = 0.0;
+uniform vec4 falls_at[8]; // foot of the waterfalls: x, z, reach; number of all in the first
 varying vec2 pos;
 
 void vertex() { pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
@@ -28,7 +29,7 @@ void fragment() {
 	vec3 r = reflect(-v, n);
 	vec3 mirror = sky_colour(normalize(vec3(r.x, max(abs(r.y), 0.04), r.z)), false);
 
-	vec3 col = mix(shallow, deep, smoothstep(0.2, 2.6, depth + (c - 0.5)));
+	vec3 col = mix(shallow, deep, smoothstep(0.1, 1.25, depth + (c - 0.5) * 0.5));
 	// Painted ripples: flat lighter and darker patches with crisp edges.
 	col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))), rain * 0.5);
 	col *= 1.0 - 0.07 * smoothstep(0.90, 0.94, 1.95 - w - c * 0.2);
@@ -43,8 +44,11 @@ void fragment() {
 	float wave = 0.22 + 0.13 * sin(t * 0.9 + c * 14.0);
 	float foam = 1.0 - smoothstep(0.03, 0.06, edge);
 	foam = max(foam, (1.0 - smoothstep(0.01, 0.03, abs(edge - wave))) * 0.55);
-	// Broken water where it runs fast over the fords.
-	foam = max(foam, smoothstep(1.17, 1.22, w + 0.05) * (1.0 - smoothstep(0.4, 1.0, depth)) * 0.6);
+	// White water where a brook falls in.
+	for (int i = 0; i < int(falls_at[0].w); i++) {
+		float far = distance(pos, falls_at[i].xy) / falls_at[i].z;
+		if (far < 1.0) foam = max(foam, smoothstep(0.75 + far * 0.5, 0.95 + far * 0.45, w * 0.5 + 0.30 + 0.12 * sin(far * 26.0 - t * 5.0)));
+	}
 	col = mix(col, vec3(0.80, 0.87, 0.88), foam);
 	if (rain > 0.0) {
 		vec3 drop = texelFetch(noise_map, ivec2(mod(floor(pos * 7.0), 256.0)), 0).rgb;
@@ -54,7 +58,7 @@ void fragment() {
 	mirror += vec3(3.0, 2.8, 2.3) * sparkle * smoothstep(1.02, 1.12, rr.x * 1.3 + rr.y * 0.7) * smoothstep(0.02, 0.10, fres);
 	ALBEDO = col * (1.0 - fres);
 	EMISSION = mirror * fres * (1.0 - foam);
-	ALPHA = clamp(max(smoothstep(-0.02, 0.9, depth) * 0.5 + 0.38 + fres * 0.4, foam), 0.0, 0.97) * smoothstep(-0.12, 0.0, depth);
+	ALPHA = clamp(max(smoothstep(-0.02, 0.8, depth) * 0.45 + 0.45 + fres * 0.4, foam), 0.0, 0.97) * smoothstep(-0.12, 0.0, depth);
 	ROUGHNESS = mix(0.55, 0.8, foam);
 	SPECULAR = 0.07;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

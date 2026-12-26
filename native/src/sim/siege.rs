@@ -57,6 +57,7 @@ pub struct Breach {
     solid: Solid,
     flags: Vec<Flow>,
     ways: [Flow; 2],
+    kin: [Vec<Flow>; 2],
     holes: Vec<mind::Hole>,
 }
 
@@ -124,6 +125,10 @@ impl Sim {
 
     /// A blast harms the nearest stretch of wall and every house it reaches.
     pub(super) fn blast_walls(&mut self, team: u8, at: &[f32; 3], radius: f32, damage: f32) {
+        // Lone watchtowers stand on every map; nobody breaks one with friends inside.
+        if self.terrain.strike_tower(at, radius, damage, |t| self.units.iter().any(|u| u.alive && u.team == team && t.holds(u.pos[0], u.pos[2]))) {
+            Arc::make_mut(&mut self.terrain).fell();
+        }
         if self.owners.is_empty() {
             return;
         }
@@ -175,6 +180,7 @@ impl Sim {
 
     fn breach_work(&self, pieces: Vec<usize>) -> impl FnOnce() -> Breach + Send + use<> {
         let (terrain, solid, base) = (self.terrain.clone(), self.solid.clone(), self.base);
+        let part = [!self.kin[0].is_empty(), !self.kin[1].is_empty()];
         let broken: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0 && soft(self.terrain.works.pieces[*k].id)).collect();
         let flags: Vec<(f32, f32)> = self.game.iter().flat_map(|m| m.flags.iter().map(|f| f.pos)).collect();
         move || {
@@ -183,19 +189,21 @@ impl Sim {
                 t.breach(k);
                 s.remove(k);
             }
-            let (ways, flags, holes) = std::thread::scope(|c| {
+            let (ways, kin, flags, holes) = std::thread::scope(|c| {
                 let holes = c.spawn(|| mind::holes(&t, &broken));
                 let ways = c.spawn(|| [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)]);
+                let kin = c.spawn(|| kin_ways(&t, base, &flags, part));
                 let flags = flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect();
-                (ways.join().unwrap(), flags, holes.join().unwrap())
+                (ways.join().unwrap(), kin.join().unwrap(), flags, holes.join().unwrap())
             });
-            Breach { flags, ways, holes, solid: s, terrain: t }
+            Breach { flags, ways, kin, holes, solid: s, terrain: t }
         }
     }
 
     fn take_breach(&mut self, b: Breach) {
         (self.terrain, self.solid) = (Arc::new(b.terrain), Arc::new(b.solid));
         self.flow = b.ways.map(Arc::new);
+        self.kin = b.kin;
         self.holes = b.holes;
         if let Some(m) = &mut self.game {
             for (f, way) in m.flags.iter_mut().zip(b.flags) {

@@ -22,6 +22,8 @@ struct Saved {
     engines: Vec<Engine>,
     stones: Vec<Stone>,
     magic: magic::Magic,
+    /// Strength of the lone watchtowers.
+    towers: Vec<i32>,
 }
 
 impl Sim {
@@ -40,7 +42,7 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(),
+            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
@@ -59,6 +61,10 @@ impl Sim {
             || !game.squads.iter().all(|q| q.goal < flags.len() && q.team < 2) {
             return false;
         }
+        if s.land == self.land() {
+            Arc::make_mut(&mut self.terrain).set_tower_hp(&s.towers);
+        }
+        self.kin = kin_ways(&self.terrain, self.base, flags, [Climber::Horse, Climber::Beast].map(|c| s.units.iter().any(|u| Climber::of(u.kind) == c)));
         for (f, pos) in game.flags.iter_mut().zip(flags) {
             (f.pos, f.flow) = (*pos, self.terrain.flow_field(*pos, f32::MAX));
         }

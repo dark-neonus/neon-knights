@@ -128,7 +128,8 @@ func _blob(id: String, leaves: PackedVector3Array, trunk: PackedVector3Array) ->
 		var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]).normalized()
 		n = (n + ((p[0] + p[1] + p[2]) / 3 - centre).normalized()).normalized()
 		var h: float = clampf(((p[0].y + p[1].y + p[2].y) / 3 - box.position.y) / box.size.y, 0, 1)
-		var col: Color = (c[0] as Color).lerp(c[1], clampf(h * .75 + n.y * .3 + .12, 0, 1)) * rng.randf_range(1.0, 1.22)
+		var col: Color = (c[0] as Color).lerp(c[1], clampf(h * .75 + n.y * .3 + .12, 0, 1)) * rng.randf_range(.88, 1.12)
+		col = Color.from_hsv(col.h, col.s * .74, col.v) * Color(.90, .80, .86) * (.42 + .58 * smoothstep(-.1, .55, h + n.y * .25)) # as in foliage.gdshader
 		for q in p: st.set_color(col); st.set_normal(n); st.set_uv(Vector2.ZERO); st.set_uv2(Vector2.ZERO); st.add_vertex(q)
 	if id in ["X-P03", "X-P04"]:
 		for k in 4: # skirts of branches, one above the other

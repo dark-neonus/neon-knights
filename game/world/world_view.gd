@@ -41,21 +41,39 @@ var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
 var _castles := Castles.new()
 var _keeps: Array = [] # places of the castles
+var wild := {} # bridges, caves, watchtowers, waterfalls
+var heights: PackedFloat32Array
+var _wild := WildView.new()
+var day_cycle := false
+var hour := 9.0 # of the day, 0 to 24
+var _tick := 0.0
+var _lit := {} # the look at this hour
+var _mirrors: Array[ShaderMaterial] = [] # ground that shows the sky
+## Colours of each map, see world.gdshaderinc: green valley, chalk island, red canyon, dark moor.
+const LANDS := {
+	"L01": {},
+	"L02": {grass_low = Color(.058, .092, .030), grass_high = Color(.135, .160, .052), grass_dry = Color(.300, .262, .110), earth_low = Color(.135, .105, .070), earth_high = Color(.300, .240, .160), rock_low = Color(.200, .185, .160), rock_high = Color(.560, .525, .450)},
+	"L03": {grass_low = Color(.092, .090, .034), grass_high = Color(.190, .162, .060), grass_dry = Color(.340, .245, .098), earth_low = Color(.165, .092, .048), earth_high = Color(.360, .222, .120), rock_low = Color(.150, .072, .044), rock_high = Color(.480, .285, .165)},
+	"L04": {grass_low = Color(.046, .066, .030), grass_high = Color(.092, .112, .046), grass_dry = Color(.205, .172, .080), earth_low = Color(.078, .062, .050), earth_high = Color(.185, .145, .105), rock_low = Color(.058, .060, .068), rock_high = Color(.215, .210, .205)},
+}
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
-	_sim = sim; _opts = opts; _size = sim.map_size()
+	_sim = sim; _opts = opts; day_cycle = opts.get("day_cycle", false); hour = opts.get("hour", 9.0); _size = sim.map_size()
 	var places: Dictionary = sim.places()
-	_mask_n = 1024 if _size > 700 else int(_size) * 2
+	_mask_n = 2048 if _size > 2500 else 1024 if _size > 700 else int(_size) * 2
 	_mask.resize(_mask_n * _mask_n * 4)
 	_keeps = sim.castles()
-	_noise()
+	_noise(); wild = sim.wild(false); _maps.ground_tex = load("res://assets/shared/props/X-P20_ground.webp")
+	_maps.near_tex = load("res://assets/shared/props/X-P21_near.webp"); _maps.near_side = load("res://assets/shared/props/X-P21_near_n.webp")
 	var way: Vector3 = places.bases[1] - places.bases[0]
 	_ahead = fposmod(rad_to_deg(atan2(way.x, way.z)) - 7.0, 360.0)
 	for f: Vector3 in places.flags: _floor += f.y / places.flags.size()
 	for k in 2:
 		var m: ShaderMaterial = [_halo, _smoke][k]; m.shader = load("res://shaders/glow.gdshader"); m.render_priority = 2 - k
 		m.set_shader_parameter("noise_map", _maps.noise_map); m.set_shader_parameter("smoke", float(k))
-	var h := sim.heights(); var w := int(_size / CELL) + 1
+	var h := sim.heights(); var w := int(_size / CELL) + 1; heights = h
+	var facts := Image.create_from_data(w, w, false, Image.FORMAT_RGBAF, (wild.ground as PackedFloat32Array).to_byte_array()); facts.convert(Image.FORMAT_RGBAH)
+	_maps.ground_map = ImageTexture.create_from_image(facts)
 	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
 	_paths(h, places)
 	for k: Dictionary in _keeps: # bare ground in the streets of men
@@ -71,12 +89,22 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	if _keeps: _castle(places)
 	for f: Vector3 in places.flags: _watch_fires(f)
 	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGBA8, _mask))
+	add_child(_wild); _wild.build(self, sim)
 	_terrain(); _grasses(); _sky()
+	for m in _kit.materials: _elf_land(m)
 	set_quality(opts.get("quality", 1))
 	_id = opts.get("weather", "W01"); set_weather(_id)
 	if opts.get("classic", false): set_classic(true)
 
+## Is the sun down, by the hour of the day?
+func is_night() -> bool: return hour < 5.8 or hour > 18.3
+
+## How far from the eye the ground is drawn in fine detail.
+func set_near(reach: float) -> void:
+	for m in _ground: m.set_shader_parameter("near_reach", reach)
+
 func set_quality(q: int) -> void:
+	set_near([14., 36., 50.][clampi(q, 0, 2)])
 	quality = clampi(q, 0, 2)
 	for t in _trees:
 		var n: GeometryInstance3D = t[0]; var r: Array = RANGES[quality].map(func(x: float) -> float: return x + (0. if _size < 700 else (18. if _size < 1500 else 30.)))
@@ -121,10 +149,13 @@ func set_classic(on: bool) -> void:
 	set_weather(_id)
 
 func _swap_shader(m: ShaderMaterial) -> void:
+	if not m.shader.resource_path.get_file() in ["terrain.gdshader", "water.gdshader", "grass.gdshader", "foliage.gdshader", "prop.gdshader", "sky.gdshader"]: return
 	var f := m.shader.resource_path.get_file()
 	m.shader = load("res://shaders/%s%s" % ["classic/" if classic else "", f])
 
-func _look(w: Dictionary) -> void:
+## Shows a weather, at its hour if days and nights pass. `lights`: only what the sun changes.
+func _look(w: Dictionary, lights := false) -> void:
+	if day_cycle: w = WeatherPresets.at_hour(w, _id, hour); _lit = w
 	sun.rotation_degrees = Vector3(-w.sun_height, w.sun_yaw if w.sun_yaw >= 0 else 215.0, 0)
 	if w.ahead > 0: sun.rotation_degrees.y = lerpf(215.0, _ahead, w.ahead)
 	sun.light_color = w.sun; _sun_energy = w.sun_energy; sun.light_energy = _sun_energy
@@ -145,10 +176,10 @@ func _look(w: Dictionary) -> void:
 		cover = w.cover, crisp = w.crisp, sun_glow = three.call(w.glow), sun_dir = to_sun}
 	for k in sky: _env.sky.sky_material.set_shader_parameter(k, sky[k])
 	_env.sky.sky_material.set_shader_parameter("disc", Vector4(w.disc.r, w.disc.g, w.disc.b, w.disc.a))
-	for m in _kit.materials + _ground:
+	for m in ([] if lights else _kit.materials + _ground):
 		for k in ["wet", "snow", "puddles", "splash", "drift", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
 		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
-	for m in _ground:
+	for m in _mirrors:
 		for k in sky: m.set_shader_parameter(k, sky[k])
 	for m: ShaderMaterial in _mists + [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
 		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog); m.set_shader_parameter("fog_above", above)
@@ -162,6 +193,10 @@ func _share(air: Vector4, mist: Vector4, fog: Vector3, above: Vector3) -> void:
 	for k: Array in [["world_air", air], ["world_mist", mist], ["world_fog", fog], ["world_above", above]]: RenderingServer.global_shader_parameter_set(k[0], k[1])
 
 func _process(dt: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if _fall and eye and heights: # no rain under the roof of a cave
+		var at := eye.global_position
+		_fall.visible = not (Rect2(0, 0, _size, _size).has_point(Vector2(at.x, at.z)) and _under_hill(at))
 	if not classic:
 		if _blend < 1.0:
 			_blend = minf(_blend + dt / blend_time, 1.0)
@@ -171,8 +206,11 @@ func _process(dt: float) -> void:
 			if _blend >= 1.0:
 				for n in _old_falls: n.queue_free()
 				_old_falls.clear()
+		if day_cycle:
+			hour = fposmod(hour + dt * 24.0 / WeatherPresets.DAY, 24.0); _tick -= dt
+			if _tick <= 0.0 and _blend >= 1.0: _tick = .2; _look(_now, true)
 		var t := Time.get_ticks_msec() * .001
-		for i in _lamps.size(): _lamps[i].light_energy = _now.lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
+		for i in _lamps.size(): _lamps[i].light_energy = (_lit if day_cycle else _now).lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
 	if not (WeatherClassic.WEATHER[_id].has("storm") if classic else _to.get("storm", false)):
 		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
 		return
@@ -274,19 +312,27 @@ func _ground_material(shader: String, values := {}) -> ShaderMaterial:
 	for k in _maps: m.set_shader_parameter(k, _maps[k])
 	for k in values: m.set_shader_parameter(k, values[k])
 	m.set_shader_parameter("map_size", _size)
+	var land: Dictionary = LANDS.get(String(_opts.get("map", "L01")).left(3), {})
+	for k in land: m.set_shader_parameter(k, Vector3(land[k].r, land[k].g, land[k].b))
 	var dead := _keeps.filter(func(c: Dictionary) -> bool: return c.race == 2)
-	for k in dead.size(): m.set_shader_parameter(["dead_a", "dead_b"][k], Vector3(dead[k].centre.x, dead[k].centre.z, DEAD_LAND))
+	for k in dead.size(): m.set_shader_parameter(["dead_a", "dead_b"][k], Vector3(dead[k].centre.x, dead[k].centre.z, REACH))
+	_elf_land(m)
 	_ground.append(m)
+	if shader in ["terrain", "water"]: _mirrors.append(m)
 	return m
 
+func _elf_land(m: ShaderMaterial) -> void:
+	var elf := _keeps.filter(func(c: Dictionary) -> bool: return c.race == 1)
+	for k in elf.size(): m.set_shader_parameter(["elf_a", "elf_b"][k], Vector3(elf[k].centre.x, elf[k].centre.z, REACH))
+
 ## Flat square of cells with a skirt around it (UV.x = 1).
-func _grid(side: float, cell: float) -> ArrayMesh:
+func _grid(side: float, cell: float, skirt_deep := 1.0) -> ArrayMesh:
 	var n := int(side / cell); var w := n + 3
 	var v := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
 	for z in w:
 		for x in w:
 			var skirt := x == 0 or z == 0 or x == w - 1 or z == w - 1
-			v.append(Vector3(clampi(x - 1, 0, n) * cell - side / 2, 0, clampi(z - 1, 0, n) * cell - side / 2)); uv.append(Vector2(1 if skirt else 0, 0))
+			v.append(Vector3(clampi(x - 1, 0, n) * cell - side / 2, 0, clampi(z - 1, 0, n) * cell - side / 2)); uv.append(Vector2(skirt_deep if skirt else 0.0, 0))
 	for z in w - 1:
 		for x in w - 1:
 			var i := z * w + x
@@ -294,7 +340,12 @@ func _grid(side: float, cell: float) -> ArrayMesh:
 	return _kit._raw(v, uv, idx)
 
 func _terrain() -> void:
-	var mat := _ground_material("terrain")
+	var mat := _ground_material("terrain"); _holes = _ground_material("terrain")
+	if wild.caves.size() > 0: # only pieces with a cave pay for the hole
+		var cut := Shader.new(); cut.code = (_holes.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define CAVES").replace("#include \"", "#include \"res://shaders/"); _holes.shader = cut
+		var a: Array[Vector4] = []; var b: Array[Vector4] = []
+		for v: PackedFloat32Array in wild.caves: a.append(Vector4(v[0], v[1], v[2], v[3])); b.append(Vector4(v[4], v[5], v[6], v[7]))
+		_holes.set_shader_parameter("cave_a", a); _holes.set_shader_parameter("cave_b", b); _holes.set_shader_parameter("cave_c", Vector4(a.size(), wild.caves[0][8], wild.caves[0][9], 0))
 	var inner := ceilf(_size / 256.0) * 256.0; var lo := (_size - inner) / 2
 	var side := 64.0 if _size < 700 else 128.0
 	var cells := [[2., 0., side + 40], [4., side + 40, 260.], [8., 260., 0.]]
@@ -303,31 +354,38 @@ func _terrain() -> void:
 		for z in int(inner / side):
 			for x in int(inner / side):
 				_chunk(mesh, mat, lo + (x + .5) * side, lo + (z + .5) * side, side, c[1], c[2])
-	var outer := _grid(256, 16); var k := int(inner / 256)
+	var outer := _grid(256, 16, 12.0); var border := _grid(256, 4 if _size < 700 else 8, 12.0); var k := int(inner / 256)
 	for z in range(-3, k + 3):
 		for x in range(-3, k + 3):
-			if x < 0 or z < 0 or x >= k or z >= k: _chunk(outer, mat, lo + (x + .5) * 256, lo + (z + .5) * 256, 256, 0, 0)
+			if x < 0 or z < 0 or x >= k or z >= k: _chunk(border if x >= -1 and z >= -1 and x <= k and z <= k else outer, mat, lo + (x + .5) * 256, lo + (z + .5) * 256, 256, 0, 0)
 	_water = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2.ONE * (_size + 7000)
 	_water.mesh = pm; _water.material_override = _ground_material("water")
+	if _wild.feet:
+		var feet := _wild.feet.duplicate(); feet[0].w = mini(feet.size(), 8); _water.material_override.set_shader_parameter("falls_at", feet.slice(0, 8))
 	_water.position = Vector3(_size / 2, 0, _size / 2); _water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_water)
 
+var _holes: ShaderMaterial
+
 func _chunk(mesh: Mesh, mat: Material, x: float, z: float, side: float, from: float, to: float) -> void:
 	var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = mat; m.position = Vector3(x, 0, z)
+	for v: PackedFloat32Array in wild.caves:
+		if Vector2(x - v[0], z - v[1]).length() < v[4] + side * .71 + 10: m.material_override = _holes
 	var top := 0.0; var low := 0.0
-	for i in 5:
-		for j in 5:
-			var y := _sim.height(x + (i / 4.0 - .5) * side, z + (j / 4.0 - .5) * side)
+	var fine := 9 if side < 200 else 5
+	for i in fine:
+		for j in fine:
+			var y := _sim.height(x + (i / (fine - 1.0) - .5) * side, z + (j / (fine - 1.0) - .5) * side)
 			top = maxf(top, y); low = minf(low, y)
 	var out := x < 0 or z < 0 or x > _size or z > _size
-	m.custom_aabb = AABB(Vector3(-side / 2, low - 6, -side / 2), Vector3(side, top - low + (260 if out else 16), side))
+	m.custom_aabb = AABB(Vector3(-side / 2, low - 6, -side / 2), Vector3(side, top - low + (260 if out else 30), side))
 	m.visibility_range_begin = from; m.visibility_range_end = to
 	if from > 0 or out: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
 func _grasses() -> void:
 	# span, instances, height, hole, width, flowers
-	for r in [[34., 13000, .95, 0., 1.0, 0.], [110., 24000, 1.15, 13., 2.1, 0.], [60., 2200, 1.25, 0., 1.4, 1.]]:
+	for r in [[34., 13000, .95, 0., 1.0, 0.], [110., 24000, 1.15, 13., 2.1, 0.], [60., 2200, 1.25, 0., 1.4, 1.], [52., 11000, 2.9, 0., 1.15, 0., 1.], [150., 12000, 2.9, 22., 3.4, 0., 1.]]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 		mm.mesh = _kit.blossom() if r[5] > 0 else _kit.tuft(); mm.instance_count = r[1]
 		var rng := RandomNumberGenerator.new(); rng.seed = 3
@@ -335,7 +393,7 @@ func _grasses() -> void:
 			var s := rng.randf_range(.8, 1.25) * float(r[4])
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s, rng.randf_range(.75, 1.25), s)), Vector3(rng.randf() * r[0], 0, rng.randf() * r[0])))
 			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
-		var n := _spread(mm); n.material_override = _ground_material("grass", {span = r[0], height = r[2], hole = r[3], flower = r[5]})
+		var n := _spread(mm); n.material_override = _ground_material("grass", {span = r[0], height = r[2], hole = r[3], flower = r[5], tall = 1.0 if r.size() > 6 else 0.0})
 		_grass.append(n)
 
 ## A MultiMesh that follows the camera in its shader and is never culled.
@@ -377,6 +435,14 @@ func _weather_cards(f: Dictionary) -> void:
 
 # --- Plants and stones ---
 
+func _under_hill(at: Vector3) -> bool:
+	return heights[int(at.z / CELL) * (int(_size / CELL) + 1) + int(at.x / CELL)] > at.y + 2.0
+
+## Is the floor here that of a cave, a bridge or a tower, not the hill's?
+func _built(p: Vector2, floor_y: float) -> bool:
+	var w := int(_size / CELL) + 1; var q := (p / CELL).clamp(Vector2.ZERO, Vector2.ONE * (w - 1.001)); var i := Vector2i(q); var f := q - Vector2(i); var k := i.y * w + i.x
+	return absf(lerpf(lerpf(heights[k], heights[k + 1], f.x), lerpf(heights[k + w], heights[k + w + 1], f.x), f.y) - floor_y) > .6
+
 func _plants(places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 17
 	var woods := FastNoiseLite.new(); woods.seed = rng.seed; woods.frequency = .009; woods.fractal_octaves = 3
@@ -385,7 +451,7 @@ func _plants(places: Dictionary) -> void:
 	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
 	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
 	var put := {} # asset -> [Transform3D]
-	var gap := 5.4 if _size < 700 else (7.5 if _size < 1500 else 11.0)
+	var gap := 4.9 if _size < 700 else (7.0 if _size < 1500 else 9.0)
 	var mid := Vector2.ONE * _size / 2
 	var n := int(_size / gap)
 	for iz in n:
@@ -396,7 +462,7 @@ func _plants(places: Dictionary) -> void:
 			if y < .5: continue
 			var near := false
 			for o in open: near = near or p.distance_to(o[0]) < o[1]
-			if near or _masked(p, 0) > 0 or _in_castle(p, 5): continue
+			if near or _masked(p, 0) > 0 or _in_castle(p, 5) or _built(p, y): continue
 			var slope := Vector2(_sim.height(p.x + 2, p.y) - _sim.height(p.x - 2, p.y), _sim.height(p.x, p.y + 2) - _sim.height(p.x, p.y - 2)).length() / 4
 			var r := (p - mid).abs() / mid
 			var edge := smoothstep(.70, .86, pow(pow(r.x, 4) + pow(r.y, 4), .25))
@@ -459,7 +525,7 @@ func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
 			y += smoothstep(.5, 30, y) * smoothstep(0, 160, d) * (15 + .05 * d + 120 * (at.call(p, 900.0) - .35) + 60 * (at.call(p, 310.0) - .5))
 			var id: String = "X-P03" if rng.randf() < .6 else "X-P02"
 			var s := rng.randf_range(1.3, 2.3)
-			if _is_dead(p, 1.5): id = DEAD; y += .7
+			if _is_dead(p, 1.15 + rng.randf() * .55): id = DEAD; y += .7
 			if not put.has(id): put[id] = []
 			put[id].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, y - .8, p.y)))
 	for id in put: _scatter(id, put[id], true)
@@ -493,12 +559,16 @@ func _scatter(id: String, all: Array, far := false, crown := false) -> void:
 # --- Castles ---
 
 const DEAD := "N-B17"
-const DEAD_LAND := 185.0 # nothing lives this near to a castle of the Necropolis
+const LAND := 480.0 # how far a people changes the ground around its castle
+const DEAD_LAND := LAND # nothing lives this near to a castle of the Necropolis
 
 func _is_dead(p: Vector2, more: float) -> bool:
 	for k in _keeps:
 		if k.race == 2 and p.distance_to(Vector2(k.centre.x, k.centre.z)) < DEAD_LAND * more: return true
 	return false
+
+## How far a people's land reaches over its half of the map.
+const REACH := 800.0
 
 func _in_castle(p: Vector2, more: float) -> bool:
 	for k in _keeps:
@@ -510,14 +580,15 @@ func _castle(_places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 5
 	for k: Dictionary in _keeps:
 		if k.race == 2: _red_mist(k, rng)
+		if k.race == 1: _wonders(k, rng)
 	_crowns(rng)
 	for p: Dictionary in _sim.castle_pieces():
 		var turn := Basis(Vector3.UP, deg_to_rad(p.yaw))
 		if p.id in ["B11", "B12", "B18", "B20"]: _stamp(Vector2(p.pos.x, p.pos.z), 5.5, 3, .55)
 		if p.gate >= 0: # fires on both sides of every gate
 			for s in [-1, 1]:
-				for z in [5.2, -7.5]:
-					var q: Vector3 = p.pos + turn * Vector3(4.6 * s, 0, z); q.y = _sim.height(q.x, q.z); _torch(q)
+				for z in [13.0, -7.0]:
+					var q: Vector3 = p.pos + turn * Vector3(6.0 * s, 0, z); q.y = _sim.height(q.x, q.z); _torch(q)
 
 ## Leaves of the giant trees: whole crowns of the common trees sit on the tips of their branches.
 func _crowns(rng: RandomNumberGenerator) -> void:
@@ -535,14 +606,28 @@ func _crowns(rng: RandomNumberGenerator) -> void:
 			put[id].append(Transform3D(b.scaled(Vector3(s, s * .8, s)), t * Vector3(tip[0], tip[1], tip[2]) - Vector3(0, s * 3.2, 0)))
 	for id in put: _scatter(id, put[id], false, true)
 
-## Low red mist between the graves and a glow behind the castle of the Necropolis.
-func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
+## Low mist of a colour around a castle, or lights in the air (smoke 0), in one draw call.
+func _haze(k: Dictionary, rng: RandomNumberGenerator, n: int, colour: Vector3, smoke: float, strength: float, wide: Vector2, high: Vector2, up: Vector2, near: float) -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/glow.gdshader"); m.render_priority = 1; _mists.append(m)
-	for v in [["smoke", 2.0], ["strength", .44], ["colour", Vector3(.40, .055, .045)], ["noise_map", _maps.noise_map]]: m.set_shader_parameter(v[0], v[1])
-	for i in 46:
-		var a := rng.randf() * TAU; var r := rng.randf_range(38, 128)
-		var p := Vector3(k.centre.x + sin(a) * r, 0, k.centre.z + cos(a) * r); p.y = _sim.height(p.x, p.z) + 2.2
-		_card(p, rng.randf_range(24, 44), rng.randf_range(6, 11), m); (_extras.back() as Node3D).set("visibility_range_end", 700)
+	for v in [["smoke", smoke], ["strength", strength], ["colour", colour], ["noise_map", _maps.noise_map]]: m.set_shader_parameter(v[0], v[1])
+	var all := MultiMesh.new(); all.transform_format = MultiMesh.TRANSFORM_3D; all.mesh = QuadMesh.new(); all.instance_count = n
+	for i in n:
+		var a := rng.randf() * TAU; var r := rng.randf_range(near, LAND * .92)
+		var p := Vector3(k.centre.x + sin(a) * r, 0, k.centre.z + cos(a) * r); p.y = _sim.height(p.x, p.z) + rng.randf_range(up.x, up.y)
+		all.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(rng.randf_range(wide.x, wide.y), rng.randf_range(high.x, high.y), 1)), p))
+	var node := MultiMeshInstance3D.new(); node.multimesh = all; node.material_override = m; node.extra_cull_margin = 30; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node); _extras.append(node)
+
+## Silver mist and pale lights in the air of the Elves.
+func _wonders(k: Dictionary, rng: RandomNumberGenerator) -> void:
+	_haze(k, rng, 60, Vector3(.10, .26, .30), 2.0, .30, Vector2(30, 60), Vector2(4, 8), Vector2(2, 2.6), 60)
+	_haze(k, rng, 700, Vector3(.25, .75, .95), 0.0, .8, Vector2(.7, 1.6), Vector2(.7, 1.6), Vector2(1, 9), 30)
+	_haze(k, rng, 350, Vector3(1.0, .70, .25), 0.0, .8, Vector2(.6, 1.3), Vector2(.6, 1.3), Vector2(1, 14), 30)
+
+## Low mist, red and sickly green, between the graves and a glow behind the castle of the Necropolis.
+func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
+	_haze(k, rng, 45, Vector3(.40, .055, .045), 2.0, .44, Vector2(30, 60), Vector2(5, 9), Vector2(2, 2.6), 100)
+	_haze(k, rng, 75, Vector3(.10, .24, .06), 2.0, .44, Vector2(30, 60), Vector2(5, 9), Vector2(2, 2.6), 100)
 	# Light from the red windows on stone, graves and mist.
 	var turn := Basis(Vector3.UP, atan2(k.front.x, k.front.y))
 	for q in [Vector3(0, 9, 8), Vector3(-25, 11, 6), Vector3(24, 10, 6), Vector3(-13, 50, -4), Vector3(8, 34, 0), Vector3(0, 9, -42), Vector3(58, 3, 34), Vector3(-58, 3, 34), Vector3(60, 3, -52), Vector3(-60, 3, -52), Vector3(30, 3, 66), Vector3(-30, 3, 66)]:

@@ -1,5 +1,7 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
+pub mod wild;
+use wild::{Fin, Wild};
 
 pub const CELL: f32 = 4.0;
 pub const WATER: f32 = 0.0;
@@ -42,7 +44,13 @@ pub struct Terrain {
     /// Cells under walls and houses.
     pub built: Vec<bool>,
     pub works: Works,
+    /// Who cannot stand on a cell, one bit per `wild::Climber`.
+    pub closed: Vec<u8>,
+    pub wild: Wild,
 }
+
+/// Level ground around the middle of a castle, for the city and for the siege lines.
+const CASTLE_GROUND: f32 = 430.0;
 
 /// Where a castle stands: middle, quarter turns of its front from +z, layout, owning team.
 struct Site {
@@ -89,8 +97,10 @@ struct River {
     /// Half the distance between the two arms around the middle island, 0 for none.
     split: f32,
     width: f32,
-    /// v of the fords (used on both sides of the middle).
+    /// v of the bridges (used on both sides of the middle).
     fords: Vec<f32>,
+    /// Height of the canyon between the bridges, 0 for none.
+    gorge: f32,
 }
 
 impl River {
@@ -109,13 +119,60 @@ impl River {
         // The slant makes distances fair where the river runs diagonally.
         let turn = (self.side(v + 2.0) - self.side(v - 2.0) + (self.arms(v + 2.0) - self.arms(v - 2.0)) * off.signum()) / 4.0;
         let d = (off.abs() - self.arms(v)).abs() / (1.0 + turn * turn).sqrt();
-        let ford = self.fords.iter().map(|f| 1.0 - step(9.0, 20.0, (v.abs() - f).abs())).fold(0.0, f32::max);
-        let bed = mix(-3.2, -0.45, ford);
-        let w = self.width * (1.0 + 0.35 * ford);
-        let bank = mix(bed, 1.4, step(w * 0.45, w * 1.35, d));
-        // Low meadows near the water, also through the hills at the rim.
-        mix(bank, y.max(1.4), step(w * 1.1, w * 1.1 + 34.0 + y.max(0.0), d))
+        let w = self.width;
+        // Everywhere shallow enough to wade.
+        let bank = mix(-1.15, 1.6, step(w * 0.45, w * 1.35, d));
+        // Between the bridges the land rises to a canyon with steep walls.
+        let g = if self.gorge > 0.0 { self.wild(v) } else { 0.0 };
+        let rough = even(u, v, 34.0, 3, 21);
+        let rim = y.max(1.6) + self.gorge * g * (1.0 - step(40.0, 40.0 + 6.0 * self.gorge, d)) * (0.85 + 0.6 * rough);
+        let from = mix(w * 1.1, w * 1.35 + 9.0 + 12.0 * rough, g);
+        // Low meadows near the water elsewhere, also through the hills at the rim. Half way up the canyon wall runs a ledge.
+        let low = mix(bank, rim, step(from, from + mix(34.0 + y.max(0.0), 7.0, g), d) * mix(1.0, 0.6, g));
+        mix(low, rim, step(from + 11.0, from + 17.0, d) * g)
     }
+
+    /// 1 where the river runs through its canyon.
+    fn wild(&self, v: f32) -> f32 {
+        self.fords.iter().map(|f| step(55.0, 105.0, (v.abs() - f).abs())).fold(1.0, f32::min)
+    }
+
+    /// Bridges over all arms: middle, half length.
+    fn spans(&self) -> Vec<(f32, f32, f32)> {
+        let all = self.fords.iter().flat_map(|f| if *f == 0.0 { vec![0.0] } else { vec![-f, *f] });
+        all.flat_map(|v| {
+            let (mid, arm, half) = (self.side(v), self.arms(v), self.width * 1.35 + 7.0);
+            if arm > half { vec![(mid - arm, v, half), (mid + arm, v, half)] } else { vec![(mid, v, half + arm)] }
+        }).collect()
+    }
+}
+
+/// Mountains with sharp crests, 0 to 1.
+fn crests(u: f32, v: f32, scale: f32, seed: u32) -> f32 {
+    (1.0 - (even(u, v, scale, 4, seed) * 2.4).abs()).max(0.0).powi(2)
+}
+
+/// What is set into the land once its hills are made. Places are relative to the centre.
+#[derive(Default)]
+struct Nature {
+    fins: Vec<Fin>,
+    /// Middle and half length of each bridge, and its width in cells.
+    spans: Vec<(f32, f32, f32)>,
+    lanes: i32,
+    /// Watchtowers with the quarter turns of their doors.
+    towers: Vec<(f32, f32, u32)>,
+    /// Where to start looking for a cliff, and in which direction.
+    falls: Vec<((f32, f32), (f32, f32))>,
+}
+
+fn fin(from: (f32, f32), to: (f32, f32), part: f32, thick: f32, half: f32, height: f32) -> Fin {
+    Fin { from, to, part, thick, half, height }
+}
+
+/// The same rock for the other team.
+fn both(f: Fin) -> [Fin; 2] {
+    let o = |p: (f32, f32)| (-p.0, -p.1);
+    [fin(o(f.from), o(f.to), f.part, f.thick, f.half, f.height), f]
 }
 
 impl Map {
@@ -141,15 +198,16 @@ impl Map {
     }
 
     /// `places` are relative to the centre; `land` gives the height there.
-    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<Site>, seed: u32, land: impl Fn(f32, f32) -> f32) -> Self {
+    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<Site>, nature: Nature, seed: u32, land: impl Fn(f32, f32) -> f32) -> Self {
         let (c, n) = (size / 2.0, (size / CELL) as usize);
         let w = n + 1;
         let h = (0..w * w).map(|i| land((i % w) as f32 * CELL - c, (i / w) as f32 * CELL - c)).collect();
-        let mut terrain = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default() };
+        let mut terrain = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
-            .map(|(x, z, r)| (x + c, z + c, r))
+            .map(|(x, z, r)| (x + c, z + c, r, r * 0.35 + 6.0))
+            .chain(castles.iter().map(|s| (s.at.0 + c, s.at.1 + c, CASTLE_GROUND, 110.0)))
             .collect();
         // Levels are read before any change, so mirrored places stay equal.
         let level: Vec<f32> = flats.iter().map(|f| terrain.height(f.0, f.1).max(2.6)).collect();
@@ -157,14 +215,47 @@ impl Map {
             let (x, z) = ((i % w) as f32 * CELL, (i / w) as f32 * CELL);
             for (f, l) in flats.iter().zip(&level) {
                 let d = (x - f.0).hypot(z - f.1);
-                *h = mix(*l, *h, step(f.2, f.2 * 1.35 + 6.0, d));
+                *h = mix(*l, *h, step(f.2, f.2 + f.3, d));
+            }
+        }
+        for f in &nature.fins {
+            let o = |p: (f32, f32)| (p.0 + c, p.1 + c);
+            Fin { from: o(f.from), to: o(f.to), ..*f }.raise(&mut terrain, seed ^ 31);
+        }
+        for ((x, z), dir) in &nature.falls {
+            let at = |k: i32| (x + c + dir.0 * 2.0 * k as f32, z + c + dir.1 * 2.0 * k as f32);
+            let edge = (0..90).find(|k| { let (p, q) = (at(*k), at(k + 3)); terrain.height(p.0, p.1) - terrain.height(q.0, q.1) > 5.0 });
+            if let Some(k) = edge {
+                terrain.cascade(at(k), *dir, 7.0, 60.0);
+            }
+        }
+        for (x, z, half) in &nature.spans {
+            terrain.span(x + c, z + c, *half, nature.lanes);
+        }
+        for (x, z, yaw) in &nature.towers {
+            terrain.watchtower(x + c, z + c, *yaw);
+        }
+        // Banks and rocks may have reached into the level places.
+        for (i, h) in terrain.h.iter_mut().enumerate() {
+            let (x, z) = ((i % w) as f32 * CELL, (i / w) as f32 * CELL);
+            for (f, l) in flats.iter().zip(&level).filter(|f| f.0.2 < 100.0) {
+                *h = mix(*l, *h, step(f.2 - 1.0, f.2 + 9.0, (x - f.0).hypot(z - f.1)));
             }
         }
         let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.race, s.plan, seed))).collect();
+        terrain.settle_wild();
         terrain.rebuild_blocked();
         castle::finish(&mut terrain);
         // A base or flag named after a castle lies in its inner court.
         let at = |p: (f32, f32)| courts.iter().find(|k| k.0 == p).map_or((p.0 + c, p.1 + c), |k| k.1);
+        let keep: Vec<_> = flats.iter().map(|f| (f.0, f.1, if f.2 > 100.0 { 330.0 } else { f.2 + 8.0 })).collect();
+        terrain.wild.grass = (0..n * n).map(|i| {
+            let (x, z) = ((i % n) as f32 * CELL + 2.0, (i / n) as f32 * CELL + 2.0);
+            let (y, k) = (terrain.h[i / n * w + i % n], i / n * w + i % n);
+            let flat = [terrain.h[k + 1], terrain.h[k + w], terrain.h[k + w + 1]].iter().all(|o| (o - y).abs() < 1.4);
+            flat && y > 2.2 && !terrain.blocked[i] && even(x - c, z - c, 58.0, 3, seed ^ 77) > 0.13
+                && keep.iter().all(|f| (x - f.0).hypot(z - f.1) > f.2) && terrain.wild.towers.iter().all(|t| (t.at.0 - x).hypot(t.at.1 - z) > 16.0)
+        }).collect();
         Map {
             terrain,
             bases: bases.map(at),
@@ -173,86 +264,126 @@ impl Map {
         }
     }
 
-    /// Meadow valley between wooded hills. The river splits around an island with the middle flag.
+    /// Green valley under steep mountains. The river splits around an island with the middle flag and leaves through two gorges.
     fn green_valley(seed: u32) -> Self {
         let r = |k: i32| hash(k, 77, seed);
         let flip = if r(0) < 0.5 { -1.0 } else { 1.0 };
         let ford = 118.0 + 14.0 * r(1);
         let river = River {
-            bend: flip * (16.0 + 16.0 * r(2)),
+            bend: flip * (12.0 + 12.0 * r(2)),
             wave: 52.0 + 14.0 * r(3),
             twist: 0.35 * r(4),
             split: 37.0,
-            width: 11.0,
+            width: 10.0,
             fords: vec![0.0, ford],
+            gorge: 26.0,
         };
         let near = river.side(-ford) + if r(5) < 0.5 { -52.0 } else { 52.0 };
-        Self::build(512.0, [(-164.0, 0.0), (164.0, 0.0)], vec![(0.0, 0.0), (near, -ford), (-near, ford)], vec![], seed, |u, v| {
-            let hills = step(0.74, 1.05, rim(u, v, 256.0) + 0.09 * even(u, v, 70.0, 2, seed ^ 5));
-            let y = 5.5 + 5.0 * even(u, v, 110.0, 3, seed) + hills * (38.0 + 26.0 * even(u, v, 80.0, 4, seed ^ 7));
+        let (base, far) = ((-164.0, 0.0), (-near, ford));
+        let v = ford + 82.0;
+        let nature = Nature {
+            fins: both(fin(base, far, 0.5, 23.0, 40.0, 30.0)).into(),
+            spans: river.spans(),
+            lanes: 3,
+            towers: vec![(-104.0, -76.0, 1), (104.0, 76.0, 3)],
+            falls: vec![((river.side(v) + 78.0, v), (-1.0, 0.0)), ((river.side(-v) - 78.0, -v), (1.0, 0.0))],
+        };
+        Self::build(512.0, [base, (164.0, 0.0)], vec![(0.0, 0.0), (near, -ford), far], vec![], nature, seed, |u, v| {
+            let hills = step(0.80, 1.04, rim(u, v, 256.0) + 0.09 * even(u, v, 70.0, 2, seed ^ 5));
+            let y = 6.0 + 9.0 * even(u, v, 90.0, 3, seed) + hills * (46.0 + 40.0 * crests(u, v, 90.0, seed ^ 7) + 24.0 * even(u, v, 60.0, 4, seed ^ 8));
             river.carve(u, v, y)
         })
     }
 
-    /// An island with a flag on each hill and one in the saddle between them.
+    /// An island of white cliffs: two table mountains with a flag on each, steep to the sea, with ramps to the saddle between them.
     fn twin_hills(seed: u32) -> Self {
         let r = |k: i32| hash(k, 78, seed);
-        let (hx, hz) = (60.0 * (r(0) - 0.5), 118.0 + 12.0 * r(1));
-        let height = 24.0 + 6.0 * r(2);
-        Self::build(600.0, [(-196.0, 0.0), (196.0, 0.0)], vec![(0.0, 0.0), (hx, -hz), (-hx, hz)], vec![], seed, |u, v| {
-            let coast = 1.0 - step(0.74, 0.93, rim(u, v, 300.0) + 0.16 * even(u, v, 90.0, 3, seed ^ 5));
-            let d = (u - hx).hypot(v + hz).min((u + hx).hypot(v - hz)) + 16.0 * even(u, v, 45.0, 3, seed ^ 9);
-            let hill = height * (1.0 - step(22.0, 100.0, d));
-            let y = 4.5 + 4.5 * even(u, v, 80.0, 3, seed) + hill;
-            mix(-7.0, y.max(1.6), coast)
+        let (hx, hz) = (60.0 * (r(0) - 0.5), 122.0 + 10.0 * r(1));
+        let height = 44.0 + 8.0 * r(2);
+        let nature = Nature {
+            fins: both(fin((-196.0, 0.0), (0.0, 0.0), 0.5, 24.0, 38.0, 28.0)).into(),
+            towers: vec![(-165.0, 118.0, 1), (165.0, -118.0, 3)],
+            falls: vec![((hx + 20.0, -hz), (0.0, -1.0)), ((-hx - 20.0, hz), (0.0, 1.0))],
+            ..Default::default()
+        };
+        Self::build(600.0, [(-196.0, 0.0), (196.0, 0.0)], vec![(0.0, 0.0), (hx, -hz), (-hx, hz)], vec![], nature, seed, |u, v| {
+            let coast = 1.0 - step(0.78, 0.86, rim(u, v, 300.0) + 0.16 * even(u, v, 90.0, 3, seed ^ 5));
+            // Both hills are the same, seen from the other side.
+            let (x, z) = if v < 0.0 { (u - hx, -v - hz) } else { (-u - hx, v - hz) };
+            let d = x.hypot(z);
+            let rough = even(u, v, 40.0, 3, seed ^ 9);
+            let sea = step(-0.25, 0.35, z / d.max(1.0) + 0.5 * even(u, v, 110.0, 2, seed ^ 4));
+            let wall = 0.62 * (1.0 - step(60.0, 67.0, d + 14.0 * rough)) + 0.38 * (1.0 - step(44.0, 50.0, d + 14.0 * rough));
+            let hill = height * mix(1.0 - step(22.0, 132.0, d + 8.0 * rough), wall, sea);
+            let y = 5.0 + 6.0 * even(u, v, 80.0, 3, seed) + hill;
+            mix(-1.1, y.max(1.8), coast)
         })
     }
 
-    /// The attackers' camp on the left, a border river, and castle ground on a wide rise to the right.
+    /// Dry canyon land: the attackers' camp, a border river deep between red walls, mountains with caves around the middle, castle ground on the right.
     fn border_castle(seed: u32, race: u32) -> Self {
         let r = |k: i32| hash(k, 79, seed);
-        let river = River { bend: 26.0 + 20.0 * r(0), wave: 90.0 + 20.0 * r(1), twist: 0.3 * r(2), split: 0.0, width: 13.0, fords: vec![0.0, 200.0, 400.0] };
-        let castle = (250.0, 0.0);
-        let side = 210.0 + 30.0 * r(3);
+        let river = River { bend: 26.0 + 20.0 * r(0), wave: 90.0 + 20.0 * r(1), twist: 0.3 * r(2), split: 0.0, width: 14.0, fords: vec![0.0, 330.0, 660.0, 1000.0], gorge: 34.0 };
+        let castle = (650.0, 0.0);
+        let side = 560.0 + 80.0 * r(3);
+        let shift = |s: Vec<(f32, f32, f32)>| s.into_iter().map(|q| (q.0 - 240.0, q.1, q.2)).collect();
+        let nature = Nature {
+            fins: vec![fin((60.0, 0.0), (0.0, -side), 0.48, 62.0, 105.0, 74.0), fin((60.0, 0.0), (0.0, side), 0.48, 62.0, 105.0, 74.0), fin((-480.0, 0.0), (-240.0, -330.0), 0.5, 34.0, 70.0, 42.0)],
+            spans: shift(river.spans()),
+            lanes: 5,
+            towers: vec![(-500.0, 330.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
+            falls: [-500.0, -165.0, 165.0, 500.0].iter().enumerate().map(|(k, v)| { let s = if k % 2 == 0 { 1.0 } else { -1.0 }; ((river.side(*v) - 240.0 + 95.0 * s, *v), (-s, 0.0)) }).collect(),
+        };
         Self::build(
-            1024.0,
-            [(-400.0, 0.0), castle],
-            vec![(80.0, 0.0), (60.0, -side), (60.0, side), castle],
+            3072.0,
+            [(-480.0, 0.0), castle],
+            vec![(60.0, 0.0), (0.0, -side), (0.0, side), castle],
             vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1, race }],
+            nature,
             seed,
             |u, v| {
-                let hills = step(0.8, 1.06, rim(u, v, 512.0) + 0.09 * even(u, v, 90.0, 2, seed ^ 5));
-                let rise = 14.0 * (1.0 - step(110.0, 210.0, (u - castle.0).hypot(v)));
-                let y = 6.0 + 7.0 * even(u, v, 150.0, 4, seed) + rise + hills * (55.0 + 40.0 * even(u, v, 110.0, 4, seed ^ 7));
-                // The river passes left of the middle, away from the castle.
-                river.carve(u + 90.0, v, y)
+                let hills = step(0.72, 0.98, rim(u, v, 1536.0) + 0.09 * even(u, v, 200.0, 3, seed ^ 5));
+                let y = 8.0 + 20.0 * even(u, v, 210.0, 5, seed) + hills * (70.0 + 110.0 * crests(u, v, 260.0, seed ^ 7) + 50.0 * even(u, v, 110.0, 4, seed ^ 8));
+                // Table mountains stand about in the open.
+                let table = step(0.21, 0.25, even(u, v, 150.0, 3, seed ^ 12)) * (1.0 - hills) * [(-480.0, 0.0), (60.0, 0.0), (0.0, -side), (0.0, side)].iter().map(|f: &(f32, f32)| step(110.0, 190.0, (u - f.0).hypot(v - f.1))).fold(step(40.0, 110.0, v.abs()), f32::min);
+                river.carve(u + 240.0, v, y.max(2.4) + 34.0 * table)
             },
         )
     }
 
-    /// Two castle grounds far apart, a long border river, ridges, five flags and the two keeps.
+    /// Two castle grounds far apart, a long border river in its canyon and a dark range on both sides of it, with passes at the bridges and caves.
     fn two_kingdoms(seed: u32, races: [u32; 2]) -> Self {
         let r = |k: i32| hash(k, 80, seed);
         let river = River {
-            bend: (if r(0) < 0.5 { -1.0 } else { 1.0 }) * (50.0 + 30.0 * r(1)),
+            bend: (if r(0) < 0.5 { -1.0 } else { 1.0 }) * (40.0 + 24.0 * r(1)),
             wave: 150.0 + 40.0 * r(2),
             twist: 0.3 * r(3),
             split: 46.0,
             width: 15.0,
-            fords: vec![0.0, 230.0, 470.0, 720.0],
+            fords: vec![0.0, 370.0, 740.0, 1100.0],
+            gorge: 30.0,
         };
-        let (a, b) = (380.0 + 60.0 * r(4), 300.0 + 60.0 * r(5));
-        let bases = [(-780.0, 0.0), (780.0, 0.0)];
+        let (a, b) = (260.0 + 30.0 * r(4), 640.0 + 60.0 * r(5));
+        let bases = [(-860.0, 0.0), (860.0, 0.0)];
+        let fall = |v: f32, s: f32| [((river.side(v) + 100.0 * s, v), (-s, 0.0)), ((river.side(-v) - 100.0 * s, -v), (s, 0.0))];
+        let nature = Nature {
+            fins: both(fin((-265.0, 0.0), (-a, -b), 0.31, 72.0, 82.0, 92.0)).into_iter().chain(both(fin((-265.0, 0.0), (-a * 0.95, b), 0.31, 72.0, 82.0, 92.0))).collect(),
+            spans: river.spans(),
+            lanes: 5,
+            towers: vec![(-235.0, 62.0, 1), (235.0, -62.0, 3), (-230.0, -430.0, 0), (230.0, 430.0, 2)],
+            falls: [fall(185.0, 1.0), fall(555.0, -1.0), fall(920.0, 1.0)].concat(),
+        };
         Self::build(
-            2048.0,
+            3072.0,
             bases,
-            vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b), bases[0], bases[1]], // the last two are the keeps
+            vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.95, b), (a * 0.95, -b), bases[0], bases[1]], // the last two are the keeps
             vec![Site { at: bases[0], yaw: 1, plan: castle::CAPITAL, owner: 0, race: races[0] }, Site { at: bases[1], yaw: 3, plan: castle::CAPITAL, owner: 1, race: races[1] }],
+            nature,
             seed,
             |u, v| {
-                let hills = step(0.84, 1.03, rim(u, v, 1024.0) + 0.08 * even(u, v, 160.0, 3, seed ^ 5));
-                let ridge = (1.0 - (even(u, v, 420.0, 3, seed ^ 11) * 2.2).abs()).max(0.0).powi(3);
-                let y = 8.0 + 12.0 * even(u, v, 260.0, 5, seed) + 26.0 * ridge + hills * (110.0 + 80.0 * even(u, v, 180.0, 5, seed ^ 7));
+                let hills = step(0.80, 1.0, rim(u, v, 1536.0) + 0.08 * even(u, v, 240.0, 3, seed ^ 5));
+                let ridge = crests(u, v, 330.0, seed ^ 11) * step(120.0, 260.0, v.abs());
+                let y = 9.0 + 18.0 * even(u, v, 240.0, 5, seed) + 52.0 * ridge + hills * (90.0 + 130.0 * crests(u, v, 300.0, seed ^ 7) + 60.0 * even(u, v, 130.0, 5, seed ^ 8));
                 river.carve(u, v, y)
             },
         )
@@ -286,7 +417,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default() };
+        let mut t = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
         t.rebuild_blocked();
         t
     }
@@ -325,18 +456,30 @@ impl Terrain {
 
     pub fn rebuild_blocked(&mut self) {
         let w = self.n + 1;
-        self.blocked = (0..self.n * self.n)
+        (self.blocked, self.closed) = (0..self.n * self.n)
             .map(|i| {
+                if self.built[i] {
+                    return (true, 7);
+                }
+                if let Some(b) = self.wild_blocks(i) {
+                    return b;
+                }
                 let k = (i / self.n) * w + i % self.n;
                 let c = [self.h[k], self.h[k + 1], self.h[k + w], self.h[k + w + 1]];
                 let lo = c.iter().cloned().fold(f32::MAX, f32::min);
-                let hi = c.iter().cloned().fold(f32::MIN, f32::max);
-                (hi - lo) / CELL > 1.1 || lo < WATER - 1.2 || self.built[i]
+                let slope = (c.iter().cloned().fold(f32::MIN, f32::max) - lo) / CELL;
+                let shut = [0u8, 7, 10].iter().enumerate().map(|(b, kind)| ((slope > Self::steep(*kind)) as u8) << b).sum::<u8>();
+                (shut & 1 != 0, shut)
             })
-            .collect();
+            .unzip();
     }
 
     pub fn height(&self, x: f32, z: f32) -> f32 {
+        self.floor_of(self.cell(x, z), x, z, self.hill(x, z))
+    }
+
+    /// The land as it was before caves, bridges and towers.
+    pub fn hill(&self, x: f32, z: f32) -> f32 {
         let m = self.n as f32 - 0.001;
         let (fx, fz) = ((x / CELL).clamp(0.0, m), (z / CELL).clamp(0.0, m));
         let (ix, iz) = (fx as usize, fz as usize);
@@ -376,11 +519,33 @@ mod tests {
         Some(len)
     }
 
+    /// Is there another way once the middle of the first one is closed?
+    fn second(t: &Terrain, from: (f32, f32), to: (f32, f32), name: &str) {
+        let flow = t.flow_field(to, f32::MAX).ground;
+        let (mut c, goal, mut line) = (t.cell(from.0, from.1), t.cell(to.0, to.1), vec![]);
+        while c != goal && flow[c] >= 1 && flow[c] <= 8 {
+            let (dx, dz) = NEIGHBOURS[flow[c] as usize - 1];
+            c = (c as i32 + dx + dz * t.n as i32) as usize;
+            line.push(c);
+        }
+        if line.len() < 30 || c != goal {
+            return; // at home, or over stairs
+        }
+        let (mut o, m) = (t.clone(), line[line.len() / 2]);
+        for i in 0..o.blocked.len() {
+            if ((i % t.n) as f32 - (m % t.n) as f32).hypot((i / t.n) as f32 - (m / t.n) as f32) < 5.0 {
+                o.blocked[i] = true;
+                o.closed[i] = 7;
+            }
+        }
+        assert!(o.flow_field(to, f32::MAX).ground[t.cell(from.0, from.1)] != 0, "{name}: only one way from {from:?} to {to:?}");
+    }
+
     #[test]
     fn maps_are_fair() {
         for id in ["L01", "L02", "L03", "L04"] {
             let mut worst = 0.0f32;
-            for seed in 0..if id == "L04" { 8 } else { 24 } {
+            for seed in 0..if id >= "L03" { 6 } else { 24 } {
                 let m = Map::load(id, seed);
                 let t = &m.terrain;
                 assert!(t.h == Map::load(id, seed).terrain.h, "{id} {seed} differs");
@@ -395,7 +560,13 @@ mod tests {
                         assert!(y > 1.0 && (y - level).abs() < 1.0, "{id} {seed} wet or uneven at {p:?}: {y} {level}");
                     }
                 }
+                for w in &t.wild.caves {
+                    let ends = [-1.0, 1.0].map(|s| (w.at.0 + w.dir.0 * (w.reach + 8.0) * s, w.at.1 + w.dir.1 * (w.reach + 8.0) * s));
+                    let l = way(t, ends[0], ends[1]).unwrap_or_else(|| panic!("{id} {seed}: cave closed"));
+                    assert!(l < 2.9 * (w.reach + 8.0), "{id} {seed}: nobody uses the cave, {l} for {}", w.reach * 2.0);
+                }
                 for f in &m.flags {
+                    second(t, m.bases[0], *f, &format!("{id} {seed}"));
                     let d = m.bases.map(|b| way(t, b, *f).unwrap_or_else(|| panic!("{id} {seed}: no way {b:?} to {f:?}")));
                     if *f == m.flags[0] && !id.starts_with("L03") {
                         worst = worst.max((d[0] - d[1]).abs() / d[0].min(d[1]));

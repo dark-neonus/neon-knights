@@ -1,7 +1,7 @@
 //! Castles, one kind per race: walls with a walkable top, stairs, gates, bridges, buildings and shooting posts.
 //! The Human city is square and built cell by cell here; the round Elf city and the crooked Necropolis are laid out in `cities.rs`.
 //! Everything stands on the 4 m cells of the terrain. Local axes: +z is the front, x runs along it; `yaw` turns them into the world in quarter turns.
-use crate::land::world::{CELL, NEIGHBOURS, Terrain, fbm};
+use crate::land::world::{CELL, NEIGHBOURS, Terrain, fbm, wild::Climber};
 use std::cmp::Reverse;
 mod cities;
 use std::collections::{BinaryHeap, VecDeque};
@@ -738,7 +738,7 @@ impl Terrain {
 
     /// Ground, stairs or wall top under a man whose feet are at height `y`.
     pub fn floor(&self, x: f32, z: f32, y: f32) -> f32 {
-        let h = self.height(x, z);
+        let h = self.ground_at(x, z, y);
         let Some(s) = self.works.site(self.cell(x, z)) else { return h };
         let mut best = h;
         if s.deck != NONE {
@@ -839,7 +839,13 @@ impl Terrain {
 
     /// Ways to `goal` on the ground and over the walls, up to `most` metres.
     pub fn flow_field(&self, goal: (f32, f32), most: f32) -> Flow {
-        let (n, cells, w) = (self.n as i32, self.n * self.n, self.n + 1);
+        self.flow_for(Climber::Man, goal, most)
+    }
+
+    /// The same for men, riders or beasts: each has cells of his own, and water costs four times the way.
+    pub fn flow_for(&self, class: Climber, goal: (f32, f32), most: f32) -> Flow {
+        let shut = |c: usize| self.closed[c] & class.bit() != 0;
+        let (n, cells) = (self.n as i32, self.n * self.n);
         let most = if most == f32::MAX { u32::MAX } else { (most * 2.5) as u32 };
         let works = &self.works;
         let mut dist = vec![u32::MAX; cells + works.decks.len()];
@@ -891,15 +897,15 @@ impl Terrain {
                         reach(cells + s.deck as usize, d + 12, 10 + code(o, c));
                     }
                 }
-                if self.blocked[o] {
+                if shut(o) {
                     continue;
                 }
                 // Never cut a blocked corner.
-                if dx * dz != 0 && (self.blocked[(cz * n + x) as usize] || self.blocked[(z * n + cx) as usize]) {
+                if dx * dz != 0 && (shut((cz * n + x) as usize) || shut((z * n + cx) as usize)) {
                     continue;
                 }
-                let climb = (self.h[z as usize * w + x as usize] - self.h[cz as usize * w + cx as usize]).abs();
-                reach(o, d + if dx * dz != 0 { 14 } else { 10 } + (climb * 6.0) as u32, code(o, c));
+                let Some(toll) = self.toll(o, c, class) else { continue };
+                reach(o, d + if dx * dz != 0 { 14 } else { 10 } + toll, code(o, c));
             }
             if let Ok(i) = entry.binary_search_by_key(&(c as u32), |e| e.0) {
                 reach(cells + entry[i].1 as usize, d + 40, 9);

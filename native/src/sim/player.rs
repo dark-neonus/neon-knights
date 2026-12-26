@@ -188,7 +188,8 @@ impl Sim {
         let tall = if input.crouch { 1.2 } else { (def.tall - 0.05).clamp(crate::land::solid::TALL, 2.2) }; // large men stoop under doors
         let mut stands = grounded;
         if real {
-            let v = [(walk[0] + u.shove[0]) * DT, (walk[1] + u.shove[1]) * DT];
+            let slow = if wades(&terrain, &u.pos) { WADE } else { 1.0 };
+            let v = [(walk[0] + u.shove[0]) * DT * slow, (walk[1] + u.shove[1]) * DT * slow];
             let n = (v[0].hypot(v[1]) / 0.15).ceil();
             let closed = |p: &[f32; 3]| terrain.works.gates.iter().enumerate().any(|(k, g)| {
                 let c = terrain.cell(p[0], p[2]) as u32;

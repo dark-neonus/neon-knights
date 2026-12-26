@@ -14,7 +14,7 @@ void vertex() {
 	seed = fract(MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.21);
 	vec4 c = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
 	vec3 up = smoke > 0.5 ? (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz : vec3(0.0, 1.0, 0.0);
-	vec3 v = c.xyz + vec3(1.0, 0.0, 0.0) * VERTEX.x + up * VERTEX.y;
+	vec3 v = c.xyz + vec3(1.0, 0.0, 0.0) * VERTEX.x * length(MODEL_MATRIX[0].xyz) + up * VERTEX.y * length(MODEL_MATRIX[1].xyz);
 	if (smoke < 0.5) v += normalize(-c.xyz) * min(0.8, -c.z * 0.5);
 	POSITION = PROJECTION_MATRIX * vec4(v, 1.0);
 	VERTEX = v;
@@ -42,7 +42,7 @@ void fragment() {
 	} else {
 		float r = length(UV - 0.5) * 2.0;
 		a = (0.55 * pow(max(1.0 - r, 0.0), 2.2) + 0.65 * pow(max(1.0 - r * 2.6, 0.0), 2.0)) * strength * (0.88 + 0.12 * sin(TIME * 9.0 + seed * 40.0) * sin(TIME * 5.3 + seed * 17.0));
-		c = mix(c, vec3(1.6, 1.0, 0.45), pow(max(1.0 - r * 3.0, 0.0), 1.5));
+		c = mix(c, colour.b > colour.r ? vec3(0.8, 1.3, 1.5) : vec3(1.6, 1.0, 0.45), pow(max(1.0 - r * 3.0, 0.0), 1.5));
 	}
 	ALBEDO = (c - fog_tint(ray, fog_colour, fog_above, air) * f) / max(1.0 - f, 0.03);
 	ALPHA = clamp(a, 0.0, 1.0) * soft;
