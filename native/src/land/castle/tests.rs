@@ -55,6 +55,14 @@ fn castle_plans() {
         let mut bad = vec![];
         for r in &c.ramps {
             let r = &t.works.ramps[*r as usize];
+            for side in [-1.7, 0.0, 1.7] {
+                let mut y = r.base;
+                for i in 0..=((r.run() + 6.0) * 2.0) as i32 {
+                    let q = world(r.at, r.turn, -r.run() - 3.0 + i as f32 * 0.5, LANE + side);
+                    if !t.passable(q.0, q.1, y, false, &[]) { bad.push(format!("stairs at {:?} blocked {} m from the foot, lane {side}", local(c.centre, c.turn, r.at.0, r.at.1), i as f32 * 0.5 - 3.0)); break }
+                    y = t.floor(q.0, q.1, y + 0.6);
+                }
+            }
             if f.ground[r.entry as usize] == 0 || r.exit == NONE { let q = local(c.centre, c.turn, r.at.0, r.at.1); bad.push(format!("stairs at {q:?} exit {}", r.exit)); }
         }
         for g in &t.works.gates {
