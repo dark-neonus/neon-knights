@@ -20,13 +20,14 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 | Step | Content | Needs |
 |---|---|---|
 | 1 (done) | Sizes: knight 1.2x, hero 1.5x; reach and arrows measured to the body's outline | - |
-| 2 | Crossbowman, heavy knight, paladin for all races | 1 |
-| 3 | Horsemen, fire mages, ice mages for all races | 1 |
+| 2 (done) | Crossbowman, heavy knight, paladin for all races | 1 |
+| 3 (done) | Horsemen, fire mages, ice mages for all races | 1 |
 | 4 (done) | Ladders: place, climb, push over, use again; `-- siege <race> <folder>` checks them | - |
-| 5 (rules done, beasts' models missing) | Breakable walls, then the three beasts with riders | 1 |
+| 5 (done) | Breakable walls, then the three beasts with riders | 1 |
 
 To watch: the hero at 1.5x is 2.7 m tall, so doors and stairs inside the castles must be checked again. A beast at 7x (decided by the user) is 12.6 m tall, half as high again as the outer wall, and cannot enter a castle's streets; it opens the wall from outside.
-Later: 1000-soldier test with final assets, siege engines, in-battle and global skill trees, key rebinding.
+Measured 2026-12-26 at 1920x1080 with all units: 1000 soldiers on L01 126 FPS (1 % low 65), siege of an elf castle with 400 soldiers 120 (67). `-- beast <race> <folder>` checks riding.
+Later: the same in the thick of a melee, siege engines, in-battle and global skill trees, key rebinding.
 
 ## Risks
 

@@ -13,6 +13,7 @@ func _ready() -> void:
 		var h: RefCounted = load("res://battle/hero_test.gd").new(60.0, args[1])
 		_battle(h.options(args.slice(2)), h)
 	elif args.size() > 0 and args[0] == "siege": var s: Node = load("res://battle/siege_test.gd").new(); add_child(s); s.run(args.slice(1))
+	elif args.size() > 0 and args[0] == "beast": var g: Node = load("res://battle/beast_test.gd").new(); add_child(g); g.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "climb": var c: Node = load("res://battle/climb_test.gd").new(); add_child(c); c.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "walk": var w: Node = load("res://battle/walk_test.gd").new(); add_child(w); w.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "previews": var p: Node = load("res://world/preview_shots.gd").new(); add_child(p); p.run(args.slice(1))

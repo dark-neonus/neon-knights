@@ -442,7 +442,7 @@ impl Sim {
                 if on >= 4 {
                     break;
                 }
-                if u.alive && u.team == o.team && u.mount == 0 && u.post == NONE && u.deck == NONE && u.squad != NONE && matches!(u.kind, 2 | 3) && u.target == NONE && dist2(&u.pos, &o.pos) < 30.0 * 30.0 && i as u32 != self.player.id {
+                if u.alive && u.team == o.team && u.mount == 0 && u.post == NONE && u.deck == NONE && matches!(u.kind, 2 | 3) && u.target == NONE && dist2(&u.pos, &o.pos) < 30.0 * 30.0 && i as u32 != self.player.id {
                     let deck = self.decks[o.team as usize];
                     let u = &mut self.units[i];
                     u.mount = b + 1;

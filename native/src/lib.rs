@@ -106,6 +106,12 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.wall_state()).collect()
     }
 
+    /// For tests: place of a team's first beast.
+    #[func]
+    fn beast_at(&self, team: u8) -> Vector3 {
+        self.sim.iter().flat_map(|s| &s.units).find(|u| u.alive && u.team == team && u.kind == sim::BEAST).map_or(Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY), |u| Vector3::from_array(u.pos))
+    }
+
     /// For tests: strikes a piece of a castle.
     #[func]
     fn hit_wall(&mut self, piece: u32, damage: f32) {

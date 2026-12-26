@@ -97,7 +97,7 @@ func equip(k: int) -> void:
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
 	var gear: Array = GEAR[k if k != 11 else k + item * 10].duplicate()
-	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = STAND_IN[gear[0]]
+	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists("U%02d-arms" % (k + 1)) else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
 	_level = gear[0] == "W04"; var bow := _is_bow()
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
@@ -109,7 +109,7 @@ func equip(k: int) -> void:
 		if part.begins_with("arm"): _arms.append(n)
 	arms.queue_free()
 	_flame = null
-	if gear[0] == "" and k != 9: _flame = Fireball.new(.055); _flame.race = race; _flame.position = Vector3(0, .13, .03); r.add_child(_flame)
+	if gear[0] == "" and k not in [5, 9]: _flame = Fireball.new(.055); _flame.race = race; _flame.position = Vector3(0, .13, .03); r.add_child(_flame)
 	var weapon: Node3D = _model(gear[0]) if gear[0] else Node3D.new(); (l if bow else r).add_child(weapon)
 	if bow:
 		var cord := CylinderMesh.new(); cord.top_radius = .0016; cord.bottom_radius = .0016; cord.height = 1.0; cord.radial_segments = 6; cord.rings = 0

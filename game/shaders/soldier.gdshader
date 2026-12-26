@@ -40,4 +40,5 @@ void fragment() {
 	c = mix(c, chill * (0.45 + 1.1 * dot(c, vec3(0.33))), cold * 0.8);
 	ALBEDO = mix(c, vec3(1.0, 0.25, 0.2), flash * 0.5);
 	ROUGHNESS = 0.8 - 0.5 * cold;
+	EMISSION = t.rgb * UV2.y * 1.6; // flames, ice, eyes of the undead
 }
