@@ -36,6 +36,9 @@ func _next() -> void:
 	_battle.options.merge({"map": "L04", "mode": "M06", "army": _men, "race": "human", "enemy_race": "necropolis", "seed": 5}, true); _battle.options.merge(_more, true)
 	if not _battle.options.has("counts"): _battle.options.erase("counts")
 	var t := Time.get_ticks_msec(); add_child(_battle)
+	if _more.has("nohud"): _battle.hud.visible = false; _battle.hud.process_mode = Node.PROCESS_MODE_DISABLED; _battle.hud.get_parent().visible = false; Settings.marks = false
+	if _more.has("nomap"): Settings.map = 0; _battle.hud.chart.place(0, _battle.hud.size); _battle.hud.chart.visible = false
+	if _more.has("nomarks"): Settings.marks = false
 	_battle.sim.clash(2, .5); _battle.sim.cheat(true)
 	for i in 60: _battle.sim.step()
 	print("%d men ready after %d ms" % [_men, Time.get_ticks_msec() - t]); _reset()
@@ -46,7 +49,7 @@ func _reset() -> void:
 ## Called by the battle instead of the player's own hands.
 func play(b: Battle, dt: float) -> void:
 	var now := Time.get_ticks_usec(); var p := b.player
-	p.state = b.sim.player_state(b._acc / Battle.TICK); p.hands.visible = false
+	p.state = b.sim.player_state(b._acc / Battle.TICK); p.hands.position = Vector3(0, 0, 50) # out of the picture
 	var flag: Vector3 = b.sim.places().flags[2]
 	if _at == Vector3.ZERO or _clock < WARM and _clock + dt >= WARM: # where most men of both sides stand together
 		var e: Vector4 = b.sim.thick(flag.x, flag.z); _at = Vector3(e.x, e.y, e.z)
@@ -63,6 +66,7 @@ func play(b: Battle, dt: float) -> void:
 		if _frames.is_empty() and _last: b.sim.take_tick_stats(); b.sim.take_probe()
 		_frames.append((now - _last) / 1000.0)
 		_add("gpu", RenderingServer.viewport_get_measured_render_time_gpu(_rid)); _add("cpu", RenderingServer.viewport_get_measured_render_time_cpu(_rid) + RenderingServer.get_frame_setup_time_cpu())
+		_add("bot", b.spent[0] / 1000.0); _add("events", b.spent[2] / 1000.0); _add("men", b.army.spent.x / 1000.0); _add("beasts", b.army.spent.y / 1000.0)
 		_add("sim", b.spent[1] / 1000.0); _add("draw", b.spent[3] / 1000.0); _add("hud", b.spent[4] / 1000.0)
 	_last = now
 	if _clock > WARM + LONG: _report(b)
@@ -81,6 +85,7 @@ func _report(b: Battle) -> void:
 	for k: String in parts: whole += parts[k]
 	var line := "  tick by part, ms:"
 	for k: String in parts: line += " %s %.2f" % [k, parts[k] / maxf(whole, .001) * t.x]
+	line += " | waiting for the tick %.1f, events %.1f, drawing men %.1f, beasts %.1f ms a frame" % [_sum.bot / n, _sum.events / n, _sum.men / n, _sum.beasts / n]
 	print(line, " | events a tick ", b.sim.take_events().size() / 6)
 	if _folder: b.get_viewport().get_texture().get_image().save_png("%s/bench_%d_%s.png" % [_folder, _men, _views[_view]])
 	_view += 1; _at = Vector3.ZERO

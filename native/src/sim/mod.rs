@@ -19,6 +19,7 @@ mod combat;
 mod grid;
 use grid::{Grid, Sides};
 mod men;
+pub use men::crew;
 mod player;
 mod rules;
 mod save;

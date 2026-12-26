@@ -52,6 +52,7 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 func mesh(id: String, lod: int) -> ArrayMesh:
 	var key := "%s/%d" % [id, lod]
 	if _cache.has(key): return _cache[key]
+	if lod == 3: return _far(id)
 	var root: Node = (load(dir + id + ".glb") as PackedScene).instantiate()
 	var src := (root.find_child("LOD%d" % lod, true, false) as MeshInstance3D).mesh
 	var a := src.surface_get_arrays(0)
@@ -70,4 +71,17 @@ func mesh(id: String, lod: int) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	root.free()
 	_cache[key] = m
+	return m
+
+## The third mesh once more with as few triangles as keep his shape, for men who are only a few pixels tall.
+func _far(id: String) -> ArrayMesh:
+	var from := mesh(id, 2)
+	var a := from.surface_get_arrays(0); var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var made := ImporterMesh.new(); made.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", flags); made.generate_lods(60, 0, [])
+	for k in made.get_surface_lod_count(0): # finest first
+		var index := made.get_surface_lod_indices(0, k)
+		if index.size() >= 180: a[Mesh.ARRAY_INDEX] = index
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
+	_cache["%s/3" % id] = m
 	return m

@@ -1,10 +1,14 @@
 //! Godot binding for the battle simulation.
+mod crowd;
+mod hold;
+mod marks;
 pub mod land;
 pub mod sim;
 
 use godot::prelude::*;
-use sim::{ANIM_DEATH, ANIM_RUN, ANIMS, DEFS, Input, Sim, angle_delta};
-use std::time::Instant;
+use crowd::{Clip, Crowd, Eye};
+use hold::Hold;
+use sim::{Event, Input, Sim, What};
 use land::world::{Map, Terrain};
 
 struct NkNative;
@@ -12,32 +16,19 @@ struct NkNative;
 #[gdextension]
 unsafe impl ExtensionLibrary for NkNative {}
 
-const LOD_DIST: [f32; 2] = [25.0, 80.0];
-const STRIDE: usize = 16;
-/// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
-const RUN_PACE: f32 = 1.5;
-
-/// One animation clip inside the baked bone texture.
-#[derive(Clone, Copy, Default)]
-struct Clip {
-    start: f32,
-    frames: f32,
-    fps: f32,
-    looped: bool,
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 struct BattleSim {
-    sim: Option<Sim>,
-    /// Clip per team, unit kind and animation state.
-    clips: [[[Clip; ANIMS]; DEFS.len()]; 2],
-    /// Render buffers indexed by (team * kinds + kind) * 3 + lod.
-    buffers: Vec<Vec<f32>>,
-    arrow_buffer: Vec<f32>,
+    sim: Hold,
+    crowd: Crowd,
+    marks: [marks::Marks; 2],
+    /// Where the picture was last drawn from.
+    #[init(val = Vector3::ZERO)]
+    eye: Vector3,
+    /// Deaths far away, to report some of them.
+    dead: u32,
     flags: Vec<(f32, f32)>,
     owners: Vec<u8>,
-    tick_us: Vec<f32>,
     shapes: std::collections::HashMap<String, Vec<[f32; 3]>>,
 }
 
@@ -45,8 +36,7 @@ struct BattleSim {
 impl BattleSim {
     #[func]
     fn setup(&mut self, size: f32, seed: u32, base_a: Vector2, base_b: Vector2) {
-        self.sim = Some(Sim::new(Terrain::generate(size, seed), [(base_a.x, base_a.y), (base_b.x, base_b.y)]));
-        self.buffers = vec![vec![]; DEFS.len() * 6];
+        self.sim = Hold::new(Sim::new(Terrain::generate(size, seed), [(base_a.x, base_a.y), (base_b.x, base_b.y)]));
     }
 
     /// Loads a map from SPEC section 8. Obstacles may be added until the first step.
@@ -56,9 +46,8 @@ impl BattleSim {
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         self.owners = m.owners;
-        self.sim = Some(s);
+        self.sim = Hold::new(s);
         self.flags = m.flags;
-        self.buffers = vec![vec![]; DEFS.len() * 6];
     }
 
     #[func]
@@ -107,15 +96,22 @@ impl BattleSim {
     }
 
     /// Places of the living soldiers of a team, without the player: for the minimap and to show the last enemies.
+    /// Of a large army only one man in every 5 m, closer than the dots of the map can show.
     #[func]
     fn soldiers(&self, team: u8) -> PackedVector3Array {
-        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id)).map(|(_, u)| Vector3::from_array(u.pos)).collect()
+        let Some(s) = self.sim.as_ref() else { return PackedVector3Array::new() };
+        let mut all: Vec<Vector3> = s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id).map(|(_, u)| Vector3::from_array(u.pos)).collect();
+        if all.len() > 300 {
+            let mut taken = std::collections::HashSet::new();
+            all.retain(|p| taken.insert(((p.x / 5.0) as u32, (p.z / 5.0) as u32)));
+        }
+        all.into()
     }
 
     /// What the hero has learned, a rank for every skill of magic.rs.
     #[func]
     fn learn(&mut self, ranks: PackedByteArray) {
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             s.learn(ranks.as_slice());
         }
     }
@@ -123,7 +119,7 @@ impl BattleSim {
     /// Cheats: no harm to the player, hardly any waiting.
     #[func]
     fn cheat(&mut self, on: bool) {
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             s.magic.cheat = on;
         }
     }
@@ -131,7 +127,7 @@ impl BattleSim {
     /// Uses an active skill, 1 to 14 in the order of `ACTIVE`.
     #[func]
     fn cast(&mut self, skill: u8) {
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             s.magic.cast = skill;
         }
     }
@@ -154,10 +150,11 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.guards()).map(|u| Vector3::new(u.prev[0] + (u.pos[0] - u.prev[0]) * f, u.prev[1] + (u.pos[1] - u.prev[1]) * f, u.prev[2] + (u.pos[2] - u.prev[2]) * f)).collect()
     }
 
-    /// Places just above the heads of a team's living men, without the player and the beasts: for the marks.
+    /// Places just above the heads of a team's living men, without the player and the beasts: for the marks. Only men around the player, at most `SLOTS`;
+    /// everyone keeps his place in the list, so that two ticks can be compared, and empty places lie deep under the ground.
     #[func]
-    fn heads(&self, team: u8) -> PackedVector3Array {
-        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && u.kind != sim::BEAST && *i as u32 != s.player.id)).map(|(_, u)| Vector3::new(u.pos[0], u.pos[1] + sim::DEFS[u.kind as usize].tall * 1.08 + 0.22, u.pos[2])).collect()
+    fn heads(&mut self, team: u8) -> PackedVector3Array {
+        self.sim.as_ref().map_or(PackedVector3Array::new(), |s| self.marks[team as usize & 1].follow(s, team, self.eye))
     }
 
     /// Every beast, living or lately fallen, between two ticks. Ten numbers each: number of the unit, team, x, y, z, yaw, animation state, seconds in it, speed along x and z.
@@ -262,7 +259,7 @@ impl BattleSim {
     /// The player dies at once, to come back as someone else or somewhere else.
     #[func]
     fn give_up(&mut self) {
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             s.give_up();
         }
     }
@@ -284,7 +281,7 @@ impl BattleSim {
     /// `level`: 1 to 5, how good the enemy is. `mode`: 1 to 6, rules of SPEC section 7. Call before `start`; the level also later.
     #[func]
     fn set_rules(&mut self, level: u8, mode: u8) {
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             (s.level, s.mode) = (level, mode);
         }
     }
@@ -292,7 +289,7 @@ impl BattleSim {
     /// Where men are on fire.
     #[func]
     fn burning(&self, f: f32) -> PackedVector3Array {
-        let Some(s) = &self.sim else { return PackedVector3Array::new() };
+        let Some(s) = self.sim.as_ref() else { return PackedVector3Array::new() };
         let l = |u: &sim::Unit, i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
         s.units.iter().filter(|u| u.burn > 0.0 && u.kind != u8::MAX && (u.alive || u.burn > 2.0)).map(|u| Vector3::new(l(u, 0), l(u, 1), l(u, 2))).collect()
     }
@@ -316,7 +313,7 @@ impl BattleSim {
 
     #[func]
     fn take(&mut self, item: u8) {
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             s.take(item);
         }
     }
@@ -324,7 +321,7 @@ impl BattleSim {
     /// Where the fireballs are, between two ticks.
     #[func]
     fn fireballs(&self, f: f32) -> PackedVector4Array {
-        let Some(s) = &self.sim else { return PackedVector4Array::new() };
+        let Some(s) = self.sim.as_ref() else { return PackedVector4Array::new() };
         let l = |a: &sim::Arrow, i: usize| a.prev[i] + (a.pos[i] - a.prev[i]) * f;
         s.arrows.iter().filter(|a| a.fire).map(|a| Vector4::new(l(a, 0), l(a, 1), l(a, 2), a.team as f32)).collect()
     }
@@ -337,7 +334,7 @@ impl BattleSim {
     /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block, 16 use or ghost horse, 32 raise a ladder, 64 take or leave the reins. `attack` is the strength of a released blow, 0 for none.
     #[func]
     fn player_input(&mut self, walk: Vector2, yaw: f32, pitch: f32, keys: u32, attack: f32) {
-        let Some(s) = &mut self.sim else { return };
+        let Some(s) = self.sim.as_mut() else { return };
         let old = s.player.input;
         s.player.input = Input {
             walk: [walk.x, walk.y],
@@ -394,12 +391,33 @@ impl BattleSim {
         }
     }
 
-    /// Everything heard or seen since the last call, six numbers each: kind (see `What` in sim.rs), x, y, z, a, b.
+    /// Everything heard or seen since the last call, six numbers each: kind (see `What` in sim/mod.rs), x, y, z, a, b.
     #[func]
     fn take_events(&mut self) -> PackedFloat32Array {
-        let Some(s) = &mut self.sim else { return PackedFloat32Array::new() };
-        let v: Vec<f32> = s.events.drain(..).flat_map(|e| [e.what as u8 as f32, e.pos[0], e.pos[1], e.pos[2], e.a, e.b]).collect();
-        PackedFloat32Array::from(v)
+        self.events(|_| true)
+    }
+
+    /// The same without what nobody notices at `ear`: blows and cries beyond 90 m or in a din of 15 others, and most deaths beyond 45 m.
+    #[func]
+    fn take_events_near(&mut self, ear: Vector3) -> PackedFloat32Array {
+        let (mut heard, mut dead) = (0, self.dead);
+        let v = self.events(|e| {
+            let far = Vector3::from_array(e.pos).distance_to(ear);
+            match e.what {
+                What::Kill => {
+                    dead += (far >= 45.0) as u32;
+                    far < 45.0 || dead % 16 == 0
+                }
+                What::Swing | What::Steel | What::Flesh | What::Block | What::Shoot | What::ArrowHit | What::ArrowMiss | What::Death | What::Fall | What::Hurt => {
+                    let near = far <= 90.0 && heard < 15;
+                    heard += near as u32;
+                    near
+                }
+                _ => true,
+            }
+        });
+        self.dead = dead;
+        v
     }
 
     /// Living friends and enemies near a point.
@@ -422,7 +440,7 @@ impl BattleSim {
     /// Position of the closest living enemy of the player's team; w is 0 if there is none.
     #[func]
     fn nearest_enemy(&self, x: f32, z: f32, radius: f32) -> Vector4 {
-        let Some(s) = &self.sim else { return Vector4::ZERO };
+        let Some(s) = self.sim.as_ref() else { return Vector4::ZERO };
         let far = |u: &sim::Unit| (u.pos[0] - x).hypot(u.pos[2] - z);
         let best = s.units.iter().filter(|u| u.alive && u.team == 1 && far(u) < radius).min_by(|a, b| far(a).total_cmp(&far(b)));
         best.map_or(Vector4::ZERO, |u| Vector4::new(u.pos[0], u.pos[1], u.pos[2], 1.0))
@@ -430,7 +448,7 @@ impl BattleSim {
 
     #[func]
     fn set_clip(&mut self, team: u32, kind: u32, id: u32, start: f32, frames: f32, fps: f32, looped: bool) {
-        self.clips[team as usize][kind as usize][id as usize] = Clip { start, frames, fps, looped };
+        self.crowd.clips[team as usize][kind as usize][id as usize] = Clip { start, frames, fps, looped };
     }
 
     #[func]
@@ -488,7 +506,7 @@ impl BattleSim {
     #[func]
     fn take_probe(&mut self) -> VarDictionary {
         let mut d = VarDictionary::new();
-        if let Some(s) = &mut self.sim {
+        if let Some(s) = self.sim.as_mut() {
             for (name, t) in sim::probe::PARTS.iter().zip(std::mem::take(&mut s.probe.spent)) {
                 d.set(*name, t * 1000.0);
             }
@@ -498,17 +516,21 @@ impl BattleSim {
 
     #[func]
     fn step(&mut self) {
-        let t = Instant::now();
-        self.sim.as_mut().expect("setup first").step();
-        self.tick_us.push(t.elapsed().as_secs_f32() * 1e6);
+        self.sim.step();
+    }
+
+    /// Computes the next tick while the picture is drawn. The first call that needs the simulation waits for its end.
+    #[func]
+    fn step_beside(&mut self) {
+        self.sim.step_beside();
     }
 
     /// Returns [average, maximum] tick time in milliseconds since the last call.
     #[func]
     fn take_tick_stats(&mut self) -> Vector2 {
-        let v = std::mem::take(&mut self.tick_us);
-        let max = v.iter().cloned().fold(0.0, f32::max);
-        Vector2::new(v.iter().sum::<f32>() / v.len().max(1) as f32, max) / 1000.0
+        self.sim.as_ref();
+        let v = self.sim.times.take();
+        Vector2::new(v.iter().sum::<f32>() / v.len().max(1) as f32, v.iter().cloned().fold(0.0, f32::max))
     }
 
     #[func]
@@ -536,82 +558,31 @@ impl BattleSim {
         self.sim.as_ref().expect("setup first").terrain.is_blocked(x, z)
     }
 
-    /// Fills the per-kind, per-LOD instance buffers. `f` is the fraction between two ticks.
-    /// Units outside the view cone are skipped unless close enough to cast a visible shadow.
+    /// Gives the MultiMesh that shows a kind of a team. `lod`: 0 to 3 from near to far, 4 and 5 only for shadows, near and far.
     #[func]
-    fn build(&mut self, cam: Vector3, forward: Vector3, half_angle: f32, f: f32) {
-        let Some(s) = &self.sim else { return };
-        self.buffers.iter_mut().for_each(Vec::clear);
-        let (sin, cos) = half_angle.min(1.5).sin_cos();
-        let lerp = |a: f32, b: f32| a + (b - a) * f;
-        // The player sees through his own eyes, so his body is not drawn.
-        for (_, u) in s.units.iter().enumerate().filter(|(i, u)| u.kind != u8::MAX && *i as u32 != s.player.id) {
-            let p = [lerp(u.prev[0], u.pos[0]), lerp(u.prev[1], u.pos[1]), lerp(u.prev[2], u.pos[2])];
-            let to = Vector3::new(p[0], p[1] + 1.0, p[2]) - cam;
-            let dist = to.length();
-            if dist > 30.0 {
-                let along = to.dot(forward);
-                let side = (dist * dist - along * along).max(0.0).sqrt();
-                if side * cos - along * sin > 3.0 {
-                    continue;
-                }
-            }
-            let lod = LOD_DIST.iter().filter(|d| dist > **d).count();
-            let yaw = u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * f;
-            let k = DEFS[u.kind as usize].scale;
-            let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
-            // Below 0: how frozen he is.
-            let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
-            let c = &self.clips[u.team as usize][u.kind as usize][u.anim as usize];
-            let t = (u.anim_t + f * sim::DT) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
-            let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
-            self.buffers[(u.team as usize * DEFS.len() + u.kind as usize) * 3 + lod].extend_from_slice(&[
-                cy, 0.0, sy, p[0], //
-                0.0, k, 0.0, p[1], //
-                -sy, 0.0, cy, p[2], //
-                c.start + frame.floor(), u.team as f32, u.flash, dead,
-            ]);
-        }
-        self.arrow_buffer.clear();
-        for a in s.arrows.iter().filter(|a| !a.fire) {
-            let p = [lerp(a.prev[0], a.pos[0]), lerp(a.prev[1], a.pos[1]), lerp(a.prev[2], a.pos[2])];
-            let z = Vector3::new(a.vel[0], a.vel[1], a.vel[2]).normalized();
-            let x = Vector3::UP.cross(z).try_normalized().unwrap_or(Vector3::RIGHT);
-            let y = z.cross(x);
-            self.arrow_buffer.extend_from_slice(&[
-                x.x, y.x, z.x, p[0], x.y, y.y, z.y, p[1], x.z, y.z, z.z, p[2],
-            ]);
-        }
-    }
-
-    /// Uploads one buffer to a MultiMesh and returns the number of instances shown.
-    #[func]
-    fn upload(&self, team: u32, kind: u32, lod: u32, mut mm: Gd<godot::classes::MultiMesh>) -> u32 {
-        Self::send(&self.buffers[((team * DEFS.len() as u32 + kind) * 3 + lod) as usize], STRIDE, &mut mm)
+    fn set_mesh(&mut self, team: u32, kind: u32, lod: u32, mm: Gd<godot::classes::MultiMesh>) {
+        self.crowd.set_mesh(team as usize, kind as usize, lod as usize, mm);
     }
 
     #[func]
-    fn upload_arrows(&self, mut mm: Gd<godot::classes::MultiMesh>) -> u32 {
-        Self::send(&self.arrow_buffer, 12, &mut mm)
+    fn set_arrows(&mut self, mm: Gd<godot::classes::MultiMesh>) {
+        self.crowd.set_arrows(mm);
+    }
+
+    /// Shows all soldiers and arrows; `f` is the fraction between two ticks.
+    #[func]
+    fn draw(&mut self, at: Vector3, forward: Vector3, half_angle: f32, f: f32) {
+        self.eye = at;
+        if let Some(s) = self.sim.as_ref() {
+            self.crowd.draw(s, &Eye { at, forward, half_angle, f });
+        }
     }
 }
 
 impl BattleSim {
-    fn send(data: &[f32], stride: usize, mm: &mut Gd<godot::classes::MultiMesh>) -> u32 {
-        if data.is_empty() {
-            if mm.get_visible_instance_count() != 0 {
-                mm.set_visible_instance_count(0);
-            }
-            return 0;
-        }
-        let cap = mm.get_instance_count() as usize * stride;
-        let used = data.len().min(cap);
-        let mut full = data[..used].to_vec();
-        full.resize(cap, 0.0);
-        if cap > 0 {
-            mm.set_buffer(&PackedFloat32Array::from(full));
-        }
-        mm.set_visible_instance_count((used / stride) as i32);
-        (used / stride) as u32
+    fn events(&mut self, mut keep: impl FnMut(&Event) -> bool) -> PackedFloat32Array {
+        let Some(s) = self.sim.as_mut() else { return PackedFloat32Array::new() };
+        let v: Vec<f32> = s.events.drain(..).filter(|e| keep(e)).flat_map(|e| [e.what as u8 as f32, e.pos[0], e.pos[1], e.pos[2], e.a, e.b]).collect();
+        v.into()
     }
 }

@@ -56,7 +56,7 @@ func _ready() -> void:
 	for team in 2: # men ride on beasts once those have a model with a place for them
 		var deck: Array = libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("deck", [])
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
-	army.races = [options.race, options.enemy_race]; army.build(sim, libs, counts); add_child(army)
+	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
@@ -165,7 +165,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	while _acc >= TICK: _acc -= TICK; sim.step()
 	t.append(Time.get_ticks_usec())
-	_events(sim.take_events())
+	_events(sim.take_events_near(player.cam.global_position))
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
@@ -180,6 +180,12 @@ func _process(dt: float) -> void:
 	if _down >= 0.0 and not _ended:
 		_down += dt
 		if _down > 1.6 and not respawn.visible: _ask()
+	if _acc + dt >= TICK: _ahead.call_deferred() # probably due in the next picture
+
+## The next tick runs while this picture is drawn. If it comes a little early, `_acc` is below 0 for a moment.
+func _ahead() -> void:
+	if get_tree().paused: return
+	_acc -= TICK; sim.step_beside()
 
 ## Ten times a second is enough for what the interface and the music need to know.
 func _look() -> void:
@@ -259,7 +265,7 @@ func _events(e: PackedFloat32Array) -> void:
 			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue
 			KILL:
 				var victim := int(b); var side := victim / 100
-				if far < 45 or randf() < .06: hud.feed(libs[1 - side].name_of(int(a)) if a >= 0 else "", libs[side].name_of(victim % 100), 1 - side)
+				hud.feed(libs[1 - side].name_of(int(a)) if a >= 0 else "", libs[side].name_of(victim % 100), 1 - side)
 				continue
 			GATE:
 				if b <= 0:

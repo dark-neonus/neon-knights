@@ -12,14 +12,14 @@ void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) 
 """
 var sim: BattleSim
 var races := ["human", "human"]
-var _mm: Array = [] # [team, kind, lod, MultiMesh]
+var spent := Vector2i.ZERO # microseconds of the last frame: men, beasts
 var _beasts := BeastView.new()
 var _libs: Array[UnitLibrary]
 var _arrows := MultiMesh.new()
 var _fire: Array[Fireball] = []
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
-func build(s: BattleSim, libs: Array[UnitLibrary], counts: Array[PackedInt32Array]) -> void:
+func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	sim = s; _libs = libs; add_child(_beasts)
 	var size := sim.map_size()
 	for team in 2:
@@ -28,26 +28,26 @@ func build(s: BattleSim, libs: Array[UnitLibrary], counts: Array[PackedInt32Arra
 		for kind in 16:
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
 			if kind == 10 and lib.meta.units.get(lib.letter + "-U11", {}).has("rig"): continue # beasts have bones of their own
-			for lod in 3:
+			for lod in 6: # four to look at; the shadows are cast by the next coarser one
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = counts[team][kind] + 350
-				_mm.append([team, kind, lod, mm])
-				_show(mm, lib.material, lod < 2, size)
+				mm.mesh = lib.mesh(lib.id_of(kind), lod if lod < 4 else lod - 3)
+				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.material, lod > 3, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
 	var scene: Node = (load("res://assets/shared/units/X-W01.glb") as PackedScene).instantiate()
 	var src: ArrayMesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
 	scene.free()
 	# The model points along +Y, flying arrows along +Z.
 	var st := SurfaceTool.new(); st.append_from(src, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2).scaled(Vector3(1.5, 1.5, 1.0)), Vector3.ZERO))
-	_arrows.mesh = st.commit(); _arrows.instance_count = 1200
+	_arrows.mesh = st.commit(); sim.set_arrows(_arrows)
 	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/human/units/atlas.png")
 	_show(_arrows, m, false, size)
 	for p: Vector3 in sim.places().flags: _flag(p)
 
 func _show(mm: MultiMesh, mat: Material, shadow: bool, size: float) -> void:
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat
-	n.custom_aabb = AABB(Vector3(0, -20, 0), Vector3(size, 320, size))
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mm.custom_aabb = AABB(Vector3(0, -40, 0), Vector3(size, 800, size)) # else it is measured anew in every frame
+	n.custom_aabb = mm.custom_aabb
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 
 func _flag(p: Vector3) -> void:
@@ -78,9 +78,8 @@ func show_flags(flags: Array) -> void:
 		_flags[i][1].albedo_color = Color(c, .55)
 
 func draw(cam: Camera3D, f: float) -> void:
-	sim.build(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
-	for m: Array in _mm: sim.upload(m[0], m[1], m[2], m[3])
-	sim.upload_arrows(_arrows); _beasts.draw(sim, _libs, cam, f)
+	var t := Time.get_ticks_usec(); sim.draw(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
+	spent.x = Time.get_ticks_usec() - t; _beasts.draw(sim, _libs, cam, f); spent.y = Time.get_ticks_usec() - t - spent.x
 	var fire := sim.fireballs(f)
 	while _fire.size() < fire.size(): var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
 	for i in _fire.size():
