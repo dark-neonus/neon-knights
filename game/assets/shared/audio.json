@@ -3864,17 +3864,17 @@
   "name": "Human town: The White City",
   "kind": "Music",
   "file": "H-T10.ogg",
-  "seconds": 104.35,
+  "seconds": 198.26,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T11": {
   "name": "Battle: Banners Forward",
   "kind": "Music",
   "file": "H-T11.ogg",
-  "seconds": 64.0,
+  "seconds": 170.96,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "H-T12": {
   "name": "Human siege: Stone and Iron",
