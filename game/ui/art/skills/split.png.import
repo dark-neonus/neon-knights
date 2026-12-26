@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bt1l6ilcs5wuf"
-path="res://.godot/imported/breath.png-fce14bc57343c97163027fd53bf2dbbc.ctex"
+uid="uid://b72logjfqcofr"
+path="res://.godot/imported/split.png-95d99ab55fc4ccbca751e5541caebf96.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/breath.png"
-dest_files=["res://.godot/imported/breath.png-fce14bc57343c97163027fd53bf2dbbc.ctex"]
+source_file="res://ui/art/skills/split.png"
+dest_files=["res://.godot/imported/split.png-95d99ab55fc4ccbca751e5541caebf96.ctex"]
 
 [params]
 

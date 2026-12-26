@@ -94,8 +94,8 @@ def rain(c):
         c.a = c.a * (1 - m[..., None]) + (np.array([.10, .05, .035]) + np.array([1.5, .5, .1]) * (h ** 2 * .6 + crack)[..., None]) * m[..., None]
     c.flame(.62, .98, .2, .3, (255, 80, 12), 3); c.sparks(30, FIRE)
 def tornado(c):
-    v = np.clip((y0 - .06) / .86, 0, 1); w = .40 * (1 - v) ** 1.25 + .055; cx = .5 + .06 * np.sin(v * 5.); u = (x0 - cx) / w; k = np.clip(1.08 - np.abs(u), 0, 1) ** .55 * (y0 > .05) * (y0 < .95)
-    s = np.arcsin(np.clip(u, -1, 1)); band = np.sin(s * 2.2 + v * 34 + noise(6, 3) * 5) * .5 + .5; col = np.array([.62, .58, .56])[None, None] * (.12 + .95 * band ** 2 * np.clip(.75 - u * .5, .1, 1.3))[..., None]
+    v = np.clip((y0 - .06) / .86, 0, 1); w = .46 * (1 - v) ** 1.15 + .06; cx = .5 + .06 * np.sin(v * 5.); u = (x0 - cx) / w; k = np.clip(1.08 - np.abs(u), 0, 1) ** .55 * (y0 > .05) * (y0 < .95)
+    s = np.arcsin(np.clip(u, -1, 1)); band = np.sin(s * 2.2 + v * 34 + noise(6, 3) * 5) * .5 + .5; col = np.array([1.0, .93, .84])[None, None] * (.26 + .95 * band ** 1.5 * np.clip(.75 - u * .5, .1, 1.3))[..., None]
     c.a = c.a * (1 - k[..., None] * .95) + col * k[..., None]; c.light(lambda d: hoop(d, .53, .92, .22, .25, 8), GOLD, 9, .5); c.figure(1.3); c.light(lambda d: bolt(d, (.40, .12), (.52, .70), .010, 4, 3), BOLT, 7, .8); c.sparks(26, GOLD, (.2, .5, .8, .95))
 def voice(c):
     c.light(lambda d: [arc(d, .5, .30, r, 190 + r * 60, 350 - r * 60, .008) for r in (.18, .27, .36, .45)], WILD, 6, .8); c.figure(1.25); c.sparks(40, (190, 255, 130), size=1.4)
@@ -114,7 +114,7 @@ def blink(c):
 def drain(c): c.figure(1.2); c.light(lambda d: [bolt(d, a, (.5, .52), .017, i + 3, 1) for i, a in enumerate(((.02, .20), (.0, .75), (.98, .15), (1., .70), (.2, 1.), (.8, 1.)))], LIFE, 7, .9); c.light(lambda d: ball(d, .5, .52, .035), (255, 120, 120), 13)
 def mirror(c): c.figure(1.25); c.sparks(24, (200, 160, 255))
 def fog(c): c.light(lambda d: ball(d, .52, .30, .17), VIO, 22, .5); c.figure(1.); c.smoke((92, 70, 130), .85, 3, .38); c.smoke((46, 34, 74), .9, 8, .62); c.smoke((120, 96, 160), .5, 12, .2, .6); c.light(lambda d: [ball(d, .49 + s * .013, .265, .006) for s in (-1, 1)], (230, 190, 255), 5, 1.2)
-def raising(c): c.light(lambda d: ball(d, .5, .78, .30, .35), SOUL, 16, .5); c.figure(1.3); c.sparks(36, SOUL, (.1, .1, .9, .8), 1.3)
+def raising(c): c.light(lambda d: ball(d, .5, .55, .40, .55), SOUL, 22, .75); c.figure(1.3); c.sparks(36, SOUL, (.1, .1, .9, .8), 1.3)
 def wings(c): c.light(lambda d: ball(d, .5, .36, .16), GOLD, 22, .7); c.figure(1.35); c.sparks(30, GOLD, size=1.2)
 
 ALL = [(RED, [steel, thirst, execute, leap, split, giant, banner]), (FIRE, [ember, brand, phoenix, lightning, nova, rain, tornado]), (WILD, [voice, well, archers, mire, thorns, charge, guardian]), (VIO, [evade, stab, blink, drain, mirror, fog, raising]), (GOLD, [wings])]

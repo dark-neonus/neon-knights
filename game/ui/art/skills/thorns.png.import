@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu0ae5fmx643e"
-path="res://.godot/imported/terror.png-204adaf0a58aa9902a67e730e0ac100f.ctex"
+uid="uid://ctxlftgkojcr1"
+path="res://.godot/imported/thorns.png-3f8ecc788e150268c69bfc63b5295841.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/terror.png"
-dest_files=["res://.godot/imported/terror.png-204adaf0a58aa9902a67e730e0ac100f.ctex"]
+source_file="res://ui/art/skills/thorns.png"
+dest_files=["res://.godot/imported/thorns.png-3f8ecc788e150268c69bfc63b5295841.ctex"]
 
 [params]
 

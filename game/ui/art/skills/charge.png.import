@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8xmept673cpq"
-path="res://.godot/imported/dome.png-1c883bdd6153cde6d848e77708735274.ctex"
+uid="uid://xkrdnohc1xr"
+path="res://.godot/imported/charge.png-86d5a5f84314d37ca219fc9d6c7e1494.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/dome.png"
-dest_files=["res://.godot/imported/dome.png-1c883bdd6153cde6d848e77708735274.ctex"]
+source_file="res://ui/art/skills/charge.png"
+dest_files=["res://.godot/imported/charge.png-86d5a5f84314d37ca219fc9d6c7e1494.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dd8e6ddttg203"
-path="res://.godot/imported/bats.png-49857de67df62e143966de43086ad6a9.ctex"
+uid="uid://bh6b7tiulpd0l"
+path="res://.godot/imported/book.png-2d0f596b974e99e80ca3112ca9725a9f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/bats.png"
-dest_files=["res://.godot/imported/bats.png-49857de67df62e143966de43086ad6a9.ctex"]
+source_file="res://ui/art/skins/necropolis/book.png"
+dest_files=["res://.godot/imported/book.png-2d0f596b974e99e80ca3112ca9725a9f.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

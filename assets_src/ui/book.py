@@ -23,7 +23,7 @@ def human():
     plate(rect(W / 2 + 6, 196, W / 2 + 22, H + 0, 0), cloth(color=(.35, .02, .02)), 26, 2, .8)
 def elf():
     m = metal(dark=(.12, .07, .015), light=(.80, .60, .24), dirt=(.03, .02, .005), rust=0.)
-    def c(x, y, a, b): curl(x + 8 * a, y + 8 * b, 15, 0 if a > 0 else 180, 1.2 * a * b, m, 2.4, 20); leaf(x + 6 * a, y + 20 * b, 90 * b, 34, leafy(), 22); leaf(x + 20 * a, y + 5 * b, 0 if a > 0 else 180, 34, leafy(), 22)
+    def c(x, y, a, b): curl(x + 8 * a, y + 8 * b, 15, 0 if a > 0 else 3.1416, 1.2, m, 2.4, 20, a * b); leaf(x + 6 * a, y + 20 * b, 90 * b, 34, leafy(), 22); leaf(x + 20 * a, y + 5 * b, 0 if a > 0 else 180, 34, leafy(), 22)
     book(wood(moss=.5), m, parchment(color=(.62, .50, .25), dark=(.14, .10, .03)), c)
 def necropolis():
     m = bone()

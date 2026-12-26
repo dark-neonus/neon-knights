@@ -29,12 +29,9 @@ def scorch():
     n = noise(5, 3); ray = noise(3, 8); k = np.clip(1.15 - r * 1.25 + (n - .5) * .7 + (np.sin(ang * 13 + ray * 9) * .5) * .16 * r, 0, 1)
     return np.clip(k * 1.7, 0, 1) ** 1.2 * (r < .97), np.clip(1 - np.abs(noise(9, 5) - .5) * 9, 0, 1) * np.clip(1 - r * 1.5, 0, 1)
 def frost():
-    def f(d):
-        for i in range(14):
-            a = i * 6.283 / 14 + .1 * np.sin(i * 7); l = .6 + .35 * np.sin(i * 5.3) ** 2; c, s = np.cos(a), np.sin(a); d.line([P(0, 0), P(c * l, s * l)], fill=255, width=6)
-            for t in np.linspace(.18, .92, 9):
-                for q in (-1, 1): w = l * .30 * (1 - t); d.line([P(c * l * t, s * l * t), P(c * l * t + np.cos(a + q * .9) * w, s * l * t + np.sin(a + q * .9) * w)], fill=230, width=3)
-    m = draw(f); return np.clip(blur(m, 1.2) + (1 - np.clip(r, 0, 1)) ** .8 * .55 * noise(8, 6), 0, 1) * np.clip((1 - r) * 6, 0, 1), blur(m, 1.5)
+    """A rime of uneven patches with thin crystal veins: no regular lines, for it is laid many times side by side."""
+    n, v = noise(9, 41), noise(16, 42); patch = np.clip((n - .38) * 5, 0, 1) * np.clip((1 - r) * 2.2, 0, 1); vein = np.clip(1 - np.abs(v - v.mean()) * 34, 0, 1) * np.clip((1 - r) * 3, 0, 1)
+    return np.clip(patch * .5 + vein * patch * .5, 0, 1), np.clip(patch * .25 + vein * .75, 0, 1)
 def crack():
     g = np.random.default_rng(11)
     def f(d):

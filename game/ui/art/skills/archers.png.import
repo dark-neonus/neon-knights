@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgiirwvyubxu1"
-path="res://.godot/imported/whirl.png-6ebf6bc6e746eb5ed67b633a40c27772.ctex"
+uid="uid://da1xpj1l47yn4"
+path="res://.godot/imported/archers.png-2c170b433291834ea2eea66e7b3e94ec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/whirl.png"
-dest_files=["res://.godot/imported/whirl.png-6ebf6bc6e746eb5ed67b633a40c27772.ctex"]
+source_file="res://ui/art/skills/archers.png"
+dest_files=["res://.godot/imported/archers.png-2c170b433291834ea2eea66e7b3e94ec.ctex"]
 
 [params]
 

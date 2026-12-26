@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxacynpsliesg"
-path="res://.godot/imported/vortex.png-986edd6062ea01037b601b50e9526897.ctex"
+uid="uid://caojp5fus3xan"
+path="res://.godot/imported/fog.png-ee1781c9765745ecf1ce4cc008aba2ab.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/vortex.png"
-dest_files=["res://.godot/imported/vortex.png-986edd6062ea01037b601b50e9526897.ctex"]
+source_file="res://ui/art/skills/fog.png"
+dest_files=["res://.godot/imported/fog.png-ee1781c9765745ecf1ce4cc008aba2ab.ctex"]
 
 [params]
 

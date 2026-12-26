@@ -40,11 +40,13 @@ static func run(main: Node, race: String, folder: String) -> void:
 		var move := InputEventMouseMotion.new(); move.relative = Vector2(60, -14); b.hud.book.input(move); await wait.call(.4); shoot.call("book"); bad += int(b.hud.book.pick < 0)
 		var had: float = b.sim.magic_state()[0]; var i: int = b.hud.book.skill_at(b.hud.book.pick); key = key.duplicate(); key.pressed = false; b.hud.book.input(key); await wait.call(.15)
 		var cost: int = Skills.ACTIVE[i][1]; print("BOOK ", Skills.ALL[i][1], ", mana ", had, " to ", b.sim.magic_state()[0]); bad += int(b.sim.magic_state()[0] > had - cost + 13)
-		await wait.call(.4)
+		await wait.call(3.); var plain := PackedByteArray(); plain.resize(Skills.ranks.size()); b.sim.learn(plain); b.player.yaw += PI # plain steel and clean ground, so that the blood is seen
+		b.sim.cheat(true)
 		for k in 14: # blows with the sword
 			var s := b.sim.player_state(1.)
 			if not s.alive: break
 			if k % 5 == 0: b.sim.spawn(1, 0, 6, Vector2(s.pos.x + sin(b.player.yaw) * 2.5, s.pos.z + cos(b.player.yaw) * 2.5), 1.6)
 			b.player.pitch = -.3; b.sim.player_input(Vector2.ZERO, b.player.yaw, -.3, 0, 1.); await wait.call(.22)
 			if k in [6, 13]: shoot.call("blood_%d" % k)
+	if b.player.wings == null: bad += 1 # a view that did not load must not pass
 	print("SKILLS ", race, " ok" if bad == 0 else " FAILED %d" % bad); main.get_tree().quit()

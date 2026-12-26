@@ -36,10 +36,10 @@ def unit(who, clip, at, m=None, x=0, y=0, z=0, turn=0, k=1., tilt=0, roll=0):
     me.materials.clear(); me.materials.append(m or cloth_mat(L))
     for o in obs: bpy.data.objects.remove(o)
     o = link(bpy.data.objects.new("u", me)); o.location = (x, y, z); o.scale = (k,) * 3; o.rotation_euler = (math.radians(tilt), math.radians(roll), math.radians(turn)); return o
-def thing(path, m=None, x=0, y=0, z=0, rot=(0, 0, 0), size=1.):
+def thing(path, m=None, x=0, y=0, z=0, rot=(0, 0, 0), size=1., spin=0):
     """A weapon or prop, its longest side made `size` long, its middle at the place."""
     obs = load(path); mesh = [o for o in obs if o.type == "MESH"]; o = next((q for q in mesh if q.name.startswith("LOD0")), mesh[0]); me = o.data.copy(); me.transform(o.matrix_world)
-    lo, hi = [Vector([f(v.co[i] for v in me.vertices) for i in range(3)]) for f in (min, max)]; k = size / max(hi - lo); me.transform(Matrix.Scale(k, 4) @ Matrix.Translation(-(lo + hi) / 2))
+    lo, hi = [Vector([f(v.co[i] for v in me.vertices) for i in range(3)]) for f in (min, max)]; k = size / max(hi - lo); me.transform(Matrix.Rotation(math.radians(spin), 4, "Z") @ Matrix.Scale(k, 4) @ Matrix.Translation(-(lo + hi) / 2))
     if m: me.materials.clear(); me.materials.append(m)
     for q in obs: bpy.data.objects.remove(q)
     o = link(bpy.data.objects.new("t", me)); o.location = (x, y, z); o.rotation_euler = [math.radians(a) for a in rot]; return o
@@ -73,7 +73,7 @@ def feathers(m, z=1.45, y=.18, k=1., lift=.55):
                 me.from_pydata([(s * q.x * k, y - .03 * layer + .012 * i, pz + q.z * k) for q in v], [], [(j, j + 1, g + j + 1, g + j) for j in range(g - 1)]); me.materials.append(m); o = link(bpy.data.objects.new("w", me)); o.modifiers.new("s", "SOLIDIFY").thickness = .012
 RED, FIRE, ICE, BOLT, WILD, VIO, SOUL = (1, .16, .07), (1, .36, .06), (.35, .7, 1), (.35, .5, 1), (.35, 1, .22), (.5, .2, 1), (.2, 1, .45)
 
-def steel(): weapon3("H-W01", rot=(0, 38, 0), size=2.9, z=1); light(RED, power=1.3); camera((0, -5, 1), (0, 0, 1), 62)
+def steel(): weapon3("H-W01", rot=(0, 38, 0), size=2.6, z=1, spin=90); light(RED, power=1.3); camera((0, -5, 1), (0, 0, 1), 62)
 def thirst(): unit("N-U12", "count_claw", .45, turn=8); light(RED, 1.6, (1, .7, .6)); camera((.1, -2.6, 1.75), (0, 0, 1.62), 62)
 def execute(): unit("H-U06", "great_over", .28, turn=-28); light(RED); camera((0, -4.6, .5), (0, 0, 1.45), 50)
 def leap(): unit("H-U12", "attack_overhead", .30, turn=-35, z=.9, tilt=12); light(RED, 1.8); camera((.4, -4.6, .5), (0, 0, 1.75), 46)
@@ -87,7 +87,7 @@ def banner():
     for x, y in ((-1.05, .5), (1.25, .7), (-.35, .9)): unit("H-U05", "sword_idle", .3, g, x=x, y=y, turn=-x * 12)
     light(RED, 1.8); camera((0, -6., 1.2), (.05, 0, 1.75), 50)
 def ember(): unit("H-U09", "cast_raise", .55, turn=-10); light(FIRE, 1.8, (1, .6, .3)); camera((0, -4.2, 1.1), (0, 0, 1.65), 52)
-def brand(): weapon3("H-W01", rot=(0, 0, 24), size=2.7, z=1); light(FIRE, 1, (1, .75, .5)); camera((0, -5, 1), (0, 0, 1), 62)
+def brand(): weapon3("H-W01", rot=(0, 0, 14), size=2.6, z=1, spin=90); light(FIRE, 1, (1, .75, .5)); camera((0, -5, 1), (0, 0, 1), 62)
 def phoenix():
     m = flat((1, .38, .05), .4, .3, 1.1); feathers(m, .75, .1, 1.05, .8); g = flat((1, .6, .15), .4, .3, .8)
     tube3([(0, 0, .1), (0, -.1, .5), (0, -.12, 1.0), (.02, -.15, 1.35), (.1, -.3, 1.62)], g, .24, .1); tube3([(.1, -.3, 1.6), (.2, -.42, 1.62), (.36, -.55, 1.5)], flat((1, .85, .5)), .10, .0)
@@ -134,7 +134,7 @@ def charge():
     light(WILD, 1.6); camera((0, -6., .7), (.05, 0, 1.35), 46)
 def guardian(): unit("E-U06", "fist_both", .3, turn=-14, k=1.35); unit("E-U01", "idle", .3, x=1.25, y=-.5, k=.5, turn=150); light(WILD, 1.9); camera((0, -5.4, .5), (0, 0, 1.42), 46)
 def evade(): unit("N-U12", "count_run", .35, turn=62, x=.35); light(VIO, 1.3); camera((0, -4.8, 1.1), (0, 0, 1.1), 50)
-def stab(): weapon3("N-W01" if os.path.exists(f"{A}/necropolis/arms/N-W01.glb") else "H-W01", rot=(0, 205, 0), size=2.5, z=1.2, x=.1); light(VIO, power=1.3); camera((0, -5, 1), (0, 0, 1), 62)
+def stab(): weapon3("N-W01" if os.path.exists(f"{A}/necropolis/arms/N-W01.glb") else "H-W01", rot=(0, 205, 0), size=2.4, z=1.2, x=.1, spin=90); light(VIO, power=1.3); camera((0, -5, 1), (0, 0, 1), 62)
 def blink(): unit("E-U12", "run", .3, turn=52, x=.3); light(VIO, 1.3); camera((0, -4.8, 1.), (0, 0, 1.12), 50)
 def drain(): unit("N-U09", "cast_sweep", .5, turn=12); light((1, .08, .14), 1.7); camera((0, -4.2, 1.2), (0, 0, 1.5), 50)
 def mirror():
@@ -146,9 +146,9 @@ def fog():
     for x, y, a in ((-.95, .9, .1), (.1, -.3, .4), (1.1, 1.3, .7)): unit("H-U02", "spear_idle", a, d, x=x, y=y, turn=-x * 20)
     lamp((0, 3, 3), (0, 0, 1), 3, 900, (.6, .4, 1)); camera((0, -5.2, 1.1), (0, 0, 1.3), 48)
 def raising():
-    unit("N-U01", "zombie_attack", .4, z=-.72, turn=-10); m = flat((.055, .04, .035), .95); r = random.Random(6)
-    for i in range(60): a = r.random() * 6.28; d = .32 + r.random() * 1.6; bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.07 + r.random() * .17, location=(math.cos(a) * d, math.sin(a) * d * .8 - .1, .02), rotation=(a, d, 0)); bpy.context.object.data.materials.append(m)
-    bpy.ops.mesh.primitive_plane_add(size=9); bpy.context.object.data.materials.append(m); light(SOUL, .9); camera((0, -3.9, 1.3), (0, 0, .62), 52)
+    unit("N-U01", "attack_overhead", .3, z=-.62, turn=-10); unit("N-U01", "cast_raise", .55, x=-1.15, y=1.1, z=-.8, turn=20); unit("N-U01", "attack_slash", .3, x=1.15, y=.9, z=-.7, turn=-25); m = flat((.055, .04, .035), .95); r = random.Random(6)
+    for i in range(60): a = r.random() * 6.28; d = .36 + r.random() * 1.3; bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.04 + r.random() * .10, location=(math.cos(a) * d, math.sin(a) * d * .8 - .1, .02), rotation=(a, d, 0)); bpy.context.object.data.materials.append(m)
+    bpy.ops.mesh.primitive_plane_add(size=9); bpy.context.object.data.materials.append(m); light(SOUL, 1.6, power=1.6); camera((0, -3.9, .75), (0, 0, .72), 52)
 def wings(): feathers(flat((.92, .86, .72), .6, 0, .05), 1.5, .25, 1.1, .6); unit("H-U12", "ghost_wail" if False else "idle", .3, turn=0); light((1, .75, .35), 1.8, power=1.4); camera((0, -7.2, 1.2), (0, 0, 1.55), 52)
 
 ALL = [steel, thirst, execute, leap, split, giant, banner, ember, brand, phoenix, lightning, nova, rain, tornado, voice, well, archers, mire, thorns, charge, guardian, evade, stab, blink, drain, mirror, fog, raising, wings]

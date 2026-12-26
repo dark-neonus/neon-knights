@@ -76,7 +76,7 @@ func _bat() -> ArrayMesh:
 		var bones := [[Vector3(.08, .1, .05), wrist, .07]]
 		for i in 4: bones.append([wrist, ends[i], .035])
 		for b: Array in bones:
-			var side := (b[1] - b[0] as Vector3).cross(Vector3.UP).normalized() * b[2]; var up := Vector3.UP * b[2]
+			var side: Vector3 = (b[1] - b[0]).cross(Vector3.UP).normalized() * b[2]; var up: Vector3 = Vector3.UP * b[2]
 			for w: Array in [[side, up], [up, -side], [-side, -up], [-up, side]]: tri.call(b[0] + w[0], b[0] + w[1], b[1], Vector2(0, 0), Vector2(0, 1), Vector2(0, .5))
 	st.generate_normals(); return st.commit()
 

@@ -138,7 +138,7 @@ func ring(at: Vector3, radius: float, c: Color, time: float) -> void:
 func shock(at: Vector3, radius: float) -> void:
 	var eye := _eye(); var far := at.distance_to(eye)
 	if far > 45 or far < 1.5: return
-	var n := _shocks[_shock_next]; _shock_next = (_shock_next + 1) % _shocks.size(); n.position = at; n.look_at(eye, Vector3.UP, true); _run(n, Vector3.ONE * .4, Vector3.ONE * radius, .32)
+	var n := _shocks[_shock_next]; _shock_next = (_shock_next + 1) % _shocks.size(); n.position = at; n.look_at(eye, Vector3.RIGHT if absf((eye - at).normalized().y) > .99 else Vector3.UP, true); _run(n, Vector3.ONE * .4, Vector3.ONE * radius, .32)
 
 func mark(tile: int, at: Vector3, size: float, c: Color, life: float, glow := 0.) -> void:
 	var p := _ground(at + Vector3(0, .6, 0)); _marks.add(tile, p, _up(p), size, c, life, glow)
@@ -184,10 +184,10 @@ func wave(at: Vector3, radius: float) -> void:
 ## First a flash, then the ball of fire that turns to smoke, sparks, light, a ring and soot.
 func blast(at: Vector3, radius: float, race := "human") -> void:
 	var c: Color = Fireball.HUES[race][3]; var far := at.distance_to(_eye()); var near := far < 70; var mid := at + Vector3(0, radius * .16, 0)
-	specks.add(Specks.GLOW, mid, Vector3.ZERO, c.lerp(Color.WHITE, .5), .16, radius * 1.3, radius * 2.8, 1., 0., 5.); specks.add(Specks.GLOW, mid, Vector3.ZERO, c, .55, radius * 1.6, radius * 2.4, 1., 0., 1.6)
+	specks.add(Specks.GLOW, mid, Vector3.ZERO, c.lerp(Color.WHITE, .5), .16, radius * 1.1, radius * 2.2, 1., 0., 2.4); specks.add(Specks.GLOW, mid, Vector3.ZERO, c, .55, radius * 1.4, radius * 2.0, 1., 0., .8)
 	for i in (12 if near else 4):
-		var v := (_any() + Vector3(0, .45, 0)) * radius * 1.7; specks.add(Specks.FIRE, mid + v * .08, v, c, randf_range(.7, 1.15) + radius * .03, radius * .32, radius * randf_range(.55, .85), 3.4, 1.8, 2.6)
-	flash(at + Vector3(0, 1.5, 0), c, 9., radius * 2.6, .55)
+		var v := (_any() + Vector3(0, .45, 0)) * radius * 1.7; specks.add(Specks.FIRE, mid + v * .08, v, c, randf_range(.7, 1.15) + radius * .03, radius * .32, radius * randf_range(.55, .85), 3.4, 1.8, 1.5)
+	flash(at + Vector3(0, 1.5, 0), c, 5., radius * 2.6, .55)
 	if not near: return
 	sparks(mid, 26, radius * 1.9, c, .9, .035); puffs(mid, 4, radius * .5, Color(.12, .11, .11), radius * .45, 2.4, .55, 2.2)
 	for i in 8: specks.add(Specks.SHARD, at, (_any(.8) + Vector3(0, 1, 0)) * radius * 1.2, Color(.1, .08, .06), 1.1, randf_range(.06, .15), .06, .3, -9.8, 0.)

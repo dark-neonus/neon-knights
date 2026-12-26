@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dx1qqbpkujwx0"
-path="res://.godot/imported/quick.png-8304fd478ae924efb9fd0135cd5d5e34.ctex"
+uid="uid://bmhxf2n8p1mg8"
+path="res://.godot/imported/mirror.png-6c02cd6ba55d5e9f97f1d1b5f263d987.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/quick.png"
-dest_files=["res://.godot/imported/quick.png-8304fd478ae924efb9fd0135cd5d5e34.ctex"]
+source_file="res://ui/art/skills/mirror.png"
+dest_files=["res://.godot/imported/mirror.png-6c02cd6ba55d5e9f97f1d1b5f263d987.ctex"]
 
 [params]
 

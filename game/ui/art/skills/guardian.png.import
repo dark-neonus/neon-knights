@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djmd7x3600lp"
-path="res://.godot/imported/steed.png-c3208f0426382a14c80ed8f3cfc72a98.ctex"
+uid="uid://bnbdata0ykj68"
+path="res://.godot/imported/guardian.png-5309e515351b2e4130d8cfd65d905187.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/steed.png"
-dest_files=["res://.godot/imported/steed.png-c3208f0426382a14c80ed8f3cfc72a98.ctex"]
+source_file="res://ui/art/skills/guardian.png"
+dest_files=["res://.godot/imported/guardian.png-5309e515351b2e4130d8cfd65d905187.ctex"]
 
 [params]
 

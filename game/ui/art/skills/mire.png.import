@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cn15uvf2206nk"
-path="res://.godot/imported/guard.png-60a77eacd5c01f50933a14191ce4e79c.ctex"
+uid="uid://s8uvbc0gk6xd"
+path="res://.godot/imported/mire.png-a8311a00fa7c5f18cd3b0790e64beb13.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/guard.png"
-dest_files=["res://.godot/imported/guard.png-60a77eacd5c01f50933a14191ce4e79c.ctex"]
+source_file="res://ui/art/skills/mire.png"
+dest_files=["res://.godot/imported/mire.png-a8311a00fa7c5f18cd3b0790e64beb13.ctex"]
 
 [params]
 

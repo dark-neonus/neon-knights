@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvkui8kdlj5mm"
-path="res://.godot/imported/skin.png-5356bacff6af2ebfc91866868bb316c1.ctex"
+uid="uid://d32ifpiydxhhv"
+path="res://.godot/imported/well.png-69991e4e021631e4b2012040f6e7ced5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/art/skills/skin.png"
-dest_files=["res://.godot/imported/skin.png-5356bacff6af2ebfc91866868bb316c1.ctex"]
+source_file="res://ui/art/skills/well.png"
+dest_files=["res://.godot/imported/well.png-69991e4e021631e4b2012040f6e7ced5.ctex"]
 
 [params]
 
