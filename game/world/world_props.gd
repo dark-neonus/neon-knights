@@ -281,14 +281,16 @@ func torch() -> ArrayMesh:
 	tube(st, Vector3(0, 1.9, 0), Vector3(0, 2.2, 0), .09, .16, 7, Color(.10, .09, .09))
 	return _done(st)
 
+## Tongues of living fire on cards that turn to the eye.
 func flame() -> ArrayMesh:
-	var st := _begin()
-	for k in 5:
-		var a := TAU * k / 5; var d := Vector3(cos(a), 0, sin(a)) * .16
-		var s := Vector3(-sin(a), 0, cos(a)) * .16
-		var tip := d * .3 + Vector3(0, .75 + .25 * (k % 2), 0)
-		quad(st, d - s + Vector3(0, .1, 0), d + s + Vector3(0, .1, 0), tip, tip, Color(1, .32, .05) if k % 2 else Color(1, .55, .12), [0., 0., .35, .35])
-	var m := st.commit(); m.surface_set_material(0, material("prop", {paint = 1.0, glow = 3.0}))
+	var m := ArrayMesh.new(); var fire := ShaderMaterial.new(); fire.shader = load("res://shaders/flame.gdshader")
+	var v := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	for k: Array in [[-.20, .05, .55, .85], [.22, .03, .50, .75], [0., .0, .95, 1.25]]: # across, height of the root, width, height
+		var i := v.size()
+		for q: Vector2 in [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]: v.append(Vector3(k[0] + (q.x - .5) * k[2], k[1] + (1 - q.y) * k[3], 0)); uv.append(q)
+		idx.append_array([i, i + 2, i + 1, i, i + 3, i + 2])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = idx
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.custom_aabb = AABB(Vector3(-.8, 0, -.8), Vector3(1.6, 1.4, 1.6)); m.surface_set_material(0, fire)
 	return m
 
 func tuft() -> ArrayMesh:

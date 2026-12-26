@@ -152,9 +152,14 @@ func _look(w: Dictionary) -> void:
 		for k in sky: m.set_shader_parameter(k, sky[k])
 	for m: ShaderMaterial in _mists + [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
 		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog); m.set_shader_parameter("fog_above", above)
+	_share(air, mist, fog, above)
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
 	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5
+
+## Fires that belong to the battle undo the fog by these.
+func _share(air: Vector4, mist: Vector4, fog: Vector3, above: Vector3) -> void:
+	for k: Array in [["world_air", air], ["world_mist", mist], ["world_fog", fog], ["world_above", above]]: RenderingServer.global_shader_parameter_set(k[0], k[1])
 
 func _process(dt: float) -> void:
 	if not classic:
@@ -181,6 +186,7 @@ func _process(dt: float) -> void:
 
 func _classic_weather(id: String) -> void:
 	var w: Dictionary = WeatherClassic.WEATHER[id]
+	_share(Vector4.ZERO, Vector4(0, 1, 0, 0), Vector3.ZERO, Vector3.ZERO)
 	var yaw := 215.0
 	sun.rotation_degrees = Vector3(-w.sun[2], yaw, 0)
 	sun.light_color = w.sun[0]; sun.light_energy = w.sun[1]; _sun_energy = w.sun[1]

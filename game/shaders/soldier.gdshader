@@ -9,6 +9,7 @@ uniform vec3 team_b : source_color = vec3(0.52, 0.02, 0.02);
 varying flat vec3 team;
 varying flat float flash;
 varying flat float cold;
+varying flat float who;
 uniform vec3 chill : source_color = vec3(0.45, 0.72, 1.0);
 
 mat4 bone(int b, int row) {
@@ -26,6 +27,13 @@ void vertex() {
 	}
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = mat3(m) * NORMAL;
+	who = float(INSTANCE_ID % 97) * 1.7;
+	// Flames lick upwards: COLOR.b runs from 0 at the root to 1 at the tip. Meshes without baked colours are white.
+	float lick = UV2.y > 0.0 && COLOR.g < 0.99 ? COLOR.b * COLOR.b : 0.0;
+	if (lick > 0.0) {
+		float t = TIME * 9.0 + who;
+		VERTEX += lick * vec3(sin(t + VERTEX.y * 7.0) * 0.045, 0.05 + 0.07 * sin(t * 1.7 + VERTEX.x * 9.0) * sin(t * 0.63), cos(t * 0.8 + VERTEX.y * 6.0) * 0.045);
+	}
 	team = INSTANCE_CUSTOM.y < 0.5 ? team_a : team_b;
 	flash = INSTANCE_CUSTOM.z;
 	cold = max(-INSTANCE_CUSTOM.w, 0.0);
@@ -38,7 +46,17 @@ void fragment() {
 	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 c = mix(t.rgb, team * (0.35 + 1.5 * l), k);
 	c = mix(c, chill * (0.45 + 1.1 * dot(c, vec3(0.33))), cold * 0.8);
+	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;
+	float open = baked ? COLOR.r : 1.0;
+	if (baked) {
+		c = mix(c, c * 1.45 + 0.025, COLOR.g * 0.45); // worn edges
+		c *= mix(vec3(0.34, 0.30, 0.32), vec3(1.0), smoothstep(0.05, 0.95, open)); // hidden places, a little warm
+	}
 	ALBEDO = mix(c, vec3(1.0, 0.25, 0.2), flash * 0.5);
 	ROUGHNESS = 0.8 - 0.5 * cold;
-	EMISSION = t.rgb * UV2.y * 1.6; // flames, ice, eyes of the undead
+	AO = open; AO_LIGHT_AFFECT = 0.3;
+	RIM = 0.35 * open; RIM_TINT = 0.6; // light catches the outline and lifts men off the ground behind
+	float fire = UV2.y > 0.0 && COLOR.g < 0.99 ? COLOR.b : 0.0;
+	float beat = fire > 0.0 ? 0.75 + 0.45 * sin(TIME * 13.0 + who - fire * 9.0) * sin(TIME * 7.1 + who * 2.0 - fire * 5.0) : 1.0;
+	EMISSION = mix(t.rgb, t.rgb * t.rgb * 1.3, fire * 0.7) * UV2.y * 1.6 * beat * (1.0 + 0.5 * (1.0 - fire) * step(0.001, fire)); // flames, ice, eyes of the undead
 }
