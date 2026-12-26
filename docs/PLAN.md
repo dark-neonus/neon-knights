@@ -2,6 +2,8 @@
 
 Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; record the measured result here.
 
+**Current round:** version 0.7.0, see [ROUND7.md](ROUND7.md).
+
 | # | Stage | Done when | Status |
 |---|---|---|---|
 | 0 | Spec and plan | Written | Done |
