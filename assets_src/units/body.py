@@ -211,7 +211,7 @@ class Body:
             self.made = []
             for i in range(3):
                 v, f, uv = d[f"v{i}"].astype(float), d[f"f{i}"].astype(int), d[f"uv{i}"].astype(float)
-                self.made.append({"v": v, "f": f, "uv": atlas.remap(np.clip(uv, 0, 1), self.slot), "tint": np.zeros(len(f)), "w": self.weights(v), "keep": True, "smooth": 80})
+                self.made.append({"v": v, "f": f, "uv": atlas.remap(np.clip(uv, 0, 1), self.slot), "tint": np.zeros(len(f)), "w": self.weights(v), "keep": True, "skin": True, "smooth": 80})
         return self.made
 
     def picture(self, b, size=None, bumps=False):

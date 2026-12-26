@@ -368,6 +368,8 @@ UNITS |= {
     "E-U08": dict(name="Unicorn Knight", beast=HORSE, make=e_u08, arms=e_rider, states=HORSE_STATES, source="Generated unicorn, clothes and sword; rider's body and hair Quaternius (CC0)"),
     "E-U09": soldier("Sun Druid", e_u09, CAST, SRC_ALL), "E-U10": soldier("Dryad", e_u10, CAST, SRC_ALL)}
 UNITS["E-U11"] = giant("Gigantic Bear", GIANT_, bear_quad, lambda lod: e_u02(lod)[:-2], "Generated; driver's body Quaternius (CC0)")
+for q in ("E-U06", "E-U07"):
+    UNITS[q]["budget"] = GIANTS
 UNITS |= {"E-G01": spirit_unit(HORSE, "Spirit unicorn", horn=True), "E-U13": soldier("Warden", warden, UNITS["E-U01"]["states"], SRC_ALL), "E-U13r": dict(name="Warden on a white horse", beast=HORSE, make=warden_rides, states=HORSE_STATES, source=SRC_ALL),
           "E-U14": dict(name="Eagle Rider", beast=EAGLE, make=e_u14, states=FLYER, source="Generated eagle, clothes and spear; rider's body and hair Quaternius (CC0)"),
           "E-U15": dict(name="Elf", make=e_u15, states=BRAWL, work=WORK, source="Quaternius (CC0) body, hair, clothes and animations; sash and wreath generated"), "E-U16": dict(name="Elf Woman", make=e_u16, states=BRAWL, work=WORK, source="Quaternius (CC0) body, hair and animations; dress generated")}

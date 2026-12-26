@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvjxewchvnb6l"
-path="res://.godot/imported/beast_skin.png-047479b7c5832f950821e7f2f3034b67.ctex"
+path.s3tc="res://.godot/imported/beast_skin.png-047479b7c5832f950821e7f2f3034b67.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/elf/units/beast_skin.png"
-dest_files=["res://.godot/imported/beast_skin.png-047479b7c5832f950821e7f2f3034b67.ctex"]
+dest_files=["res://.godot/imported/beast_skin.png-047479b7c5832f950821e7f2f3034b67.s3tc.ctex"]
 
 [params]
 

@@ -378,6 +378,7 @@ def slim(p, k, bones=("upperarm", "lowerarm", "thigh", "calf", "spine_01", "spin
 
 # --- writing ------------------------------------------------------------------------------------------------------------
 BUDGET = (4000, 1200, 300)
+GIANTS = (4400, 1700, 620)  # the few that stand far above the men; their skins cannot be collapsed as far
 
 
 def keep(p):
@@ -441,7 +442,7 @@ def arm_piece(ps, bones, side, m):
     inv, out = np.linalg.inv(m), []
     for p in ps:
         k = p["w"][:, [IDX[f"{b}_{side}"] for b in bones]].sum(1) > .6
-        q = U.cut(p, k) if k.any() and "keep" not in p else {"f": []}
+        q = U.cut(p, k) if k.any() and ("keep" not in p or "skin" in p) else {"f": []}
         if len(q["f"]):
             out.append({**q, "v": p["v"] @ inv[:3, :3].T + inv[:3, 3]})
     d = U.pack(out)
@@ -518,7 +519,7 @@ def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
             own.update(u["beast"].baked())
             continue
         packs = []
-        for lod, budget in enumerate(BUDGET):
+        for lod, budget in enumerate(u.get("budget", BUDGET)):
             made = u["make"](lod)
             if lod == 0:  # seen from close by, so they keep four times the detail
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in made])

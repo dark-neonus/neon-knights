@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bri014aod4mj2"
-path="res://.godot/imported/beast_bumps.png-5e1c85feea4011e3c27abe3e4df0b605.ctex"
+path.s3tc="res://.godot/imported/beast_bumps.png-5e1c85feea4011e3c27abe3e4df0b605.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/elf/units/beast_bumps.png"
-dest_files=["res://.godot/imported/beast_bumps.png-5e1c85feea4011e3c27abe3e4df0b605.ctex"]
+dest_files=["res://.godot/imported/beast_bumps.png-5e1c85feea4011e3c27abe3e4df0b605.s3tc.ctex"]
 
 [params]
 

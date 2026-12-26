@@ -441,6 +441,7 @@ UNITS |= {"N-U04": soldier("Bone Crossbowman", n_u04, XBOW, SRC_BONES), "N-U06":
           "N-U09": soldier("Lich", n_u09, CAST, SRC_BONES), "N-U10": soldier("Ghost", n_u10, GHOST, "Generated; animations Quaternius (CC0), adapted") | {"extra": SEE}}
 UNITS["N-U12"] = dict(name="Dracula", make=n_dracula, states=COUNT, clips=[], source="Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted")
 UNITS["N-U11"] = giant("Black Widow", GIANT_, widow, lambda lod: n_u01(lod)[:-1], "Generated")
+UNITS["N-U07"]["budget"] = GIANTS
 UNITS |= {"N-G01": spirit_unit(HORSE, "Spirit horse of the dead", mane="glow", wild=True), "N-U13": soldier("Captain of the Dead", dead_captain, UNITS["N-U01"]["states"], SRC_BONES), "N-U13r": dict(name="Captain of the Dead on his horse", beast=HORSE, make=captain_rides, states=HORSE_STATES, source=SRC_BONES),
           "N-U14": dict(name="Vampire", beast=VAMPIRE, make=n_u14, states=FLYER, source="Generated, except the hands (Quaternius, CC0)"), "N-U15": dict(name="Skeleton", make=n_u15, states=BRAWL, work=WORK, source=SRC_BONES),
           "N-U16": dict(name="Ghost of the Town", make=n_u16, states=GHOST, work={"walk": "ghost_run", "sit": "ghost_idle"}, source=SRC_BONES, extra=SEE)}
