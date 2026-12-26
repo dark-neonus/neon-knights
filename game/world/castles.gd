@@ -3,7 +3,12 @@ class_name Castles extends Node3D
 const LETTER := {"human": "H", "elf": "E", "necropolis": "N"}
 const COLOURS := [Color(.10, .33, .85), Color(.78, .10, .10)]
 const PART := 60.0
+const LADDER := 8.46 # metres of the model
 var _sim: BattleSim
+var _walls := {} # number of the piece -> {mm, n, at, id, p, view}
+var _state := PackedFloat32Array()
+var _next := 0.0
+var _ladders: Array[Node3D] = []
 var _gates := {} # number -> {view, hinges, open, whole}
 
 ## Lights inside the great buildings: place, colour, reach.
@@ -22,7 +27,9 @@ func _lamps(race: String, p: Dictionary) -> void:
 func build(sim: BattleSim, races: Array) -> void:
 	_sim = sim
 	var groups := {}
+	var number := -1
 	for p: Dictionary in sim.castle_pieces():
+		number += 1
 		var id: String = LETTER[races[p.team]] + "-" + p.id
 		if p.gate >= 0: _doors(id, p); continue
 		if p.id == "B18": _lamps(id.left(1), p)
@@ -30,6 +37,7 @@ func build(sim: BattleSim, races: Array) -> void:
 		at.y = p.pos.y
 		var key := [id, p.team, at]
 		if not groups.has(key): groups[key] = []
+		if p.id in ["B01", "B02"]: _walls[number] = {key = key, n = groups[key].size(), id = id, p = p, view = null}
 		groups[key].append(Transform3D(Basis(Vector3.UP, deg_to_rad(p.yaw)) * Basis.from_scale(p.scale), p.pos - at))
 	var known := {} # the player walks on what he sees
 	for key in groups:
@@ -37,6 +45,8 @@ func build(sim: BattleSim, races: Array) -> void:
 		for i in mm.instance_count: mm.set_instance_transform(i, groups[key][i])
 		var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = key[2]; n.material_override = CastleView.material(key[0].left(1))
 		n.set_instance_shader_parameter("team", COLOURS[key[1]]); add_child(n)
+		for w: Dictionary in _walls.values():
+			if w.key == key: w.mm = mm
 		if not known.has(key[0]): known[key[0]] = true; sim.add_shape(key[0], mm.mesh.get_faces())
 	sim.close_shapes()
 
@@ -62,7 +72,40 @@ func weather(wet: float, snow: float) -> void:
 		if CastleView._mats.has(r):
 			CastleView._mats[r].set_shader_parameter("wet", wet); CastleView._mats[r].set_shader_parameter("snow", snow)
 
+## Walls that crack and fall. What had fallen before the battle was loaded lies there at once.
+func _break() -> void:
+	var now := _sim.walls()
+	if now == _state: return
+	for k: int in _walls:
+		var w: Dictionary = _walls[k]; var old: float = _state[k] if _state else 1.0
+		if now[k] >= .65 or now[k] == old: continue
+		if not w.view:
+			var v := CastleView.new(); v.team = COLOURS[w.p.team]; v.position = w.p.pos; v.rotation_degrees.y = w.p.yaw; add_child(v)
+			v.add_piece(w.id, Vector3.ZERO); v.pieces[0].node.scale = w.p.scale; v.set_state(0, "damaged"); w.view = v
+			w.mm.set_instance_transform(w.n, Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -500, 0)))
+		if now[k] <= 0.0:
+			if _state: w.view.shatter(0, w.p.pos + Basis(Vector3.UP, deg_to_rad(w.p.yaw)) * Vector3(0, 2, 4), 8.0)
+			else: w.view.set_state(0, "rubble")
+	_state = now
+
+func _lean() -> void:
+	var l := _sim.ladders()
+	while _ladders.size() < l.size() / 7:
+		var scene: Node = (load("res://assets/siege/X-S04.glb") as PackedScene).instantiate()
+		var n := MeshInstance3D.new(); n.mesh = (scene.get_node("intact/ladder") as MeshInstance3D).mesh; n.material_override = CastleView.material("H"); scene.free()
+		add_child(n); _ladders.append(n)
+	for i in _ladders.size():
+		var o := i * 7
+		_ladders[i].visible = o < l.size()
+		if o >= l.size(): continue
+		var foot := Vector3(l[o], l[o + 1], l[o + 2]); var up := Vector3(l[o + 3], l[o + 4], l[o + 5]) - foot
+		var wall := Vector3(up.x, 0, up.z).normalized(); var a := lerpf(PI - .04, atan2(up.y, Vector2(up.x, up.z).length()), l[o + 6])
+		var along := wall * cos(a) + Vector3.UP * sin(a); var side := wall.cross(Vector3.UP)
+		_ladders[i].transform = Transform3D(Basis(side, along * (up.length() + .35) / LADDER, side.cross(along)), foot + Vector3(0, .1, 0))
+
 func _process(dt: float) -> void:
+	_lean(); _next -= dt
+	if _next <= 0.0: _next = .15; _break()
 	var state := _sim.gates()
 	for k: int in _gates:
 		var g: Dictionary = _gates[k]

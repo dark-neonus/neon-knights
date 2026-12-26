@@ -132,7 +132,7 @@ impl Mason<'_> {
             let mid = (v.iter().map(|q| q.0).sum::<f32>() / l, v.iter().map(|q| q.1).sum::<f32>() / l);
             let q = v.iter().min_by(|a, b| (a.0 - mid.0).hypot(a.1 - mid.1).total_cmp(&(b.0 - mid.0).hypot(b.1 - mid.1))).unwrap();
             let k = self.t.works.decks.len() as u32;
-            self.t.works.decks.push(Deck { cell: *cell as u32, y: q.2, castle: self.id, at: (q.0, q.1), rect: [0.0; 4], rail: [0.0; 4], links: vec![], ground: vec![], ring: NONE, strips: vec![] });
+            self.t.works.decks.push(Deck { cell: *cell as u32, y: q.2, castle: self.id, dead: false, at: (q.0, q.1), rect: [0.0; 4], rail: [0.0; 4], links: vec![], ground: vec![], ring: NONE, strips: vec![] });
             nodes.push((k, (q.0, q.1)));
         }
         // Cells that a strip covers at all.

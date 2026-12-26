@@ -1,0 +1,576 @@
+//! What happens at walls and on the backs of beasts: walls that break, ladders, riders.
+use super::*;
+use crate::solid::Solid;
+
+/// Strength of a stretch of wall per race.
+const WALL_HP: [f32; 3] = [4000.0, 1600.0, 4000.0];
+/// Share of a blast that a wall feels, and what one sweep of a beast does to it.
+pub const WALL_HARM: f32 = 0.5;
+const RAM: f32 = 2000.0;
+/// Metres a second on a ladder, and seconds to raise one.
+const CLIMB: f32 = 2.2;
+const RAISE: f32 = 2.5;
+/// Ladders a side keeps at one castle.
+const LADDERS: usize = 8;
+/// Seconds the men on the wall need to push one over.
+const PUSH: f32 = 6.5;
+/// The battlements stand this far out from the middle of a wall, and this much higher than its walk.
+const FACE: f32 = 2.2;
+const RIM: f32 = 1.9;
+/// Metres of climbing that the step over the battlements counts for.
+const OVER: f32 = 1.8;
+
+/// Place where a ladder can stand.
+#[derive(Clone, Copy, Debug)]
+pub struct Spot {
+    pub foot: [f32; 3],
+    /// Where the ladder leans, on the outside of the battlements.
+    pub rim: [f32; 3],
+    /// Where a man stands once he is up.
+    pub top: [f32; 3],
+    pub deck: u32,
+    pub castle: u8,
+}
+
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ladder {
+    pub spot: u32,
+    /// 0 lies on the ground, 1 leans against the wall.
+    pub up: f32,
+    /// It is being raised, or has been pushed over.
+    pub raise: bool,
+    push: f32,
+}
+
+/// A world with some stretches of wall missing, worked out beside the battle.
+pub struct Breach {
+    terrain: Terrain,
+    solid: Solid,
+    flags: Vec<Flow>,
+    ways: [Flow; 2],
+}
+
+impl Sim {
+    /// Strength left of every piece of the castles, 1 for what cannot break.
+    pub fn wall_state(&self) -> Vec<f32> {
+        self.terrain.works.pieces.iter().enumerate().map(|(k, p)| if soft(p.id) { (self.walls.get(k).copied().unwrap_or(1.0) / self.wall_hp(p.castle)).max(0.0) } else { 1.0 }).collect()
+    }
+
+    fn wall_hp(&self, castle: u8) -> f32 {
+        WALL_HP[self.terrain.works.castles[castle as usize].race as usize % 3]
+    }
+
+    /// Called once the castles have their owners.
+    pub(super) fn build_siege(&mut self) {
+        let t = &self.terrain;
+        self.walls = t.works.pieces.iter().map(|p| if soft(p.id) { self.wall_hp(p.castle) } else { f32::MAX }).collect();
+        self.spots.clear();
+        for p in t.works.pieces.iter().filter(|p| soft(p.id)) {
+            let c = &t.works.castles[p.castle as usize];
+            let turn = p.yaw.to_radians().sin_cos();
+            // The battlements are on this side of every stretch.
+            let (nx, nz) = turn;
+            if nx * (p.pos[0] - c.centre.0) + nz * (p.pos[2] - c.centre.1) < 0.0 {
+                continue;
+            }
+            // Square to the wall, onto open ground of the right height.
+            let far = (if c.race == 1 { [5.0, 5.4, 5.8] } else { [4.2, 4.6, 5.0] }).into_iter().find(|d| [*d, d + 1.5].iter().all(|m| !t.is_blocked(p.pos[0] + nx * m, p.pos[2] + nz * m)));
+            let Some(far) = far else { continue };
+            let (x, z) = (p.pos[0] + nx * far, p.pos[2] + nz * far);
+            let h = t.height(x, z);
+            let deck = [0.0, -0.8, 0.8, -1.6, 1.6].iter().map(|m| t.deck_at(p.pos[0] + nx * m, p.pos[2] + nz * m, h + 6.5)).find(|d| *d != NONE);
+            let Some(deck) = deck else { continue };
+            let y = t.works.decks[deck as usize].height(p.pos[0], p.pos[2]);
+            let free = t.floor(x, z, h) - h < 0.1;
+            let foot = [x, h, z];
+            if free && (4.0..8.5).contains(&(y - h)) && self.spots.iter().all(|s: &Spot| dist2(&s.foot, &foot) > 9.0) {
+                self.spots.push(Spot { foot, rim: [p.pos[0] + nx * FACE, y + RIM, p.pos[2] + nz * FACE], top: [p.pos[0] + nx * 0.3, y, p.pos[2] + nz * 0.3], deck, castle: p.castle });
+            }
+        }
+    }
+
+    // --- walls -----------------------------------------------------------------------------------------------------
+    /// The nearest stretch of enemy wall that can break, not further than `r`.
+    pub(super) fn wall_near(&self, team: u8, at: &[f32; 3], r: f32) -> Option<usize> {
+        if self.owners.is_empty() {
+            return None;
+        }
+        self.terrain.works.pieces.iter().enumerate().filter(|(k, p)| soft(p.id) && self.walls[*k] > 0.0 && self.owners[p.castle as usize] != team)
+            .map(|(k, p)| (dist2(at, &p.pos), k)).filter(|(d, _)| *d < r * r).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1)
+    }
+
+    pub(super) fn ram(&mut self, team: u8, at: [f32; 3], r: f32) {
+        if let Some(k) = self.wall_near(team, &at, r) {
+            self.hurt_wall(k, RAM);
+        }
+    }
+
+    pub fn hurt_wall(&mut self, k: usize, damage: f32) {
+        if self.walls[k] <= 0.0 {
+            return;
+        }
+        self.walls[k] -= damage;
+        let p = self.terrain.works.pieces[k].clone();
+        let left = (self.walls[k] / self.wall_hp(p.castle)).max(0.0);
+        self.tell(What::Wall, p.pos, k as f32, left);
+        if left <= 0.0 {
+            self.falling.push(k);
+            for i in 0..self.units.len() {
+                let u = &self.units[i];
+                if u.alive && u.pos[1] > p.pos[1] + 3.5 && u.pos[1] < p.pos[1] + 9.0 && dist2(&u.pos, &p.pos) < 9.0 {
+                    self.hurt(i, 45.0, None, NONE);
+                }
+            }
+        }
+    }
+
+    /// Opens the ways through broken walls. The work is done on another thread and taken over when ready.
+    pub(super) fn step_walls(&mut self) {
+        if let Some(rx) = &self.mending {
+            if let Ok(b) = rx.try_recv() {
+                self.mending = None;
+                self.take_breach(*b);
+            }
+        } else if !self.falling.is_empty() {
+            let (tx, rx) = channel();
+            let fallen = std::mem::take(&mut self.falling);
+            let work = self.breach_work(fallen);
+            std::thread::spawn(move || {
+                let _ = tx.send(Box::new(work()));
+            });
+            self.mending = Some(rx);
+        }
+    }
+
+    fn breach_work(&self, pieces: Vec<usize>) -> impl FnOnce() -> Breach + Send + use<> {
+        let (terrain, solid, base) = (self.terrain.clone(), self.solid.clone(), self.base);
+        let flags: Vec<(f32, f32)> = self.game.iter().flat_map(|m| m.flags.iter().map(|f| f.pos)).collect();
+        move || {
+            let (mut t, mut s) = ((*terrain).clone(), (*solid).clone());
+            for k in pieces {
+                t.breach(k);
+                s.remove(k);
+            }
+            let ways = [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)];
+            Breach { flags: flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect(), ways, solid: s, terrain: t }
+        }
+    }
+
+    fn take_breach(&mut self, b: Breach) {
+        (self.terrain, self.solid) = (Arc::new(b.terrain), Arc::new(b.solid));
+        self.flow = b.ways.map(Arc::new);
+        if let Some(m) = &mut self.game {
+            for (f, way) in m.flags.iter_mut().zip(b.flags) {
+                f.flow = way;
+            }
+        }
+        // Nobody holds a place that is gone, and no ladder leans against it.
+        let terrain = self.terrain.clone();
+        let decks = &terrain.works.decks;
+        for u in &mut self.units {
+            if u.post != NONE && decks[terrain.works.castles[u.post as usize / 4096].posts[u.post as usize % 4096].deck as usize].dead {
+                u.post = NONE;
+            }
+        }
+        for k in 0..self.ladders.len() {
+            if decks[self.spots[self.ladders[k].spot as usize].deck as usize].dead {
+                self.drop_ladder(k);
+            }
+        }
+    }
+
+    /// For a loaded battle: all at once.
+    pub(super) fn break_again(&mut self, walls: Vec<f32>) {
+        if walls.len() != self.walls.len() {
+            return;
+        }
+        self.walls = walls;
+        let gone: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0).collect();
+        if !gone.is_empty() {
+            let b = self.breach_work(gone)();
+            self.take_breach(b);
+        }
+    }
+
+    // --- ladders ---------------------------------------------------------------------------------------------------
+    pub fn spot(&self, l: &Ladder) -> &Spot {
+        &self.spots[l.spot as usize]
+    }
+
+    fn can_place(&self, team: u8, at: &[f32; 3], r: f32) -> Option<usize> {
+        let free = |s: &Spot| self.owners[s.castle as usize] != team && !self.terrain.works.decks[s.deck as usize].dead && self.ladders.iter().all(|l| dist2(&self.spot(l).foot, &s.foot) > 25.0);
+        (0..self.spots.len()).map(|k| (dist2(at, &self.spots[k].foot), k)).filter(|q| q.0 < r * r && (at[1] - self.spots[q.1].foot[1]).abs() < 2.5 && free(&self.spots[q.1])).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1)
+    }
+
+    pub(super) fn place_ladder(&mut self, team: u8, at: &[f32; 3], r: f32) -> bool {
+        let Some(spot) = self.can_place(team, at, r) else { return false };
+        self.ladders.push(Ladder { spot: spot as u32, up: 0.0, raise: true, push: 0.0 });
+        self.tell(What::Ladder, self.spots[spot].foot, 1.0, 0.0);
+        true
+    }
+
+    /// Everyone on it falls.
+    pub(super) fn drop_ladder(&mut self, k: usize) {
+        let s = self.spots[self.ladders[k].spot as usize];
+        self.ladders[k].raise = false;
+        self.ladders[k].push = 0.0;
+        self.tell(What::Ladder, s.top, 0.0, 0.0);
+        let out = [s.foot[0] - s.top[0], s.foot[2] - s.top[2]];
+        for i in 0..self.units.len() {
+            let u = &mut self.units[i];
+            if u.alive && u.ladder == k as u32 + 1 {
+                let high = u.pos[1] - s.foot[1];
+                u.ladder = 0;
+                u.fly = 0.5;
+                if i as u32 == self.player.id {
+                    self.player.fall = 0.5;
+                }
+                self.hurt(i, high * 11.0, None, NONE);
+                self.units[i].shove = [out[0] * 1.2, out[1] * 1.2];
+            }
+        }
+    }
+
+    pub(super) fn step_ladders(&mut self) {
+        for k in 0..self.ladders.len() {
+            let (s, l) = (self.spots[self.ladders[k].spot as usize], &mut self.ladders[k]);
+            l.up = if l.raise { (l.up + DT / RAISE).min(1.0) } else { (l.up - DT * 1.5).max(0.0) };
+            if l.up < 1.0 || self.tick % 6 != 0 {
+                continue;
+            }
+            let team = self.owners[s.castle as usize];
+            let (mut push, mut hold) = (0, 0);
+            self.fine.each(s.top[0], s.top[2], 2.4, |j| {
+                let u = &self.units[j];
+                if u.deck != NONE && j as u32 != self.player.id && u.stun <= 0.0 && dist2(&u.pos, &s.top) < 5.8 && (u.pos[1] - s.top[1]).abs() < 1.5 {
+                    if u.team == team { push += 1 } else { hold += 1 }
+                }
+            });
+            let l = &mut self.ladders[k];
+            l.push = if push > 0 && hold == 0 { l.push + 6.0 * DT } else { 0.0 };
+            if l.push > PUSH {
+                self.drop_ladder(k);
+            }
+        }
+    }
+
+    /// The way of a man who storms a castle over its walls. None: he goes on as he would.
+    pub(super) fn storm(&mut self, u: &mut Unit, i: usize) -> Option<[f32; 2]> {
+        let m = self.game.as_ref()?;
+        let f = m.flags[m.squads[u.squad as usize].goal].pos;
+        let c = self.terrain.works.castles.iter().position(|c| c.flag == f)?;
+        let castle = &self.terrain.works.castles[c];
+        if self.owners[c] == u.team || u.kind == RIDER || u.deck != NONE || (u.pos[0] - castle.centre.0).hypot(u.pos[2] - castle.centre.1) > castle.half + 70.0 {
+            return None;
+        }
+        // Up a ladder that stands close by.
+        let near = self.ladders.iter().enumerate().filter(|(_, l)| self.spot(l).castle as usize == c).map(|(k, l)| (dist2(&u.pos, &self.spot(l).foot), k)).min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((d, k)) = near.filter(|q| q.0 < if u.squad % 3 == 0 { 100.0 } else { 225.0 }) {
+            let (l, s) = (self.ladders[k], *self.spot(&self.ladders[k]));
+            if (s.foot[1] - u.pos[1]).abs() > 3.0 {
+                return None;
+            }
+            if d < 1.8 {
+                if !l.raise {
+                    self.ladders[k].raise = true;
+                }
+                let room = l.up >= 1.0 && self.units.iter().all(|o| o.ladder != k as u32 + 1 || o.pos[1] > s.foot[1] + 1.7);
+                if room {
+                    (u.ladder, u.rung) = (k as u32 + 1, 0.0);
+                }
+                return Some([0.0; 2]);
+            }
+            let l = d.sqrt();
+            let (dx, dz) = ((s.foot[0] - u.pos[0]) / l, (s.foot[2] - u.pos[2]) / l);
+            // Those behind wait their turn at arm's length.
+            let queue = if l < 5.0 && (u.seed + i as u32) % 3 == 0 && self.ladders[k].up < 1.0 { 0.2 } else { 1.0 };
+            return (!self.terrain.is_blocked(u.pos[0] + dx * l.min(3.0), u.pos[2] + dz * l.min(3.0))).then_some([dx * queue, dz * queue]);
+        }
+        // Two of three squads look for a place of their own while the gate is shut.
+        if u.squad % 3 == 0 || !self.gates.iter().zip(&self.terrain.works.gates).any(|(g, w)| w.castle as usize == c && g.hp > 0.0) {
+            return None;
+        }
+        let door = self.terrain.works.gates.iter().filter(|g| g.castle as usize == c).map(|g| (dist2(&g.pos, &u.pos), g.pos)).min_by(|a, b| a.0.total_cmp(&b.0))?;
+        if door.0 > 90.0 * 90.0 {
+            return None;
+        }
+        let sees = |s: &Spot| {
+            let d = (s.foot[0] - u.pos[0]).hypot(s.foot[2] - u.pos[2]);
+            let n = (d / 3.0).ceil().max(1.0);
+            (1..=n as i32).all(|k| !self.terrain.is_blocked(u.pos[0] + (s.foot[0] - u.pos[0]) * k as f32 / n, u.pos[2] + (s.foot[2] - u.pos[2]) * k as f32 / n))
+        };
+        let pick = self.spots.iter().filter(|s| s.castle as usize == c && dist2(&s.foot, &door.1) < 50.0 * 50.0 && !self.terrain.works.decks[s.deck as usize].dead && self.ladders.iter().all(|l| dist2(&self.spot(l).foot, &s.foot) > 25.0) && sees(s))
+            .min_by_key(|s| ((dist2(&s.foot, &door.1).sqrt() - 14.0 - (u.squad % 5) as f32 * 7.0).abs() * 10.0) as u32 + (u.squad / 3 % 2) * ((s.foot[0] - door.1[0]) * (door.1[2] - castle.centre.1) > (s.foot[2] - door.1[2]) * (door.1[0] - castle.centre.0)) as u32 * 900)?;
+        let (d, foot) = (dist2(&pick.foot, &u.pos).sqrt(), pick.foot);
+        if d < 5.0 && (foot[1] - u.pos[1]).abs() < 2.0 {
+            if self.ladders.len() < LADDERS {
+                self.place_ladder(u.team, &u.pos.clone(), 7.0);
+            }
+            return None;
+        }
+        let (dx, dz) = ((foot[0] - u.pos[0]) / d, (foot[2] - u.pos[2]) / d);
+        [2.0f32, 5.0, 9.0].iter().all(|a| !self.terrain.is_blocked(u.pos[0] + dx * a.min(d), u.pos[2] + dz * a.min(d))).then_some([dx, dz])
+    }
+
+    /// Moves a man along his ladder; `way` 1 up, -1 down. True while he is on it.
+    pub(super) fn step_rung(&self, u: &mut Unit, way: f32) -> bool {
+        let Some(l) = self.ladders.get(u.ladder as usize - 1).filter(|l| l.up >= 1.0) else {
+            u.ladder = 0;
+            u.fly = 0.1;
+            return false;
+        };
+        let s = self.spot(l);
+        u.rung += way * CLIMB * DT;
+        let high = s.rim[1] - s.foot[1];
+        let out = [s.foot[0] - s.rim[0], s.foot[2] - s.rim[2]];
+        let l = out[0].hypot(out[1]).max(0.1);
+        // His body hangs on the outer side of the rungs.
+        let (bx, bz) = (out[0] / l * 0.4, out[1] / l * 0.4);
+        if u.rung < high {
+            let k = (u.rung / high).max(0.0);
+            u.pos = [s.foot[0] - out[0] * k + bx, s.foot[1] + high * k, s.foot[2] - out[1] * k + bz];
+        } else {
+            // Over the battlements first, then down onto the walk.
+            let k = ((u.rung - high) / OVER).min(1.0);
+            let y = s.rim[1] + 0.2 - (s.rim[1] + 0.2 - s.top[1]) * ((k - 0.6) / 0.4).max(0.0);
+            u.pos = [s.rim[0] + bx + (s.top[0] - s.rim[0] - bx) * k, y, s.rim[2] + bz + (s.top[2] - s.rim[2] - bz) * k];
+        }
+        u.yaw = (-out[0]).atan2(-out[1]);
+        u.vel = [0.0; 2];
+        u.shove = [0.0; 2];
+        if u.rung >= high + OVER {
+            u.pos = s.top;
+            u.deck = s.deck;
+            u.ladder = 0;
+        } else if u.rung <= 0.0 && way < 0.0 {
+            u.ladder = 0;
+        }
+        u.ladder != 0
+    }
+
+    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go; and whether F raises a ladder.
+    pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
+        if u.mount != 0 {
+            return (5, false);
+        }
+        if u.ladder != 0 {
+            return (6, false);
+        }
+        for l in &self.ladders {
+            let s = self.spot(l);
+            if dist2(&u.pos, &s.foot) < 6.3 && (u.pos[1] - s.foot[1]).abs() < 2.0 {
+                return (1, false);
+            }
+            if l.raise && dist2(&u.pos, &s.top) < 5.0 && (u.pos[1] - s.top[1]).abs() < 1.5 {
+                return (if self.owners[s.castle as usize] == u.team { 2 } else { 3 }, false);
+            }
+        }
+        let place = !self.owners.is_empty() && self.can_place(u.team, &u.pos, 9.0).is_some();
+        (if self.mount_near(u).is_some() { 4 } else { 0 }, place)
+    }
+
+    /// The player's keys at ladders and beasts. True if they had a meaning here.
+    pub(super) fn handle(&mut self, u: &mut Unit) -> bool {
+        let near = |s: &Self, top: bool| (0..s.ladders.len()).min_by(|a, b| {
+            let d = |k: &usize| { let q = s.spot(&s.ladders[*k]); dist2(&u.pos, if top { &q.top } else { &q.foot }) };
+            d(a).total_cmp(&d(b))
+        }).unwrap_or(0);
+        match self.at_hand(u).0 {
+            1 => {
+                let k = near(self, false);
+                if self.ladders[k].up >= 1.0 { (u.ladder, u.rung) = (k as u32 + 1, 0.0) } else { self.ladders[k].raise = true }
+            }
+            2 => self.drop_ladder(near(self, true)),
+            3 => {
+                let k = near(self, true);
+                let s = self.spot(&self.ladders[k]);
+                (u.ladder, u.rung) = (k as u32 + 1, s.rim[1] - s.foot[1] + OVER * 0.9);
+            }
+            4 => {
+                u.mount = self.mount_near(u).unwrap_or(0);
+                u.seat = [0.0, self.decks[u.team as usize][3]];
+            }
+            5 => {
+                // Down its side, without harm.
+                let b = self.units[u.mount as usize - 1];
+                let out = DEFS[BEAST as usize].wide + 1.0;
+                let at = [1.0, -1.0].map(|k| [b.pos[0] + b.yaw.cos() * out * k, b.pos[2] - b.yaw.sin() * out * k]);
+                let at = if self.terrain.is_blocked(at[0][0], at[0][1]) { at[1] } else { at[0] };
+                u.pos = [at[0], self.terrain.height(at[0], at[1]), at[1]];
+                (u.mount, u.prev) = (0, u.pos);
+            }
+            6 => u.ladder = 0,
+            _ => return false,
+        }
+        true
+    }
+
+    // --- riders ----------------------------------------------------------------------------------------------------
+    /// Carries a man on the back of his beast; `walk` moves him over its deck. False once he is off.
+    pub(super) fn carry(&self, u: &mut Unit, walk: [f32; 2]) -> bool {
+        let k = u.mount as usize - 1;
+        let Some(b) = self.units.get(k).filter(|b| b.alive && b.kind == BEAST && self.decks[b.team as usize][1] > 0.0) else {
+            u.mount = 0;
+            u.fly = 1.0;
+            return false;
+        };
+        let (sin, cos) = b.yaw.sin_cos();
+        let deck = self.decks[b.team as usize];
+        let (ax, az) = (walk[0] * cos - walk[1] * sin, walk[0] * sin + walk[1] * cos);
+        u.seat[0] = (u.seat[0] + ax * DT).clamp(-deck[0], deck[0]);
+        u.seat[1] = (u.seat[1] + az * DT).clamp(deck[3] - deck[2], deck[3] + deck[2]);
+        u.pos = [b.pos[0] + u.seat[0] * cos + u.seat[1] * sin, b.pos[1] + deck[1], b.pos[2] - u.seat[0] * sin + u.seat[1] * cos];
+        (u.vel, u.shove, u.fly) = (b.vel, [0.0; 2], 0.0);
+        true
+    }
+
+    /// The beast of his side that a man can step onto.
+    pub(super) fn mount_near(&self, u: &Unit) -> Option<u32> {
+        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < 4.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+    }
+
+    /// Bowmen on the ground close to a beast with free places climb up.
+    pub(super) fn man_beasts(&mut self) {
+        for b in self.beasts.clone() {
+            if self.decks[self.units[b as usize].team as usize][1] <= 0.0 {
+                continue;
+            }
+            let (o, mut on) = (self.units[b as usize], self.units.iter().filter(|u| u.alive && u.mount == b + 1).count());
+            for i in 0..self.units.len() {
+                let u = &self.units[i];
+                if on >= 4 {
+                    break;
+                }
+                if u.alive && u.team == o.team && u.mount == 0 && u.post == NONE && u.deck == NONE && u.squad != NONE && matches!(u.kind, 2 | 3) && u.target == NONE && dist2(&u.pos, &o.pos) < 30.0 * 30.0 && i as u32 != self.player.id {
+                    let deck = self.decks[o.team as usize];
+                    let u = &mut self.units[i];
+                    u.mount = b + 1;
+                    u.seat = [if on % 2 == 0 { -0.7 } else { 0.7 } * deck[0], deck[3] + if on < 2 { 0.6 } else { -0.6 } * deck[2]];
+                    on += 1;
+                }
+            }
+        }
+    }
+}
+
+/// Plain stretches of the outer wall. Towers, stairs and gatehouses stand firm.
+pub fn soft(id: &str) -> bool {
+    matches!(id, "B01" | "B02")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::Map;
+
+    fn castle(race: u32) -> Sim {
+        let m = Map::of("L03", 7, [0, race]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.mode = 5;
+        s.start(&m.flags, [60, 0], &[1.0], [0, 60], 500.0);
+        s
+    }
+
+    #[test]
+    fn walls_break_and_let_men_through() {
+        for race in [1, 2] {
+            let mut s = castle(race);
+            let flag = s.game.as_ref().unwrap().flags.iter().position(|f| s.terrain.works.castles[0].flag == f.pos).unwrap();
+            assert!(!s.spots.is_empty(), "race {race}: nowhere to put a ladder");
+            // The stretch furthest from the gates that has open ground on both sides.
+            let c = s.terrain.works.castles[0].clone();
+            let gates: Vec<_> = s.terrain.works.gates.iter().map(|g| g.pos).collect();
+            let far = |p: &[f32; 3]| gates.iter().map(|g| dist2(g, p)).fold(f32::MAX, f32::min);
+            let pieces = s.terrain.works.pieces.clone();
+            let mut all: Vec<usize> = (0..pieces.len()).filter(|k| soft(pieces[*k].id)).collect();
+            all.sort_by(|a, b| far(&pieces[*b].pos).total_cmp(&far(&pieces[*a].pos)));
+            let mut open = 0;
+            for k in all.iter().step_by(4).take(10).copied() {
+                let p = pieces[k].pos;
+                let l = (p[0] - c.centre.0).hypot(p[2] - c.centre.1);
+                let at = |d: f32| (p[0] + (p[0] - c.centre.0) / l * d, p[2] + (p[2] - c.centre.1) / l * d);
+                s.hurt_wall(k, 1e6);
+                let falling = std::mem::take(&mut s.falling);
+                let b = s.breach_work(falling)();
+                s.take_breach(b);
+                let (o, i) = (at(9.0), at(-9.0));
+                let shut = &s.shut[0];
+                let through = (-18..=18).all(|d| { let q = at(d as f32 * 0.5); let h = s.terrain.height(q.0, q.1); s.terrain.passable(q.0, q.1, h, false, shut) });
+                let _ = (o, i);
+                open += through as u32;
+            }
+            println!("race {race}: {open} of 10 broken stretches are open in a straight line, {} places for ladders", s.spots.len());
+            assert!(open >= 3);
+            for _ in 0..200 { s.step(); }
+            assert!(s.game.as_ref().unwrap().flags.len() > flag);
+        }
+    }
+
+    #[test]
+    fn men_climb_ladders_and_fall_with_them() {
+        let mut s = castle(2);
+        let spot = s.spots[0];
+        let i = 0;
+        s.units[i].pos = spot.foot;
+        assert!(s.place_ladder(0, &spot.foot, 3.0));
+        (s.ladders[0].up, s.units[i].ladder) = (1.0, 1);
+        let mut n = 0;
+        while s.units[i].ladder != 0 {
+            let mut u = s.units[i];
+            s.step_rung(&mut u, 1.0);
+            s.units[i] = u;
+            n += 1;
+            assert!(n < 300);
+        }
+        assert!((s.units[i].pos[1] - spot.top[1]).abs() < 0.2 && s.units[i].deck == spot.deck, "stands on the wall");
+        let y = s.terrain.floor(s.units[i].pos[0], s.units[i].pos[2], s.units[i].pos[1] + 0.3);
+        assert!((y - spot.top[1]).abs() < 0.3, "the wall carries him: {y} {}", spot.top[1]);
+        (s.units[i].ladder, s.units[i].rung) = (1, 4.0);
+        s.units[i].pos[1] = spot.foot[1] + 4.0;
+        let hp = s.units[i].hp;
+        s.drop_ladder(0);
+        assert!(s.units[i].hp < hp - 20.0 && s.units[i].ladder == 0);
+    }
+
+    #[test]
+    fn places_for_ladders() {
+        for race in 0..3 {
+            let s = castle(race);
+            let c = &s.terrain.works.castles[0];
+            for g in &s.terrain.works.gates {
+                let near: Vec<_> = s.spots.iter().filter(|q| dist2(&q.foot, &g.pos) < 2500.0).collect();
+                let open = near.iter().filter(|q| {
+                    // Seen from forty metres before the gate.
+                    let l = (g.pos[0] - c.centre.0).hypot(g.pos[2] - c.centre.1);
+                    let from = [g.pos[0] + (g.pos[0] - c.centre.0) / l * 40.0, g.pos[2] + (g.pos[2] - c.centre.1) / l * 40.0];
+                    (0..=20).all(|k| { let f = k as f32 / 20.0; !s.terrain.is_blocked(from[0] + (q.foot[0] - from[0]) * f, from[1] + (q.foot[2] - from[1]) * f) })
+                }).count();
+                println!("race {race} gate {:?}: {} places near, {open} in sight, heights {:?}", g.pos, near.len(), near.iter().take(4).map(|q| (q.foot[1] as i32, q.top[1] as i32)).collect::<Vec<_>>());
+            }
+        }
+    }
+
+    #[test]
+    fn sieges_use_ladders() {
+        for race in 0..3 {
+            let m = Map::of("L03", 7, [0, race]);
+            let mut s = Sim::new(m.terrain, m.bases);
+            s.decks = [[1.6, 14.0, 2.6, 0.0]; 2];
+            s.hold(&m.owners);
+            s.mode = 5;
+            s.start(&m.flags, [150, 150], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005], [750, 470], 500.0);
+            let (mut most, mut up, mut on, mut gate) = (0, 0, std::collections::HashSet::new(), None);
+            while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 900 {
+                s.step();
+                most = most.max(s.ladders.len());
+                for (i, u) in s.units.iter().enumerate().filter(|(_, u)| u.alive && u.ladder > 0) { on.insert((i, u.ladder)); }
+                up += (s.units.iter().any(|u| u.alive && u.mount > 0)) as u32;
+                if gate.is_none() && s.gates.iter().any(|g| g.hp <= 0.0) { gate = Some(s.tick / 30); }
+            }
+            let g = s.game.as_ref().unwrap();
+            println!("race {race}: winner {} after {} s, gate {gate:?}, {most} ladders of {} places, {} climbs, riders {} s, walls broken {}, kills {:?}", g.winner, s.tick / 30, s.spots.len(), on.len(), up / 30, s.walls.iter().filter(|w| **w <= 0.0).count(), s.kills);
+        }
+    }
+}

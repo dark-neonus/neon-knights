@@ -100,6 +100,33 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| &s.gates).flat_map(|g| [g.hp / 1500.0, g.open as u8 as f32, g.team as f32]).collect()
     }
 
+    /// Strength left of every piece of the castles, from 0 to 1.
+    #[func]
+    fn walls(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.wall_state()).collect()
+    }
+
+    /// For tests: strikes a piece of a castle.
+    #[func]
+    fn hit_wall(&mut self, piece: u32, damage: f32) {
+        self.sim.as_mut().expect("setup first").hurt_wall(piece as usize, damage);
+    }
+
+    /// Seven numbers per ladder: foot, where it leans, and how far it stands up from 0 to 1.
+    #[func]
+    fn ladders(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.ladders.iter().flat_map(|l| {
+            let p = s.spot(l);
+            [p.foot[0], p.foot[1], p.foot[2], p.rim[0], p.rim[1], p.rim[2], l.up]
+        })).collect()
+    }
+
+    /// Place for riders on a team's beasts: half width, height, half length, middle.
+    #[func]
+    fn set_deck(&mut self, team: u32, deck: Vector4) {
+        self.sim.as_mut().expect("setup first").decks[team as usize] = [deck.x, deck.y, deck.z, deck.w];
+    }
+
     /// Height of the ground, stairs or wall top under a point.
     #[func]
     fn floor(&self, x: f32, y: f32, z: f32) -> f32 {
@@ -214,7 +241,7 @@ impl BattleSim {
         self.sim.as_mut().expect("setup first").enter(kind, point as usize)
     }
 
-    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block, 16 ghost horse. `attack` is the strength of a released blow, 0 for none.
+    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block, 16 use or ghost horse, 32 raise a ladder. `attack` is the strength of a released blow, 0 for none.
     #[func]
     fn player_input(&mut self, walk: Vector2, yaw: f32, pitch: f32, keys: u32, attack: f32) {
         let Some(s) = &mut self.sim else { return };
@@ -228,6 +255,7 @@ impl BattleSim {
             jump: old.jump || keys & 4 != 0,
             block: keys & 8 != 0,
             horse: old.horse || keys & 16 != 0,
+            ladder: old.ladder || keys & 32 != 0,
             attack: old.attack.max(attack),
         };
     }
@@ -246,7 +274,7 @@ impl BattleSim {
         vdict! {
             "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0,
+            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1,
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }

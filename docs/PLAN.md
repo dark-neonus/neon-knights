@@ -19,11 +19,11 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 
 | Step | Content | Needs |
 |---|---|---|
-| 1 | Sizes: knight 1.2x, hero 1.5x; reach and arrows measured to the body's outline | - |
+| 1 (done) | Sizes: knight 1.2x, hero 1.5x; reach and arrows measured to the body's outline | - |
 | 2 | Crossbowman, heavy knight, paladin for all races | 1 |
 | 3 | Horsemen, fire mages, ice mages for all races | 1 |
-| 4 | Ladders: place, climb, push over, use again | - |
-| 5 | Breakable walls, then the three beasts with riders | 1 |
+| 4 (done) | Ladders: place, climb, push over, use again; `-- siege <race> <folder>` checks them | - |
+| 5 (rules done, beasts' models missing) | Breakable walls, then the three beasts with riders | 1 |
 
 To watch: the hero at 1.5x is 2.7 m tall, so doors and stairs inside the castles must be checked again. A beast at 10x is 18 m tall, more than twice the outer wall, and cannot enter a castle's streets; it opens the wall from outside.
 Open question: the user's text names both 10x and 15x the height for the beasts; 10x is written down.

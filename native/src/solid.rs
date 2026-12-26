@@ -12,13 +12,15 @@ pub const TALL: f32 = 1.75;
 /// Steepest land he walks up.
 const STEEP: f32 = 1.25;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Solid {
     n: usize,
     /// Triangles of cell c: list[head[c]..head[c + 1]].
     head: Vec<u32>,
     list: Vec<u32>,
     tris: Vec<[V; 3]>,
+    /// First triangle of every piece.
+    parts: Vec<u32>,
 }
 
 fn sub(a: V, b: V) -> V {
@@ -77,8 +79,9 @@ impl Solid {
     pub fn build(size: f32, shapes: &HashMap<String, Vec<V>>, pieces: &[Piece], name: impl Fn(&Piece) -> String) -> Self {
         let n = (size / CELL).ceil() as usize + 1;
         let mut s = Solid { n, ..Default::default() };
-        for p in pieces.iter().filter(|p| p.gate == crate::castle::NONE) {
-            let Some(shape) = shapes.get(&name(p)) else { continue };
+        for p in pieces {
+            s.parts.push(s.tris.len() as u32);
+            let Some(shape) = shapes.get(&name(p)).filter(|_| p.gate == crate::castle::NONE) else { continue };
             let (sin, cos) = p.yaw.to_radians().sin_cos();
             s.tris.extend(shape.chunks_exact(3).map(|t| {
                 [0, 1, 2].map(|i| {
@@ -114,6 +117,14 @@ impl Solid {
             }
         }
         s
+    }
+
+    /// A piece has fallen: nothing meets its triangles any more.
+    pub fn remove(&mut self, k: usize) {
+        if let Some(a) = self.parts.get(k).copied() {
+            let b = self.parts.get(k + 1).map_or(self.tris.len(), |b| *b as usize);
+            self.tris[a as usize..b].fill([[0.0, -1e6, 0.0]; 3]);
+        }
     }
 
     pub fn is_empty(&self) -> bool {

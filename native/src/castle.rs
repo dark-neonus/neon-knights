@@ -44,6 +44,8 @@ pub struct Deck {
     pub cell: u32,
     pub y: f32,
     pub castle: u8,
+    /// Its wall has fallen.
+    pub dead: bool,
     pub at: (f32, f32),
     rect: [f32; 4],
     /// Smaller than `rect` where a low rail keeps men from walking off.
@@ -338,7 +340,7 @@ impl Mason<'_> {
         let k = self.t.works.decks.len() as u32;
         let at = ((rail[0] + rail[2]) / 2.0, (rail[1] + rail[3]) / 2.0);
         let y = self.level + y + WALK;
-        self.t.works.decks.push(Deck { cell: c as u32, y, castle: self.id, at, rect, rail, links: vec![], ground: vec![], ring: NONE, strips: vec![] });
+        self.t.works.decks.push(Deck { cell: c as u32, y, castle: self.id, dead: false, at, rect, rail, links: vec![], ground: vec![], ring: NONE, strips: vec![] });
         self.t.built[c] = true;
         let s = self.site(c);
         s.deck = k;
@@ -576,8 +578,19 @@ pub fn finish(t: &mut Terrain) {
         }
     }
     for i in 0..works.castles.len() {
+        routes(&mut works, i);
+    }
+    t.works = works;
+}
+
+/// Ways along the wall tops of a castle.
+fn routes(works: &mut Works, i: usize) {
+    {
         // The outer ring is what the stairs lead to.
         let mut ring: Vec<u32> = vec![];
+        for d in works.decks.iter_mut().filter(|d| d.castle as usize == i) {
+            d.ring = NONE;
+        }
         let mut todo: Vec<u32> = works.castles[i].ramps.iter().map(|r| works.ramps[*r as usize].exit).collect();
         while let Some(d) = todo.pop() {
             if works.decks[d as usize].ring == NONE {
@@ -603,7 +616,6 @@ pub fn finish(t: &mut Terrain) {
         }
         (works.castles[i].ring, works.castles[i].next) = (ring, next);
     }
-    t.works = works;
 }
 
 impl Ramp {
@@ -663,6 +675,46 @@ impl Works {
 }
 
 impl Terrain {
+    /// A stretch of wall falls: its cells become open ground, and the ways along the top end there.
+    pub fn breach(&mut self, k: usize) {
+        let p = self.works.pieces[k].clone();
+        let a = p.yaw.to_radians();
+        let turn = (a.sin(), a.cos());
+        let (long, deep) = ((2.0 * p.scale[0]).max(2.2) + 0.5, 4.3);
+        let mut gone = vec![];
+        for i in -8..=8 {
+            for j in -8..=8 {
+                let c = self.cell(p.pos[0] + i as f32, p.pos[2] + j as f32);
+                let mid = ((c % self.n) as f32 * CELL + 2.0, (c / self.n) as f32 * CELL + 2.0);
+                let (x, z) = local((p.pos[0], p.pos[2]), turn, mid.0, mid.1);
+                let Some(s) = self.works.site(c) else { continue };
+                if x.abs() <= long && z.abs() <= deep && s.deck != NONE && s.ramp == NONE && s.gate == NONE && !gone.contains(&c) {
+                    gone.push(c);
+                }
+            }
+        }
+        for c in &gone {
+            let s = *self.works.site(*c).unwrap();
+            let d = s.deck as usize;
+            if self.works.decks[d].cell as usize == *c {
+                self.works.decks[d].dead = true;
+                self.works.decks[d].links.clear();
+                self.works.decks[d].ground.clear();
+                self.works.decks.iter_mut().for_each(|o| o.links.retain(|l| *l != d as u32));
+            }
+            if s.block == NONE {
+                self.works.cell[*c] = 0;
+                self.built[*c] = false;
+            } else {
+                // A house stays where the wall stood.
+                let i = self.works.cell[*c] as usize;
+                self.works.sites[i].deck = NONE;
+            }
+        }
+        self.rebuild_blocked();
+        routes(&mut self.works, p.castle as usize);
+    }
+
     /// Ground, stairs or wall top under a man whose feet are at height `y`.
     pub fn floor(&self, x: f32, z: f32, y: f32) -> f32 {
         let h = self.height(x, z);

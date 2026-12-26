@@ -34,35 +34,35 @@ func open(new_units: Array, new_points: Array, new_wait: float, new_race := "hum
 
 func _build() -> void:
 	_clear()
-	var sheet := _board(Rect2(360, 80, 1200, 800))
-	var head: Label = sheet.write("You have fallen", Vector2(0, 44), 50, Kit.title)
-	head.size.x = 1200
+	var sheet := _board(Rect2(80, 24, 1760, 920))
+	var head: Label = sheet.write("You have fallen", Vector2(0, 26), 46, Kit.title)
+	head.size.x = 1760
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sheet.write("Fight on as", Vector2(90, 124), 28, Kit.bold)
 	var group := ButtonGroup.new()
-	var step := minf(196., 1030. / maxf(units.size(), 1.))
-	var x := 600. - step * units.size() * .5
+	# Two rows of large pictures.
+	var row := ceili(units.size() / 2.) if units.size() > 6 else units.size()
+	var step := minf(244., 1600. / maxf(row, 1.))
 	for i in units.size():
 		var u: Dictionary = units[i]
-		var b := _button("portrait", u.name, Rect2(x + i * step + 6, 166, step - 12, (step - 12) * 1.22), func() -> void: unit = i, 24, sheet, Kit.pic(race, "unit_" + u.id))
+		var b := _button("portrait", u.name, Rect2(880. + (i % row - (row if i < row else units.size() - row) * .5) * step + 6, 104. + i / row * 292., step - 12, 282.), func() -> void: unit = i, 24, sheet, Kit.pic(race, "unit_" + u.id))
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == unit
 		if i == unit: _focus(b)
-	sheet.write("Enter the battle at", Vector2(90, 440), 28, Kit.bold)
+	sheet.write("Enter the battle at", Vector2(110, 770), 28, Kit.bold)
 	group = ButtonGroup.new()
-	step = minf(150., 1030. / maxf(points.size(), 1.))
-	x = 600. - step * points.size() * .5
+	step = minf(140., 800. / maxf(points.size(), 1.))
+	var x := 400.
 	for i in points.size():
 		var p: Dictionary = points[i]
-		var b := _button("cloth", p.name, Rect2(x + i * step + (step - 124.) * .5, 490, 124, 186), func() -> void: point = i, 34 if p.name.length() < 3 else 28, sheet, Kit.pic(race, "flag"))
+		var b := _button("cloth", p.name, Rect2(x + i * step + (step - 120.) * .5, 704, 120, 180), func() -> void: point = i, 34 if p.name.length() < 3 else 28, sheet, Kit.pic(race, "flag"))
 		b.material = Kit.shader("cloth", {"top": .14, "dye": Kit.DYE[clampi(p.owner, 0, 1)], "amount": 0. if p.owner < 0 else 1.})
 		b.toggle_mode = true
 		b.button_group = group
 		b.locked = p.owner != 0
 		b.tooltip_text = "" if p.owner == 0 else "Not in our hands"
 		b.button_pressed = i == point and p.owner == 0
-	go = _button("sign", "", Rect2(730, 850, 460, 154), func() -> void: ready_to_go = not ready_to_go, 38)
+	go = _button("sign", "", Rect2(1330, 742, 440, 150), func() -> void: ready_to_go = not ready_to_go, 38)
 	shown = -1
 
 

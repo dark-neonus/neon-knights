@@ -8,7 +8,7 @@ const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -50,6 +50,9 @@ func _ready() -> void:
 	var saved: Dictionary = options.get("saved", {}); options.erase("saved")
 	if saved and not sim.load_battle(saved.sim): push_warning("save does not fit"); saved = {}
 	if not saved: sim.start(sides, PackedFloat32Array(MIX), pools, options.limit if mode < 2 else maxi(sides.x + pools.x, sides.y + pools.y))
+	for team in 2: # men ride on beasts once those have a model with a place for them
+		var deck: Array = libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("deck", [])
+		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs, KINDS.values() + [BEAST], total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); sounds.ear = player.cam
@@ -180,7 +183,8 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind != Player.RIDER: item.push_front({"name": "Ghost Horse", "ammo": -1, "active": false, "on": s.horse, "key": "E"})
+	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	var pos := player.cam.position
 	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
 	hud.update({"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
@@ -214,6 +218,11 @@ func _events(e: PackedFloat32Array) -> void:
 				if far < 90: effects.chill(pos, a, sounds.races[int(b)])
 				sounds.at(pos, "cast", 0.0, .6 if sounds.races[int(b)] == "necropolis" else 1.5)
 			SWEEP: sounds.at(pos + Vector3(0, 8, 0), "wave", 5.0, .55)
+			WALL:
+				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); hud.announce("A wall has fallen", 0 if sim.castle_pieces()[int(a)].team == 1 else 1); player._shake += .8 * clampf(1 - far / 60, 0, 1)
+				else: sounds.at(pos + Vector3(0, 3, 0), "block", 2.0, .6); if far < 80: effects.burst("dust", pos + Vector3(0, 3, 0))
+				continue
+			LADDER: sounds.at(pos, "block" if a > 0 else "fall", 0.0, .8); continue
 			FLAG:
 				var f: String = _match.flags[int(a)].name if _match else ""
 				if b >= 0: hud.announce("Flag %s captured" % f if b == 0 else "Flag %s lost" % f, int(b)); sounds.own("flag" if b == 0 else "horn", -7.0)

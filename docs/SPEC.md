@@ -65,7 +65,7 @@ Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee an
 | U08 | Horseman | 1.5x with horse | 200 | 25% | 9.0 | 35 | 1.1 | 2.5 | Charge x2 at full speed |
 | U09 | Fire Mage | 1.5x | 60 | 0% | 3.6 | 70 | 3.5 | 60 | Fireball, 4 m blast, burn 5/s for 4 s |
 | U10 | Ice Mage | 1.5x | 60 | 0% | 3.6 | 20 | 5.0 | 20 | Cone: freeze 3 s to 12 m, slow 50% to 20 m |
-| U11 | Elephant | 10x | 2500 | 30% | 2.6 | 80 | 2.5 | 4.0 | Head swing over a wide area with a huge throwback; breaks walls; can be ridden. See below |
+| U11 | Elephant | 10x | 2500 | 30% | 2.6 | 80 | 5.0 (D) | 4.0 | Head swing over a wide area with a huge throwback; breaks walls; can be ridden. See below |
 | U12 | Hero | 1.5x | 220 | 30% | 4.4 | by weapon | - | - | See below |
 
 **Size** is the height compared with a swordsman (1.8 m).
@@ -164,6 +164,9 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 - **Climbing:** everyone, the player too, can walk on wall tops, stairs, ramps, tower platforms and bridges. Floors are the `walk` boxes and ramps of the pieces; a man stands on the highest floor no more than 0.6 m above his feet, and falls (with damage above 4 m) when it ends. Stairs every 40 m of wall and in every tower. When a piece breaks, its floor goes and the men on it fall.
 - **Wall defence:** each layout lists shooting posts at the battlements (one per 2 m) and the walking routes between posts and stairs. Defending ranged units take the free posts nearest to the enemy, shoot down (+25% range from a wall) and get 50% cover from arrows; a fallen archer's post is refilled. Defending melee units hold gate, breaches and stair heads. Attackers come through gate, breaches and siege ladders, then up the stairs.
 - **Ladders:** soldiers place ladders against walls and climb them. A placed ladder stays and can be used again by anyone. Men on the wall can push it over; everyone on it falls and takes fall damage.
+  - Player: **F** raises a ladder at a wall, **E** climbs, pushes a ladder over from above, or lets go. Soldiers use ladders while the gate is shut, at most 8 per castle; one defender needs 6.5 s to push one over (D).
+- **Breakable walls (D):** plain stretches of wall have 4000 health (Elf 1600). Beasts, fireballs and shockwaves harm them; below 65% they crack, at 0 they fall, men on top fall too, and both armies walk through the gap. Towers, stairs and gatehouses stand firm.
+- **Riders:** up to 4 bowmen climb on a beast near them; the player steps on and off with **E** and walks about on its back.
 - HP: gate 1500, wood wall 800, stone wall 4000, tower 6000. Swords and arrows do 2% damage to stone and 30% to wood; hammer and fireball 50%; siege 100%.
 - **Engines (S):** S01 catapult (400 damage, 5 m, 8 s, 250 m), S02 trebuchet (1200, 7 m, 18 s, 400 m), S03 battering ram (250 per hit on gates, 3 s). Crew of 2 bots; the player can take over. Engines can be destroyed.
 
