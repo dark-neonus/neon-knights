@@ -1241,12 +1241,10 @@ impl Sim {
             // From the ground, so that it does not count as an arrow.
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
-        if let Some(k) = self.wall_near(team, &at, radius * 0.5 + 2.0) {
-            self.hurt_wall(k, damage * siege::WALL_HARM);
-        }
+        self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { siege::WALL_HARM });
         let gates: Vec<usize> = (0..self.terrain.works.gates.len()).filter(|k| self.gates[*k].team != team && self.gates[*k].hp > 0.0 && dist2(&at, &self.terrain.works.gates[*k].pos) < (radius + 2.0).powi(2)).collect();
         for k in gates {
-            self.hurt_gate(k, damage);
+            self.hurt_gate(k, damage * if fire.is_some() { siege::FIRE_GATE } else { 1.0 });
         }
         self.hurt_engines(at, radius, damage * 0.5, team);
     }

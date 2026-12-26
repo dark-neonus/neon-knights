@@ -6,6 +6,10 @@ use crate::solid::Solid;
 const WALL_HP: [f32; 3] = [4000.0, 1600.0, 4000.0];
 /// Share of a blast that a wall feels, and what one sweep of a beast does to it.
 pub const WALL_HARM: f32 = 0.5;
+/// Fire bites deeper into walls, houses and gates.
+pub const FIRE_HARM: f32 = 4.0;
+pub const FIRE_GATE: f32 = 2.0;
+const HOUSE: f32 = 700.0;
 const RAM: f32 = 2000.0;
 /// Metres a second on a ladder, and seconds to raise one.
 const CLIMB: f32 = 2.2;
@@ -56,17 +60,24 @@ pub struct Breach {
 impl Sim {
     /// Strength left of every piece of the castles, 1 for what cannot break.
     pub fn wall_state(&self) -> Vec<f32> {
-        self.terrain.works.pieces.iter().enumerate().map(|(k, p)| if soft(p.id) { (self.walls.get(k).copied().unwrap_or(1.0) / self.wall_hp(p.castle)).max(0.0) } else { 1.0 }).collect()
+        self.terrain.works.pieces.iter().enumerate().map(|(k, p)| self.strength(p).map_or(1.0, |hp| (self.walls.get(k).copied().unwrap_or(hp) / hp).max(0.0))).collect()
     }
 
-    fn wall_hp(&self, castle: u8) -> f32 {
-        WALL_HP[self.terrain.works.castles[castle as usize].race as usize % 3]
+    /// What a piece of a castle withstands. None: it stands for ever.
+    fn strength(&self, p: &crate::castle::Piece) -> Option<f32> {
+        let race = self.terrain.works.castles[p.castle as usize].race % 3;
+        match p.id {
+            "B01" | "B02" => Some(WALL_HP[race as usize]),
+            "B11" | "B12" => Some(HOUSE),
+            "B13" | "B14" if race < 2 => Some(HOUSE),
+            _ => None,
+        }
     }
 
     /// Called once the castles have their owners.
     pub(super) fn build_siege(&mut self) {
         let t = &self.terrain;
-        self.walls = t.works.pieces.iter().map(|p| if soft(p.id) { self.wall_hp(p.castle) } else { f32::MAX }).collect();
+        self.walls = t.works.pieces.iter().map(|p| self.strength(p).unwrap_or(f32::MAX)).collect();
         self.spots.clear();
         for p in t.works.pieces.iter().filter(|p| soft(p.id)) {
             let c = &t.works.castles[p.castle as usize];
@@ -108,13 +119,25 @@ impl Sim {
         }
     }
 
-    pub fn hurt_wall(&mut self, k: usize, damage: f32) {
-        if self.walls[k] <= 0.0 {
+    /// A blast harms the nearest stretch of wall and every house it reaches.
+    pub(super) fn blast_walls(&mut self, team: u8, at: &[f32; 3], radius: f32, damage: f32) {
+        if self.owners.is_empty() {
             return;
         }
-        self.walls[k] -= damage;
+        if let Some(k) = self.wall_near(team, at, radius * 0.5 + 2.0) {
+            self.hurt_wall(k, damage);
+        }
+        let near: Vec<usize> = self.terrain.works.pieces.iter().enumerate().filter(|(k, p)| !soft(p.id) && self.walls[*k] > 0.0 && self.walls[*k] < f32::MAX && dist2(at, &p.pos) < (radius * 0.6 + 4.0).powi(2)).map(|q| q.0).collect();
+        for k in near {
+            self.hurt_wall(k, damage);
+        }
+    }
+
+    pub fn hurt_wall(&mut self, k: usize, damage: f32) {
         let p = self.terrain.works.pieces[k].clone();
-        let left = (self.walls[k] / self.wall_hp(p.castle)).max(0.0);
+        let Some(whole) = self.strength(&p).filter(|_| self.walls[k] > 0.0) else { return };
+        self.walls[k] -= damage;
+        let left = (self.walls[k] / whole).max(0.0);
         self.tell(What::Wall, p.pos, k as f32, left);
         if left <= 0.0 {
             self.falling.push(k);
@@ -600,6 +623,29 @@ mod tests {
         s.player.input.reins = true;
         s.step();
         assert!(!s.player.reins && s.units[s.player.id as usize].mount != 0, "he stays on its back");
+    }
+
+    #[test]
+    fn fire_brings_down_walls_and_houses() {
+        for race in 0..3 {
+            let mut s = castle(race);
+            let pieces = s.terrain.works.pieces.clone();
+            for house in [false, true] {
+                let k = (0..pieces.len()).find(|k| s.walls[*k] < f32::MAX && soft(pieces[*k].id) != house).unwrap();
+                let p = pieces[k].pos;
+                let mut n = 0;
+                while s.walls[k] > 0.0 {
+                    s.burst([p[0], p[1] + 2.0, p[2]], BLAST, hero_arms(DEFS[HERO as usize], 3).damage, 0, NONE, Some([BURN, BURN_HARM]));
+                    n += 1;
+                }
+                let gone = std::mem::take(&mut s.falling);
+                assert!(gone.contains(&k));
+                let b = s.breach_work(gone)();
+                s.take_breach(b);
+                println!("race {race}, house {house}: {n} fireballs of the hero; ground open: {}", !s.terrain.is_blocked(p[0], p[2]));
+                assert!(n <= 5 && (!house || !s.terrain.is_blocked(p[0], p[2])));
+            }
+        }
     }
 
     #[test]

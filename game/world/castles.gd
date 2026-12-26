@@ -37,7 +37,7 @@ func build(sim: BattleSim, races: Array) -> void:
 		at.y = p.pos.y
 		var key := [id, p.team, at]
 		if not groups.has(key): groups[key] = []
-		if p.id in ["B01", "B02"]: _walls[number] = {key = key, n = groups[key].size(), id = id, p = p, view = null}
+		if p.id in ["B01", "B02", "B11", "B12"] or p.id in ["B13", "B14"] and not id.begins_with("N"): _walls[number] = {key = key, n = groups[key].size(), id = id, p = p, view = null}
 		groups[key].append(Transform3D(Basis(Vector3.UP, deg_to_rad(p.yaw)) * Basis.from_scale(p.scale), p.pos - at))
 	var known := {} # the player walks on what he sees
 	for key in groups:

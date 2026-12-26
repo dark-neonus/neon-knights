@@ -680,6 +680,27 @@ impl Terrain {
         let p = self.works.pieces[k].clone();
         let a = p.yaw.to_radians();
         let turn = (a.sin(), a.cos());
+        if !crate::sim::siege::soft(p.id) {
+            // A house: its ground is open again.
+            for i in -2..=2 {
+                for j in -2..=2 {
+                    let c = self.cell(p.pos[0] + i as f32 * CELL, p.pos[2] + j as f32 * CELL);
+                    let mid = ((c % self.n) as f32 * CELL + 2.0, (c / self.n) as f32 * CELL + 2.0);
+                    let (x, z) = local((p.pos[0], p.pos[2]), turn, mid.0, mid.1);
+                    let Some(s) = self.works.site(c).copied() else { continue };
+                    let own = if s.block == NONE { s.top > f32::MIN && x.abs() < 4.0 && z.abs() < 4.0 } else {
+                        let at = self.works.blocks[s.block as usize].at;
+                        s.fine && (at.0 - p.pos[0]).hypot(at.1 - p.pos[2]) < 0.8
+                    };
+                    if own && s.deck == NONE && s.ramp == NONE && s.gate == NONE {
+                        self.works.cell[c] = 0;
+                        self.built[c] = false;
+                    }
+                }
+            }
+            self.rebuild_blocked();
+            return;
+        }
         let (long, deep) = ((2.0 * p.scale[0]).max(2.2) + 0.5, 4.3);
         let mut gone = vec![];
         for i in -8..=8 {

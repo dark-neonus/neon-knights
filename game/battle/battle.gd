@@ -158,6 +158,8 @@ func _process(dt: float) -> void:
 func _look() -> void:
 	_match = sim.match_state()
 	army.show_flags(_match.flags)
+	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces()})
+	hud.survey(sim.soldiers(0), sim.soldiers(1))
 	var p := player.cam.position
 	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
 	if _match.winner >= 0 and not _ended:
@@ -184,13 +186,22 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave the engine"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
+	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
+	if hud.help: # F1
+		hud.help = false; _view = get_viewport().get_texture().get_image()
+		pause.open(options.race); pause.open_controls(); _capture(false); get_tree().paused = true
 	var pos := player.cam.position
 	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
 	hud.update({"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
-		"map_size": _size, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged, "packs": 0})
+		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged})
+
+var _pieces: Array[Dictionary] = []
+func _fallen(piece: int) -> void:
+	if _pieces.is_empty(): _pieces = sim.castle_pieces()
+	if _pieces[piece].id in ["B01", "B02"]: hud.announce("A wall has fallen", 0 if _pieces[piece].team == 1 else 1)
 
 func _events(e: PackedFloat32Array) -> void:
 	var ear := player.cam.position; var heard := 0
@@ -220,7 +231,7 @@ func _events(e: PackedFloat32Array) -> void:
 				sounds.at(pos, "cast", 0.0, .6 if sounds.races[int(b)] == "necropolis" else 1.5)
 			SWEEP: sounds.at(pos + Vector3(0, 6, 0), "wave", 5.0, .55)
 			WALL:
-				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); hud.announce("A wall has fallen", 0 if sim.castle_pieces()[int(a)].team == 1 else 1); player._shake += .8 * clampf(1 - far / 60, 0, 1)
+				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); _fallen(int(a)); player._shake += .8 * clampf(1 - far / 60, 0, 1)
 				else: sounds.at(pos + Vector3(0, 3, 0), "block", 2.0, .6); if far < 80: effects.burst("dust", pos + Vector3(0, 3, 0))
 				continue
 			ENGINE:

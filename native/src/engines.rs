@@ -399,9 +399,7 @@ impl Sim {
                     let low = [s.pos[0], terrain.floor(s.pos[0], s.pos[2], s.pos[1] + 0.5), s.pos[2]];
                     self.burst(if s.pos[1] - low[1] > 3.0 { s.pos } else { low }, m.radius, m.damage, s.team, s.by, None);
                     // Stone against stone: the wall feels all of it.
-                    if let Some(k) = self.wall_near(s.team, &s.pos, m.radius * 0.5 + 2.0) {
-                        self.hurt_wall(k, m.damage * (1.0 - siege::WALL_HARM));
-                    }
+                    self.blast_walls(s.team, &s.pos, m.radius, m.damage * (1.0 - siege::WALL_HARM));
                     self.hurt_engines(s.pos, m.radius, m.damage, s.team);
                     return false;
                 }
