@@ -1,4 +1,5 @@
 //! Godot binding for the battle simulation.
+mod beast_bones;
 mod crowd;
 mod hold;
 mod marks;
