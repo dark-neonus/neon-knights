@@ -122,6 +122,10 @@ impl Sim {
 
     /// A blast harms the nearest stretch of wall and every house it reaches.
     pub(super) fn blast_walls(&mut self, team: u8, at: &[f32; 3], radius: f32, damage: f32) {
+        // Lone watchtowers stand on every map; nobody breaks one with friends inside.
+        if self.terrain.strike_tower(at, radius, damage, |t| self.units.iter().any(|u| u.alive && u.team == team && t.holds(u.pos[0], u.pos[2]))) {
+            Arc::make_mut(&mut self.terrain).fell();
+        }
         if self.owners.is_empty() {
             return;
         }
