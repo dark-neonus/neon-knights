@@ -266,6 +266,8 @@ pub struct Unit {
     pub guard: f32,
     /// A captain's shot under way (1 arrow, 2 fireball), at whom, and seconds until his next fireball.
     arm: u8,
+    /// Seconds he still has the bow in his hand.
+    pub bow: f32,
     /// Seconds he still looks for a way round what he ran against.
     balk: f32,
     mark: u32,

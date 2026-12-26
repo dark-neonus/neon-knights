@@ -1,5 +1,6 @@
 //! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
 use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIMS, BEAST, DEFS, DT, KINDS, NONE, Sim, Unit, angle_delta, crew};
+use crate::sim::groups::CAPTAIN;
 use godot::classes::MultiMesh;
 use godot::prelude::*;
 use rayon::prelude::*;
@@ -35,7 +36,10 @@ pub struct Eye {
 }
 
 /// Clip per team, unit kind and animation state.
-type Clips = [[[Clip; ANIMS]; KINDS]; 2];
+type Clips = [[[Clip; ANIMS]; LOOKS]; 2];
+/// After the kinds: a captain with his bow.
+const BOWMAN: usize = KINDS;
+const LOOKS: usize = KINDS + 1;
 
 #[derive(Default)]
 pub struct Crowd {
@@ -47,7 +51,7 @@ pub struct Crowd {
 }
 
 fn slot(team: usize, kind: usize, lod: usize) -> usize {
-    (team * KINDS + kind) * LODS + lod
+    (team * LOOKS + kind) * LODS + lod
 }
 
 /// Writes one man; those out of sight only if their shadow may be seen.
@@ -69,7 +73,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
     // Below 0: how frozen he is.
     let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
-    let (team, kind) = (u.team as usize, u.kind as usize);
+    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else { u.kind as usize });
     let raised = &clips[team][kind][(ANIM_GUARD + u.anim.min(ANIM_RUN)) as usize];
     let c = if u.guard > 0.0 && u.anim <= ANIM_RUN && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
     let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
@@ -91,7 +95,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
 
 impl Crowd {
     pub fn set_mesh(&mut self, team: usize, kind: usize, lod: usize, mm: Gd<MultiMesh>) {
-        self.meshes.resize(2 * KINDS * LODS, None);
+        self.meshes.resize(2 * LOOKS * LODS, None);
         self.meshes[slot(team, kind, lod)] = Some(mm);
     }
 
@@ -109,7 +113,7 @@ impl Crowd {
         const SHARE: usize = 1024;
         let parts: Vec<Vec<Vec<f32>>> = crew().install(|| {
             s.units.par_chunks(SHARE).enumerate().map(|(c, men)| {
-                let mut out = vec![vec![]; 2 * KINDS * LODS];
+                let mut out = vec![vec![]; 2 * LOOKS * LODS];
                 for (k, u) in men.iter().enumerate() {
                     if u.kind == BEAST && !(far_beasts && Vector3::from_array(u.pos).distance_to(eye.at) > BEAST_DIST) {
                         continue;

@@ -1,5 +1,5 @@
 extends Node3D
-## Units side by side in sunlight, as the crowd draws them: `res://tests/lineup.tscn -- <picture> <metres per unit> <id[/state or clip][@seconds][@yaw],...;next row> [shader file for the left half of each pair]`
+## Units side by side in sunlight, as the crowd draws them: `res://tests/lineup.tscn -- <picture> <metres per unit> <id[/state or clip][@seconds][@yaw][@bow],...;next row> [shader file for the left half of each pair]`
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args(); var step := float(args[1]); var rows := args[2].split(";"); var libs := {}; var wide := 0
 	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(.50, .58, .68); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -13,7 +13,7 @@ func _ready() -> void:
 			if not libs.has(race): libs[race] = UnitLibrary.new(race)
 			var lib: UnitLibrary = libs[race]; var states: Array = lib.meta.units[id].get("states", UnitLibrary.STATES.get(id, [])); if states.size() == 6: states = states + UnitLibrary.SUFFER
 			var clip := p[0].get_slice("/", 1); var c: Dictionary = lib.meta.clips[clip if lib.meta.clips.has(clip) else states[state]]
-			var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.mesh = lib.mesh(id, 0); m.instance_count = 1; m.custom_aabb = AABB(Vector3.ONE * -20, Vector3.ONE * 40)
+			var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.mesh = lib.with_bow(0) if p.size() > 3 else lib.mesh(id, 0); m.instance_count = 1; m.custom_aabb = AABB(Vector3.ONE * -20, Vector3.ONE * 40)
 			var at := Vector3((i - (ids.size() - 1) / 2.0) * step, 0, -r * step * 1.1)
 			m.set_instance_transform(0, Transform3D(Basis(Vector3.UP, deg_to_rad(float(p[2]) if p.size() > 2 else 25.0)), at)); m.set_instance_custom_data(0, Color(c.start + mini(int(float(p[1]) * 30) if p.size() > 1 else 5, c.frames - 1), 0, 0, 0))
 			var n := MultiMeshInstance3D.new(); n.multimesh = m; n.material_override = lib.look(id)

@@ -19,6 +19,7 @@ const STATES := {
 const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 ## Shield bearers: standing and running with the shield low, then with it raised.
 const SHIELDS := {1: ["spear_rest", "u02_spear_run", "block", "guard_run_spear"], 4: ["u01_sword_idle", "u01_run", "u05_block", "guard_run"]}
+const SPINE := 4
 const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
 var ghost: ShaderMaterial
@@ -98,3 +99,57 @@ func _far(id: String) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 	_cache["%s/3" % id] = m
 	return m
+
+## The captain as a bowman: the archer's clips, and his own wounds and deaths. The second attack is a throw.
+func set_bow_clips(sim: BattleSim, team: int, slot: int) -> void:
+	set_clips(sim, team, slot, id_of(12))
+	var names: Array = meta.units[id_of(2)].get("states", STATES["H-U03"]).slice(0, 4)
+	if meta.clips.has("cast_throw"): names[3] = "cast_throw"
+	for k in 4:
+		var c: Dictionary = meta.clips[names[k]]
+		sim.set_clip(team, slot, k, c.start, c.frames, FPS, c.loop)
+
+## The captain without his sword, with the bow of the archers in his left hand.
+func with_bow(lod: int) -> ArrayMesh:
+	var key := "bow/%d" % lod
+	if _cache.has(key): return _cache[key]
+	var man := mesh(id_of(12), lod).surface_get_arrays(0); var archer := mesh(id_of(2), lod).surface_get_arrays(0)
+	var sword := _held(man, 14); var bow := _held(archer, 10)
+	sword.merge(_held(man, SPINE, .9, 2.0)) # the bow on his back, but not the banner
+	var keep := PackedInt32Array()
+	for i in man[Mesh.ARRAY_INDEX]:
+		if not sword.has(i): keep.append(i)
+	var base: int = man[Mesh.ARRAY_VERTEX].size()
+	for i in archer[Mesh.ARRAY_INDEX]:
+		if bow.has(i): keep.append(base + i)
+	for k in Mesh.ARRAY_MAX:
+		if k != Mesh.ARRAY_INDEX and man[k] != null and archer[k] != null: man[k].append_array(archer[k])
+	man[Mesh.ARRAY_INDEX] = keep
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_cache[key] = m
+	return m
+
+## Corners of the long things a hand holds: joined pieces that hang on that hand alone. Bones as in poses.gd.
+static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var first := {}; var up := PackedInt32Array(); up.resize(at.size())
+	for i in at.size(): # corners in one place belong together
+		var p := at[i].snapped(Vector3.ONE * .0005)
+		up[i] = first.get_or_add(p, i)
+	var root := func(i: int) -> int:
+		while up[i] != i: i = up[i]
+		return i
+	for t in range(0, index.size(), 3):
+		for k in 2: up[root.call(index[t + k + 1])] = root.call(index[t])
+	var size := {}; var alone := {}
+	for i in at.size():
+		var r: int = root.call(i)
+		size[r] = (size[r] as AABB).expand(at[i]) if size.has(r) else AABB(at[i], Vector3.ZERO)
+		var on := c[i * 4] == hand and c[i * 4 + 2] > .99 or c[i * 4 + 1] == hand and c[i * 4 + 3] > .99
+		alone[r] = alone.get(r, true) and on
+	var out := {}
+	for i in at.size():
+		var r: int = root.call(i)
+		if alone[r] and (size[r] as AABB).get_longest_axis_size() > least and (size[r] as AABB).end.y < top: out[i] = true
+	return out

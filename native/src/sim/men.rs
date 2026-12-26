@@ -192,6 +192,7 @@ impl Sim {
         u.poise -= DT;
         u.guard -= DT;
         u.spell -= DT;
+        u.bow -= DT;
         let stunned = u.stun > 0.0;
         if stunned {
             (u.guard, u.arm) = (0.0, 0);
@@ -314,7 +315,7 @@ impl Sim {
                 }
             }
             if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 && (u.guard <= 0.0 || u.cooldown < -0.3) {
-                u.guard = 0.0;
+                (u.guard, u.bow) = (0.0, 0.0);
                 u.cooldown = def.interval * (0.9 + 0.2 * dice.roll()) + skill.react * 0.33;
                 u.strike = CONTACT;
                 u.anim = ANIM_ATTACK + (dice.roll() * 4.0) as u8 % 4;
@@ -432,13 +433,14 @@ impl Sim {
                 u.mark = if u.target == NONE { self.far_foe(&u) } else { NONE };
             }
             if let Some(t) = self.units.get(u.mark as usize).filter(|t| u.target == NONE && t.alive && t.team != u.team && !stunned) {
+                u.bow = u.bow.max(1.2);
                 if u.cooldown <= 0.0 && u.strike < 0.0 {
                     u.arm = if u.spell <= 0.0 && dist2(&t.pos, &u.pos) > 100.0 && self.dense(t) { 2 } else { 1 };
                     if u.arm == 2 {
                         u.spell = groups::SPELL;
                     }
                     u.cooldown = 2.2 * (0.9 + 0.2 * dice.roll()) + skill.react;
-                    (u.strike, u.anim, u.anim_t) = (CONTACT, ANIM_ATTACK, 0.0);
+                    (u.strike, u.anim, u.anim_t) = (CONTACT, ANIM_ATTACK + u.arm - 1, 0.0); // draws the bow, or throws
                 }
                 if u.arm != 0 {
                     (want, in_range) = ([0.0; 2], true);
