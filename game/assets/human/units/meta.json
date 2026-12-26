@@ -2571,9 +2571,9 @@
    "name": "Peasant",
    "race": "Human",
    "tris": [
-    3070,
-    1187,
-    295
+    3142,
+    1182,
+    297
    ],
    "clips": [
     "u15_idle",

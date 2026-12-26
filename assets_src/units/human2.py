@@ -217,7 +217,7 @@ def h_u14(lod):
 def h_u15(lod):
     """Peasant: straw hat, neckerchief, leather apron."""
     n = pick(lod, 14, 9, 6)
-    ps = faces(lod, 560) + man() + [(U.peasant_body, 560), apron(lod, .50, .16, "leather"), torso([(.02, .040), (.09, .040)], n, "leather")] + straw_hat(HEAD + [0, .030, -.004], n)
+    ps = faces(lod, 560) + man() + [(U.peasant_body, 560), apron(lod, .50, .16, "leather"), torso([(.02, .040), (.09, .040)], n, "leather")] + [limb("lowerarm", "hand", ["lowerarm"], [(-.08, .026), (.5, .020), (.97, .012)], pick(lod, 9, 6, 4), "white", s, smooth=65) for s in "lr"] + straw_hat(HEAD + [0, .030, -.004], n)
     return ps + ([torso([(.80, .030), (1.02, .012)], n, "cloth", tint=1)] if lod < 2 else [])
 
 
