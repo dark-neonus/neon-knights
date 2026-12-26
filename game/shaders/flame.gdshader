@@ -22,5 +22,5 @@ void fragment() {
 	float z = textureLod(depth_map, SCREEN_UV, 0.0).r;
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	ALBEDO = through_fog(f.rgb, normalize(out_way), length(q.xyz / q.w), z <= 0.0, CAMERA_POSITION_WORLD.y);
-	ALPHA = f.a * fade;
+	ALPHA = clamp(f.a * fade, 0.0, 1.0);
 }

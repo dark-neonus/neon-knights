@@ -112,6 +112,40 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id)).map(|(_, u)| Vector3::from_array(u.pos)).collect()
     }
 
+    /// What the hero has learned, a rank for every skill of magic.rs.
+    #[func]
+    fn learn(&mut self, ranks: PackedByteArray) {
+        if let Some(s) = &mut self.sim {
+            s.learn(ranks.as_slice());
+        }
+    }
+
+    /// Uses an active skill, 1 to 14 in the order of `ACTIVE`.
+    #[func]
+    fn cast(&mut self, skill: u8) {
+        if let Some(s) = &mut self.sim {
+            s.magic.cast = skill;
+        }
+    }
+
+    /// Share of the waiting time left of each active skill.
+    #[func]
+    fn skill_waits(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| (0..sim::magic::ACTIVES).map(|k| s.magic.wait[k] / sim::magic::ACTIVE[k].1)).collect()
+    }
+
+    /// Seconds left of whirlwind, bats, giant and dome.
+    #[func]
+    fn spells(&self) -> Vector4 {
+        self.sim.as_ref().map_or(Vector4::ZERO, |s| Vector4::new(s.magic.whirl, s.magic.bats, s.magic.giant, s.magic.dome))
+    }
+
+    /// Places of the summoned guards between two ticks.
+    #[func]
+    fn guards(&self, f: f32) -> PackedVector3Array {
+        self.sim.iter().flat_map(|s| s.guards()).map(|u| Vector3::new(u.prev[0] + (u.pos[0] - u.prev[0]) * f, u.prev[1] + (u.pos[1] - u.prev[1]) * f, u.prev[2] + (u.pos[2] - u.prev[2]) * f)).collect()
+    }
+
     /// Places just above the heads of a team's living men, without the player and the beasts: for the marks.
     #[func]
     fn heads(&self, team: u8) -> PackedVector3Array {

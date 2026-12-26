@@ -32,14 +32,14 @@ func open(r: Dictionary) -> void:
 	var why: Label = sheet.write(r.get("reason", ""), Vector2(70, 104), 29, Kit.bold)
 	why.size.x = 760
 	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var rows := [["Our score", str(int(r.score.x))], ["Enemy score", str(int(r.score.y))], ["Enemies slain by you", str(r.kills)], ["Times you fell", str(r.deaths)], ["Length of the battle", Kit.clock(r.time)]]
+	var rows := [["Our score", str(int(r.score.x))], ["Enemy score", str(int(r.score.y))], ["Enemies slain by you", str(r.kills)], ["Times you fell", str(r.deaths)], ["Length of the battle", Kit.clock(r.time)], ["Experience for the hero", "+%d" % r.get("xp", 0)]]
 	var y := 178.
 	for row: Array in rows:
 		sheet.write(row[0], Vector2(130, y), 30)
 		var v: Label = sheet.write(row[1], Vector2(570, y - 6), 38, Kit.title)
 		v.size.x = 200
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		y += 68.
+		y += 58.
 	var first := _button("sign", "Fight again", Rect2(530, 810, 420, 140), func() -> void: again.emit(), 34)
 	_button("sign", "Main menu", Rect2(970, 810, 420, 140), func() -> void: menu.emit(), 34)
 	_focus(first)

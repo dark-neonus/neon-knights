@@ -588,7 +588,8 @@ func _draw_items() -> void:
 		var pic := Kit.item_pic(race, it.name)
 		if pic:
 			var big := side * 1.08
-			items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
+			if it.has("skill"): items.draw_texture_rect(Skills.pic(it.skill), Rect2(c - Vector2(big, big) * .36, Vector2(big, big) * .72), false, tone)
+			else: items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
 		var wait: float = it.get("wait", 0.0)
 		if wait > .02: # what is left of the waiting time, like the hand of a clock
 			var r := side * .40; var pie := PackedVector2Array([c]); var steps := maxi(2, int(40 * wait))

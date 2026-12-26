@@ -51,8 +51,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F: _raise = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C: _reins = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R: sim.give_up()
+	elif e is InputEventKey and e.pressed and not e.echo and state.kind == HERO and Skills.CODES.has(e.physical_keycode): skill(Skills.CODES.find(e.physical_keycode))
 	elif e is InputEventKey and e.pressed and not e.echo and ARMS.has(e.physical_keycode): take(ARMS[e.physical_keycode])
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: take(posmod(hands.item + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 4))
+
+## Uses the skill that lies on a key.
+func skill(slot: int) -> void:
+	var i: int = Skills.slots[slot]
+	if i >= 0: sim.cast(Skills.ACTIVE.keys().find(i) + 1)
 
 ## The hero changes his weapon.
 func take(item: int) -> void:

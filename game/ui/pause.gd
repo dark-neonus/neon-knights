@@ -35,10 +35,10 @@ func _main() -> void:
 	_clear()
 	var y := 60.
 	var first: Button
-	for e: Array in [["Return to battle", func() -> void: resume.emit()], ["Battle saved" if saved else "Save the battle", func() -> void: if not saved: save.emit()], ["Load a battle", _open_saves], ["Settings", _open_settings], ["Controls", open_controls], ["Leave the battle", func() -> void: menu.emit()]]:
-		var b := _button("sign", e[0], Rect2(700, y, 520, 158), e[1], 33)
+	for e: Array in [["Return to battle", func() -> void: resume.emit()], ["Battle saved" if saved else "Save the battle", func() -> void: if not saved: save.emit()], ["Load a battle", _open_saves], ["Hero's skills", _open_skills], ["Settings", _open_settings], ["Controls", open_controls], ["Leave the battle", func() -> void: menu.emit()]]:
+		var b := _button("sign", e[0], Rect2(700, y, 520, 138), e[1], 32)
 		if not first: first = b
-		y += 150.
+		y += 130.
 	var hint := Control.new()
 	hint.draw.connect(func() -> void: Kit.text(hint, Kit.body, Vector2.ZERO, "In battle: F5 saves, F9 loads the newest save", 26, Kit.skin(race).light, Kit.CENTER, 8))
 	_put(hint, Vector2(960, 990))
@@ -49,6 +49,12 @@ func _open_saves() -> void:
 	page = "saves"
 	_clear()
 	_saves(_main, func(file: String) -> void: load_file.emit(file))
+
+
+func _open_skills() -> void:
+	page = "skills"
+	_clear()
+	_skills(_main)
 
 
 func open_controls() -> void:

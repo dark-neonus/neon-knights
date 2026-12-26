@@ -193,7 +193,16 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 | Guard | +15% HP | +8% armour | Second Wind: heal 40% |
 | Tempo | +8% speed | Full speed while blocking | War Cry: allies in 12 m +20% speed and damage for 8 s |
 
-**Global (player only, saved):** win 100 XP, loss 35, +1 per kill; level N costs 100 x N. One point per level: 5% steps in HP, damage, speed and healing (5 ranks each), then unlocks: third healing pack, longer ghost horse, bigger fireball, second active skill.
+**The hero's skills (player only, only as hero, saved in `user://hero.cfg`):** a battle won 100 XP, lost 35, +1 per kill, with any unit; level N costs 60 + 30 x N. Three points at the start, one per level; all can be taken back for free. 28 skills in four branches; the first of a branch has three ranks, each other needs the one above it. Up to five active skills lie on Q, Z, X, V, G. Page in the title menu and the pause page (`game/ui/tree.gd`, texts in `skills.gd`, rules in `native/src/magic.rs`, looks in `magic_view.gd`, pictures by `game/ui/src/skills.py`).
+
+| Branch | Passive | Active (seconds until ready) |
+|---|---|---|
+| War | Sharp Steel (3), Bloodthirst, Executioner, Earthbreaker | Whirlwind 14, Titan's Leap 10, Giant 60 |
+| Storm | Embers (3), Burning Blade, Quick Hands, Phoenix | Chain Lightning 12, Meteor Rain 28, Vortex 30 |
+| Spirit | Thick Skin (3), Deep Breath, Banner of Courage, Wind Steed | Frost Nova 18, Spirit Guard 50, Dome of Light 35 |
+| Shadow | Shadow Step (3), Backstab | Blink 6, Life Drain 14, Terror 24, Swarm of Bats 30, Raise the Dead 45 |
+
+The table above for common soldiers is planned, not built yet.
 
 ## 12. Audio
 

@@ -26,11 +26,12 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 | 5 (done) | Breakable walls, then the three beasts with riders | 1 |
 | 6 (done) | Riding and driving a beast; siege engines with crews; fire harms walls, gates and houses | 5 |
 | 7 (done) | Commanders with plans on every difficulty (SPEC section 10) | 6 |
-| 8 | Race war machines, higher castles, Dracula, richer models, legs of beasts, minimap and markers | 6 |
+| 9 (done) | The hero's skill tree (SPEC section 11); `-- skill <race> <folder>` uses every active skill | 7 |
+| 8 (done) | Race war machines, higher castles, Dracula, richer models, legs of beasts, minimap and markers | 6 |
 
 To watch: the hero at 1.5x is 2.7 m tall, so doors and stairs inside the castles must be checked again. A beast at 7x (decided by the user) is 12.6 m tall, half as high again as the outer wall, and cannot enter a castle's streets; it opens the wall from outside.
 Measured 2026-12-26 at 1920x1080 with all units: 1000 soldiers on L01 126 FPS (1 % low 65), siege of an elf castle with 400 soldiers 120 (67). `-- beast <race> <folder>` checks riding.
-Later: the same in the thick of a melee, in-battle and global skill trees, key rebinding.
+Later: the same in the thick of a melee, in-battle skills of common soldiers, key rebinding.
 
 ## Risks
 

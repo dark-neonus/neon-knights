@@ -8,9 +8,10 @@ const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, ORDER } # order of `What` in sim.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER } # order of `What` in sim.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
 var sim := BattleSim.new()
+var magic := MagicView.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
 var army := Army.new()
 var world: Node3D
@@ -65,7 +66,8 @@ func _ready() -> void:
 	if respawn.has_signal("chosen"): respawn.connect("chosen", _enter)
 	if pause.has_signal("resume"): pause.connect("resume", _resume); pause.connect("menu", func(): save(_view, true); _resume(); left.emit())
 	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
-	Settings.load(); _apply()
+	Settings.load(); Skills.load(); _apply()
+	magic.battle = self; add_child(magic)
 	if saved:
 		_look()
 		if sim.player_state(1.0).alive: player.spawned(); player.yaw = saved.look.x; player.pitch = saved.look.y; _capture(true)
@@ -86,6 +88,7 @@ func _apply() -> void:
 	if world.has_method("set_quality") and world.quality != Settings.quality: world.set_quality(Settings.quality)
 	if world.has_method("set_classic"): world.set_classic(Settings.old_weather)
 	sim.set_rules(Settings.difficulty, int(str(options.get("mode", "M01")).right(1)))
+	sim.learn(Skills.ranks)
 	player.sense = .0022 * Settings.sensitivity; player.fov = Settings.fov
 
 func _capture(on: bool) -> void:
@@ -142,7 +145,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
-	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK)
+	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK)
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
@@ -169,7 +172,8 @@ func _look() -> void:
 		await get_tree().create_timer(3.0).timeout
 		var why: String = ["Score reached", "", "Time is up", "The keep is lost" if _match.winner == 1 else "The keep has held", "The keep is taken" if _match.winner == 0 else "The castle has held", "The enemy's castle is taken" if _match.winner == 0 else "Our castle is lost"][_match.mode - 1] if _match.by_score else "No soldiers left"
 		if _match.by_score and _match.mode == 6 and _match.time >= _match.length: why = "Time is up"
-		over.emit({"won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
+		var won: int = 0 if bot else Skills.gain(_match.winner == 0, s.get("kills", 0))
+		over.emit({"xp": won, "won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
 
 func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
@@ -186,6 +190,11 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
+	if alive and s.kind == Player.HERO:
+		var waits := sim.skill_waits()
+		for k in 5:
+			var i: int = Skills.slots[k]
+			if i >= 0: item.append({"skill": i, "wait": waits[Skills.ACTIVE.keys().find(i)], "name": "", "ammo": -1, "active": false, "key": Skills.KEYS[k]})
 	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
@@ -249,6 +258,8 @@ func _events(e: PackedFloat32Array) -> void:
 				if b > 0: sounds.at(pos + Vector3(0, 2, 0), "block" if a == 2 else "swing", 5.0, .5); if far < 60: effects.burst("dust", pos)
 				else: sounds.at(pos, "fall", 5.0, .7); effects.burst("wood", pos + Vector3(0, 1.5, 0))
 				continue
+			SKILL: magic.show_skill(int(a), pos, b > 0); continue
+			BOLT: magic.bolt(pos, a == 0, b > 0); continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
 				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)

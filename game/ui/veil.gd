@@ -161,6 +161,14 @@ func _settings(at: Vector2, back: Callable) -> void:
 
 
 ## All keys on one sheet; used by the main menu, the pause and F1.
+func _skills(back: Callable) -> void:
+	var t := preload("tree.gd").new()
+	t.race = race
+	_put(t, Vector2.ZERO)
+	_button("sign", "Forget all", Rect2(1280, 880, 290, 130), Skills.forget, 28)
+	_focus(_button("sign", "Back", Rect2(1590, 880, 290, 130), back, 32))
+
+
 func _controls(back: Callable) -> void:
 	var sheet := _board(Rect2(210, 30, 1500, 890))
 	sheet.write("Controls", Vector2(80, 44), 46, Kit.title)

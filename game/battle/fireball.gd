@@ -22,7 +22,7 @@ void fragment() {
 	float z = textureLod(depth_map, SCREEN_UV, 0.0).r;
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	ALBEDO = through_fog(mix(c, hot, smoothstep(0.45, 0.85, k)) * 1.7, normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz), length(q.xyz / q.w), z <= 0.0, CAMERA_POSITION_WORLD.y);
-	ALPHA = smoothstep(0.02, 0.4, k) * min(1.0, fade * (1.1 + n) - (1.0 - fade) * n);
+	ALPHA = clamp(smoothstep(0.02, 0.4, k) * min(1.0, fade * (1.1 + n) - (1.0 - fade) * n), 0.0, 1.0);
 }
 """
 ## Fire of each people: common fire, the sun of the elves, soul fire.

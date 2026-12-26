@@ -32,7 +32,7 @@ const WORDS := [["ghost horse", "horse"], ["reins", "horse"], ["beast", "horse"]
 const KEYS := [
 	["Moving", [["W A S D", "Walk"], ["Mouse", "Look around"], ["Shift", "Run"], ["Ctrl", "Crouch"], ["Space", "Jump"], ["E", "Call or dismiss the ghost horse"]]],
 	["Fighting", [["Left button", "Hold to gather strength, release to strike or shoot"], ["Right button", "Block, or aim with bow, crossbow and staff"], ["R", "Give up this life"]]],
-	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"]]],
+	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Q Z X V G", "Skills, see the page of the hero's skills"]]],
 	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
 	["Beasts", [["E", "Step on or off"], ["C", "Take or give back the reins"], ["W A S D", "Steer, with Shift faster"], ["Left button", "Swing its head"]]],
 	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],

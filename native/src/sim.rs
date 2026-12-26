@@ -12,6 +12,8 @@ pub mod engines;
 use engines::{Engine, Stone};
 #[path = "mind.rs"]
 pub mod mind;
+#[path = "magic.rs"]
+pub mod magic;
 use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
 
@@ -217,6 +219,8 @@ pub struct Unit {
     /// Seconds he is still frozen (below 0: seconds until he can be frozen again), and slowed.
     pub chill: f32,
     pub slow: f32,
+    /// Seconds he still runs from the hero.
+    pub fear: f32,
     /// Seconds a rider goes straight on after a blow, before he turns.
     pass: f32,
     /// Speed upwards of a man thrown into the air.
@@ -278,6 +282,8 @@ pub enum What {
     Ladder,     // a: 1 raised, 0 pushed over
     Engine,     // a: kind of siege engine, b: 1 released, 0 destroyed
     Crash,      // a stone lands; a: radius, b: team
+    Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it
+    Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
 }
 
@@ -589,6 +595,7 @@ pub struct Sim {
     pub spots: Vec<Spot>,
     pub ladders: Vec<Ladder>,
     pub engines: Vec<Engine>,
+    pub magic: magic::Magic,
     pub stones: Vec<Stone>,
     /// Gates and breaches with the ways to them.
     holes: Vec<Hole>,
@@ -638,6 +645,7 @@ impl Sim {
             engines: vec![],
             stones: vec![],
             holes: vec![],
+            magic: Default::default(),
             squad_kind: vec![],
             decks: [[0.0; 4]; 2],
             mark: 0,
@@ -1071,6 +1079,7 @@ impl Sim {
                 (u.kind, u.squad, u.post, u.hunt, u.target, u.strike) = (kind, NONE, NONE, NONE, NONE, -1.0);
                 u.hp = self.defs[0][kind as usize].hp * share.max(0.5);
                 let yaw = u.yaw;
+                self.fresh();
                 self.player = Player { id: id as u32, input: Input { yaw, ..Default::default() }, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
                 return true;
             }
@@ -1086,6 +1095,7 @@ impl Sim {
         let mid = self.terrain.size / 2.0;
         let yaw = (mid - p.0).atan2(mid - p.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
+        self.fresh();
         self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
         true
     }
@@ -1093,7 +1103,7 @@ impl Sim {
     /// What the player can do with what he holds.
     pub fn player_def(&self, u: &Unit) -> UnitDef {
         let def = self.defs[u.team as usize][u.kind as usize];
-        if u.kind == HERO { hero_arms(def, self.player.item) } else { def }
+        if u.kind == HERO { self.skilled(hero_arms(def, self.player.item), self.player.item) } else { def }
     }
 
     /// The hero takes another weapon. Each one keeps its own waiting time.
@@ -1169,14 +1179,14 @@ impl Sim {
         let stunned = u.stun > 0.0;
         let busy = input.walk != [0.0; 2] || input.jump || input.attack > 0.0 || input.block || self.player.air > 0.0 || stunned || u.strike >= 0.0;
         self.player.calm = if busy { 0.0 } else { self.player.calm + DT };
-        if self.player.calm > REST {
+        if self.player.calm > self.quiet() {
             u.hp = (u.hp + def.hp * HEALING * DT).min(def.hp);
         }
         self.player.horse = u.kind == RIDER || self.player.horse != input.horse; // a horseman never leaves his own
         let riding = self.player.horse;
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
+        let pace = if riding { HORSE_SPEED * self.steed() * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
 
         // Blow or shot.
         let mut breath = false;
@@ -1193,7 +1203,7 @@ impl Sim {
                 let (p, v) = (self.player.power, if fire { 24.0 + 14.0 * self.player.power } else if bolt { 62.0 } else { 26.0 + 32.0 * self.player.power });
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
                 let from = [u.pos[0] + sy * 0.5, u.pos[1] + 0.86 * def.tall + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
-                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST }, pierce: bolt });
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt });
                 self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
             } else {
                 u.strike = 0.16;
@@ -1323,7 +1333,7 @@ impl Sim {
         }
         let p = self.player.power;
         if wave {
-            let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2 * def.scale, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2 * def.scale], if u.kind == HERO { WAVE * (0.45 + 0.55 * p) } else { QUAKE + 1.0 });
+            let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2 * def.scale, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2 * def.scale], if u.kind == HERO { WAVE * self.earth() * (0.45 + 0.55 * p) } else { QUAKE + 1.0 });
             self.tell(What::Wave, at, radius, p);
             self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32, None);
         }
@@ -1432,10 +1442,15 @@ impl Sim {
         if !self.units.get(i).is_some_and(|u| u.alive) {
             return;
         }
+        let damage = if by == self.player.id && by != NONE && by != i as u32 && self.units[i].team != 0 { self.sharpen(i, damage, from.is_some()) } else { damage };
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;
         let mine = i as u32 == self.player.id;
+        let damage = if mine { damage * self.ward(from.is_some()) } else { damage };
+        if damage <= 0.0 {
+            return;
+        }
         // The player blocks on purpose.
         let guard = mine && self.player.input.block;
         let u = &mut self.units[i];
@@ -1472,6 +1487,10 @@ impl Sim {
         let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
         u.shove = away.map(|a| a * far * SHOVE_DRAG);
         u.hp -= dmg;
+        if mine && u.hp <= 0.0 && self.reborn() {
+            self.units[i].hp = 0.5 * def.hp;
+        }
+        let u = &mut self.units[i];
         u.flash = 1.0;
         let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
         let arrow = from_arrow(from, pos);
@@ -1486,6 +1505,9 @@ impl Sim {
         if by == self.player.id && by != NONE && team != 0 {
             self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: dmg });
             self.player.kills += dead as u32;
+            if dead {
+                self.feast();
+            }
         }
         if dead {
             let killer = self.units.get(by as usize).map_or(-1.0, |k| k.kind as f32);
@@ -1596,6 +1618,7 @@ impl Sim {
             }
             if i as u32 == self.player.id {
                 self.units[i] = u;
+                self.step_magic();
                 self.step_player(i);
                 continue;
             }
@@ -1833,7 +1856,16 @@ impl Sim {
                 }
             }
 
-            if stunned {
+            if u.fear > 0.0 {
+                // Away from the hero, whoever stands in the way.
+                u.fear -= DT;
+                u.target = NONE;
+                if let Some(h) = self.units.get(self.player.id as usize) {
+                    let (dx, dz) = (u.pos[0] - h.pos[0], u.pos[2] - h.pos[2]);
+                    let l = dx.hypot(dz).max(0.1);
+                    want = [1.4 * dx / l, 1.4 * dz / l];
+                }
+            } else if stunned {
                 want = [0.0; 2];
             }
             let push = if u.kind == BEAST { [0.0; 2] } else { self.crowd(i, &u, def.wide * 1.1) };

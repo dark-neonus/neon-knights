@@ -35,6 +35,7 @@ var keep := ""        # what was chosen last gets the focus again after a rebuil
 
 func _start() -> void:
 	options.seed = randi_range(1, 9999)
+	Skills.load()
 	add_child(tune)
 	_open("title")
 
@@ -57,6 +58,7 @@ func _open(new_page: String) -> void:
 		"title": _title_page()
 		"setup": _setup_page()
 		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
+		"skills": _skills(_open.bind("title"))
 		"controls": _controls(_open.bind("title"))
 		"settings": _settings(Vector2(510, 90), _open.bind("title"))
 
@@ -75,13 +77,13 @@ func _title_page() -> void:
 	var y := 330.
 	var first: Button
 	var last := Saves.newest()
-	var list: Array = [["Battle", _open.bind("setup")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
+	var list: Array = [["Battle", _open.bind("setup")], ["Hero's skills", _open.bind("skills")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
 	if last: # goes on where the player stopped
 		list.insert(1, ["Load a battle", _open.bind("saves")])
 		list.push_front(["Continue", func() -> void: load_file.emit(last)])
-	var high := 138. if list.size() < 5 else 116.
+	var high := 128. if list.size() < 6 else 98.
 	for e: Array in list:
-		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], 37 if list.size() < 5 else 34)
+		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], 36 if list.size() < 6 else 31)
 		if not first: first = b
 		y += high + 5.
 	_focus(first)

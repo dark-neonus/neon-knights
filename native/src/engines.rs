@@ -61,7 +61,7 @@ pub struct Stone {
     pub prev: [f32; 3],
     vel: [f32; 3],
     kind: u8,
-    team: u8,
+    pub team: u8,
     by: u32,
 }
 
