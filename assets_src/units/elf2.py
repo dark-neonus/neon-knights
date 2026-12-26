@@ -311,7 +311,7 @@ def e_u14(lod):
     """An elf with a long spear on a great eagle."""
     b, E = EAGLE, np.eye(len(BONES))
     body = b.w("body")
-    ps = [b.form.levels()[lod]] + b.wing.make(b, lod) + b.tail_feathers(lod) + b.mount(list(e_rider(lod)[:-1]) + [keep(S.place(thorn_spear(lod, 3.1, .95), GR, "hand_r"))])
+    ps = [b.form.levels()[lod]] + b.wing.make(b, lod) + b.tail_feathers(lod) + b.mount(list(e_rider(lod)[:-1]) + [keep(S.place(thorn_spear(lod, 3.1, .34), GR, "hand_r"))])
     if lod < 2:
         m = pick(lod, 12, 8)
         ring = lambda z, w, h, y, r: keep(skin(sweep([(w * math.sin(a), y + h * math.cos(a), z) for a in np.arange(m + 1) * 2 * np.pi / m], r, pick(lod, 5, 3), "leather", body, flat=.45), body))
