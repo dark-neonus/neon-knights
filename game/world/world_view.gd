@@ -45,7 +45,7 @@ var _keeps: Array = [] # places of the castles
 func build(sim: BattleSim, opts: Dictionary) -> void:
 	_sim = sim; _opts = opts; _size = sim.map_size()
 	var places: Dictionary = sim.places()
-	_mask_n = 1024 if _size > 700 else int(_size) * 2
+	_mask_n = 2048 if _size > 2500 else 1024 if _size > 700 else int(_size) * 2
 	_mask.resize(_mask_n * _mask_n * 4)
 	_keeps = sim.castles()
 	_noise()
