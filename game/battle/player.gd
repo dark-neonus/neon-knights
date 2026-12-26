@@ -101,7 +101,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high, 1 - exp((-6 if riding else -12) * dt))
 	var before := sin(hands._bob)
 	hands.loaded = state.ready
-	hands.update(dt, minf(speed, 6.5), running and not riding, guard)
+	hands.update(dt, minf(speed / 1.5, 6.5), running and not riding, guard)
 	if speed > .5 and signf(before) != signf(sin(hands._bob)): stepped.emit()
 	_shake = move_toward(_shake * exp(-7 * dt), 0, dt * .05); _roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
 	cam.position = state.pos + Vector3(0, _eye - _drop - absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5), 0)
@@ -109,7 +109,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
 	if wings: wings.ride(self, dt)
 	var near := 1.5 if state.kind == HERO and state.item == 3 or state.kind == FIRE_MAGE else 1.0 if state.kind == ICE_MAGE else 3.0 # how much closer things look while he aims
-	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 10.0 else 1.07 if running else 1.0
+	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 15.0 else 1.07 if running else 1.0
 	cam.fov = lerpf(cam.fov, fov * zoom, 1 - exp(-8 * dt))
 	var same := tan(deg_to_rad(cam.fov) / 2) / tan(deg_to_rad(fov) / 2)
 	hands.scale = Vector3(same, same, 1) # what he holds does not come closer with the view

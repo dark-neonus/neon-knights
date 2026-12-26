@@ -6,7 +6,7 @@ Numbers are starting values; tune them in data files, not in code. Items marked 
 ## 1. Pillars
 
 1. One soldier among many: first person, inside a huge battle that goes on without you.
-2. Scale: 1000 active soldiers, whole map visible.
+2. Scale: 10000 active soldiers at 30 FPS or more, whole map visible.
 3. Overpowered fun: magic, shockwaves, siege engines, breakable castles.
 4. Readable, stylized look close to *War the Knights*: low-poly, painted colours, strong team tint. No assets copied from it or from Heroes 3.
 
@@ -53,7 +53,7 @@ Menu > choose race, banner, mode, map, weather, difficulty, army size > choose u
 
 ## 5. Units
 
-Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee and 100% of arrows. There is no stamina: running, striking, jumping and blocking are free **(D)**; a raised shield slows walking. Speeds are run speeds; walking is 50%.
+Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee and 100% of arrows. There is no stamina: running, striking, jumping and blocking are free **(D)**; a raised shield slows walking. Speeds are run speeds; since 0.7.0 everybody moves 1.5 times as fast as the tables say; walking is 50%.
 
 | ID | Unit | Size | HP | Armour | Speed m/s | Damage | Interval s | Range m | Special |
 |---|---|---|---|---|---|---|---|---|---|

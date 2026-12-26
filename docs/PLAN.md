@@ -56,7 +56,7 @@ Labelled pictures of test runs: `progress/` (numbered in order, made with `scrip
 | Overview | 139 | 60 | 1.03 / 3.59 |
 | Whole map | 142 | 72 | 0.93 / 3.23 |
 
-Not covered yet: weather, magic, destruction, final assets, audio. Repeat: `./build.sh && tools/godot/godot --path game --fullscreen res://tests/scale_test.tscn -- 1000`.
+Not covered yet: weather, magic, destruction, final assets, audio. Repeat: `./build.sh && scripts/army_bench.sh 2000,5000,10000 <folder>`.
 To fix in stage 3: melee fighters clump into tight blobs; ground noise shows seams.
 
 **Stage 2, Human slice assets.** 4 units with 3 detail levels, 28 animation clips, 7 weapon models, 19 props (with the flag), 50 sounds. View them in the game: Gallery. Rebuild: `scripts/units.sh`, `assets_src/props/build_props.py`, `assets_src/audio/build_audio.py`.

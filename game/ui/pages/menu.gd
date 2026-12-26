@@ -56,11 +56,7 @@ static func _first(entry: Array) -> String: return entry[0]
 func _to_battle() -> void:
 	_remember()
 	muster.put_into(options)
-	var o := options.duplicate(true)
-	# Temporary, until battle.gd reads `counts`: the old total and share.
-	o.army = muster.in_all()
-	o.balance = float(muster.total(0)) / maxi(muster.in_all(), 1)
-	start.emit(o)
+	start.emit(options.duplicate(true))
 
 
 func _remember() -> void:
