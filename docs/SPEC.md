@@ -23,7 +23,7 @@ Numbers are starting values; tune them in data files, not in code. Items marked 
 | Determinism | Same seed gives the same map |
 | Settings | Resolution, quality preset, volumes, mouse sensitivity, FOV, key rebinding |
 
-**Soldier rendering:** one MultiMesh per unit type and LOD; animation in the vertex shader from baked textures; per-instance animation, phase, team colour, hit flash and frozen state. LOD0 < 25 m, LOD1 < 80 m, LOD2 beyond. Only near soldiers cast real-time shadows. Bodies stay 20 s, max 300.
+**Soldier rendering:** one MultiMesh per unit type and LOD; animation in the vertex shader from baked textures; per-instance animation, phase, team colour, hit flash and frozen state. LOD0 < 25 m, LOD1 < 80 m, LOD2 beyond. Only near soldiers cast real-time shadows. Bodies stay 20 s, max 300. Meshes may carry baked shade and worn edges in the vertex colour (white = none).
 **AI cost control:** squad brain at 2 Hz, soldier target search at 5 Hz (staggered), neighbours from a spatial grid, paths from shared flow fields per objective. Far soldiers think less often but still fight properly.
 
 ## 3. Core loop
@@ -73,6 +73,7 @@ Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee an
 - **Hits between sizes:** a difference in size or height never prevents a precise hit. Reach is measured to the nearest point of the target's body, not to its feet or middle; attacks tilt up or down to it; arrows meet the real outline.
 - **Beasts (U11: elephant, spider, bear)**, in the spirit of the elephants of *Total War*:
   - The beast and its driver are one unit and die together.
+  - Beasts are drawn with bones of their own (`beast_view.gd`): feet stay planted and follow the ground by inverse kinematics, the body leans a little, head and trunk lag behind. The simulation still decides place, blows and death.
   - Soldiers of its own side can ride it: easy to step on and off. Each rider stays a separate unit that is carried along, can fight from there and can be shot off. When the beast dies its riders fall **(D)**.
   - Slow. Attack: lowers its head and swings it; damage over an area and a huge throwback; long wind-up and long cooldown.
   - It may ignore enemies and walk on, even while taking damage. It breaks castle walls easily.
