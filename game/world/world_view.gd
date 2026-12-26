@@ -72,6 +72,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	for f: Vector3 in places.flags: _watch_fires(f)
 	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGBA8, _mask))
 	_terrain(); _grasses(); _sky()
+	for m in _kit.materials: _elf_land(m)
 	set_quality(opts.get("quality", 1))
 	_id = opts.get("weather", "W01"); set_weather(_id)
 	if opts.get("classic", false): set_classic(true)
@@ -276,8 +277,13 @@ func _ground_material(shader: String, values := {}) -> ShaderMaterial:
 	m.set_shader_parameter("map_size", _size)
 	var dead := _keeps.filter(func(c: Dictionary) -> bool: return c.race == 2)
 	for k in dead.size(): m.set_shader_parameter(["dead_a", "dead_b"][k], Vector3(dead[k].centre.x, dead[k].centre.z, DEAD_LAND))
+	_elf_land(m)
 	_ground.append(m)
 	return m
+
+func _elf_land(m: ShaderMaterial) -> void:
+	var elf := _keeps.filter(func(c: Dictionary) -> bool: return c.race == 1)
+	for k in elf.size(): m.set_shader_parameter(["elf_a", "elf_b"][k], Vector3(elf[k].centre.x, elf[k].centre.z, LAND))
 
 ## Flat square of cells with a skirt around it (UV.x = 1).
 func _grid(side: float, cell: float) -> ArrayMesh:
@@ -493,7 +499,8 @@ func _scatter(id: String, all: Array, far := false, crown := false) -> void:
 # --- Castles ---
 
 const DEAD := "N-B17"
-const DEAD_LAND := 185.0 # nothing lives this near to a castle of the Necropolis
+const LAND := 480.0 # how far a people changes the ground around its castle
+const DEAD_LAND := LAND # nothing lives this near to a castle of the Necropolis
 
 func _is_dead(p: Vector2, more: float) -> bool:
 	for k in _keeps:
@@ -510,14 +517,15 @@ func _castle(_places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 5
 	for k: Dictionary in _keeps:
 		if k.race == 2: _red_mist(k, rng)
+		if k.race == 1: _wonders(k, rng)
 	_crowns(rng)
 	for p: Dictionary in _sim.castle_pieces():
 		var turn := Basis(Vector3.UP, deg_to_rad(p.yaw))
 		if p.id in ["B11", "B12", "B18", "B20"]: _stamp(Vector2(p.pos.x, p.pos.z), 5.5, 3, .55)
 		if p.gate >= 0: # fires on both sides of every gate
 			for s in [-1, 1]:
-				for z in [5.2, -7.5]:
-					var q: Vector3 = p.pos + turn * Vector3(4.6 * s, 0, z); q.y = _sim.height(q.x, q.z); _torch(q)
+				for z in [13.0, -7.0]:
+					var q: Vector3 = p.pos + turn * Vector3(6.0 * s, 0, z); q.y = _sim.height(q.x, q.z); _torch(q)
 
 ## Leaves of the giant trees: whole crowns of the common trees sit on the tips of their branches.
 func _crowns(rng: RandomNumberGenerator) -> void:
@@ -535,14 +543,28 @@ func _crowns(rng: RandomNumberGenerator) -> void:
 			put[id].append(Transform3D(b.scaled(Vector3(s, s * .8, s)), t * Vector3(tip[0], tip[1], tip[2]) - Vector3(0, s * 3.2, 0)))
 	for id in put: _scatter(id, put[id], false, true)
 
-## Low red mist between the graves and a glow behind the castle of the Necropolis.
-func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
+## Low mist of a colour around a castle, or lights in the air (smoke 0), in one draw call.
+func _haze(k: Dictionary, rng: RandomNumberGenerator, n: int, colour: Vector3, smoke: float, strength: float, wide: Vector2, high: Vector2, up: Vector2, near: float) -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/glow.gdshader"); m.render_priority = 1; _mists.append(m)
-	for v in [["smoke", 2.0], ["strength", .44], ["colour", Vector3(.40, .055, .045)], ["noise_map", _maps.noise_map]]: m.set_shader_parameter(v[0], v[1])
-	for i in 46:
-		var a := rng.randf() * TAU; var r := rng.randf_range(38, 128)
-		var p := Vector3(k.centre.x + sin(a) * r, 0, k.centre.z + cos(a) * r); p.y = _sim.height(p.x, p.z) + 2.2
-		_card(p, rng.randf_range(24, 44), rng.randf_range(6, 11), m); (_extras.back() as Node3D).set("visibility_range_end", 700)
+	for v in [["smoke", smoke], ["strength", strength], ["colour", colour], ["noise_map", _maps.noise_map]]: m.set_shader_parameter(v[0], v[1])
+	var all := MultiMesh.new(); all.transform_format = MultiMesh.TRANSFORM_3D; all.mesh = QuadMesh.new(); all.instance_count = n
+	for i in n:
+		var a := rng.randf() * TAU; var r := rng.randf_range(near, LAND * .92)
+		var p := Vector3(k.centre.x + sin(a) * r, 0, k.centre.z + cos(a) * r); p.y = _sim.height(p.x, p.z) + rng.randf_range(up.x, up.y)
+		all.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(rng.randf_range(wide.x, wide.y), rng.randf_range(high.x, high.y), 1)), p))
+	var node := MultiMeshInstance3D.new(); node.multimesh = all; node.material_override = m; node.extra_cull_margin = 30; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node); _extras.append(node)
+
+## Silver mist and pale lights in the air of the Elves.
+func _wonders(k: Dictionary, rng: RandomNumberGenerator) -> void:
+	_haze(k, rng, 60, Vector3(.10, .26, .30), 2.0, .30, Vector2(30, 60), Vector2(4, 8), Vector2(2, 2.6), 60)
+	_haze(k, rng, 700, Vector3(.25, .75, .95), 0.0, .8, Vector2(.7, 1.6), Vector2(.7, 1.6), Vector2(1, 9), 30)
+	_haze(k, rng, 350, Vector3(1.0, .70, .25), 0.0, .8, Vector2(.6, 1.3), Vector2(.6, 1.3), Vector2(1, 14), 30)
+
+## Low mist, red and sickly green, between the graves and a glow behind the castle of the Necropolis.
+func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
+	_haze(k, rng, 45, Vector3(.40, .055, .045), 2.0, .44, Vector2(30, 60), Vector2(5, 9), Vector2(2, 2.6), 100)
+	_haze(k, rng, 75, Vector3(.10, .24, .06), 2.0, .44, Vector2(30, 60), Vector2(5, 9), Vector2(2, 2.6), 100)
 	# Light from the red windows on stone, graves and mist.
 	var turn := Basis(Vector3.UP, atan2(k.front.x, k.front.y))
 	for q in [Vector3(0, 9, 8), Vector3(-25, 11, 6), Vector3(24, 10, 6), Vector3(-13, 50, -4), Vector3(8, 34, 0), Vector3(0, 9, -42), Vector3(58, 3, 34), Vector3(-58, 3, 34), Vector3(60, 3, -52), Vector3(-60, 3, -52), Vector3(30, 3, 66), Vector3(-30, 3, 66)]:

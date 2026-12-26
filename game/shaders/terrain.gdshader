@@ -28,23 +28,30 @@ void fragment() {
 
 	vec3 col = meadow(a, b, c, mask.g) * (0.9 + 0.2 * d);
 
-	float dead = deadness(p, (b - 0.5) * 0.7 + (c - 0.5) * 0.25);
+	float dead = deadness(p, (b - 0.5) * 0.45 + (c - 0.5) * 0.15);
 	if (dead > 0.0) {
-		vec3 ash = mix(vec3(0.050, 0.044, 0.050), vec3(0.120, 0.098, 0.092), smoothstep(0.3, 0.7, b * 0.5 + c * 0.5));
+		vec3 ash = mix(vec3(0.040, 0.037, 0.043), vec3(0.080, 0.073, 0.080), smoothstep(0.3, 0.7, b * 0.5 + c * 0.5));
 		ash = mix(ash, vec3(0.105, 0.108, 0.060), smoothstep(0.55, 0.66, c * 0.6 + d * 0.4) * 0.6); // moss
 		col = mix(col, ash * (0.8 + 0.4 * e), dead);
+		col *= 1.0 - 0.75 * dead * (1.0 - smoothstep(0.012, 0.035, abs(c * 0.7 + b * 0.3 - 0.5))); // cracks
+	}
+	float elf = wonder(p, (b - 0.5) * 0.5 + (c - 0.5) * 0.2);
+	if (elf > 0.0) {
+		vec3 moss = mix(vec3(0.030, 0.105, 0.062), vec3(0.085, 0.190, 0.075), smoothstep(0.3, 0.7, c * 0.6 + d * 0.4));
+		moss = mix(moss, vec3(0.26, 0.21, 0.34), smoothstep(0.60, 0.68, d * 0.6 + b * 0.4) * 0.45); // small flowers
+		col = mix(col, moss * (0.8 + 0.4 * e), elf * 0.85);
 	}
 
 	// Camp ground and paths: worn earth with ragged edges.
 	float worn = max(mask.r, mask.b * 0.62) + (b - 0.5) * 0.45 + (c - 0.5) * 0.35;
 	float used = step(0.02, mask.r + mask.b);
 	vec3 earth = mix(vec3(0.185, 0.125, 0.068), vec3(0.275, 0.195, 0.108), smoothstep(0.25, 0.75, b * 0.5 + c * 0.5));
-	earth = mix(earth, vec3(0.135, 0.112, 0.105), dead * 0.85);
 	earth *= 0.84 + 0.32 * smoothstep(0.35, 0.65, d * 0.6 + e * 0.4);
 	// Small stones and trodden straw.
 	earth = mix(earth, vec3(0.30, 0.255, 0.19), smoothstep(0.72, 0.76, e * 0.75 + d * 0.25) * 0.6);
+	earth = mix(earth, vec3(0.072, 0.064, 0.070) * (0.7 + 0.6 * c), dead * 0.93);
 	float path = smoothstep(0.34, 0.5, worn) * used;
-	col = mix(col, vec3(0.20, 0.19, 0.055), smoothstep(0.2, 0.36, worn) * used * 0.7);
+	col = mix(col, vec3(0.20, 0.19, 0.055), smoothstep(0.2, 0.36, worn) * used * 0.7 * (1.0 - dead));
 	col = mix(col, earth, path);
 
 	// Beaches, then wet gravel under water.
@@ -60,7 +67,7 @@ void fragment() {
 	float band = texture(noise_map, vec2(flank / 150.0, y / 11.0 + b * 0.25)).r;
 	vec3 rock = mix(vec3(0.135, 0.125, 0.120), vec3(0.330, 0.300, 0.255), smoothstep(0.32, 0.66, band * 0.45 + crack * 0.55));
 	rock *= 0.88 + 0.24 * c;
-	rock = mix(rock, rock * vec3(0.36, 0.33, 0.38), dead);
+	rock = mix(rock, rock * vec3(0.22, 0.215, 0.25), dead);
 	col = mix(col, rock, 1.0 - smoothstep(0.74, 0.80, up));
 
 	float damp = wet * smoothstep(-0.1, 0.1, y);
@@ -71,6 +78,9 @@ void fragment() {
 	rough = mix(rough, 0.42, puddle);
 	col *= 1.0 - 0.45 * puddle;
 	vec3 mirror = vec3(0.0);
+	// Veins of light run through the moss of the Elves.
+	mirror += dead * (1.0 - path) * vec3(0.55, 0.045, 0.012) * (1.0 - smoothstep(0.003, 0.014, abs(c * 0.7 + b * 0.3 - 0.5))) * smoothstep(0.52, 0.66, a);
+	mirror += elf * (1.0 - path) * vec3(0.03, 0.30, 0.24) * (1.0 - smoothstep(0.004, 0.022, abs(b * 0.75 + c * 0.25 - 0.5))) * smoothstep(0.42, 0.62, a) * (0.7 + 0.3 * sin(TIME * 0.8 + a * 40.0));
 	if (puddle > 0.0) {
 		vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		vec3 r = reflect(-v, normalize(vec3((c - 0.5) * 0.04, 1.0, (d - 0.5) * 0.04)));
