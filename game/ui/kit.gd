@@ -20,14 +20,23 @@ const ICONS := {
 	"crossbow": preload("icons/crossbow.svg"), "hammer": preload("icons/hammer.svg"), "fire": preload("icons/fire.svg"),
 	"shield": preload("icons/shield.svg"), "pack": preload("icons/pack.svg"), "helmet": preload("icons/helmet.svg"),
 	"banner": preload("icons/banner.svg"), "skull": preload("icons/skull.svg"), "lock": preload("icons/lock.svg"),
-	"horse": preload("icons/horse.svg"),
+	"horse": preload("icons/horse.svg"), "castle": preload("icons/castle.svg"), "tent": preload("icons/tent.svg"),
 }
 # Words looked for in an item or unit name, first match wins.
-const WORDS := [["ghost horse", "horse"], ["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
+const WORDS := [["ghost horse", "horse"], ["reins", "horse"], ["beast", "horse"], ["step off", "horse"], ["operate", "hammer"], ["engine", "hammer"], ["ladder", "spear"], ["climb", "spear"], ["push over", "spear"], ["let go", "spear"], ["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
 	["spear", "spear"], ["lance", "spear"], ["pike", "spear"], ["legion", "spear"], ["thorn guard", "spear"], ["hammer", "hammer"], ["paladin", "hammer"],
 	["fire", "fire"], ["mage", "fire"], ["lich", "fire"], ["druid", "fire"], ["dancer", "sword"], ["skeleton", "sword"], ["heal", "pack"], ["pack", "pack"], ["knight", "sword"], ["shield", "shield"],
 	["thorn", "spear"]]
 
+## What the keys do, by subject. Read by the controls page.
+const KEYS := [
+	["Moving", [["W A S D", "Walk"], ["Mouse", "Look around"], ["Shift", "Run"], ["Ctrl", "Crouch"], ["Space", "Jump"], ["E", "Call or dismiss the ghost horse"]]],
+	["Fighting", [["Left button", "Hold to gather strength, release to strike or shoot"], ["Right button", "Block, or aim with bow, crossbow and staff"], ["R", "Give up this life"]]],
+	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"]]],
+	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
+	["Beasts", [["E", "Step on or off"], ["C", "Take or give back the reins"], ["W A S D", "Steer, with Shift faster"], ["Left button", "Swing its head"]]],
+	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
+]
 # What differs between the three skins apart from the pictures in skins/<race>/.
 # ink: text on paper, bark or bone; light: text on the dark main material; health: [dark, bright] of the filling.
 const SKINS := {
@@ -35,7 +44,7 @@ const SKINS := {
 		"ink": Color("2a160a"), "light": Color("f4e6c8"), "accent": Color("e9bd68"), "blood": Color("8c0a05")},
 	"elf": {"kind": 1, "health": [Color("8a3405"), Color("ffae2e")],
 		"ink": Color("1f2a10"), "light": Color("f3efd2"), "accent": Color("e6d38a"), "blood": Color("8c0a05")},
-	"necropolis": {"kind": 2, "health": [Color("02301a"), Color("3df08a")],
+	"necropolis": {"kind": 2, "health": [Color("04301f"), Color("37c07c")],
 		"ink": Color("1c1410"), "light": Color("e9e2cc"), "accent": Color("7df0a8"), "blood": Color("2c8a4e")},
 }
 const NOISE := preload("skins/shared/noise.png")

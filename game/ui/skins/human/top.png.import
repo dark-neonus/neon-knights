@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://df73v082rpkdj"
-path="res://.godot/imported/score_r.png-a197502678b3212b9aaa7b4ff5c37267.ctex"
+uid="uid://u1goxl1nmsnj"
+path="res://.godot/imported/top.png-6931d6c5b200e9a06b83be8be681efe1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/skins/human/score_r.png"
-dest_files=["res://.godot/imported/score_r.png-a197502678b3212b9aaa7b4ff5c37267.ctex"]
+source_file="res://ui/skins/human/top.png"
+dest_files=["res://.godot/imported/top.png-6931d6c5b200e9a06b83be8be681efe1.ctex"]
 
 [params]
 

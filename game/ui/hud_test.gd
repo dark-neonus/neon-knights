@@ -1,0 +1,123 @@
+extends SceneTree
+## Pictures and checks of the display in a real battle:
+##   scripts/turn.sh tools/godot/godot --path game --resolution 1280x720 -s ui/hud_test.gd -- <folder>/<name> race=elf map=L03 mode=M05 [unit=U11] [army=40 balance=.8]
+var bad := 0
+
+
+func _initialize() -> void: _run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	var out := args[0]
+	var b: Node = load("res://battle/battle.gd").new()
+	b.bot = load("res://battle/bot.gd").new(9999., "")
+	b.options.merge(b.bot.options(args.slice(1)), true)
+	b.bot = load("res://battle/siege_test.gd").get_script_constant_map().Quiet.new()
+	root.add_child(b)
+	await create_timer(5.).timeout
+	var few: bool = b._match.alive.y + b._match.pool.y < 10
+	_check("last enemies are marked only when few are left", b.hud.few == few)
+	_check("castles stand on the compass", b.hud.marks.filter(func(m: Dictionary) -> bool: return m.has("castle")).size() == b.sim.castles().size())
+	b.hud.order("Take flag B and hold it", 0)
+	await create_timer(.5).timeout
+	if "close" in args: # behind the own man who is nearest to an enemy, looking his way
+		var own: PackedVector3Array = b.sim.soldiers(0)
+		var best := Vector4(0, 0, 0, INF)
+		var man := Vector3.ZERO
+		for p in own:
+			var e: Vector4 = b.sim.nearest_enemy(p.x, p.z, 200.)
+			if e.w > 0. and Vector2(e.x - p.x, e.z - p.z).length() < best.w:
+				best = Vector4(e.x, e.y, e.z, Vector2(e.x - p.x, e.z - p.z).length())
+				man = p
+		var way := (Vector3(best.x, man.y, best.z) - man).normalized()
+		var at := man - way * 14.
+		b.sim.put_player(at.x, b.sim.floor(at.x, 999., at.z), at.z)
+		b.player.yaw = atan2(way.x, way.z)
+		await create_timer(1.).timeout
+	if few: # look at the nearest one
+		var to: Vector3 = b.hud.foes[0] - b.player.state.pos
+		b.player.yaw = atan2(to.x, to.z)
+		await create_timer(4.).timeout
+	await _shot(out + "_view")
+	var took := 0
+	for i in 200:
+		var from := Time.get_ticks_usec()
+		b._hud()
+		took += Time.get_ticks_usec() - from
+		if i % 20 == 0: await process_frame
+	print("  _hud() %.0f us" % (took / 200.))
+	for part: Array in [["soldiers()", func() -> void: b.sim.soldiers(0); b.sim.soldiers(1)], ["beasts()", func() -> void: b.sim.beasts(.5)], ["a step of the marks", func() -> void: b.hud.signs._step(b.sim)], ["marks between steps", func() -> void: b.hud.signs.follow(b.sim, 9., 0.)], ["a turn of the view", func() -> void: b.hud.state.yaw += .01; b.hud._update_marks()]]:
+		var times := []
+		for i in 100:
+			var from := Time.get_ticks_usec()
+			part[1].call()
+			times.append(Time.get_ticks_usec() - from)
+		times.sort()
+		print("  %s %d us" % [part[0], times[50]])
+	if "cost" in args: await _cost(b)
+	await _press(KEY_M)
+	_check("M opens the large map", b.hud.chart.mode == 2)
+	await create_timer(.4).timeout
+	await _shot(out + "_map")
+	await _press(KEY_M)
+	_check("M hides the map", not b.hud.chart.visible)
+	await _press(KEY_M)
+	_check("M brings it back", b.hud.chart.mode == 1)
+	await _press(KEY_F1)
+	await create_timer(.4).timeout
+	_check("F1 opens the controls and pauses", paused and b.pause.visible and b.pause.page == "controls")
+	await _shot(out + "_controls")
+	await _press(KEY_ESCAPE)
+	await _press(KEY_ESCAPE)
+	_check("Escape twice returns to the battle", not paused and not b.pause.visible)
+	print("hud: %s" % ("all checks passed" if bad == 0 else "%d checks FAILED" % bad))
+	quit(bad)
+
+
+## Whole frames with the marks above the soldiers and without, in turns.
+func _cost(b: Node) -> void:
+	var Cfg: GDScript = load("res://ui/settings.gd")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	paused = true # the same picture every time; the display is fed by hand
+	var view := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var cpu := [[], []]
+	var gpu := [[], []]
+	for turn in 12:
+		Cfg.marks = turn % 2 == 0
+		for i in 60:
+			var from := Time.get_ticks_usec()
+			b.hud.crowd(b.sim, 0. if i % 2 else .5, b.TICK) # a step of the simulation every second frame
+			var took := Time.get_ticks_usec() - from
+			await process_frame
+			if i > 10:
+				cpu[turn % 2].append(took + RenderingServer.viewport_get_measured_render_time_cpu(view) * 1000.)
+				gpu[turn % 2].append(RenderingServer.viewport_get_measured_render_time_gpu(view) * 1000.)
+	for l: Array in cpu + gpu: l.sort()
+	var mid := func(l: Array) -> float: return l[l.size() / 2]
+	print("  %d men; marks on: script and drawing calls %.0f us, graphics card %.0f us; off: %.0f and %.0f" % [b._match.alive.x + b._match.alive.y, mid.call(cpu[0]), mid.call(gpu[0]), mid.call(cpu[1]), mid.call(gpu[1])])
+	Cfg.marks = true
+	paused = false
+
+
+func _check(what: String, ok: bool) -> void:
+	print("  %s %s" % ["ok    " if ok else "FAILED", what])
+	if not ok: bad += 1
+
+
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = down
+		Input.parse_input_event(e)
+		await create_timer(.15).timeout
+
+
+func _shot(file: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(file + ".png")

@@ -54,14 +54,18 @@ hud.tscn      func update(s: Dictionary)  # every frame
               func hit(kill: bool)        # hit marker
               func hurt(angle: float)     # radians, 0 = from the front, positive = from the left
               func announce(text: String, team: int)
+              func order(text: String, side: int) # one line under the compass
+              func learn(about: Dictionary)       # once: race, heights, size, bases, castles, pieces, as the simulation gives them
+              func survey(own, enemies)           # ten times a second: places of the soldiers
+              func crowd(sim, part, step)         # every frame: signs above the soldiers (marks.gd), one draw call, places in a texture
 respawn.tscn  func open(units: Array, points: Array, wait: float, race := "human"); signal chosen(unit: String, point: int)
               units: [{id, name}], points: [{name, owner}]
 results.tscn  func open(r: Dictionary); signal again; signal menu   # won, reason, score, kills, deaths, time, race
-pause.tscn    func open(race := "human"); signal resume; signal menu   # includes settings
-settings.gd   autoload-free static class Settings: sensitivity, fov, master, music, effects, voices, quality, fullscreen; load() and save() to user://settings.cfg
+pause.tscn    func open(race := "human"); signal resume; signal menu   # includes settings and controls
+settings.gd   autoload-free static class Settings: sensitivity, fov, master, music, effects, voices, quality, difficulty, fullscreen, old_weather, map, marks; load() and save() to user://settings.cfg
 ```
-`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, ammo, active}], score Vector2, limit, pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, map_size, blocking, packs, race` (`human`, `elf` or `necropolis`: picks the skin).
-Each scene must also run alone with made-up data, for screenshots.
+`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, key, ammo (-1: none), active, on, wait (0..1 left)}], score Vector2, limit, mode, left (s, -1: no end), pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, beast (0..1, 0: not riding), blocking, race` (`human`, `elf` or `necropolis`: picks the skin). `hud.help` is set by F1; the battle opens the controls page and clears it.
+Each scene must also run alone with made-up data, for screenshots. `ui/hud_test.gd` checks and photographs the display in a real battle. Pieces of the HUD: `src/hud2.py` (Blender), then `src/openings.py`, `src/post.py`, `src/imports.sh`.
 
 ## Units
 

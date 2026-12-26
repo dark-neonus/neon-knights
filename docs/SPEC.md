@@ -126,7 +126,7 @@ Three banners per race. If both sides pick the same race or close colours, the e
 | M05 | Castle Assault | Capture the keep flag within 15 min | Time or pool runs out |
 | M06 | Grand War | Two castles: capture the enemy keep | Own keep captured |
 
-Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster with more. Equal scores in M03 are a draw. M06 ends after 25 min at the latest. In the setup, choosing M04, M05 or M06 also chooses its map; the others are free.
+Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster with more. Equal scores in M03 are a draw. M06 ends after 25 min at the latest; its flags F and G are the two keeps, and both sides bring engines. In the setup, choosing M04, M05 or M06 also chooses its map; the others are free.
 
 ## 8. Maps
 
@@ -175,8 +175,8 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 - **Commander (D):** each side follows one plan at a time, equally clever on every level of difficulty, and calls it out (horn and a line on the screen). Squads of 8-20 get a part in it. A plan lasts 45 s, or until it succeeds, 40% of the men are lost or the end is near (`native/src/mind.rs`).
   - Field: all to one flag; one flag from three sides; feint; riders behind the lines; hold when weaker or ahead.
-  - Attacking a castle: wait 66 m outside the wall while the engines work, storm when a gate or wall is open (or after 150 s), fall back for fresh men.
-  - Defending: bowmen on the walls, spears and swords behind the threatened gate or breach, riders out against the engines, men sent up against climbers, the keep at last.
+  - Attacking a castle: a fifth of the men serve and guard the engines from the start; the others wait 66 m outside the wall while the engines work, storm when a gate or wall is open (or after 150 s), fall back for fresh men.
+  - Defending: bowmen on the walls, the others spread out at the keep while stones fly, behind the threatened gate or breach at the storm, riders out against the engines, men sent up against climbers, the keep at last.
   - End: with no reserves and fewer than 25 men the weaker side stands together and the stronger one hunts it down.
 - Melee surrounds, ranged keeps distance, spearmen face cavalry, cavalry flanks, mages aim at crowds, defenders man walls, crews man engines. Wounded soldiers seek healing packs if near.
 - **Fronts:** each army marches, forms up out of reach, storms together and draws back when outnumbered. Spearmen stand in front, archers behind and back off while they reload; wings go for the enemy's archers.
@@ -203,7 +203,21 @@ Per race: T10 town (title and setup page), T11 battle, T12 siege (enemies near a
 
 ## 13. Interface
 
-HUD: health, score bars, flag states, items with their key, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
+HUD: health, score bars, flag states, items with their key, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, controls, results.
+
+**Compass:** scores, soldiers and compass are one piece at the top. Every flag hangs under its direction with its letter, every castle as a tower in its owner's colour with a name ("Our castle", "Enemy castle", or the race if a side has several). Marks push each other aside, a tick on the compass keeps the true direction, and what lies behind waits dimmed at the side. Below it one line for five seconds tells the commanders' orders and what the enemy is seen to do.
+
+**Marks above soldiers:** every living soldier has a small sign over his head: a blue chevron for a friend, a red diamond for an enemy, larger over beasts. Size on screen is nearly constant and shrinks and fades with distance; through walls and hills signs shine faintly up to 60 m. A switch in the settings turns them off.
+
+**Last enemies:** with fewer than 10 enemies left, alive and in reserve together, each is also marked on the compass, with his distance, and by an arrow at the edge of the view when outside it.
+
+**Map:** in the upper left corner, north at the top: ground, water, castles, camps, flags, all soldiers of both sides, the player and where he looks. M switches small, large, off; the choice is kept.
+
+**Beast and engine:** while riding, a second bar shows the beast's health and an item the reins (C). At a siege engine the ring shows the loading time.
+
+**Controls:** one page with all keys, reached from the title and the pause. No key hints during battle. F1 is a shortcut to the page.
+
+**Skins:** Human oak, iron and brass; Elf bark and gold wire; Necropolis dark cracked stone with thin bone. All lit from the upper left, light text on dark material, health as a number on a calm bar.
 
 **Battle setup:** one large preview shows the chosen land in the chosen weather, with the player's soldier on the left against the enemy race's hero on the right (`scripts/previews.sh` renders the lands).
 

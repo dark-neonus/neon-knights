@@ -29,25 +29,6 @@ def lion_cross(x, y, r, z, m):
     ball(x, y, z + 4, r * .17, m, .6)
 
 
-def vitals():
-    hole = rect(134, 66, 436, 108, 4)
-    plate([rough([(70, 28), (436, 22), (462, 34), (450, 50), (476, 70), (462, 88), (474, 112), (450, 130), (380, 134), (366, 142), (70, 140)], 1.8, 16, 1), rect(130, 62, 440, 112)], oak(), 0, 13, 3)
-    plate([rough(rect(118, 54, 450, 120, 10), 1.2, 20, 3), hole], steel(), 10, 13, 4)
-    for x, w in ((208, 14), (364, 14)):
-        plate(rough(rect(x, 47, x + w, 127, 3), .8, 12, x), iron(), 20, 9, 2.6)
-        rivet(x + w / 2, 55, 29, 4.2, steel()); rivet(x + w / 2, 119, 29, 4.2, steel())
-    plate(rough([(430, 43), (458, 45), (469, 87), (456, 130), (432, 129), (440, 87)], .8, 12, 9), iron(), 18, 13, 3.5)
-    rivet(451, 57, 30, 4.8, steel()); rivet(451, 117, 30, 4.8, steel())
-    x, y = 70, 78
-    plate(rough(heater(x, y, 60), .9, 12, 5), iron(), 8, 20, 6)
-    plate(heater(x, y, 50), steel(), 22, 9, 2.5)
-    plate(heater(x, y, 45), enamel(BLUE), 28, 5, 1)
-    plate([(x, y - 49.5)] + [p for p in heater(x, y, 44) if p[0] > x + .5], enamel((.6, .58, .52)), 28.8, 5, 1)
-    lion_cross(x, y + 2, 36, 33, brass())
-    for px, py in ((x - 54, y - 54), (x + 54, y - 54), (x, y + 72), (x - 46, y + 26), (x + 46, y + 26)):
-        rivet(px, py, 28, 4.6, steel())
-
-
 def torn(x0, y0, x1, y1, seed, amp=2.6, lift=5):
     """Curled parchment with torn edges."""
     n = lambda a, b: noise.noise(Vector((a, b, seed)))
@@ -55,48 +36,6 @@ def torn(x0, y0, x1, y1, seed, amp=2.6, lift=5):
     keep = lambda u, v: (min(u, 1 - u) * w > 4 + amp * (n(v * 9, 1) + n(v * 30, 3)) and min(v, 1 - v) * h > 3 + amp * (n(u * w / 14, 5) + .6 * n(u * w / 4, 8)))
     up = lambda u, v: lift * (abs(2 * u - 1) ** 5 + .8 * v ** 6) + 2.2 * n(u * w / 40, v * 2) + 2
     return sheet(x0, y0, x1, y1, parchment(), up, keep, int(w * .8), int(h * .8), 3)
-
-
-def score(side):
-    W = 310
-    f = (lambda p: [(W - x, y) for x, y in p]) if side else (lambda p: p)
-    g = lambda x: W - x if side else x
-    torn(min(g(48), g(272)), 78, max(g(48), g(272)), 124, 3 + side)
-    slab = [(300, 8), (306, 40), (300, 78), (46, 80), (30, 68), (12, 60), (26, 44), (6, 30), (24, 12)]
-    plate([rough(f(slab), 1.6, 16, 4 + side), f(rect(40, 56, 290, 74))], oak(), 6, 13, 3)
-    plate([rough(f(rect(34, 51, 296, 79, 6)), .8, 18, 6 + side), f(rect(44, 60, 286, 70, 2))], brass(), 15, 9, 2.5)
-    a, b = sorted((g(290), g(310)))
-    plate(rough(rect(a, 2, b, 86, 5), .9, 12, 8 + side), iron(), 14, 14, 4)
-    a, b = sorted((g(20), g(36)))
-    plate(rough(rect(a, 6, b, 84, 4), .9, 12, 9 + side), iron(), 14, 14, 4)
-    for x in (g(300), g(28)):
-        rivet(x, 16, 27, 4.6, steel()); rivet(x, 72, 27, 4.6, steel())
-    for x in (g(62), g(258)):
-        rivet(x, 90, 8, 3.6, iron())
-
-
-def score_l(): score(0)
-def score_r(): score(1)
-
-
-def compass():
-    arch = lambda x, y: (x, y - 7 * (1 - ((x - 330) / 330) ** 2))
-    for x0, x1, k in ((44, 160, 2), (500, 616, 5)):
-        torn(x0, 60, x1, 102, k)
-        rivet(x0 + 14, 74, 9, 3.4, iron()); rivet(x1 - 14, 74, 9, 3.4, iron())
-    edge = [arch(x, 12) for x in range(18, 643, 12)] + [arch(x, 72) for x in range(642, 17, -12)]
-    hole = rect(40, 20, 620, 58)
-    plate([rough(edge, .7, 14, 2), hole], iron(), 6, 16, 4)
-    for y in (13, 65):
-        tube([(*arch(x, y), 22) for x in range(30, 631, 20)], brass(), 3.6)
-    for x in (22, 638):
-        plate(oval(x, 38, 25), iron(), 8, 22, 6)
-        ring(x, 38, 30, 18, 3.4, brass())
-        ball(x, 38, 29, 12, steel(), .7)
-    for x in (90, 180, 480, 570):
-        rivet(x, arch(x, 13)[1] - .5, 24, 5, iron()); rivet(x, arch(x, 65)[1] + .5, 24, 5, iron())
-    # Pointer: a spear head.
-    plate([(330, 42), (321, 18), (326, 12), (325, 0), (335, 0), (334, 12), (339, 18)], brass(), 26, 9, 3.4)
 
 
 def strip():
@@ -321,7 +260,6 @@ def title():
 
 
 PIECES = {
-    "vitals": (vitals, 490, 170), "score_l": (score_l, 310, 130), "score_r": (score_r, 310, 130), "compass": (compass, 660, 110),
     "strip": (strip, 2186, 38, .7), "flag": (flag, 64, 96, 1.2), "slot": (slot_off, 100, 100), "slot_on": (slot_on, 100, 100),
     "icon_sword": (icon_sword, 100, 100), "icon_spear": (icon_spear, 100, 100), "icon_bow": (icon_bow, 100, 100), "icon_shield": (icon_shield, 100, 100),
     "icon_hammer": (icon_hammer, 100, 100), "icon_crossbow": (icon_crossbow, 100, 100),

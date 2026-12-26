@@ -114,16 +114,16 @@ func _settings(at: Vector2, back: Callable) -> void:
 			show_value.call(v)
 			Cfg.apply())
 		if not first: first = s
-		y += 58.
+		y += 51.
 	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
 	var foes := ButtonGroup.new()
 	for q in 5:
 		var b := _button("token", ["Green", "Easy", "Medium", "Hard", "Deadly"][q], Rect2(330 + q * 99, y, 95, 54), func() -> void: Cfg.write("difficulty", q + 1), 20, sheet)
-		b.tooltip_text = "How well the enemy aims, foresees, how far he sees you, and whether he fights as one"
+		b.tooltip_text = "Changes how fast, how far and how precisely the enemy fights, not how cleverly"
 		b.toggle_mode = true
 		b.button_group = foes
 		b.button_pressed = Cfg.difficulty == q + 1
-	y += 66.
+	y += 62.
 	sheet.write("Picture quality", Vector2(80, y + 10), 27, Kit.bold)
 	var group := ButtonGroup.new()
 	for q in 3:
@@ -131,7 +131,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = Cfg.quality == q
-	y += 66.
+	y += 62.
 	sheet.write("Whole screen", Vector2(80, y + 10), 27, Kit.bold)
 	var full := _button("token", "On" if Cfg.fullscreen else "Off", Rect2(330, y, 154, 54), Callable(), 25, sheet)
 	full.toggle_mode = true
@@ -147,9 +147,60 @@ func _settings(at: Vector2, back: Callable) -> void:
 	old.toggled.connect(func(on: bool) -> void:
 		old.caption = "On" if on else "Off"
 		Cfg.write("old_weather", on))
+	y += 62.
+	sheet.write("Marks above soldiers", Vector2(80, y + 10), 27, Kit.bold)
+	var marks := _button("token", "On" if Cfg.marks else "Off", Rect2(370, y, 114, 54), Callable(), 25, sheet)
+	marks.toggle_mode = true
+	marks.button_pressed = Cfg.marks
+	marks.toggled.connect(func(on: bool) -> void:
+		marks.caption = "On" if on else "Off"
+		Cfg.write("marks", on))
 	_button("sign", "Back", Rect2(at + Vector2(290, 790), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)
+
+
+## All keys on one sheet; used by the main menu, the pause and F1.
+func _controls(back: Callable) -> void:
+	var sheet := _board(Rect2(210, 30, 1500, 890))
+	sheet.write("Controls", Vector2(80, 44), 46, Kit.title)
+	var light: Color = Kit.skin(race).ink
+	var at := [Vector2(80, 126), Vector2(780, 126)]
+	for i in Kit.KEYS.size():
+		var part: Array = Kit.KEYS[i]
+		var column := int(i == 0 or i == 1 or i == 2) - 1
+		column = 0 if column == 0 else 1
+		var p: Vector2 = at[column]
+		sheet.write(part[0], p, 31, Kit.title)
+		p.y += 46
+		for line: Array in part[1]:
+			var cap := Label.new()
+			cap.text = line[0]
+			cap.position = p
+			cap.size = Vector2(158, 36)
+			cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			cap.add_theme_font_override("font", Kit.bold)
+			cap.add_theme_font_size_override("font_size", 23)
+			cap.add_theme_color_override("font_color", light)
+			var box := StyleBoxFlat.new() # a key cap: lit from the upper left, resting on its shadow
+			box.bg_color = Color(1, .97, .88, .30)
+			box.border_color = Color(light, .75)
+			box.set_border_width_all(1)
+			box.border_width_bottom = 4
+			box.set_corner_radius_all(6)
+			box.shadow_color = Color(0, 0, 0, .25)
+			box.shadow_size = 3
+			box.shadow_offset = Vector2(2, 3)
+			cap.add_theme_stylebox_override("normal", box)
+			sheet.add_child(cap)
+			var tell: Label = sheet.write(line[1], p + Vector2(178, 2), 24, Kit.body)
+			tell.size = Vector2(440, 30)
+			tell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tell.add_theme_constant_override("line_spacing", -4)
+			p.y += 46 if line[1].length() < 54 else 66
+		at[column] = p + Vector2(0, 18)
+	_focus(_button("sign", "Back", Rect2(800, 925, 320, 107), back, 32))
 
 
 ## List of all saved battles; a click goes on with one. Used by the main menu and the pause.

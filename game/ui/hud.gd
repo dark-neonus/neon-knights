@@ -7,15 +7,21 @@ const VIEW := deg_to_rad(75.)      # half of the angle the compass shows
 const FEED_TIME := 6.
 const HURT_TIME := 1.4
 const UNFURL := .45
-const LETTERS := "ABCDEFGHIJKLMNOP"
+const FEW := 10                    # from here on the last enemies are marked
+const ORDER_TIME := 5.
+const Chart := preload("map.gd")
+const Cfg := preload("settings.gd")
+const Marks := preload("marks.gd")
 # Size of each picture on the screen; the openings below are the same in every skin.
-const VITALS := Vector2(490, 170)
-const SCORE := Vector2(310, 130)
-const COMPASS := Vector2(660, 110)
-const HEALTH := Rect2(130, 62, 310, 50)
-const SCORE_BAR := Rect2(42, 58, 246, 14)     # mirrored for the enemy
-const WINDOW := Rect2(38, 18, 584, 42)
-const FLAG := Vector2(60, 90)
+const VITALS := Vector2(410, 118)
+const HEALTH := Rect2(108, 46, 284, 34)
+const TROUGH := Vector2(300, 36)
+const BEAST_BAR := Rect2(14, 13, 272, 10)
+const TOP := Vector2(1040, 104)               # scores and compass, one piece
+const SCORE_BAR := Rect2(20, 50, 204, 11)     # mirrored for the enemy
+const WINDOW := Rect2(262, 16, 516, 36)
+const FLAG := Vector2(38, 57)
+const HANG := 70.                             # height at which flags and castles hang under the compass
 const BANNER := Vector2(1000, 150)
 
 var race := ""
@@ -27,9 +33,12 @@ var bars_text: Control             # unit, health, healing packs
 var items: Control
 var top_text: Control              # scores, time
 var strip: TextureRect
-var flags: Array[TextureRect] = []    # hanging banners under the compass
-var letters: Control
-var markers: Array[TextureRect] = []  # the same flags on the compass
+var marks: Array[Dictionary] = []     # flags and castles under the compass: {node, tick, wide, x, flag or castle}
+var chart := Chart.new()              # the map in the corner
+var foes_layer: Control               # the last enemies
+var beast_frame: Control
+var signs := Marks.new()              # over the soldiers' heads, in the world
+var order_line: Control            # the commanders' last word
 var aim: ColorRect                 # crosshair, hit marker, damage direction
 var slain: Control
 var log_box: Control
@@ -37,6 +46,18 @@ var cloth: Control                 # announcement
 var cloth_text: Control
 var edge: ColorRect
 
+var known := false     # learn() was called
+var land := {}         # bases, castles
+var foes := PackedVector3Array()
+var seen := PackedVector3Array()   # the same, moving smoothly
+var few := false
+var looked := Vector3.INF   # place and direction for which the marks were last laid out
+var settled := 0.
+var told := false
+var help := false      # F1 was pressed; the battle opens the page and clears it
+var order_text := ""
+var order_side := 0
+var order_left := 0.
 var bars_key := 0
 var items_key := 0
 var head_left := 0.
@@ -63,7 +84,7 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	edge = _rect(Kit.shader("edge"))
 	edge.hide()
-	for part: String in ["health", "score0", "score1"]: fills[part] = _rect(Kit.shader("liquid"))
+	for part: String in ["health", "beast", "score0", "score1"]: fills[part] = _rect(Kit.shader("liquid"))
 	strip = TextureRect.new()
 	strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	strip.texture_repeat = TEXTURE_REPEAT_ENABLED
@@ -73,7 +94,15 @@ func _ready() -> void:
 	bars_text = _layer(_draw_bars_text)
 	items = _layer(_draw_items)
 	top_text = _layer(_draw_top_text)
-	letters = _layer(_draw_letters)
+	beast_frame = _layer(func() -> void:
+		beast_frame.draw_texture_rect(Kit.pic(race, "trough"), Rect2(_beast_at(), TROUGH), false)
+		Kit.text(beast_frame, Kit.bold, _beast_at() + Vector2(14, 7), "Your beast", 19, skin.light, Kit.LEFT, 6))
+	add_child(chart)
+	add_child(signs)
+	foes_layer = _layer(_draw_foes)
+	order_line = _layer(_draw_order)
+	order_line.hide()
+	Cfg.load()
 	aim = _rect(Kit.shader("aim", {"claw": preload("skins/shared/claw.png")}))
 	aim.size = Vector2(480, 480)
 	slain = _layer(_draw_slain)
@@ -95,12 +124,15 @@ func set_race(new_race: String) -> void:
 	skin = Kit.skin(race)
 	strip.texture = Kit.pic(race, "strip")
 	_dye(fills.health, skin.health, skin.kind)
+	_dye(fills.beast, [Color("4a2c08"), Color("d99a3c")], 3)
+	chart.race = race
 	for team in 2: _dye(fills["score%d" % team], [Kit.DYE[team].darkened(.6), Kit.DYE[team].lightened(.25)], 3)
 	fills.score0.material.set_shader_parameter("flip", 1.)
 	aim.material.set_shader_parameter("blood", skin.blood)
 	aim.material.set_shader_parameter("full", skin.accent)
 	edge.material.set_shader_parameter("color", Color(skin.blood).darkened(.45))
-	for f in flags + markers: f.texture = Kit.pic(race, "flag")
+	for m in marks:
+		if m.has("flag"): m.node.texture = Kit.pic(race, "flag")
 	_place()
 
 
@@ -130,24 +162,25 @@ func _add(c: Control) -> void:
 	add_child(c)
 
 
-func _vitals_at() -> Vector2: return Vector2(12, size.y - 178)
-func _compass_at() -> Vector2: return Vector2(size.x * .5 - COMPASS.x * .5, 6)
-func _score_at(team: int) -> Vector2: return Vector2(size.x * .5 + (COMPASS.x * .5 - 12 if team == 1 else -COMPASS.x * .5 + 12 - SCORE.x), 8)
+func _vitals_at() -> Vector2: return Vector2(14, size.y - VITALS.y - 12)
+func _beast_at() -> Vector2: return _vitals_at() + Vector2(100, -30)
+func _top_at() -> Vector2: return Vector2(roundf(size.x * .5 - TOP.x * .5), 4)
 
 
 func _place() -> void:
 	edge.position = Vector2.ZERO
 	edge.size = size
-	_fit(fills.health, Rect2(_vitals_at() + HEALTH.position, HEALTH.size))
+	_fit(fills.health, Rect2(_vitals_at() + HEALTH.position, HEALTH.size).grow(2))
+	_fit(fills.beast, Rect2(_beast_at() + BEAST_BAR.position, BEAST_BAR.size).grow(1))
 	for team in 2:
 		var r := SCORE_BAR
-		if team == 1: r.position.x = SCORE.x - r.end.x
-		_fit(fills["score%d" % team], Rect2(_score_at(team) + r.position, r.size))
-	strip.position = _compass_at() + WINDOW.position
-	strip.size = WINDOW.size
+		if team == 1: r.position.x = TOP.x - r.end.x
+		_fit(fills["score%d" % team], Rect2(_top_at() + r.position, r.size).grow(1))
+	strip.position = _top_at() + WINDOW.position - Vector2(2, 2)
+	strip.size = WINDOW.size + Vector2(4, 4)
 	aim.position = size * .5 - aim.size * .5
-	for i in flags.size(): flags[i].position = _flag_at(i)
-	for c: Control in [frames, bars_text, items, top_text, letters, slain, log_box, cloth, cloth_text]: c.queue_redraw()
+	chart.place(Cfg.map, size)
+	for c: Control in [frames, bars_text, items, top_text, beast_frame, order_line, slain, log_box, cloth, cloth_text]: c.queue_redraw()
 
 
 func _fit(on: ColorRect, r: Rect2) -> void:
@@ -170,7 +203,11 @@ func update(s: Dictionary) -> void:
 	aim.visible = s.hp > 0.
 	mat.set_shader_parameter("charge", s.charge)
 	mat.set_shader_parameter("blocking", 1. if s.blocking else 0.)
-	var key := hash([ceili(s.hp), s.hp_max, s.unit, s.packs])
+	var beast: float = s.get("beast", 0.)
+	fills.beast.visible = beast > 0.
+	beast_frame.visible = beast > 0.
+	fills.beast.material.set_shader_parameter("amount", beast)
+	var key := hash([ceili(s.hp), s.hp_max, s.unit])
 	if key != bars_key:
 		bars_key = key
 		bars_text.queue_redraw()
@@ -185,13 +222,58 @@ func update(s: Dictionary) -> void:
 		top_key = key
 		top_text.queue_redraw()
 		for team in 2: fills["score%d" % team].material.set_shader_parameter("amount", minf(1., s.score[team] / maxf(s.limit, 1.)))
-	_update_flags()
+	_update_marks()
+	_update_foes(s)
+	chart.update(s, get_process_delta_time())
 	var low := smoothstep(.4, .05, share) if s.hp > 0. else 1.
 	var amount := snappedf(maxf(low, hurt_flash), .01)
 	if amount != edge_amount:
 		edge_amount = amount
 		edge.visible = amount > 0.
 		edge.material.set_shader_parameter("amount", amount)
+
+
+## Once per battle: {race, heights, size, bases, castles, pieces} as the simulation gives them.
+func learn(about: Dictionary) -> void:
+	known = true
+	set_race(about.race)
+	chart.ground(about.heights, about.size, about.pieces, "battle")
+	land = {"bases": [], "castles": []}
+	for b: Vector3 in about.bases: land.bases.append(Vector2(b.x, b.z))
+	var count := [0, 0]
+	for c: Dictionary in about.castles: count[c.team] += 1
+	for c: Dictionary in about.castles:
+		var whose: String = "Enemy castle" if c.team else "Our castle"
+		if count[c.team] > 1: whose = ["Human", "Elf", "Necropolis"][c.race] + " castle"
+		land.castles.append({"pos": Vector2(c.centre.x, c.centre.z), "owner": c.team, "name": whose})
+
+
+## Ten times a second: places of the own and of the enemy's soldiers.
+func survey(own: PackedVector3Array, enemies: PackedVector3Array) -> void:
+	foes = enemies
+	chart.own = own
+	chart.foes = enemies
+
+
+## Every frame: signs above all soldiers. part: time since the last step of the simulation, in steps of `step` seconds.
+func crowd(sim: Object, part: float, step: float) -> void:
+	signs.visible = Cfg.marks
+	if Cfg.marks: signs.follow(sim, part, get_process_delta_time() / step)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo): return
+	match e.physical_keycode:
+		KEY_M:
+			Cfg.write("map", (Cfg.map + 1) % 3)
+			_remember()
+			chart.place(Cfg.map, size)
+		KEY_F1: help = true
+
+
+## Tests leave the player's settings alone.
+func _remember() -> void:
+	if OS.get_cmdline_user_args().is_empty(): Cfg.save()
 
 
 func feed(killer: String, victim: String, team: int) -> void:
@@ -224,6 +306,25 @@ func hurt(angle: float) -> void:
 	hurt_flash = .4
 
 
+## One line under the compass: an order of the own commander (side 0) or news of the enemy (side 1). A new one replaces the old.
+func order(text: String, side: int) -> void:
+	order_text = text
+	order_side = clampi(side, 0, 1)
+	order_left = ORDER_TIME
+	order_line.modulate.a = 0.
+	order_line.show()
+	order_line.queue_redraw()
+
+
+func _draw_order() -> void:
+	var tone: Color = Kit.TEAM[order_side].lightened(.45)
+	var w := Kit.bold.get_string_size(order_text, Kit.LEFT, -1, 24).x
+	var x := size.x * .5 - w * .5
+	order_line.draw_texture_rect(Kit.BRUSH, Rect2(x - 80, 139, w + 170, 42), false, Color(.04, .03, .035, .78))
+	Kit.icon(order_line, Kit.ICONS.banner, Vector2(x - 16, 160), 24, tone)
+	Kit.text(order_line, Kit.bold, Vector2(x + 4, 168), order_text, 24, tone, Kit.LEFT, 5)
+
+
 ## team 0 or 1 gives the colour of the cloth, -1 leaves it undyed.
 func announce(text: String, team: int) -> void:
 	if messages.size() > 3: messages.pop_front()
@@ -240,6 +341,10 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("kill", 1. if kill_left > 1. else 0.)
 	mat.set_shader_parameter("hurt_angles", hurt_angles)
 	mat.set_shader_parameter("hurt_alphas", (hurt_left / .7).min(Vector4.ONE))
+	if order_left > 0.:
+		order_left -= delta
+		order_line.modulate.a = clampf(minf(order_left / .5, (ORDER_TIME - order_left) / .2), 0., 1.)
+		if order_left <= 0.: order_line.hide()
 	if kill_left > 0.:
 		kill_left -= delta
 		slain.modulate.a = clampf(kill_left / .4, 0., 1.)
@@ -281,68 +386,190 @@ static func _short(s: String) -> String:
 	return s if s.length() <= 20 else s.left(19) + "…"
 
 
-func _letter(i: int) -> String:
-	var flag_name: String = state.flags[i].name
-	return flag_name if flag_name.length() == 1 else LETTERS[i % LETTERS.length()]
+## Where a place lies on the compass, -1 to 1, and whether it is outside the view. A greater yaw turns left, so what lies at a smaller yaw is on the right; the drum squeezes its sides.
+func _bearing(to: Vector2) -> Vector2:
+	var rel := wrapf(state.yaw - atan2(to.x, to.y), -PI, PI)
+	return Vector2(sin(clampf(rel / VIEW, -1., 1.) * PI * .5), 1. if absf(rel) > VIEW else 0.)
 
 
-func _flag_at(i: int) -> Vector2:
-	var step := minf(66., 330. / maxf(flags.size(), 1.))
-	return Vector2(size.x * .5 + (i - (flags.size() - 1) * .5) * step - FLAG.x * .5, 72)
+func _make_marks(list: Array) -> void:
+	for m in marks:
+		m.node.queue_free()
+		m.tick.queue_free()
+	marks.clear()
+	var castles: Array = land.get("castles", [])
+	var named := list.size() * (FLAG.x + 4.) + castles.size() * 104. < WINDOW.size.x + 40.
+	for i in list.size() + castles.size():
+		var m := {"x": 0., "wide": FLAG.x + 4.}
+		var tick := Control.new()
+		_add(tick)
+		tick.draw.connect(func() -> void:
+			tick.draw_colored_polygon([Vector2(-8, 1), Vector2(0, -12), Vector2(8, 1)], Color(.03, .02, .02, .9))
+			tick.draw_colored_polygon([Vector2(-5, 0), Vector2(0, -8.5), Vector2(5, 0)], Color.WHITE))
+		m.tick = tick
+		if i < list.size():
+			var f := TextureRect.new()
+			f.texture = Kit.pic(race, "flag")
+			f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			f.size = FLAG
+			f.material = Kit.shader("cloth", {"top": .14, "sway": 1.})
+			_add(f)
+			var letter := Control.new()
+			letter.mouse_filter = MOUSE_FILTER_IGNORE
+			var title: String = list[i].name
+			letter.draw.connect(func() -> void: Kit.text(letter, Kit.title, Vector2(FLAG.x * .5, 37), title, 21, Color("fff4dc"), Kit.CENTER, 6))
+			f.add_child(letter)
+			m.merge({"node": f, "flag": i})
+		else:
+			var c: Dictionary = castles[i - list.size()]
+			var n := Control.new()
+			_add(n)
+			m.wide = 104. if named else 40.
+			n.size = Vector2(m.wide, 56)
+			n.draw.connect(func() -> void:
+				Kit.icon(n, Kit.ICONS.castle, Vector2(n.size.x * .5 + 2, 21), 38, Color(.03, .02, .02, .8), false)
+				Kit.icon(n, Kit.ICONS.castle, Vector2(n.size.x * .5, 19), 36, Kit.TEAM[c.owner])
+				if named: Kit.text(n, Kit.bold, Vector2(n.size.x * .5, 53), c.name, 18, Kit.TEAM[c.owner].lightened(.55), Kit.CENTER, 6))
+			m.merge({"node": n, "castle": c})
+		for k: Control in [m.node, tick]: move_child(k, frames.get_index() + (0 if k == m.node else 1)) # hang behind the piece, ticks before it
+		marks.append(m)
 
 
-func _update_flags() -> void:
+## Every mark hangs below its direction; neighbours push each other aside, and a tick on the compass keeps the true direction.
+func _update_marks() -> void:
 	var list: Array = state.flags
-	if flags.size() != list.size():
-		for old in flags + markers: old.queue_free()
-		flags.clear()
-		markers.clear()
-		for i in list.size():
-			for group: Array[TextureRect] in [flags, markers]:
-				var f := TextureRect.new()
-				f.texture = Kit.pic(race, "flag")
-				f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				f.size = FLAG if group == flags else FLAG * .42
-				f.material = Kit.shader("cloth", {"top": .14, "sway": 1. if group == flags else 0.})
-				_add(f)
-				move_child(f, frames.get_index() + (0 if group == flags else 1))   # behind and in front of the compass
-				group.push_back(f)
-		for i in flags.size(): flags[i].position = _flag_at(i)
-		letters.queue_redraw()
-	var start := _compass_at() + WINDOW.position + Vector2(WINDOW.size.x * .5, 15)
-	var yaw: float = state.yaw
-	for i in list.size():
-		var f: Dictionary = list[i]
-		var p: float = f.progress
-		var team: int = 0 if p > 0. else 1
-		var mat: ShaderMaterial = flags[i].material
-		mat.set_shader_parameter("dye", Kit.DYE[team])
-		mat.set_shader_parameter("amount", absf(p))
-		mat.set_shader_parameter("glow", 1. if f.contested else 0.)
-		mat = markers[i].material
-		mat.set_shader_parameter("dye", Kit.DYE[maxi(0, f.owner)])
-		mat.set_shader_parameter("amount", 0. if f.owner < 0 else 1.)
-		# A greater yaw turns left, so what lies at a smaller yaw is on the right. The drum squeezes its sides.
-		var to: Vector2 = f.pos - state.pos
-		var rel := wrapf(yaw - atan2(to.x, to.y), -PI, PI)
-		var at := sin(clampf(rel / VIEW, -1., 1.) * PI * .5) * (WINDOW.size.x * .5 - 6.)
-		markers[i].position = start + Vector2(at - FLAG.x * .21, 0)
-		markers[i].modulate = Color.WHITE if absf(rel) < VIEW else Color(.6, .6, .6)
+	if marks.size() != list.size() + land.get("castles", []).size(): _make_marks(list)
+	var look_at := Vector3(state.pos.x, state.pos.y, state.yaw * 200.)
+	if look_at.distance_squared_to(looked) < .01 and settled > .5:
+		settled += get_process_delta_time()
+		if settled < 1.: return # nothing moved; the flags' colours are looked at twice a second
+		settled = .5
+	elif look_at.distance_squared_to(looked) >= .01: settled = 0.
+	settled += get_process_delta_time()
+	looked = look_at
+	var o := _top_at()
+	var middle := o.x + WINDOW.get_center().x
+	var half := WINDOW.size.x * .5 - 6.
+	var order: Array[Dictionary] = []
+	for m in marks:
+		var owner_ := 0
+		var to: Vector2
+		if m.has("flag"):
+			var f: Dictionary = list[m.flag]
+			owner_ = f.owner
+			to = f.pos - state.pos
+			var look := hash([f.progress, f.contested])
+			if look != m.get("look", 0):
+				m.look = look
+				var mat: ShaderMaterial = m.node.material
+				mat.set_shader_parameter("dye", Kit.DYE[0 if f.progress > 0. else 1])
+				mat.set_shader_parameter("amount", absf(f.progress))
+				mat.set_shader_parameter("glow", 1. if f.contested else 0.)
+		else:
+			owner_ = m.castle.owner
+			to = m.castle.pos - state.pos
+		var b := _bearing(to)
+		m.want = b.x * half
+		m.at = m.want
+		m.tick.position = Vector2(middle + m.want, o.y + WINDOW.end.y)
+		if m.get("shown", Vector2(-9, 0)) != Vector2(owner_, b.y):
+			m.shown = Vector2(owner_, b.y)
+			m.tick.modulate = Kit.NEUTRAL if owner_ < 0 else Kit.TEAM[owner_].lightened(.15)
+			m.tick.visible = b.y == 0.
+			m.node.modulate = Color(.75, .75, .75, .9) if b.y > 0. else Color.WHITE
+		order.append(m)
+	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.want < q.want)
+	for turn in 8:
+		var clear := true
+		for i in order.size() - 1:
+			var p := order[i]
+			var q := order[i + 1]
+			var over: float = (p.wide + q.wide) * .5 - (q.at - p.at)
+			if over > .5:
+				clear = false
+				p.at -= over * .5
+				q.at += over * .5
+		if clear: break
+	var edge_x := -half - 14.
+	for m in order: # nothing beyond the ends
+		m.at = maxf(m.at, edge_x + m.wide * .5)
+		edge_x = m.at + m.wide * .5
+	edge_x = half + 14.
+	for i in range(order.size() - 1, -1, -1):
+		order[i].at = minf(order[i].at, edge_x - order[i].wide * .5)
+		edge_x = order[i].at - order[i].wide * .5
+	var soft := 1. - exp(-14. * get_process_delta_time())
+	for m in order:
+		m.x = lerpf(m.x, m.at, soft) if m.has("placed") else m.at
+		m.placed = true
+		m.node.position = Vector2(middle + m.x - m.node.size.x * .5, o.y + HANG)
+
+
+func _update_foes(s: Dictionary) -> void:
+	chart.bases = land.get("bases", [])
+	chart.castles = land.get("castles", [])
+	var left: int = int(s.alive.y) + int(s.pool.y)
+	few = left > 0 and left < FEW
+	chart.last = few
+	if not few:
+		if foes_layer.visible: foes_layer.hide()
+		return
+	if not told:
+		told = true
+		announce("The last enemies are marked", -1)
+	if seen.size() != foes.size(): seen = foes.duplicate()
+	var soft := 1. - exp(-10. * get_process_delta_time())
+	for i in foes.size(): seen[i] = seen[i].lerp(foes[i], soft)
+	foes_layer.visible = s.hp > 0.
+	foes_layer.queue_redraw()
+
+
+## Marks on the compass; over those in view a small mark with the distance; for the others an arrow at the edge.
+func _draw_foes() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var red := Color("ff5a40")
+	var o := _top_at() + WINDOW.position
+	var inner := Rect2(Vector2(60, 140), size - Vector2(120, 290))
+	var texts: Array[Vector2] = []
+	for p in seen:
+		var to := Vector2(p.x, p.z) - Vector2(state.pos)
+		var far := "%d m" % roundi(to.length())
+		var b := _bearing(to)
+		var x := o + Vector2(WINDOW.size.x * .5 + b.x * (WINDOW.size.x * .5 - 8.), 9)
+		foes_layer.draw_colored_polygon([x + Vector2(-8, -8), x + Vector2(8, -8), x + Vector2(0, 7)], Color(.03, .02, .02, .9))
+		foes_layer.draw_colored_polygon([x + Vector2(-5, -6), x + Vector2(5, -6), x + Vector2(0, 4)], red)
+		var above := p + Vector3(0, 2.3, 0)
+		var on := Vector2(-1, -1)
+		if cam and not cam.is_position_behind(above): on = cam.unproject_position(above)
+		var label_at: Vector2
+		if inner.has_point(on):
+			if not Cfg.marks:
+				foes_layer.draw_colored_polygon([on + Vector2(-10, -15), on + Vector2(10, -15), on + Vector2(0, 1)], Color(.03, .02, .02, .8))
+				foes_layer.draw_colored_polygon([on + Vector2(-6.5, -13), on + Vector2(6.5, -13), on + Vector2(0, -3)], red)
+			label_at = on + Vector2(0, -20)
+		else:
+			var rel := wrapf(state.yaw - atan2(to.x, to.y), -PI, PI)
+			var way := Vector2(sin(rel), -cos(rel))
+			var at := size * .5 + way * Vector2(size.x * .5 - 90., size.y * .5 - 170.)
+			var side := way.orthogonal()
+			foes_layer.draw_colored_polygon([at + way * 22., at + side * 17. - way * 13., at - way * 5., at - side * 17. - way * 13.], Color(.03, .02, .02, .85))
+			foes_layer.draw_colored_polygon([at + way * 16., at + side * 11. - way * 9., at - way * 3., at - side * 11. - way * 9.], red)
+			label_at = at - way * 34. + Vector2(0, 7)
+		if texts.all(func(t: Vector2) -> bool: return absf(t.x - label_at.x) > 56. or absf(t.y - label_at.y) > 20.):
+			texts.append(label_at)
+			Kit.text(foes_layer, Kit.bold, label_at, far, 20, Color("ffe2d6"), Kit.CENTER, 6)
 
 
 func _draw_frames() -> void:
 	frames.draw_texture_rect(Kit.pic(race, "vitals"), Rect2(_vitals_at(), VITALS), false)
-	for team in 2: frames.draw_texture_rect(Kit.pic(race, "score_r" if team else "score_l"), Rect2(_score_at(team), SCORE), false)
-	frames.draw_texture_rect(Kit.pic(race, "compass"), Rect2(_compass_at(), COMPASS), false)
+	frames.draw_texture_rect(Kit.pic(race, "top"), Rect2(_top_at(), TOP), false)
 
 
 func _draw_bars_text() -> void:
 	if state.is_empty(): return
 	var o := _vitals_at()
-	Kit.carved(bars_text, Kit.title, o + Vector2(142, 50), state.unit, 22, skin.light)
-	Kit.text(bars_text, Kit.bold, o + Vector2(286, 98), "%d" % ceili(state.hp), 32, Color("fff6e4"), Kit.CENTER, 7)
-	for i: int in state.packs:
-		bars_text.draw_texture_rect(Kit.pic(race, "icon_pack"), Rect2(o + Vector2(140 + i * 42, 116), Vector2(52, 52)), false)
+	Kit.text(bars_text, Kit.title, o + Vector2(114, 40), state.unit, 20, skin.light, Kit.LEFT, 5)
+	Kit.text(bars_text, Kit.bold, o + HEALTH.get_center() + Vector2(0, 11), "%d" % ceili(state.hp), 31, Color("fffaf0"), Kit.CENTER, 9)
 
 
 func _draw_items() -> void:
@@ -353,8 +580,8 @@ func _draw_items() -> void:
 		if it.active and it.get("wait", 0.) > .02: items.draw_arc(size * .5, 30., -PI / 2 - TAU * it.wait, -PI / 2, 40, Color(1, 1, 1, .55), 3., true)
 	for i in list.size():
 		var it: Dictionary = list[i]
-		var side := 112. if it.active else 92.
-		var c := Vector2(size.x - 80. - (list.size() - 1 - i) * 98., size.y - (84. if it.active else 72.))
+		var side := 100. if it.active else 82.
+		var c := Vector2(size.x - 68. - (list.size() - 1 - i) * 92., size.y - (70. if it.active else 61.))
 		var empty: bool = it.ammo == 0
 		var tone := Color.WHITE if it.active or it.get("on", false) else Color(.82, .8, .78)
 		items.draw_texture_rect(Kit.pic(race, "slot_on" if it.active or it.get("on", false) else "slot"), Rect2(c - Vector2(side, side) * .5, Vector2(side, side)), false, tone)
@@ -376,29 +603,20 @@ func _draw_items() -> void:
 
 func _draw_top_text() -> void:
 	if state.is_empty(): return
+	var o := _top_at()
 	for team in 2:
-		var o := _score_at(team)
-		var near := 38. if team else SCORE.x - 38.     # side next to the compass
-		var far := SCORE.x - 54. if team else 54.
+		var near := 806. if team else 234.     # side next to the compass
+		var far := 1006. if team else 34.
 		var a := Kit.LEFT if team else Kit.RIGHT
 		var b := Kit.RIGHT if team else Kit.LEFT
-		Kit.carved(top_text, Kit.title, o + Vector2(near, 46), str(int(state.score[team])), 36, skin.light, a)
-		Kit.carved(top_text, Kit.title, o + Vector2(far, 43), "Enemy" if team else "Allies", 22, Kit.DYE[team].lightened(.55), b)
-		# Living soldiers and those still to come, written on paper.
-		var left := 52. if team else 66.
-		for k in 2:
-			var at := o + Vector2(left + 12 + k * 98, 102)
-			Kit.icon(top_text, Kit.ICONS.banner if k else Kit.ICONS.helmet, at, 20, Color(skin.ink, .85), false)
-			Kit.carved(top_text, Kit.bold, at + Vector2(16, 8), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 23, skin.ink, Kit.LEFT, false)
-	var o := _compass_at()
-	Kit.carved(top_text, Kit.bold, o + Vector2(104, 89), "to %d" % state.limit if state.mode < 2 else "slain", 21, skin.ink, Kit.CENTER, false)
-	Kit.carved(top_text, Kit.bold, o + Vector2(558, 89), Kit.clock(state.left if state.left >= 0. else state.time), 21, skin.ink, Kit.CENTER, false)
-
-
-func _draw_letters() -> void:
-	if state.is_empty(): return
-	for i in flags.size():
-		Kit.text(letters, Kit.title, _flag_at(i) + Vector2(FLAG.x * .5, 50), _letter(i), 25, Color("fff4dc"), Kit.CENTER, 5)
+		Kit.carved(top_text, Kit.title, o + Vector2(near, 43), str(int(state.score[team])), 31, Color("fff6e0"), a)
+		Kit.carved(top_text, Kit.title, o + Vector2(far, 41), "Enemy" if team else "Allies", 20, Kit.TEAM[team].lightened(.35), b)
+		for k in 2: # living soldiers and those still to come
+			var at := o + Vector2((822. if team else 42.) + k * 66., 79)
+			Kit.icon(top_text, Kit.ICONS.banner if k else Kit.ICONS.helmet, at, 17, skin.accent)
+			Kit.carved(top_text, Kit.bold, at + Vector2(12, 7), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 20, skin.light)
+	Kit.carved(top_text, Kit.bold, o + Vector2(234, 86), "to %d" % state.limit if state.mode < 2 else "slain", 20, skin.light, Kit.RIGHT)
+	Kit.carved(top_text, Kit.bold, o + Vector2(1004, 86), Kit.clock(state.left if state.left >= 0. else state.time), 20, skin.light, Kit.RIGHT)
 
 
 func _draw_slain() -> void:
@@ -410,7 +628,7 @@ func _draw_slain() -> void:
 
 
 func _draw_log() -> void:
-	var y := 148.
+	var y := 116.
 	for k in kills:
 		var a: float = clampf(k.left / .8, 0., 1.)
 		var mine: bool = k.killer == "You" or k.victim == "You"

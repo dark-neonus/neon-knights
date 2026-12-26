@@ -1,0 +1,179 @@
+extends Control
+## The battlefield from above, north at the top: relief once drawn from the simulation, over it flags, castles, camps, soldiers and the player.
+
+const Kit := preload("kit.gd")
+const SMALL := 272.
+const LARGE := 900.
+const VIEW := 560.            # metres shown by the small map
+const EDGE := 14. / 288.      # the frame's bar, as a share of its picture
+const TONES := {"human": [Color("46603a"), Color("b49a62"), Color("e6dcc0")], "elf": [Color("2f5a34"), Color("86984f"), Color("dcdca4")], "necropolis": [Color("3b4438"), Color("77705e"), Color("b9b1a0")]}
+
+var race := "human"
+var state := {}
+var own := PackedVector3Array()
+var foes := PackedVector3Array()
+var bases: Array = []
+var castles: Array = []
+var last := false              # few enemies are left: their dots grow
+var mode := 1                 # 0 off, 1 small, 2 large
+var _ground: ImageTexture
+var _made := ""               # what the ground was drawn from
+var _world := 512.
+var _land := Control.new()
+var _marks := Control.new()
+var _arrow := Control.new()
+var _frame := Control.new()
+var _win := Rect2()           # metres shown
+var _next := 0.
+
+
+func _init() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for c: Control in [_land, _marks, _arrow, _frame]:
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(c)
+	_land.draw.connect(_draw_land)
+	_marks.draw.connect(_draw_marks)
+	_arrow.draw.connect(_draw_arrow)
+	_frame.draw.connect(func() -> void: _nine(Kit.pic(race, "map")))
+
+
+func _nine(tex: Texture2D) -> void:
+	var side := 40. if mode == 1 else 56.
+	Kit.nine(_frame, tex, Rect2(Vector2.ZERO, size), tex.get_width() * 42. / 288., side, Color.WHITE, side, tex.get_height() * 42. / 288.)
+
+
+func place(to: int, screen: Vector2) -> void:
+	mode = to
+	visible = mode > 0
+	var s := LARGE if mode == 2 else SMALL
+	size = Vector2(s, s)
+	position = ((screen - size) * .5 + Vector2(0, 50)).round() if mode == 2 else Vector2(14, 14)
+	if mode == 2: position.y = minf(position.y, screen.y - s - 8)
+	modulate.a = .96 if mode == 2 else 1.
+	for c: Control in [_land, _marks, _arrow, _frame]: c.size = size
+	_next = 0.
+	_frame.queue_redraw()
+
+
+## Colours by height, light from the upper left, water, trees and walls. Takes some 40 ms, once per battle.
+func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: String) -> void:
+	if key == _made or heights.is_empty(): return
+	_made = key
+	_world = world
+	var n := int(sqrt(heights.size()))
+	var top := 1.
+	for h in heights: top = maxf(top, minf(h, 60.))
+	var tone: Array = TONES[race]
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	for z in n:
+		for x in n:
+			var h := heights[z * n + x]
+			var c: Color
+			if h < 0.: c = Color("3d6a7c").lerp(Color("1d3b4c"), clampf(-h / 4., 0., 1.))
+			else:
+				var k := clampf(h / top, 0., 1.)
+				c = (tone[0] as Color).lerp(tone[1], k * 2.) if k < .5 else (tone[1] as Color).lerp(tone[2], k * 2. - 1.)
+				var slope := heights[z * n + mini(x + 1, n - 1)] - heights[z * n + maxi(x - 1, 0)] + heights[mini(z + 1, n - 1) * n + x] - heights[maxi(z - 1, 0) * n + x]
+				c = c.lightened(clampf(slope * .05, 0., .4)) if slope > 0. else c.darkened(clampf(-slope * .06, 0., .5))
+				if h < 1.4: c = c.lerp(Color("c9b98a"), .45)
+			img.set_pixel(x, z, c)
+	img.resize(n * 4, n * 4, Image.INTERPOLATE_CUBIC)
+	var k := n * 4 / world
+	for p: Dictionary in pieces: # walls and houses
+		var big: bool = p.id == "B18" or p.id == "B20"
+		var r := (4.5 if big else 1.7) * k
+		img.fill_rect(Rect2i(Vector2i((Vector2(p.pos.x, p.pos.z) * k - Vector2(r, r)).round()), Vector2i(Vector2.ONE * maxf(2., 2. * r))), Color("2b2622") if p.id in ["B01", "B02", "B03", "B04"] else Color("6b4a38"))
+	img.generate_mipmaps()
+	_ground = ImageTexture.create_from_image(img)
+
+
+func update(s: Dictionary, delta: float) -> void:
+	state = s
+	if not visible: return
+	_next -= delta
+	if _next <= 0.:
+		_next = .1
+		var wide := _world if mode == 2 else minf(VIEW, _world)
+		var at := (Vector2(s.pos) - Vector2(wide, wide) * .5).clamp(Vector2.ZERO, Vector2.ONE * maxf(_world - wide, 0.))
+		_win = Rect2(at, Vector2(wide, wide))
+		_land.queue_redraw()
+		_marks.queue_redraw()
+	_arrow.position = _on(s.pos)
+	_arrow.rotation = PI - s.yaw # a greater yaw turns left; at PI he looks north
+
+
+func _inner() -> Rect2:
+	var e := 13. if mode == 1 else 18.
+	return Rect2(Vector2(e, e), size - Vector2(e, e) * 2.)
+
+
+func _on(at: Vector2) -> Vector2:
+	var r := _inner()
+	return r.position + (at - _win.position) / _win.size * r.size
+
+
+func _draw_land() -> void:
+	if not _ground: return
+	var k := _ground.get_width() / _world
+	_land.draw_texture_rect_region(_ground, _inner(), Rect2(_win.position * k, _win.size * k))
+	var r := _inner() # the frame throws its shadow on the map
+	for i in 7:
+		var c := Color(0, 0, 0, .34 * (1. - i / 7.))
+		_land.draw_rect(Rect2(r.position + Vector2(0, i), Vector2(r.size.x, 1)), c)
+		_land.draw_rect(Rect2(r.position + Vector2(i, 0), Vector2(1, r.size.y)), c)
+
+
+func _dots(all: PackedVector3Array, tone: Color, big: float) -> void:
+	var r := _inner().grow(-3.)
+	var lines := PackedVector2Array()
+	for p in all:
+		var w := Vector2(p.x, p.z)
+		var at := _on(w)
+		if r.has_point(at): lines.append_array([at - Vector2(big * .5, 0), at + Vector2(big * .5, 0)])
+	if lines: _marks.draw_multiline(lines, tone, big)
+
+
+func _draw_marks() -> void:
+	if state.is_empty(): return
+	var k := 1. if mode == 1 else 1.7
+	var r := _inner().grow(-9. * k)
+	_dots(own, Color(.62, .80, 1., .55), 2.4 * k)
+	_dots(foes, Color(1., .30, .20, .95 if last else .7), (2.4 if not last else 6.) * k)
+	for i in bases.size():
+		var at := _on(bases[i]).clamp(r.position, r.end)
+		Kit.icon(_marks, Kit.ICONS.tent, at, 19. * k, Kit.TEAM[i].lightened(.25))
+	for c: Dictionary in castles:
+		var at := _on(c.pos).clamp(r.position, r.end)
+		for f: Dictionary in state.flags: # a flag in the keep would cover it
+			if _on(f.pos).clamp(r.position, r.end).distance_to(at) < 20. * k:
+				at.y -= 22. * k
+				break
+		_marks.draw_circle(at, 12. * k, Color(.05, .04, .04, .72))
+		Kit.icon(_marks, Kit.ICONS.castle, at, 18. * k, Kit.TEAM[c.owner].lightened(.2), false)
+		if mode == 2: Kit.text(_marks, Kit.bold, at + Vector2(0, 42), c.name, 24, Kit.PAPER, Kit.CENTER, 7)
+	for f: Dictionary in state.flags:
+		var at := _on(f.pos)
+		var out := not r.has_point(at)
+		at = at.clamp(r.position, r.end)
+		var tone: Color = Kit.NEUTRAL if f.owner < 0 else Kit.TEAM[f.owner]
+		_marks.draw_circle(at, 9.5 * k, Color(.05, .04, .04, .9), true, -1, true)
+		_marks.draw_circle(at, 7.8 * k, tone.darkened(.45 if f.owner >= 0 else .5), true, -1, true)
+		_marks.draw_arc(at, 8.4 * k, 0, TAU, 24, tone if not out else Color(tone, .5), 1.6 * k, true)
+		_marks.draw_string(Kit.title, at + Vector2(-Kit.title.get_string_size(f.name, Kit.LEFT, -1, int(12 * k)).x * .5, 4.4 * k), f.name, Kit.LEFT, -1, int(12 * k), Color.WHITE)
+	# Directions and what M does.
+	Kit.text(_marks, Kit.title, Vector2(size.x * .5, _inner().position.y + 17. * k), "N", int(16 * k), Kit.skin(race).accent, Kit.CENTER, 5)
+	Kit.text(_marks, Kit.bold, _inner().end - Vector2(7, 7), "M", int(17 * minf(k, 1.4)), Kit.PAPER, Kit.RIGHT, 5)
+
+
+func _draw_arrow() -> void:
+	var k := 1. if mode == 1 else 1.6
+	var cone := PackedVector2Array([Vector2.ZERO, Vector2(-20, -36) * k, Vector2(20, -36) * k])
+	_arrow.draw_polygon(cone, [Color(1, .95, .75, .5), Color(1, .95, .75, 0.), Color(1, .95, .75, 0.)])
+	var head := PackedVector2Array([Vector2(0, -11), Vector2(8, 9), Vector2(0, 5), Vector2(-8, 9)])
+	for i in 4: head[i] *= k
+	var big := PackedVector2Array([Vector2(0, -16), Vector2(12, 13), Vector2(0, 8), Vector2(-12, 13)])
+	for i in 4: big[i] *= k
+	_arrow.draw_colored_polygon(big, Color(.04, .03, .03, .85))
+	_arrow.draw_colored_polygon(head, Color("fff3c8"))

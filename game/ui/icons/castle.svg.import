@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3xly002im7hk"
-path="res://.godot/imported/score_l.png-7867a336e1333c0a9dd3abd151b17930.ctex"
+uid="uid://d0piio015wo3i"
+path="res://.godot/imported/castle.svg-ada7f8968f7a98d2e86d6656f1651570.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/skins/human/score_l.png"
-dest_files=["res://.godot/imported/score_l.png-7867a336e1333c0a9dd3abd151b17930.ctex"]
+source_file="res://ui/icons/castle.svg"
+dest_files=["res://.godot/imported/castle.svg-ada7f8968f7a98d2e86d6656f1651570.ctex"]
 
 [params]
 
@@ -41,3 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

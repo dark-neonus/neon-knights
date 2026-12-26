@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdt1qysi8oyj8"
-path="res://.godot/imported/score_r.png-ed987ba1c547d621c130e019e3ccd4f2.ctex"
+uid="uid://bo3u58r5q3csa"
+path="res://.godot/imported/top.png-362231fafbec22a5b15498eb8de9af8b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/skins/necropolis/score_r.png"
-dest_files=["res://.godot/imported/score_r.png-ed987ba1c547d621c130e019e3ccd4f2.ctex"]
+source_file="res://ui/skins/elf/top.png"
+dest_files=["res://.godot/imported/top.png-362231fafbec22a5b15498eb8de9af8b.ctex"]
 
 [params]
 

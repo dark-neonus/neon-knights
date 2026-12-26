@@ -15,12 +15,14 @@ const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of batt
 const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep for fifteen minutes.",
 	"M05": "Take the enemy's keep within fifteen minutes.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
-	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "Hero"],
-	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Elder Treant", "Stag Rider", "Sun Druid", "Frost Druid", "Ancient Mammoth", "Hero"],
-	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbow", "Grave Knight", "Dread Guard", "Abomination", "Death Rider", "Hellfire Lich", "Frost Lich", "Bone Elephant", "Hero"],
+	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King"],
+	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Lord"],
+	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Lich King"],
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
-	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U05": "Heavy armour, hard blows, slow feet.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball."}
+	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U04": "Flat bolts that pierce armour. Slow to load.", "U05": "Heavy armour, hard blows, slow feet.",
+	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Fast, and twice as deadly at full gallop.",
+	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball."}
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
@@ -55,6 +57,7 @@ func _open(new_page: String) -> void:
 		"title": _title_page()
 		"setup": _setup_page()
 		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
+		"controls": _controls(_open.bind("title"))
 		"settings": _settings(Vector2(510, 90), _open.bind("title"))
 
 
@@ -72,13 +75,13 @@ func _title_page() -> void:
 	var y := 330.
 	var first: Button
 	var last := Saves.newest()
-	var list: Array = [["Battle", _open.bind("setup")], ["Settings", _open.bind("settings")], ["Quit", func() -> void: get_tree().quit()]]
+	var list: Array = [["Battle", _open.bind("setup")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
 	if last: # goes on where the player stopped
 		list.insert(1, ["Load a battle", _open.bind("saves")])
 		list.push_front(["Continue", func() -> void: load_file.emit(last)])
-	var high := 153. if list.size() < 4 else 138.
+	var high := 138. if list.size() < 5 else 116.
 	for e: Array in list:
-		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], 42 if list.size() < 4 else 37)
+		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], 37 if list.size() < 5 else 34)
 		if not first: first = b
 		y += high + 5.
 	_focus(first)

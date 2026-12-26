@@ -23,13 +23,15 @@ void fragment() {
 	float full = 1.0 - smoothstep(-0.06, 0.02, at + slosh);
 	if (amount <= 0.001) full = 0.0;
 	if (kind == 2) {
-		float n = texture(noise_tex, q * vec2(0.16, 0.42) + vec2(-t * 0.13, t * 0.34)).r;
-		float m = texture(noise_tex, q * vec2(0.3, 0.7) + vec2(t * 0.09, t * 0.55)).g;
-		float f = pow(n * m * 2.6, 1.25) * (0.55 + 0.65 * uv.y);
-		float tongue = 1.0 - smoothstep(-0.9 * m, 0.25 * n, at + 0.15);
-		if (amount <= 0.001) tongue = 0.0;
-		vec3 fire = mix(deep, bright, clamp(f * 1.7, 0.0, 1.0)) + vec3(0.7, 1.0, 0.75) * smoothstep(0.55, 1.1, f) * 0.8;
-		c = mix(empty, fire * (0.45 + 0.75 * body), tongue);
+		// A deep even glow with slow veils of smoke; bright only along its end, so the number on it stays legible.
+		float n = texture(noise_tex, q * vec2(0.07, 0.16) + vec2(-t * 0.03, t * 0.04)).r;
+		float m = texture(noise_tex, q * vec2(0.12, 0.28) + vec2(t * 0.02, t * 0.07)).g;
+		float f = smoothstep(0.25, 0.85, n * 0.6 + m * 0.4);
+		vec3 fire = mix(deep, bright, 0.38 + 0.34 * f) * (0.35 + 0.8 * body) * (1.18 - 0.45 * uv.y);
+		float lost = (1.0 - smoothstep(-0.05, 0.03, q.x - trail * aspect)) * (1.0 - full);
+		c = mix(c, mix(bright, vec3(0.9, 1.0, 0.85), 0.5) * (0.2 + 0.5 * body), lost);
+		c = mix(c, fire, full);
+		c += (bright + 0.15) * 0.8 * (1.0 - smoothstep(0.0, 0.12, abs(at + slosh))) * body * step(0.002, amount) * step(amount, 0.998);
 	} else if (kind == 3) {
 		float n = texture(noise_tex, q * vec2(0.13, 0.4)).r;
 		vec3 fill = mix(deep, bright, 0.55 + 0.45 * n) * (0.6 + 1.1 * body * (1.2 - uv.y));

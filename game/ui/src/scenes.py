@@ -46,6 +46,8 @@ def posed(unit, clip, at, m):
     arm = next(o for o in obs if o.type == "ARMATURE")
     body = next(o for o in obs if o.type == "MESH" and o.name.startswith("LOD0"))
     names = [x.name for x in bpy.data.actions]
+    if any(x.startswith(f"{unit.lower()}_{clip}") for x in names):
+        clip = f"{unit.lower()}_{clip}"  # the unit's own version of the clip
     act = next(x for x in bpy.data.actions if x.name == clip or x.name.startswith(clip + "_Arm") or x.name.startswith(clip + "."))
     arm.animation_data_create().action = act
     if act.slots:
@@ -98,7 +100,7 @@ def shot(name, w, h):
 CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3),
         "U04": ("xbow_run", .3), "U06": ("great_idle", .3), "U07": ("great_idle", .3), "U08": ("ride_idle", .1), "U09": ("staff_idle", .3), "U10": ("staff_idle", .3), "U11": ("giant_idle", .1)}
 if RACE == "elf": CLIP["U06"] = ("fist_idle", .3)
-if RACE == "necropolis": CLIP["U10"] = ("ghost_scream", .4)
+if RACE == "necropolis": CLIP["U10"], CLIP["U12"] = ("ghost_scream", .4), ("count_idle", .3)
 # Riders and giants: size, point to look at (ahead, above the ground), turn.
 BIG = {"U08": (.46, .45, 2.25, 38), "U11": {"human": (.083, 3.15, 8.0, 40), "elf": (.083, 3.15, 8.0, 40), "necropolis": (.074, 1.05, 6.0, 38)}[RACE]}
 reset(); setup(96); world(strength=.35)

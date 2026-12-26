@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu25eu5nsnreg"
-path="res://.godot/imported/compass.png-23f9c138a020f72923ba4f55cb06be53.ctex"
+uid="uid://bj3w2ptgglf4b"
+path="res://.godot/imported/map.png-dcc47fdcc45fe4ddaf496e1155837408.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ui/skins/necropolis/compass.png"
-dest_files=["res://.godot/imported/compass.png-23f9c138a020f72923ba4f55cb06be53.ctex"]
+source_file="res://ui/skins/elf/map.png"
+dest_files=["res://.godot/imported/map.png-dcc47fdcc45fe4ddaf496e1155837408.ctex"]
 
 [params]
 

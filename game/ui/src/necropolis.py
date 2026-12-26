@@ -38,54 +38,6 @@ def torn(x0, y0, x1, y1, seed, m=None, amp=4.5, z=2):
     return sheet(x0, y0, x1, y1, m or parchment((.5, .42, .28), (.12, .075, .035)), lambda u, v: 3 + 2.4 * n(u * w / 40, v * 2) + 4 * abs(2 * u - 1) ** 5, keep, min(300, int(w * .8)), min(300, int(h * .9)), z)
 
 
-def vitals():
-    hole = rect(134, 66, 436, 108, 5)
-    plate([rough(jag(66, 24, 474, 142, 3), .8, 14, 1), rect(130, 62, 440, 112)], rock(), 0, 14, 4)
-    plate([rough(rect(120, 55, 450, 119, 8), 1.2, 14, 3), hole], stone(b=(.12, .12, .14)), 12, 11, 4)
-    spine([(140, 128), (300, 131), (456, 126)], old(), 8, 20)
-    for x in (178, 238, 298, 358):
-        rib(x, 48, 126, old(), 4.6, 11)
-    tube([(424, 40, 18), (456, 36, 24), (486, 60, 26), (484, 96, 24), (456, 118, 20)], pale(), 8, [1.3, 1.1, .8, .5, .12])
-    tube([(430, 134, 18), (460, 136, 22), (484, 118, 22)], pale(), 6, [1.2, .8, .12])
-    for s in (-1, 1):   # horns
-        tube([(70 + s * 34, 50, 26), (70 + s * 58, 34, 30), (70 + s * 60, 8, 32), (70 + s * 44, -4, 30)], stone(b=(.16, .14, .13)), 9, [1.3, 1, .6, .1])
-    plate(rough(oval(70, 88, 62, 66, 16), 1.5, 14, 5), rock(), 6, 16, 5)
-    skull(70, 82, 52, pale(), 14, SOUL)
-
-
-def score(side):
-    W = 310
-    g = lambda x: W - x if side else x
-    f = lambda p: [(g(x), y) for x, y in p]
-    a, b = sorted((g(46), g(276)))
-    torn(a, 74, b, 126, 3 + side)
-    plate([rough(f(jag(14, 6, 304, 84, 5 + side, 6)), .7, 14, 2), f(rect(42, 58, 288, 72, 2))], rock(), 6, 14, 4)
-    a, b = sorted((g(38), g(292)))
-    tube([(x, y, 21) for x, y in rect(a + 2, 56, b - 2, 74, 3)], old(), 3, closed=True, smooth=False)
-    tube([(g(30), 16, 16), (g(8), 22, 22), (g(-2), 44, 22), (g(10), 66, 18)], pale(), 7, [1.3, 1, .7, .12])
-    tube([(g(30), 80, 16), (g(14), 84, 20), (g(4), 76, 18)], pale(), 5, [1.2, .8, .12])
-    long_bone(g(298), 12, g(300), 80, 6, old(), 20)
-
-
-def score_l(): score(0)
-def score_r(): score(1)
-
-
-def compass():
-    for x0, x1, k in ((42, 164, 2), (496, 618, 5)):
-        torn(x0, 60, x1, 106, k)
-    arch = lambda x, y: (x, y - 6 * (1 - ((x - 330) / 330) ** 2))
-    edge = [arch(x, 13) for x in range(20, 641, 20)] + [arch(x, 71) for x in range(640, 19, -20)]
-    plate([rough(edge, 1.8, 14, 2), rect(40, 20, 620, 58, 4)], rock(), 4, 14, 4)
-    spine([arch(x, 12) for x in range(56, 606, 30)], old(), 6.4, 20)
-    spine([arch(x, 67) for x in range(56, 606, 30)], old(), 6.4, 20)
-    for x in (24, 636):
-        s = -1 if x < 330 else 1
-        tube([(x + s * 4, 56, 16), (x + s * 20, 70, 22), (x + s * 14, 88, 20)], pale(), 5, [1.2, .8, .1])
-        skull(x, 38, 25, pale(), 14)
-    tube([(330, -4, 24), (330, 14, 30), (330, 42, 24)], pale(), 7, [1.2, 1, .08])
-
-
 def strip():
     W = 2186
     plate(rect(-60, -20, W + 60, 60), bone(color=(.36, .29, .18), dark=(.08, .05, .022)), 0, 6, 1)
@@ -106,22 +58,6 @@ def flag():
     fold = lambda u, v: (4.5 * math.sin(u * 15 + v * 1.5) + 2.5 * n(u * 5, v * 5)) * min(1, v * 2.5) + 5
     sheet(6, 9, 58, 94, cloth((.62, .6, .55), .5, 1.0), fold, tail, 80, 130, 3)
     long_bone(5, 9, 59, 9, 3.6, bone(color=(.62, .47, .25)), 14)
-
-
-def slot(on):
-    x = 50
-    plate(rough(jag(9, 9, 91, 91, 4, 9, 20) if 0 else oval(x, x, 42, k=11), 1.6, 9, 3), lit() if on else rock(), 2, 12, 4)
-    for i in range(12):   # teeth
-        a = i * math.tau / 12 + .13
-        c, s = math.cos(a), math.sin(a)
-        tube([(x + 44 * c, x + 44 * s, 10), (x + 38 * c, x + 38 * s, 16), (x + 29 * c, x + 29 * s, 14)], pale() if on else old(), 5, [1.2, .9, .1])
-    ring(x, x, 11, 45, 3.4, pale() if on else old(), 60)
-    if on:
-        ring(x, x, 8, 26, 1.2, plain(SOUL, .4, 0, .8), 48)
-
-
-def slot_off(): slot(0)
-def slot_on(): slot(1)
 
 
 def icon_sword(): weapon("necropolis", "N-W01", 50, 50, 116, 45, fat=1.8)
@@ -241,7 +177,7 @@ def title():
 
 
 from elf import HUD as H, MENU as M     # sizes are common
-PIECES = {k: (globals()[f.__name__], *rest) for k, (f, *rest) in {**H, **M}.items()}
+PIECES = {k: (globals()[f.__name__], *rest) for k, (f, *rest) in {**H, **M}.items() if not k.startswith("slot")}     # slots: hud2.py
 
 if __name__ == "__main__":
     run(PIECES)

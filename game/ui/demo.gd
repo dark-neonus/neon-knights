@@ -53,8 +53,21 @@ func _hud_state(mode: String) -> void:
 			{"name": "B", "owner": 0, "progress": .55, "pos": Vector2(20, 90), "contested": true},
 			{"name": "C", "owner": -1, "progress": -.4, "pos": Vector2(110, 140), "contested": false},
 			{"name": "D", "owner": 1, "progress": -1., "pos": Vector2(60, -160), "contested": false}],
-		"yaw": .25, "pos": Vector2(0, -20), "map_size": 500., "blocking": false, "packs": 2, "race": opt.get("race", "human")}
-	if mode == "low": s.merge({"hp": 14., "hp_max": 180., "charge": 0., "unit": "Knight", "blocking": true, "packs": 0,
+		"yaw": .25, "pos": Vector2(0, -20), "mode": 1, "left": -1., "beast": .6 if mode == "beast" else 0., "blocking": false, "race": opt.get("race", "human")}
+	if mode == "few": s.merge({"alive": Vector2i(120, 5), "pool": Vector2i(80, 0)}, true)
+	for f: Dictionary in s.flags: f.pos += Vector2(256, 256)
+	s.pos += Vector2(256, 256)
+	var h := PackedFloat32Array()
+	for z in 129:
+		for x in 129: h.append(14. * sin(x * .06) * cos(z * .05) + 5.)
+	host.learn({"race": s.race, "heights": h, "size": 512., "pieces": [], "bases": [Vector3(256, 0, 40), Vector3(256, 0, 470)],
+		"castles": [{"centre": Vector3(250, 0, 60), "team": 0, "race": 0}, {"centre": Vector3(290, 0, 460), "team": 1, "race": 2}]})
+	var men := [PackedVector3Array(), PackedVector3Array()]
+	seed(3)
+	for i in 240: men[0].append(Vector3(randf_range(120, 400), 0, randf_range(120, 260)))
+	for i in 5: men[1].append(Vector3(randf_range(150, 400), 0, randf_range(180, 450)))
+	host.survey(men[0], men[1])
+	if mode == "low": s.merge({"hp": 14., "hp_max": 180., "charge": 0., "unit": "Knight", "blocking": true,
 		"score": Vector2(441, 487), "pool": Vector2i(0, 36), "alive": Vector2i(61, 118),
 		"items": [{"name": "Sword", "ammo": -1, "active": true}, {"name": "Healing pack", "ammo": 0, "active": false}]}, true)
 

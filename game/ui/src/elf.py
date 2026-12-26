@@ -35,68 +35,6 @@ def tree(x, y, r, z, m, w=3.4):
     ring(x, y - r * .05, z, r * 1.18, w * .6, m, 48)
 
 
-def vitals():
-    top = [(64, 50), (130, 34), (250, 24), (360, 28), (440, 46), (484, 80)]
-    low = [(64, 122), (140, 136), (260, 142), (370, 138), (440, 124), (484, 92)]
-    hole = [(134, 76), (160, 68), (220, 65), (350, 65), (404, 70), (436, 86), (404, 104), (350, 109), (220, 109), (160, 106), (134, 98)]
-    plate([rough(top + low[::-1], .8, 14, 1), hole], plank(), 0, 12, 4)
-    ring_ = hole + hole[:1]
-    tube([(x + (x > 420) * 4, y + (5 if y > 87 else -5 if y < 85 else 0), 13) for x, y in hole], gold(), 2.6, closed=True, smooth=False)
-    twist([(x, y - 3) for x, y in top], branch(), 4.4, 1, 5, 14)
-    twist([(x, y + 3) for x, y in low], branch(), 4.8, 2, 5, 14)
-    for x, h in ((212, 0), (344, 1)):   # tendrils over the amber
-        tube([(x - 8, 40, 14), (x + 5, 60, 24), (x - 5, 87, 27), (x + 6, 112, 24), (x - 6, 134, 14)], branch(), 3, [.8, 1, .8, 1, .7])
-        leaf(x + 3, 64, -50 + 100 * h, 22, young(), 26)
-    x, y = 72, 86
-    plate(rough(lens(6, 138, y, 62, .8), .6, 12, 5), plank(along="y"), 6, 16, 6)
-    ring(x, y, 24, 50, 4.4, gold(), 60)
-    ball(x, y, 16, 46, enamel((.012, .09, .035)), .22)
-    tree(x, y, 29, 29, gold())
-    vine([(20, 134), (4, 100), (10, 54), (44, 20), (90, 16), (128, 40)], branch(), 6.5, 6, 2, 22)
-    vine([(130, 66), (142, 100), (118, 140), (70, 152), (24, 136)], branch(), 6, 7, 2, 22)
-    for a in ((18, 58, 150, 40), (10, 112, 200, 34), (92, 18, 60, 36), (128, 128, -30, 34), (478, 86, 20, 34), (300, 25, 60, 24), (420, 128, -50, 28)):
-        spray(*a)
-
-
-def score(side):
-    W = 310
-    g = lambda x: W - x if side else x
-    f = lambda p: [(g(x), y) for x, y in p]
-    keep = lambda u, v: abs(2 * v - 1) < .95 * math.sin(math.pi * min(1, max(0, u * .96 + .02))) ** .22
-    sheet(min(g(46), g(276)), 76, max(g(46), g(276)), 125, parchment((.5, .5, .25), (.12, .14, .03)), lambda u, v: 3 + 2 * math.sin(u * 5), keep, 200, 50, 3)
-    top = [(4, 42), (40, 14), (120, 5), (230, 5), (304, 18)]
-    low = [(4, 46), (40, 78), (130, 85), (230, 84), (304, 74)]
-    hole = [(46, 65), (60, 61), (150, 59.5), (270, 60), (284, 65), (270, 70), (150, 70.5), (60, 69)]
-    plate([rough(f(top + low[::-1]), .8, 14, 3 + side), f(hole)], plank(), 5, 12, 4)
-    tube([(x, y + (2.6 if y > 66 else -2.6 if y < 64 else 0), 18) for x, y in f(hole)], gold(), 2.4, closed=True, smooth=False)
-    twist(f(top), branch(), 3.8, 1 + side, 4, 18)
-    twist(f(low), branch(), 3.8, 3 + side, 4, 18)
-    for x, y, a in ((14, 40, 160), (60, 82, 235), (230, 6, 60)):
-        spray(g(x), y, 180 - a if side else a, 30)
-
-
-def score_l(): score(0)
-def score_r(): score(1)
-
-
-def compass():
-    for x0, x1, k in ((42, 164, 2), (496, 618, 5)):
-        keep = lambda u, v: abs(2 * v - 1) < .95 * math.sin(math.pi * min(1, max(0, u * .96 + .02))) ** .25
-        sheet(x0, 62, x1, 104, parchment((.5, .5, .25), (.12, .14, .03)), lambda u, v: 3, keep, 110, 44, 3)
-    arch = lambda x, y: (x, y - 8 * (1 - ((x - 330) / 330) ** 2))
-    up, down = [arch(x, 15) for x in range(24, 640, 22)], [arch(x, 71) for x in range(24, 640, 22)]
-    hole = [(40, 40), (52, 24), (90, 20), (570, 20), (608, 24), (620, 40), (608, 54), (570, 58), (90, 58), (52, 54)]
-    plate([rough(up + down[::-1], .6, 14, 2), hole], plank(), 4, 12, 4)
-    tube([(x, y + (3 if y > 45 else -3 if y < 35 else 0), 16) for x, y in hole], gold(), 2.2, closed=True, smooth=False)
-    twist(up, branch(), 4.2, 1, 4.5, 18)
-    twist(down, branch(), 4.2, 2, 4.5, 18)
-    for s in (-1, 1):
-        x = 330 + 308 * s
-        curl(x, 40, 23, math.pi / 2, 1.6, gold(), 4, 24, s)
-        spray(x, 16, 90 + 40 * -s, 32); spray(x, 66, -90 + 40 * s, 28)
-    leaf(330, -2, -90, 42, gold(), 26, .34, 3)
-
-
 def strip():
     W = 2186
     plate(rect(-60, -20, W + 60, 60), wood(a=(.045, .026, .011), b=(.13, .075, .032)), 0, 6, 1)
@@ -260,8 +198,7 @@ def title():
             spray(480 + s * (290 + k * 46), 68, 90 - s * 40 + (k % 2) * 180, 32, 2)
 
 
-HUD = {"vitals": (vitals, 490, 170), "score_l": (score_l, 310, 130), "score_r": (score_r, 310, 130), "compass": (compass, 660, 110),
-    "strip": (strip, 2186, 38, .7), "flag": (flag, 64, 96, 1.2), "slot": (slot_off, 100, 100), "slot_on": (slot_on, 100, 100),
+HUD = {"strip": (strip, 2186, 38, .7), "flag": (flag, 64, 96, 1.2), "slot": (slot_off, 100, 100), "slot_on": (slot_on, 100, 100),
     "icon_sword": (icon_sword, 100, 100), "icon_spear": (icon_spear, 100, 100), "icon_bow": (icon_bow, 100, 100), "icon_shield": (icon_shield, 100, 100),
     "icon_pack": (icon_pack, 100, 100, .6), "banner": (banner, 1000, 150, .75)}
 MENU = {"sign": (sign, 420, 140, .8), "token": (token_off, 200, 60, .85), "token_on": (token_on, 200, 60, .85), "panel": (panel, 600, 600, .8),

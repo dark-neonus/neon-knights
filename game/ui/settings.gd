@@ -2,9 +2,9 @@ class_name Settings
 ## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
 
 const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
-const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty"]
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks"]
 const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
-	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5]}
+	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5], "map": [0, 2]}
 
 static var path := "user://settings.cfg"
 static var sensitivity := 1.   # multiplier
@@ -16,6 +16,8 @@ static var voices := .8
 static var quality := 1        # 0 low, 1 medium, 2 high
 static var difficulty := 3     # 1 to 5, how good the enemy is
 static var fullscreen := false
+static var marks := true       # signs above the soldiers
+static var map := 1            # 0 off, 1 small, 2 large
 static var old_weather := false # the weather look before the redesign
 
 
@@ -25,7 +27,7 @@ static func load() -> void:
 		for key: String in KEYS:
 			if not file.has_section_key("settings", key): continue
 			var value: Variant = file.get_value("settings", key)
-			if key in ["fullscreen", "old_weather"]: write(key, value == true)
+			if key in ["fullscreen", "old_weather", "marks"]: write(key, value == true)
 			elif value is float or value is int: write(key, value)
 	apply()
 
@@ -65,6 +67,8 @@ static func read(key: String) -> Variant:
 		"difficulty": return difficulty
 		"fullscreen": return fullscreen
 		"old_weather": return old_weather
+		"map": return map
+		"marks": return marks
 	return null
 
 
@@ -81,3 +85,5 @@ static func write(key: String, value: Variant) -> void:
 		"difficulty": difficulty = int(value)
 		"fullscreen": fullscreen = value
 		"old_weather": old_weather = value
+		"map": map = int(value)
+		"marks": marks = value

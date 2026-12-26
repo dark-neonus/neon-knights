@@ -44,10 +44,11 @@ func _build() -> void:
 	var step := minf(244., 1600. / maxf(row, 1.))
 	for i in units.size():
 		var u: Dictionary = units[i]
-		var b := _button("portrait", u.name, Rect2(880. + (i % row - (row if i < row else units.size() - row) * .5) * step + 6, 104. + i / row * 292., step - 12, 282.), func() -> void: unit = i, 24, sheet, Kit.pic(race, "unit_" + u.id))
+		var b := _button("portrait", u.name + (", 8 men" if u.id == "U11" else ""), Rect2(880. + (i % row - (row if i < row else units.size() - row) * .5) * step + 6, 104. + i / row * 292., step - 12, 282.), func() -> void: unit = i, 24, sheet, Kit.pic(race, "unit_" + u.id))
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == unit
+		if u.id == "U11": b.tooltip_text = "You ride and steer a beast of your own. It costs eight men of the reserve."
 		if i == unit: _focus(b)
 	sheet.write("Enter the battle at", Vector2(110, 770), 28, Kit.bold)
 	group = ButtonGroup.new()
