@@ -16,6 +16,7 @@ use siege::{Breach, Ladder, Spot};
 mod beasts;
 pub mod probe;
 mod combat;
+pub mod groups;
 mod grid;
 use grid::{Grid, Sides};
 mod men;
@@ -191,7 +192,9 @@ pub const ANIM_ATTACK: u8 = 2; // 4 variants
 pub const ANIM_HIT: u8 = 6; // front, head, left, right, back
 pub const ANIM_KNOCKDOWN: u8 = 11;
 pub const ANIM_DEATH: u8 = 12; // 4 variants
-pub const ANIMS: usize = 16;
+pub const ANIMS: usize = 18;
+/// Only drawn: standing and running with the shield raised.
+pub const ANIM_GUARD: u8 = 16;
 /// Attack clips are baked so that the blow lands at this moment.
 const CONTACT: f32 = 0.4;
 const ATTACK_TIME: f32 = 1.05;
@@ -257,6 +260,14 @@ pub struct Unit {
     /// Place at a siege engine: its number from 1, times four, plus the place.
     pub crew: u32,
     pub seat: [f32; 2],
+    /// His place in the group: metres to the side and ahead of the captain.
+    place: [f32; 2],
+    /// Seconds his shield is still raised.
+    pub guard: f32,
+    /// A captain's shot under way (1 arrow, 2 fireball), at whom, and seconds until his next fireball.
+    arm: u8,
+    mark: u32,
+    spell: f32,
 }
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
@@ -349,6 +360,21 @@ struct Squad {
     wing: u8,
     /// Out of the castle against the engines.
     sally: bool,
+    /// Made for a captain: men of all kinds.
+    mixed: bool,
+    /// The captain's number from 1, 0 for none; the nearest enemy, where the line faces, and its speed.
+    lead: u32,
+    foe: u32,
+    face: (f32, f32),
+    pace: f32,
+    /// There is room for a line; the captain waits, and for how many ticks already.
+    shape: bool,
+    halt: bool,
+    wait: u32,
+    /// Until these ticks they charge without order, are shot at, falter after the captain's fall.
+    charge: u32,
+    fire: u32,
+    waver: u32,
 }
 
 /// How the squads of one side go about one flag: they march, form up out of reach, storm it together, and draw back if too few are left.
@@ -593,6 +619,9 @@ pub struct Sim {
     holes: Vec<Hole>,
     /// What each squad consists of.
     squad_kind: Vec<u8>,
+    /// Raised shields stop nothing, to compare.
+    #[cfg(test)]
+    bare: bool,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
     pub decks: [[f32; 4]; 2],
     mark: u64,
@@ -646,6 +675,8 @@ impl Sim {
             holes: vec![],
             magic: Default::default(),
             squad_kind: vec![],
+            #[cfg(test)]
+            bare: false,
             decks: [[0.0; 4]; 2],
             mark: 0,
             shut: [vec![], vec![]],
@@ -705,7 +736,7 @@ impl Sim {
         let u = Unit {
             kind, team, alive: true, anim: ANIM_IDLE, pos: p, prev: p, yaw, prev_yaw: yaw, vel: [0.0; 2], shove: [0.0; 2],
             hp: self.defs[team as usize][kind as usize].hp, flash: 0.0, anim_t: seed as f32 * 0.01 % 2.0, cooldown: 0.0, strike: -1.0, stun: 0.0, poise: 0.0,
-            target: NONE, died: 0, seed, squad: NONE, deck: NONE, post: NONE, hunt: NONE, seek: [0.0; 2], burnt_by: NONE, ..Default::default()
+            target: NONE, died: 0, seed, squad: NONE, deck: NONE, post: NONE, hunt: NONE, seek: [0.0; 2], burnt_by: NONE, mark: NONE, ..Default::default()
         };
         match self.free.pop() {
             Some(i) => {

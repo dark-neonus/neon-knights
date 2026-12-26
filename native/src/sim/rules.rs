@@ -29,9 +29,23 @@ impl Sim {
         self.squad_kind.clear();
         for team in 0..2u8 {
             let base = self.base[team as usize];
+            // Every captain has a group of all kinds; the others stand in squads of one kind.
+            let led = groups::with_captains(&counts[team as usize]);
+            let (first, caps) = (squads.len(), counts[team as usize].get(groups::CAPTAIN as usize).map_or(0, |n| *n as usize));
+            for _ in 0..caps {
+                squads.push(Squad { team, mixed: true, ..Default::default() });
+                self.squad_kind.push(groups::CAPTAIN);
+            }
+            let mut next = 0;
             for (kind, count) in counts[team as usize].iter().enumerate().take(KINDS) {
                 let count = if kind == HERO as usize { (*count).min(1) } else { *count } as usize;
-                for i in 0..count {
+                let led = if kind == groups::CAPTAIN as usize { count } else { led[kind].min(count) };
+                for i in 0..led {
+                    let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;
+                    self.units[id].squad = (first + if led == caps && kind == groups::CAPTAIN as usize { i } else { next % caps }) as u32;
+                    next += (kind != groups::CAPTAIN as usize) as usize;
+                }
+                for i in 0..count - led {
                     if i % SQUAD == 0 {
                         squads.push(Squad { team, ..Default::default() });
                         self.squad_kind.push(kind as u8);
@@ -70,6 +84,7 @@ impl Sim {
     pub(super) fn step_match(&mut self) {
         let Some(mut m) = self.game.take() else { return };
         if self.tick % 15 == 0 {
+            self.lead(&mut m);
             self.plan(&mut m);
         }
         if self.tick % 6 == 0 {
