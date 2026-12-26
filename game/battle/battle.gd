@@ -56,7 +56,7 @@ func _ready() -> void:
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; add_child(engines); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
