@@ -549,7 +549,7 @@ def n_inside(ps):
     cuts += [arch(2.0, .25, 3.0, 5.0, -9, -3.4, "stone", 8), well(c, 3.7, 40, top + 5)] + [door(c, a, 2, 8, top, 1.5, 2.8) for a in (0, 90, 180, 270)]
     glass = {"glass"}
     # The panes of the hall's windows glow inwards as well.
-    cuts += [arch(1.0, y, y + h * .62, y + h, 0, 3, "stone", 8).move(x, 0, z, yaw=a) for x, y, h, z, a in
+    cuts += [arch(.5 if y > 20 else .82, y, y + h * .62, y + h, 0, 3, "stone", 8).move(x, 0, z, yaw=a) for x, y, h, z, a in
              [(x, 6.5, 6.0, -8.5, 0) for x in (-18, -13.5, 13.8, 17.1)] + [(x, 5.0, 7.5, -23.5, 180) for x in np.arange(-27, 29, 7.4)] + [(x, 21, 4.6, -21.5, 180) for x in (-16, -12, 5, 14)] + [(x, 33, 4.2, -20.5, 180) for x in (-14, -9, -4)]]
     ps = [q for p in ps for q in ([p] if set(p.m) <= glass or not p.closed else carve([p], cuts, "stone"))]
     # gallery around the hall, two stairs beside the throne

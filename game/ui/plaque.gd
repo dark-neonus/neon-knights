@@ -81,11 +81,11 @@ func _draw() -> void:
 			Kit.carved(self, Kit.bold, Vector2(size.x * .5, size.y - 6), caption, 23, Color(skin.ink, .55 if locked else 1.), Kit.CENTER, false)
 		"cloth":
 			var c := r
-			if not on and toggle_mode: tone = Color(.72, .7, .7) if not is_hovered() else tone
+			if not on and toggle_mode: tone = Color(.42, .4, .42) if not is_hovered() else Color(.75, .74, .74)
 			if locked: tone = Color(.36, .35, .37)
 			draw_texture_rect(picture, c, false, tone)
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size * .5 - Vector2(20, 22), Vector2(40, 43)), false)
-			if caption: Kit.text(self, Kit.title, Vector2(size.x * .5, size.y * .55 if material else size.y + 16.), caption, _fit_size(caption, size.x - 14), skin.light if not locked else Kit.DIM, Kit.CENTER, 6)
+			if caption: Kit.text(self, Kit.title, Vector2(size.x * .5, size.y * .55 if material else size.y + 16.), caption, _fit_size(caption, size.x - 14), skin.light if not locked and (on or not toggle_mode) else Kit.DIM, Kit.CENTER, 6)
 
 
 func _fit_size(s: String, width: float) -> int:

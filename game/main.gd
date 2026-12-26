@@ -14,6 +14,7 @@ func _ready() -> void:
 		_battle(h.options(args.slice(2)), h)
 	elif args.size() > 0 and args[0] == "climb": var c: Node = load("res://battle/climb_test.gd").new(); add_child(c); c.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "walk": var w: Node = load("res://battle/walk_test.gd").new(); add_child(w); w.run(args.slice(1))
+	elif args.size() > 0 and args[0] == "previews": var p: Node = load("res://world/preview_shots.gd").new(); add_child(p); p.run(args.slice(1))
 	else:
 		_menu()
 		if args.size() > 0 and args[0] == "flow": load("res://battle/flow_test.gd").new().run(self, args[1])

@@ -53,24 +53,35 @@ Menu > choose race, banner, mode, map, weather, difficulty, army size > choose u
 
 Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee and 100% of arrows. There is no stamina: running, striking, jumping and blocking are free **(D)**; a raised shield slows walking. Speeds are run speeds; walking is 50%.
 
-| ID | Unit | HP | Armour | Speed m/s | Damage | Interval s | Range m | Special |
-|---|---|---|---|---|---|---|---|---|
-| U01 | Swordsman | 100 | 15% | 4.0 | 25 | 1.0 | 2.0 | - |
-| U02 | Spearman | 110 | 25% | 3.4 | 28 | 1.3 | 3.2 | Shield, x2 against mounted |
-| U03 | Archer | 70 | 5% | 4.0 | 22 | 1.8 | 80 | Arcing arrows. The player has no arrow limit, only a reload: bow 0.8 s, crossbow 2 s |
-| U04 | Crossbowman | 80 | 10% | 3.4 | 45 | 3.5 | 110 | Flat shot, ignores half of armour |
-| U05 | Knight | 180 | 40% | 3.2 | 40 | 1.3 | 2.2 | Shield |
-| U06 | Heavy Knight | 260 | 50% | 2.8 | 65 | 1.8 | 2.6 | Scale 1.12, cleaves 3 targets |
-| U07 | Paladin | 380 | 60% | 2.4 | 90 | 2.6 | 2.8 | Scale 1.25, hammer, 3 m shockwave |
-| U08 | Horseman | 200 | 25% | 9.0 | 35 | 1.1 | 2.5 | Charge x2 at full speed |
-| U09 | Fire Mage | 60 | 0% | 3.6 | 70 | 3.5 | 60 | Fireball, 4 m blast, burn 5/s for 4 s |
-| U10 | Ice Mage | 60 | 0% | 3.6 | 20 | 5.0 | 20 | Cone: freeze 3 s to 12 m, slow 50% to 20 m |
-| U11 | Elephant | 2500 | 30% | 2.6 | 80 | 2.5 | 4.0 | Stomp 3.5 m; driver and 4 archers, all die with it |
-| U12 | Hero | 220 | 30% | 4.4 | by weapon | - | - | See below |
+| ID | Unit | Size | HP | Armour | Speed m/s | Damage | Interval s | Range m | Special |
+|---|---|---|---|---|---|---|---|---|---|
+| U01 | Swordsman | 1x | 100 | 15% | 4.0 | 25 | 1.0 | 2.0 | - |
+| U02 | Spearman | 1x | 110 | 25% | 3.4 | 28 | 1.3 | 3.2 | Shield, x2 against mounted |
+| U03 | Archer | 1x | 70 | 5% | 4.0 | 22 | 1.8 | 80 | Arcing arrows. The player has no arrow limit, only a reload: bow 0.8 s, crossbow 2 s |
+| U04 | Crossbowman | 1x | 80 | 10% | 3.4 | 45 | 3.5 | 110 | Flat shot, ignores half of armour |
+| U05 | Knight | 1.2x | 180 | 40% | 3.2 | 40 | 1.3 | 2.2 | Shield |
+| U06 | Heavy Knight | 1.5x | 260 | 50% | 2.8 | 65 | 1.8 | 2.6 | Cleaves 3 targets |
+| U07 | Paladin | 2.5x | 380 | 60% | 2.4 | 90 | 2.6 | 2.8 | Hammer, 3 m shockwave |
+| U08 | Horseman | 1.5x with horse | 200 | 25% | 9.0 | 35 | 1.1 | 2.5 | Charge x2 at full speed |
+| U09 | Fire Mage | 1.5x | 60 | 0% | 3.6 | 70 | 3.5 | 60 | Fireball, 4 m blast, burn 5/s for 4 s |
+| U10 | Ice Mage | 1.5x | 60 | 0% | 3.6 | 20 | 5.0 | 20 | Cone: freeze 3 s to 12 m, slow 50% to 20 m |
+| U11 | Elephant | 10x | 2500 | 30% | 2.6 | 80 | 2.5 | 4.0 | Head swing over a wide area with a huge throwback; breaks walls; can be ridden. See below |
+| U12 | Hero | 1.5x | 220 | 30% | 4.4 | by weapon | - | - | See below |
+
+**Size** is the height compared with a swordsman (1.8 m).
+
+- **Hits between sizes:** a difference in size or height never prevents a precise hit. Reach is measured to the nearest point of the target's body, not to its feet or middle; attacks tilt up or down to it; arrows meet the real outline.
+- **Beasts (U11: elephant, spider, bear)**, in the spirit of the elephants of *Total War*:
+  - The beast and its driver are one unit and die together.
+  - Soldiers of its own side can ride it: easy to step on and off. Each rider stays a separate unit that is carried along, can fight from there and can be shot off. When the beast dies its riders fall **(D)**.
+  - Slow. Attack: lowers its head and swings it; damage over an area and a huge throwback; long wind-up and long cooldown.
+  - It may ignore enemies and walk on, even while taking damage. It breaks castle walls easily.
 
 **Rest:** when the player has neither walked, fought nor been hit for 4 s, he regains 6% of his health per second.
 
 **Ghost horse:** the player can call and dismiss it with E as any unit, at any time and for as long as he likes. Trot 8.5 m/s, gallop with Shift 12.8 m/s; he fights from the saddle.
+
+**The player's hits:** arrows do 1.5x damage and an arrow in the head 5x (both only for the player's arrows). Drawing a bow zooms 3x, charging a fireball 1.5x. Fireball: 255 damage, 9 m blast, burning 14/s for 6 s. Hammer: 110 damage every 1.5 s. An arc on the item and around the crosshair shows the reload. Falls hurt only from great heights.
 
 **Hero items:** 1 sword, 2 bow, 3 crossbow, 4 small hammer with shockwave, 5 fireball. Ghost horse on E. Playable by the player only **(D)**.
 **Default army mix (D):** U01 28%, U02 18%, U03 16%, U04 8%, U05 10%, U06 5%, U07 3%, U08 7%, U09 2.5%, U10 2%, U11 0.5%.
@@ -85,13 +96,15 @@ Damage taken = damage x (1 - armour). Frontal shield block stops 80% of melee an
 | U03 | Archer | Elven Archer | Skeleton Archer |
 | U04 | Crossbowman | Ranger | Bone Crossbowman |
 | U05 | Knight | Bark Knight | Grave Knight |
-| U06 | Heavy Knight | Dendroid | Dread Guard |
-| U07 | Paladin | Elder Treant | Abomination |
-| U08 | Horseman | Stag Rider | Death Rider |
-| U09 | Fire Mage | Sun Druid | Hellfire Lich |
-| U10 | Ice Mage | Frost Druid | Frost Lich |
-| U11 | War Elephant | Ancient Mammoth | Bone Elephant |
+| U06 | Heavy Knight | Dendroid | Dread Guard: big skeleton in armour |
+| U07 | Paladin | Great Bear with a wooden log | Abomination: huge, hulking zombie with a big wooden cross as its hammer |
+| U08 | Horseman | Unicorn Knight: beautiful elf in white cloth on a unicorn | Black Knight on a black horse with parts of soul fire |
+| U09 | Fire Mage | Elf with a long beard and a fire staff | Lich who throws soul fire |
+| U10 | Ice Mage | Beautiful wooden girl; vines grow and hold enemies | Ghost whose scream freezes enemies with fear |
+| U11 | War Elephant | Gigantic Bear | Gigantic Black Widow spider |
 | U12 | Hero | Hero | Hero |
+
+Units of one slot follow the same rules in every race; only looks, sounds and names of effects differ (soul fire = fire, vines and fear = freeze). All designs are our own, also where another game gave the idea.
 
 | | Human | Elf | Necropolis |
 |---|---|---|---|
@@ -112,7 +125,7 @@ Three banners per race. If both sides pick the same race or close colours, the e
 | M05 | Castle Assault | Capture the keep flag within 15 min | Time or pool runs out |
 | M06 | Grand War | Two castles: capture the enemy keep | Own keep captured |
 
-Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster with more. Equal scores in M03 are a draw.
+Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster with more. Equal scores in M03 are a draw. M06 ends after 25 min at the latest. In the setup, choosing M04, M05 or M06 also chooses its map; the others are free.
 
 ## 8. Maps
 
@@ -146,23 +159,20 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 - **Test for the look:** the three castles as black outlines on white, without colour, must be told apart at a glance, and no building piece is shared between races.
 - **Castle size:** Human: border castle 160 m, capital 260 m. Elf: ring of 88 m radius, capital 112 m. Necropolis: star about 200 m wide. Human castle: three tiers: town, inner ward, keep, each 5 m above the last, joined by ramps. Outer wall 8 m high with a 4 m wide walk, so that two men can pass. At least 45 buildings in the border castle and 100 in the capital, in streets at least 4 m wide. Plans: `native/src/castle.rs` (Human), `native/src/cities.rs` (Elf, Necropolis).
+- **Inside:** the great buildings can be explored. Vampire's castle: throne hall, gallery, library, attic, balcony at 64 m. Cathedral: nave and balconies at 35 and 48 m. Elf trees: every platform, lookout in the crown at 47 m.
+- **The player's collisions** follow the real triangles of the buildings (`native/src/solid.rs`); `scripts/walk_test.sh` and `scripts/climb_test.sh` search every map for traps and climb every stair.
 - **Climbing:** everyone, the player too, can walk on wall tops, stairs, ramps, tower platforms and bridges. Floors are the `walk` boxes and ramps of the pieces; a man stands on the highest floor no more than 0.6 m above his feet, and falls (with damage above 4 m) when it ends. Stairs every 40 m of wall and in every tower. When a piece breaks, its floor goes and the men on it fall.
 - **Wall defence:** each layout lists shooting posts at the battlements (one per 2 m) and the walking routes between posts and stairs. Defending ranged units take the free posts nearest to the enemy, shoot down (+25% range from a wall) and get 50% cover from arrows; a fallen archer's post is refilled. Defending melee units hold gate, breaches and stair heads. Attackers come through gate, breaches and siege ladders, then up the stairs.
+- **Ladders:** soldiers place ladders against walls and climb them. A placed ladder stays and can be used again by anyone. Men on the wall can push it over; everyone on it falls and takes fall damage.
 - HP: gate 1500, wood wall 800, stone wall 4000, tower 6000. Swords and arrows do 2% damage to stone and 30% to wood; hammer and fireball 50%; siege 100%.
-- **Engines (S):** S01 catapult (400 damage, 5 m, 8 s, 250 m), S02 trebuchet (1200, 7 m, 18 s, 400 m), S03 battering ram (250 per hit on gates, 3 s), S04 siege ladder. Crew of 2 bots; the player can take over. Engines can be destroyed.
+- **Engines (S):** S01 catapult (400 damage, 5 m, 8 s, 250 m), S02 trebuchet (1200, 7 m, 18 s, 400 m), S03 battering ram (250 per hit on gates, 3 s). Crew of 2 bots; the player can take over. Engines can be destroyed.
 
 ## 10. AI and difficulty
 
 - Army commander assigns squads (8-20) to objectives; squads march in formation, then fight individually.
 - Melee surrounds, ranged keeps distance, spearmen face cavalry, cavalry flanks, mages aim at crowds, defenders man walls, crews man engines. Wounded soldiers seek healing packs if near.
-- Difficulty affects **both** sides' bots: 
-
-| | Easy | Normal | Hard | Nightmare |
-|---|---|---|---|---|
-| Damage and HP | 80% | 100% | 120% | 145% |
-| Reaction s | 0.8 | 0.5 | 0.3 | 0.15 |
-| Ranged spread | 160% | 100% | 70% | 45% |
-| Block chance | 10% | 25% | 40% | 60% |
+- **Fronts:** each army marches, forms up out of reach, storms together and draws back when outnumbered. Spearmen stand in front, archers behind and back off while they reload; wings go for the enemy's archers.
+- **Difficulty** (settings, five levels, enemy only): Green, Easy, Medium, Hard, Deadly. It sets scatter and foresight of shots, how far they see, reaction, pace, misses and guard. Green enemies use no tactics. Values: `SKILLS` in `native/src/sim.rs`.
 
 ## 11. Progression
 
@@ -185,6 +195,8 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 ## 13. Interface
 
 HUD: health, score bars, flag states, items with their key, crosshair, hit marker, kill feed, damage direction, skill cooldown, compass **(D)**. Menus: main, battle setup, respawn, scoreboard, skill trees, settings, results.
+
+**Battle setup:** one large preview shows the chosen land in the chosen weather, with the player's soldier on the left against the enemy race's hero on the right (`scripts/previews.sh` renders the lands).
 
 **Saves:** a battle can be saved at any moment, as often as wished, each in its own file (`user://saves`), with no limit. F5 saves, F9 loads the newest; the pause and the title page have a list with picture, sides, score and date; the title page offers Continue. Leaving a battle saves it by itself in one extra file. A loaded battle goes on exactly as it would have. Saves survive new versions of the game: unknown values get defaults, and if the land has changed, men who would stand in a wall return to their base.
 

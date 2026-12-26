@@ -11,7 +11,9 @@ func run(main: Node, folder: String) -> void:
 	for s in Saves.list(): Saves.remove(s.file)
 	await _wait(1.5)
 	await _shot("title"); await _click("Battle"); await _wait(.6)
-	await _click("Elf"); await _wait(.5); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
+	await _click("Castle Defence"); await _wait(.4); _check("castle defence goes to our castle", _main._scene.options.map == "L03D"); await _click("Elf"); await _click("Stormy dusk"); await _wait(.8); await _shot("setup_defence")
+	await _click("Two Kingdoms"); await _wait(.4); _check("two kingdoms bring the grand war", _main._scene.options.mode == "M06"); await _click("Snow"); await _wait(.8); await _shot("setup_grand")
+	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
 	await _shot("setup"); await _click("To battle"); await _wait(4.0)
 	var b: Battle = _main._scene as Battle
 	_check("battle runs", b != null)

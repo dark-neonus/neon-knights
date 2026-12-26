@@ -4,12 +4,16 @@ extends "veil.gd"
 signal start(options: Dictionary)
 signal load_file(file: String)
 
+const Preview := preload("preview.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "U01", "U02", "U03", "U05", "U12"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U05", "U12"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
+const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land
+const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep for fifteen minutes.",
+	"M05": "Take the enemy's keep within fifteen minutes.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
 	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "Hero"],
 	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Elder Treant", "Stag Rider", "Sun Druid", "Frost Druid", "Ancient Mammoth", "Hero"],
@@ -22,6 +26,7 @@ const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropol
 
 var options := {"map": "L01", "weather": "W01", "mode": "M01", "army": 300, "balance": .5, "limit": 500, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
 var page := "title"
+var preview: Preview
 var keep := ""        # what was chosen last gets the focus again after a rebuild
 
 
@@ -33,6 +38,7 @@ func _start() -> void:
 func _open(new_page: String) -> void:
 	page = new_page
 	_set_race(options.race)
+	if preview and preview.get_parent(): preview.get_parent().remove_child(preview) # outlives the page around it
 	_clear(false)
 	var back := TextureRect.new()
 	back.texture = Kit.pic(race, "key")
@@ -83,6 +89,9 @@ func _choice(key: String, list: Array, place: Callable, style: String, font_size
 		var b := _button(style, list[i][1], place.call(i), func() -> void:
 			options[key] = id
 			keep = key
+			if key == "mode" and PLACE.has(id): options.map = PLACE[id]
+			if key == "map" and PLACE.has(options.mode) and PLACE[options.mode] != id: options.mode = PLACE.find_key(id) if PLACE.find_key(id) else "M01"
+			preview.display(options)
 			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
 		b.toggle_mode = true
 		b.button_group = group
@@ -107,22 +116,24 @@ var refresh: Array[Callable] = []
 func _setup_page() -> void:
 	refresh.clear()
 	var sheet := _board(Rect2(30, 30, 1020, 1020))
-	sheet.write("Field of battle", Vector2(70, 48), 40, Kit.title)
-	var land := _button("token", "Land %d" % options.seed, Rect2(740, 48, 210, 52), Callable(), 24, sheet)
+	if not preview: preview = Preview.new(Vector2(884, 372))
+	_put(preview, Vector2(66, 50), sheet)
+	preview.display(options)
+	var land := _button("token", "Land %d" % options.seed, Rect2(758, 60, 180, 44), Callable(), 21, sheet)
 	land.tooltip_text = "Every number is another valley. Press for a new one."
 	land.pressed.connect(func() -> void:
 		options.seed = randi_range(1, 9999)
 		land.caption = "Land %d" % options.seed
 		land.queue_redraw())
-	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 180, 116, 172, 208), "card", 19, sheet, func(id: String) -> Texture2D: return load("res://ui/skins/shared/map_%s.png" % id.left(3)))
-	sheet.write("Weather", Vector2(70, 346), 30, Kit.title)
-	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 4) * 224, 386 + (i / 4) * 58, 216, 52), "token", 24, sheet, Callable())
-	sheet.write("Kind of battle", Vector2(70, 508), 30, Kit.title)
-	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 298, 550 + (i / 3) * 58, 290, 52), "token", 24, sheet, Callable())
-	sheet.write("Armies", Vector2(70, 672), 30, Kit.title)
-	_slider("army", "Soldiers", 724, 20, 1000, 20, sheet, func(v: float) -> String: return "%d in all" % v)
-	_slider("balance", "Our share", 784, .1, .9, .05, sheet, func(v: float) -> String: return "%d against %d" % [roundi(options.army * v), options.army - roundi(options.army * v)])
-	_slider("limit", "Score to win", 844, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
+	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 177.6, 434, 173, 52), "token", 19, sheet, Callable(), true)
+	sheet.write("Weather", Vector2(70, 494), 27, Kit.title)
+	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 4) * 222, 530 + (i / 4) * 54, 216, 50), "token", 22, sheet, Callable())
+	sheet.write("Kind of battle", Vector2(70, 644), 27, Kit.title)
+	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 296, 680 + (i / 3) * 54, 290, 50), "token", 22, sheet, Callable(), true)
+	_slider("army", "Soldiers", 798, 20, 1000, 20, sheet, func(v: float) -> String: return "%d in all" % v)
+	_slider("balance", "Our share", 848, .1, .9, .05, sheet, func(v: float) -> String: return "%d against %d" % [roundi(options.army * v), options.army - roundi(options.army * v)])
+	if options.mode == "M01": _slider("limit", "Score to win", 898, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
+	else: sheet.write(KIND[options.mode], Vector2(70, 902), 26, Kit.bold)
 
 	var crest := func(id: String) -> Texture2D: return Kit.pic(id, "crest")
 	_head("Our people", Vector2(1080, 62))
@@ -159,3 +170,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func demo(mode: String, new_race: String) -> void:
 	options.race = new_race
 	_open(mode if mode else "title")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and preview and not preview.get_parent(): preview.free()

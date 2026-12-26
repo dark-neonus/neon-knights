@@ -7,31 +7,27 @@ Requirements: [SPEC.md](SPEC.md). A stage is done only when its check passes; re
 | 0 | Spec and plan | Written | Done |
 | 1 | Scale test: 1000 placeholder soldiers fight on a 2 km map | SPEC section 2 performance targets measured on the target laptop | Done |
 | 2 | Asset pipeline and viewer; Human slice assets (U01 U02 U03 U05, weapons, flag, props, sounds) | User has looked at them in the viewer and accepted the style | Models and music accepted; emotional voices being recorded |
-| 3 | Field battle: 3 races with 4 units each, L01 L02 L04, Conquest, 8 weathers, HUD, menu, respawn, results | A full match can be started, played and won | Plays from menu to results; left: voices, Elf and Necropolis interface art, 1000-soldier test |
-| 4 | All Human units, Hero, magic, mounts, in-battle skills | Each unit works for bots and player | - |
-| 5 | Castles (next, before stage 4): bigger tiered castles, walkable walls, archers on the battlements, destruction, siege, L03, M04, M05 | A wall can be breached and bots use the breach; archers defend from the walls | Planned in SPEC section 9; first set of pieces built |
+| 3 | Field battle: 3 races with 4 units each, L01 L02 L04, Conquest, 8 weathers, HUD, menu, respawn, results | A full match can be started, played and won | Done except the 1000-soldier test |
+| 4 | All Human units, Hero, magic, mounts, in-battle skills | Each unit works for bots and player | Hero done |
+| 5 | Castles (next, before stage 4): bigger tiered castles, walkable walls, archers on the battlements, destruction, siege, L03, M04, M05 | A wall can be breached and bots use the breach; archers defend from the walls | Castles, interiors, sieges done; destruction and engines open |
 | 6 | Remaining Elf and Necropolis units and rules | All 36 units in the viewer and in game | 4 of 12 units per new race |
-| 7 | L02, L04, remaining modes, all weather, difficulty | Every valid mode and map pair can finish | - |
+| 7 | L02, L04, remaining modes, all weather, difficulty | Every valid mode and map pair can finish | Done |
 | 8 | Music, voices, menus, global progression, settings | Progress survives a restart | - |
 | 9 | Balance, optimisation, licence audit, export | Performance targets met with final assets; Linux build runs | - |
 
-## Status of the race plan
+## Next: the remaining units (user's plan of 2026-12-26, SPEC sections 5, 6, 9)
 
-Outlines accepted in words by the user, drawn to scale (`assets_src/buildings/outlines.py`, progress 034). Ghost horse done (progress 035). Music and effects for Elf and Necropolis done; their voices (6 speakers, 90 lines) are being recorded. Open: castles per race, hero.
+| Step | Content | Needs |
+|---|---|---|
+| 1 | Sizes: knight 1.2x, hero 1.5x; reach and arrows measured to the body's outline | - |
+| 2 | Crossbowman, heavy knight, paladin for all races | 1 |
+| 3 | Horsemen, fire mages, ice mages for all races | 1 |
+| 4 | Ladders: place, climb, push over, use again | - |
+| 5 | Breakable walls, then the three beasts with riders | 1 |
 
-## Next: races that differ (planned 2026-12-25)
-
-User's review: the three castles look alike and do not stand for their factions; Elf and Necropolis need their own sound and music; the hero must be playable.
-Kept: wall walking, stairs, gates, archers' posts, routes and tests in `native/src/castle.rs`; they work for any layout made of cells.
-
-1. **Castles: done** (progress 037). Human cathedral city, Elf city of giant trees, Necropolis vampire's castle; own plan, pieces, ground and light each. Walls, stairs, bridges, archers' posts and gates work in all three; sieges tested for every race. Left for later: breakable walls, engines, ladders.
-2. **Hero (U12), player only.** One model per race (king in plate, elf lord with antlers, lich king), sword, bow, hammer with shockwave, fireball; keys 1, 2, 4, 5. Crossbow follows with the crossbowmen.
-3. **Music.** Battle, march, sneaking and ambient for each new race. Elf: harp, flute, light drums, choir. Necropolis: organ, low choir, bells, slow heavy drums.
-4. **Voices and effects.** Elf: own light, clear speakers. Necropolis: hollow whispers, rattle and groans instead of human speech. Own steps, hits and deaths for bone and bark, own horn.
-
-Until their voices are recorded both races borrow human ones.
-
-**Next, in order:** 1. finish the recording (`assets_src/voice_takes.py`, then `build_voices.py ... EN`), import, commit; 2. hero (U12); 3. speed test with 1000 soldiers.
+To watch: the hero at 1.5x is 2.7 m tall, so doors and stairs inside the castles must be checked again. A beast at 10x is 18 m tall, more than twice the outer wall, and cannot enter a castle's streets; it opens the wall from outside.
+Open question: the user's text names both 10x and 15x the height for the beasts; 10x is written down.
+Later: 1000-soldier test with final assets, siege engines, in-battle and global skill trees, key rebinding.
 
 ## Risks
 
@@ -86,4 +82,6 @@ Left out: clouds moving in the sky (only their shadows move), trees reflected in
 
 **First-person arms.** Close-up models with closed wrists, round sleeves, new swords, shield backs with planks and grip, a bowstring that bends, and separate surfaces for skin, leather, wood and steel. Autumn trees are orange again.
 
-**Hero (U12) built, player only.** Known faults: the king's beard and crown need a second look. Voices: recording continues with `TAKES=2 assets_src/voice_takes.py tools/voice/takes`, then `build_voices.py game/assets/audio tools/voice/takes EN`, import, commit.
+**Hero (U12), player only**, and the voices of all races are done.
+
+**Round of 2026-12-26.** Player collides with real building shapes (all maps, 0 traps), five difficulties, tactics, six modes, interiors, single preview in the setup. Checks: 23 Rust tests, walk, climb and flow tests pass. 400 soldiers in the assault on L03 at 1920x1080: 150 FPS on average, 1% low 73 (Necropolis).
