@@ -46,6 +46,7 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
 
+## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/forms.py.
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.
 func mesh(id: String, lod: int) -> ArrayMesh:
 	var key := "%s/%d" % [id, lod]
@@ -62,7 +63,7 @@ func mesh(id: String, lod: int) -> ArrayMesh:
 		custom[i * 4 + 2] = a[Mesh.ARRAY_WEIGHTS][i * per]
 		custom[i * 4 + 3] = a[Mesh.ARRAY_WEIGHTS][i * per + 1]
 	var out := []; out.resize(Mesh.ARRAY_MAX)
-	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]: out[k] = a[k]
+	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]: out[k] = a[k]
 	out[Mesh.ARRAY_CUSTOM0] = custom
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)

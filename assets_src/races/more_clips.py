@@ -143,7 +143,7 @@ class More:
                 w = .05 * np.sin(a + sx)
                 self.hold(g, s, chest(g) + [sx * (.26 + w * .4), 1.12 + w, .34 - lean * .5], [-sx * .7, .3, .4], [0, -.4, 1], [sx, -.4, -.5])
         out["ghost_idle"] = each(np.repeat(idle[:1], 80, 0), lambda g, a: drift(g, a)), True
-        out["ghost_run"] = each(np.repeat(idle[:1], 40, 0), lambda g, a: drift(g, a, .42, .14)), True
+        out["ghost_run"] = each(np.repeat(idle[:1], 40, 0), lambda g, a: drift(g, a, .62, .14)), True
 
         def scream(wideness, high):
             fr = []
@@ -160,6 +160,37 @@ class More:
                 fr.append(g)
             return np.array(fr), False
         out["ghost_scream"], out["ghost_wail"], out["ghost_reach"] = scream(.58, 1.50), scream(.40, 1.80), scream(.16, 1.38)
+
+        # The count: stands still and straight, glides, and strikes without haste.
+        still = np.repeat(idle[:1], 120, 0)
+
+        def lord(g, a, lean=0.0):
+            self.twist(g, "spine_03", rot(X, -.17 + lean))
+            self.twist(g, "Head", rot(X, .13 - lean + .015 * np.sin(a)) @ rot(Y, .06 * np.sin(a)))
+            self.hold(g, "r", chest(g) + [-.34, .86, .16 - .3 * lean], [-.18, -.62, .76], [.1, -.7, -.6], [-1, -.3, -.8])
+            self.hold(g, "l", chest(g) + [.17, 1.02 + .006 * np.sin(a), .30], [-.75, .62, .15], [-.2, .2, 1], [1, -.7, -.2])
+        out["count_idle"] = each(still, lord), True
+        out["count_run"] = each(np.repeat(idle[:1], 48, 0), lambda g, a: lord(g, a, .16)), True
+
+        def duel(keys, n=36):
+            """keys: (frame, (right grip, blade, left grip, turn, lean, glide ahead))."""
+            fr = []
+            for i in range(n):
+                g, q = idle[0].copy(), track(keys, i)
+                self.twist(g, "spine_01", rot(Y, q[9]) @ rot(X, q[10]))
+                self.twist(g, "neck_01", rot(Y, -.8 * q[9]) @ rot(X, -.7 * q[10]))
+                d = norm(q[3:6])
+                z = np.array([0, 0, 1.0]) if abs(d[2]) < .75 else np.array([0, -1.0, 0])
+                self.hold(g, "r", q[:3], d, z, [-1, -.5, -.5])
+                self.hold(g, "l", q[6:9], [-.7, .6, .2], [-.2, .2, 1], [1, -.6, -.4])
+                g[1:, 2, 3] += q[11]
+                fr.append(g)
+            return np.array(fr), False
+        low = (-.34, .86, .16, -.18, -.62, .76, .17, 1.02, .30, 0, 0, 0)
+        out["count_slash"] = duel([(0, low), (7, (-.46, 1.52, -.05, -.6, .75, -.4, .30, 1.10, .20, -.55, -.05, -.05)), (CONTACT, (-.05, 1.22, .55, .35, .05, .95, .40, 1.05, .05, .25, .10, .12)), (18, (.26, 1.02, .34, .95, -.2, .25, .46, 1.0, -.10, .55, .10, .10)), (35, low)])
+        out["count_back"] = duel([(0, low), (7, (.24, 1.38, .22, .85, .5, -.2, .34, 1.0, .0, .60, .0, -.04)), (CONTACT, (-.08, 1.24, .55, -.25, .05, 1, .34, .95, -.05, -.05, .08, .12)), (18, (-.55, 1.25, .16, -.95, .1, .1, .36, .95, .0, -.55, .02, .10)), (35, low)])
+        out["count_claw"] = duel([(0, low), (7, (-.40, .95, -.10, -.4, -.3, -.8, .50, 1.62, .0, .60, -.10, -.05)), (CONTACT, (-.46, .95, -.16, -.4, -.4, -.8, .02, 1.28, .60, -.35, .14, .16)), (18, (-.46, .95, -.16, -.4, -.4, -.8, -.24, 1.0, .42, -.60, .12, .14)), (35, low)])
+        out["count_pierce"] = duel([(0, low), (7, (-.34, 1.30, -.15, .05, .05, 1, .34, 1.20, .34, -.70, -.05, -.12)), (CONTACT, (-.12, 1.32, .62, .02, .0, 1, .52, 1.25, -.25, .35, .18, .30)), (17, (-.12, 1.30, .60, .02, .0, 1, .52, 1.25, -.25, .35, .18, .30)), (35, low)])
         return out
 
     def all_clips(self):

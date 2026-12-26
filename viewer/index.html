@@ -101,15 +101,15 @@ async function show(it){cur=it;document.querySelectorAll('.card').forEach(c=>c.c
 function play(n){state.clip=n;if(mixer)mixer.stopAllAction();mixer=pose(obj,n,0);info()}
 // In battle a blow carries the soldier; show the same movement here (native/src/sim.rs, SHOVE_DRAG). [x, z, metres]
 const SHOVE={hit_front:[0,-1,.8],hit_head:[.25,-.97,.8],hit_left:[-1,0,.8],hit_right:[1,0,.8],hit_back:[0,1,.8],knockdown:[0,-1,2.4],death_thrown:[0,-1,3]};
-function shove(){if(!obj||!mixer)return;const s=SHOVE[state.clip]||[0,0,0],d=s[2]*(1-Math.exp(-5*(mixer._actions[0]?.time||0)));obj.position.set(s[0]*d,0,s[1]*d)}
-const ATTACK=/attack|claw|spear_(high|low)|bow_(shoot|high|snap)|great_(slash|back|over|stab)|maul|cast|fist_(right|left|both)|ghost_(scream|wail|reach)|slash|thrust|strike|swing|toss|stomp/,HIT=/hit|knock|flinch|stumble|rear_back/;
+function shove(){if(!obj||!mixer)return;const s=SHOVE[(state.clip||'').replace(/^u\d+b?_/,'')]||[0,0,0],d=s[2]*(1-Math.exp(-5*(mixer._actions[0]?.time||0)));obj.position.set(s[0]*d,0,s[1]*d)}
+const ATTACK=/attack|claw|spear_(high|low)|bow_(shoot|high|snap)|great_(slash|back|over|stab)|maul|cast|fist_(right|left|both)|ghost_(scream|wail|reach)|count_(back|pierce)|slash|thrust|strike|swing|toss|stomp/,HIT=/hit|knock|flinch|stumble|rear_back/;
 const btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.className=on?'on':'';b.onclick=f;return b};
 function row(name,...b){const r=document.createElement('div');r.className='row';if(name){const l=document.createElement('label');l.textContent=name;r.append(l)}r.append(...b);return r}
 function info(){const i=$('info');i.replaceChildren();if(!cur)return;const h=document.createElement('h2');h.textContent=`${cur.id}  ${cur.name}`;const p=document.createElement('p');
  p.textContent=[cur.race,cur.tris&&`${cur.tris[Math.min(state.lod,cur.tris.length-1)]} triangles`,`Source: ${cur.source||'unknown'}`].filter(Boolean).join('  |  ');i.append(h,p);
  if(cur.sound){i.append(player);return}
  if(cur.clips)i.append(...[['Move',c=>!ATTACK.test(c)&&!HIT.test(c)&&!/death/.test(c)],['Attack',c=>ATTACK.test(c)],['Hit',c=>HIT.test(c)],['Death',c=>/death/.test(c)]]
-  .map(([n,f])=>row(n,...cur.clips.filter(f).map(c=>btn(c.replace(/_/g,' '),state.clip===c,()=>play(c))))).filter(r=>r.children.length>1),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
+  .map(([n,f])=>row(n,...cur.clips.filter(f).map(c=>btn(c.replace(/^u\d+b?_/,'').replace(/_/g,' '),state.clip===c,()=>play(c))))).filter(r=>r.children.length>1),row('Speed',...[.25,1].map(s=>btn(s+'x',state.speed===s,()=>{state.speed=s;info()}))));
  if(cur.tris?.length>1)i.append(row('Detail',...cur.tris.map((t,k)=>btn('LOD'+k,state.lod===k,()=>{state.lod=k;show(cur)}))));
  if(cur.tris_by_state&&Object.keys(cur.tris_by_state).length>1)i.append(row('State',...Object.keys(cur.tris_by_state).map(t=>btn(t,state.stage===t,()=>{state.stage=t;show(cur)}))));
  if(cur.planned){i.append(Object.assign(document.createElement('p'),{textContent:'Not built yet. This placeholder is replaced by itself when the files appear in game/assets.'}));return}

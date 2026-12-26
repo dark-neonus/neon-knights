@@ -9,40 +9,40 @@
     275
    ],
    "clips": [
-    "sword_idle",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "attack_slash",
-    "attack_backhand",
-    "attack_overhead",
-    "attack_chop",
-    "attack_lunge",
-    "attack_punch",
-    "attack_finisher",
-    "attack_combo",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u01_sword_idle",
+    "u01_run",
+    "u01_attack_slash",
+    "u01_attack_backhand",
+    "u01_attack_finisher",
+    "u01_attack_lunge",
+    "u01_hit_front",
+    "u01_hit_head",
+    "u01_hit_left",
+    "u01_hit_right",
+    "u01_hit_back",
+    "u01_knockdown",
+    "u01_death_forward",
+    "u01_death_twist",
+    "u01_death_thrown",
+    "u01_death_crumple"
    ],
    "states": [
-    "sword_idle",
-    "run",
-    "attack_slash",
-    "attack_backhand",
-    "attack_finisher",
-    "attack_lunge"
+    "u01_sword_idle",
+    "u01_run",
+    "u01_attack_slash",
+    "u01_attack_backhand",
+    "u01_attack_finisher",
+    "u01_attack_lunge",
+    "u01_hit_front",
+    "u01_hit_head",
+    "u01_hit_left",
+    "u01_hit_right",
+    "u01_hit_back",
+    "u01_knockdown",
+    "u01_death_forward",
+    "u01_death_twist",
+    "u01_death_thrown",
+    "u01_death_crumple"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
@@ -55,38 +55,40 @@
     284
    ],
    "clips": [
-    "spear_idle",
-    "spear_run",
-    "block",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "spear_attack",
-    "spear_high",
-    "spear_low",
-    "attack_bash",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u02_spear_idle",
+    "u02_spear_run",
+    "u02_spear_attack",
+    "u02_spear_high",
+    "u02_spear_low",
+    "u02_attack_bash",
+    "u02_hit_front",
+    "u02_hit_head",
+    "u02_hit_left",
+    "u02_hit_right",
+    "u02_hit_back",
+    "u02_knockdown",
+    "u02_death_forward",
+    "u02_death_twist",
+    "u02_death_thrown",
+    "u02_death_crumple"
    ],
    "states": [
-    "spear_idle",
-    "spear_run",
-    "spear_attack",
-    "spear_high",
-    "spear_low",
-    "attack_bash"
+    "u02_spear_idle",
+    "u02_spear_run",
+    "u02_spear_attack",
+    "u02_spear_high",
+    "u02_spear_low",
+    "u02_attack_bash",
+    "u02_hit_front",
+    "u02_hit_head",
+    "u02_hit_left",
+    "u02_hit_right",
+    "u02_hit_back",
+    "u02_knockdown",
+    "u02_death_forward",
+    "u02_death_twist",
+    "u02_death_thrown",
+    "u02_death_crumple"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
@@ -99,37 +101,39 @@
     271
    ],
    "clips": [
-    "bow_idle",
-    "bow_run",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "bow_shoot",
-    "bow_high",
-    "bow_snap",
-    "attack_punch",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u03_bow_idle",
+    "u03_bow_run",
+    "u03_bow_shoot",
+    "u03_bow_high",
+    "u03_bow_snap",
+    "u03_hit_front",
+    "u03_hit_head",
+    "u03_hit_left",
+    "u03_hit_right",
+    "u03_hit_back",
+    "u03_knockdown",
+    "u03_death_forward",
+    "u03_death_twist",
+    "u03_death_thrown",
+    "u03_death_crumple"
    ],
    "states": [
-    "bow_idle",
-    "bow_run",
-    "bow_shoot",
-    "bow_shoot",
-    "bow_high",
-    "bow_snap"
+    "u03_bow_idle",
+    "u03_bow_run",
+    "u03_bow_shoot",
+    "u03_bow_shoot",
+    "u03_bow_high",
+    "u03_bow_snap",
+    "u03_hit_front",
+    "u03_hit_head",
+    "u03_hit_left",
+    "u03_hit_right",
+    "u03_hit_back",
+    "u03_knockdown",
+    "u03_death_forward",
+    "u03_death_twist",
+    "u03_death_thrown",
+    "u03_death_crumple"
    ],
    "source": "Quaternius (CC0) body, ranger outfit and animations; leaves, ears and bow generated"
   },
@@ -142,43 +146,40 @@
     295
    ],
    "clips": [
-    "sword_idle",
-    "shield_run",
-    "block",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "attack_slash",
-    "attack_backhand",
-    "attack_overhead",
-    "attack_chop",
-    "attack_lunge",
-    "attack_punch",
-    "attack_finisher",
-    "attack_combo",
-    "attack_bash",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u05_block",
+    "u05_shield_run",
+    "u05_attack_chop",
+    "u05_attack_overhead",
+    "u05_attack_finisher",
+    "u05_attack_bash",
+    "u05_hit_front",
+    "u05_hit_head",
+    "u05_hit_left",
+    "u05_hit_right",
+    "u05_hit_back",
+    "u05_knockdown",
+    "u05_death_forward",
+    "u05_death_twist",
+    "u05_death_thrown",
+    "u05_death_crumple"
    ],
    "states": [
-    "block",
-    "shield_run",
-    "attack_chop",
-    "attack_overhead",
-    "attack_finisher",
-    "attack_bash"
+    "u05_block",
+    "u05_shield_run",
+    "u05_attack_chop",
+    "u05_attack_overhead",
+    "u05_attack_finisher",
+    "u05_attack_bash",
+    "u05_hit_front",
+    "u05_hit_head",
+    "u05_hit_left",
+    "u05_hit_right",
+    "u05_hit_back",
+    "u05_knockdown",
+    "u05_death_forward",
+    "u05_death_twist",
+    "u05_death_thrown",
+    "u05_death_crumple"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
@@ -191,40 +192,40 @@
     280
    ],
    "clips": [
-    "sword_idle",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "attack_slash",
-    "attack_backhand",
-    "attack_overhead",
-    "attack_chop",
-    "attack_lunge",
-    "attack_punch",
-    "attack_finisher",
-    "attack_combo",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u12_sword_idle",
+    "u12_run",
+    "u12_attack_slash",
+    "u12_attack_backhand",
+    "u12_attack_finisher",
+    "u12_attack_lunge",
+    "u12_hit_front",
+    "u12_hit_head",
+    "u12_hit_left",
+    "u12_hit_right",
+    "u12_hit_back",
+    "u12_knockdown",
+    "u12_death_forward",
+    "u12_death_twist",
+    "u12_death_thrown",
+    "u12_death_crumple"
    ],
    "states": [
-    "sword_idle",
-    "run",
-    "attack_slash",
-    "attack_backhand",
-    "attack_finisher",
-    "attack_lunge"
+    "u12_sword_idle",
+    "u12_run",
+    "u12_attack_slash",
+    "u12_attack_backhand",
+    "u12_attack_finisher",
+    "u12_attack_lunge",
+    "u12_hit_front",
+    "u12_hit_head",
+    "u12_hit_left",
+    "u12_hit_right",
+    "u12_hit_back",
+    "u12_knockdown",
+    "u12_death_forward",
+    "u12_death_twist",
+    "u12_death_thrown",
+    "u12_death_crumple"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
@@ -237,36 +238,39 @@
     288
    ],
    "clips": [
-    "xbow_idle",
-    "xbow_run",
-    "xbow_shoot",
-    "xbow_high",
-    "xbow_snap",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u04_xbow_idle",
+    "u04_xbow_run",
+    "u04_xbow_shoot",
+    "u04_xbow_high",
+    "u04_xbow_snap",
+    "u04_hit_front",
+    "u04_hit_head",
+    "u04_hit_left",
+    "u04_hit_right",
+    "u04_hit_back",
+    "u04_knockdown",
+    "u04_death_forward",
+    "u04_death_twist",
+    "u04_death_thrown",
+    "u04_death_crumple"
    ],
    "states": [
-    "xbow_idle",
-    "xbow_run",
-    "xbow_shoot",
-    "xbow_shoot",
-    "xbow_high",
-    "xbow_snap"
+    "u04_xbow_idle",
+    "u04_xbow_run",
+    "u04_xbow_shoot",
+    "u04_xbow_shoot",
+    "u04_xbow_high",
+    "u04_xbow_snap",
+    "u04_hit_front",
+    "u04_hit_head",
+    "u04_hit_left",
+    "u04_hit_right",
+    "u04_hit_back",
+    "u04_knockdown",
+    "u04_death_forward",
+    "u04_death_twist",
+    "u04_death_thrown",
+    "u04_death_crumple"
    ],
    "source": "Quaternius (CC0) body, ranger outfit and animations; hat, leaves and crossbow generated"
   },
@@ -274,41 +278,44 @@
    "name": "Dendroid",
    "race": "Elf",
    "tris": [
-    3840,
-    1150,
-    270
+    3094,
+    1146,
+    282
    ],
    "clips": [
-    "fist_idle",
-    "fist_run",
-    "fist_right",
-    "fist_left",
-    "fist_both",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u06_fist_idle",
+    "u06_fist_run",
+    "u06_fist_right",
+    "u06_fist_left",
+    "u06_fist_both",
+    "u06_hit_front",
+    "u06_hit_head",
+    "u06_hit_left",
+    "u06_hit_right",
+    "u06_hit_back",
+    "u06_knockdown",
+    "u06_death_forward",
+    "u06_death_twist",
+    "u06_death_thrown",
+    "u06_death_crumple"
    ],
    "states": [
-    "fist_idle",
-    "fist_run",
-    "fist_right",
-    "fist_left",
-    "fist_both",
-    "fist_right"
+    "u06_fist_idle",
+    "u06_fist_run",
+    "u06_fist_right",
+    "u06_fist_left",
+    "u06_fist_both",
+    "u06_fist_right",
+    "u06_hit_front",
+    "u06_hit_head",
+    "u06_hit_left",
+    "u06_hit_right",
+    "u06_hit_back",
+    "u06_knockdown",
+    "u06_death_forward",
+    "u06_death_twist",
+    "u06_death_thrown",
+    "u06_death_crumple"
    ],
    "source": "Generated; animations Quaternius (CC0), adapted"
   },
@@ -321,36 +328,39 @@
     292
    ],
    "clips": [
-    "great_idle",
-    "great_run",
-    "maul_over",
-    "maul_slash",
-    "maul_back",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u07_great_idle",
+    "u07_great_run",
+    "u07_maul_over",
+    "u07_maul_slash",
+    "u07_maul_back",
+    "u07_hit_front",
+    "u07_hit_head",
+    "u07_hit_left",
+    "u07_hit_right",
+    "u07_hit_back",
+    "u07_knockdown",
+    "u07_death_forward",
+    "u07_death_twist",
+    "u07_death_thrown",
+    "u07_death_crumple"
    ],
    "states": [
-    "great_idle",
-    "great_run",
-    "maul_over",
-    "maul_slash",
-    "maul_back",
-    "maul_over"
+    "u07_great_idle",
+    "u07_great_run",
+    "u07_maul_over",
+    "u07_maul_slash",
+    "u07_maul_back",
+    "u07_maul_over",
+    "u07_hit_front",
+    "u07_hit_head",
+    "u07_hit_left",
+    "u07_hit_right",
+    "u07_hit_back",
+    "u07_knockdown",
+    "u07_death_forward",
+    "u07_death_twist",
+    "u07_death_thrown",
+    "u07_death_crumple"
    ],
    "source": "Generated; animations Quaternius (CC0), adapted"
   },
@@ -405,37 +415,40 @@
     278
    ],
    "clips": [
-    "staff_idle",
-    "staff_run",
-    "cast_throw",
-    "cast_sweep",
-    "cast_raise",
-    "cast_slam",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u09_staff_idle",
+    "u09_staff_run",
+    "u09_cast_throw",
+    "u09_cast_sweep",
+    "u09_cast_raise",
+    "u09_cast_slam",
+    "u09_hit_front",
+    "u09_hit_head",
+    "u09_hit_left",
+    "u09_hit_right",
+    "u09_hit_back",
+    "u09_knockdown",
+    "u09_death_forward",
+    "u09_death_twist",
+    "u09_death_thrown",
+    "u09_death_crumple"
    ],
    "states": [
-    "staff_idle",
-    "staff_run",
-    "cast_throw",
-    "cast_sweep",
-    "cast_raise",
-    "cast_slam"
+    "u09_staff_idle",
+    "u09_staff_run",
+    "u09_cast_throw",
+    "u09_cast_sweep",
+    "u09_cast_raise",
+    "u09_cast_slam",
+    "u09_hit_front",
+    "u09_hit_head",
+    "u09_hit_left",
+    "u09_hit_right",
+    "u09_hit_back",
+    "u09_knockdown",
+    "u09_death_forward",
+    "u09_death_twist",
+    "u09_death_thrown",
+    "u09_death_crumple"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
@@ -448,37 +461,40 @@
     288
    ],
    "clips": [
-    "staff_idle",
-    "staff_run",
-    "cast_throw",
-    "cast_sweep",
-    "cast_raise",
-    "cast_slam",
-    "idle",
-    "walk",
-    "run",
-    "sprint",
-    "crouch_idle",
-    "crouch_walk",
-    "jump",
-    "hit_front",
-    "hit_head",
-    "hit_left",
-    "hit_right",
-    "hit_back",
-    "knockdown",
-    "death_forward",
-    "death_twist",
-    "death_thrown",
-    "death_crumple"
+    "u10_staff_idle",
+    "u10_staff_run",
+    "u10_cast_throw",
+    "u10_cast_sweep",
+    "u10_cast_raise",
+    "u10_cast_slam",
+    "u10_hit_front",
+    "u10_hit_head",
+    "u10_hit_left",
+    "u10_hit_right",
+    "u10_hit_back",
+    "u10_knockdown",
+    "u10_death_forward",
+    "u10_death_twist",
+    "u10_death_thrown",
+    "u10_death_crumple"
    ],
    "states": [
-    "staff_idle",
-    "staff_run",
-    "cast_throw",
-    "cast_sweep",
-    "cast_raise",
-    "cast_slam"
+    "u10_staff_idle",
+    "u10_staff_run",
+    "u10_cast_throw",
+    "u10_cast_sweep",
+    "u10_cast_raise",
+    "u10_cast_slam",
+    "u10_hit_front",
+    "u10_hit_head",
+    "u10_hit_left",
+    "u10_hit_right",
+    "u10_hit_back",
+    "u10_knockdown",
+    "u10_death_forward",
+    "u10_death_twist",
+    "u10_death_thrown",
+    "u10_death_crumple"
    ],
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
@@ -1110,104 +1126,914 @@
    "frames": 44,
    "loop": false
   },
-  "ride_idle": {
+  "count_idle": {
    "start": 3269,
+   "frames": 120,
+   "loop": true
+  },
+  "count_run": {
+   "start": 3389,
+   "frames": 48,
+   "loop": true
+  },
+  "count_slash": {
+   "start": 3437,
+   "frames": 36,
+   "loop": false
+  },
+  "count_back": {
+   "start": 3473,
+   "frames": 36,
+   "loop": false
+  },
+  "count_claw": {
+   "start": 3509,
+   "frames": 36,
+   "loop": false
+  },
+  "count_pierce": {
+   "start": 3545,
+   "frames": 36,
+   "loop": false
+  },
+  "ride_idle": {
+   "start": 3581,
    "frames": 72,
    "loop": true
   },
   "ride_run": {
-   "start": 3341,
+   "start": 3653,
    "frames": 16,
    "loop": true
   },
   "ride_slash_right": {
-   "start": 3357,
+   "start": 3669,
    "frames": 33,
    "loop": false
   },
   "ride_slash_left": {
-   "start": 3390,
+   "start": 3702,
    "frames": 33,
    "loop": false
   },
   "ride_thrust": {
-   "start": 3423,
+   "start": 3735,
    "frames": 33,
    "loop": false
   },
   "ride_rear_strike": {
-   "start": 3456,
+   "start": 3768,
    "frames": 39,
    "loop": false
   },
   "ride_hit_a": {
-   "start": 3495,
+   "start": 3807,
    "frames": 20,
    "loop": false
   },
   "ride_hit_b": {
-   "start": 3515,
+   "start": 3827,
    "frames": 20,
    "loop": false
   },
   "ride_rear_back": {
-   "start": 3535,
+   "start": 3847,
    "frames": 60,
    "loop": false
   },
   "ride_death_left": {
-   "start": 3595,
+   "start": 3907,
    "frames": 56,
    "loop": false
   },
   "ride_death_right": {
-   "start": 3651,
+   "start": 3963,
    "frames": 56,
    "loop": false
   },
   "giant_idle": {
-   "start": 3707,
+   "start": 4019,
    "frames": 120,
    "loop": true
   },
   "giant_walk": {
-   "start": 3827,
+   "start": 4139,
    "frames": 80,
    "loop": true
   },
   "giant_swing_left": {
-   "start": 3907,
+   "start": 4219,
    "frames": 72,
    "loop": false
   },
   "giant_swing_right": {
-   "start": 3979,
+   "start": 4291,
    "frames": 72,
    "loop": false
   },
   "giant_toss": {
-   "start": 4051,
+   "start": 4363,
    "frames": 72,
    "loop": false
   },
   "giant_stomp": {
-   "start": 4123,
+   "start": 4435,
    "frames": 72,
    "loop": false
   },
   "giant_flinch": {
-   "start": 4195,
+   "start": 4507,
    "frames": 26,
    "loop": false
   },
   "giant_stumble": {
-   "start": 4221,
+   "start": 4533,
    "frames": 80,
    "loop": false
   },
   "giant_death": {
-   "start": 4301,
+   "start": 4613,
    "frames": 100,
+   "loop": false
+  },
+  "u01_sword_idle": {
+   "start": 4713,
+   "frames": 100,
+   "loop": true
+  },
+  "u01_run": {
+   "start": 4813,
+   "frames": 24,
+   "loop": true
+  },
+  "u01_attack_slash": {
+   "start": 4837,
+   "frames": 33,
+   "loop": false
+  },
+  "u01_attack_backhand": {
+   "start": 4870,
+   "frames": 33,
+   "loop": false
+  },
+  "u01_attack_finisher": {
+   "start": 4903,
+   "frames": 42,
+   "loop": false
+  },
+  "u01_attack_lunge": {
+   "start": 4945,
+   "frames": 36,
+   "loop": false
+  },
+  "u01_hit_front": {
+   "start": 4981,
+   "frames": 24,
+   "loop": false
+  },
+  "u01_hit_head": {
+   "start": 5005,
+   "frames": 24,
+   "loop": false
+  },
+  "u01_hit_left": {
+   "start": 5029,
+   "frames": 24,
+   "loop": false
+  },
+  "u01_hit_right": {
+   "start": 5053,
+   "frames": 24,
+   "loop": false
+  },
+  "u01_hit_back": {
+   "start": 5077,
+   "frames": 24,
+   "loop": false
+  },
+  "u01_knockdown": {
+   "start": 5101,
+   "frames": 72,
+   "loop": false
+  },
+  "u01_death_forward": {
+   "start": 5173,
+   "frames": 73,
+   "loop": false
+  },
+  "u01_death_twist": {
+   "start": 5246,
+   "frames": 73,
+   "loop": false
+  },
+  "u01_death_thrown": {
+   "start": 5319,
+   "frames": 33,
+   "loop": false
+  },
+  "u01_death_crumple": {
+   "start": 5352,
+   "frames": 30,
+   "loop": false
+  },
+  "u02_spear_idle": {
+   "start": 5382,
+   "frames": 75,
+   "loop": true
+  },
+  "u02_spear_run": {
+   "start": 5457,
+   "frames": 23,
+   "loop": true
+  },
+  "u02_spear_attack": {
+   "start": 5480,
+   "frames": 33,
+   "loop": false
+  },
+  "u02_spear_high": {
+   "start": 5513,
+   "frames": 33,
+   "loop": false
+  },
+  "u02_spear_low": {
+   "start": 5546,
+   "frames": 33,
+   "loop": false
+  },
+  "u02_attack_bash": {
+   "start": 5579,
+   "frames": 28,
+   "loop": false
+  },
+  "u02_hit_front": {
+   "start": 5607,
+   "frames": 24,
+   "loop": false
+  },
+  "u02_hit_head": {
+   "start": 5631,
+   "frames": 24,
+   "loop": false
+  },
+  "u02_hit_left": {
+   "start": 5655,
+   "frames": 24,
+   "loop": false
+  },
+  "u02_hit_right": {
+   "start": 5679,
+   "frames": 24,
+   "loop": false
+  },
+  "u02_hit_back": {
+   "start": 5703,
+   "frames": 24,
+   "loop": false
+  },
+  "u02_knockdown": {
+   "start": 5727,
+   "frames": 72,
+   "loop": false
+  },
+  "u02_death_forward": {
+   "start": 5799,
+   "frames": 73,
+   "loop": false
+  },
+  "u02_death_twist": {
+   "start": 5872,
+   "frames": 73,
+   "loop": false
+  },
+  "u02_death_thrown": {
+   "start": 5945,
+   "frames": 33,
+   "loop": false
+  },
+  "u02_death_crumple": {
+   "start": 5978,
+   "frames": 30,
+   "loop": false
+  },
+  "u03_bow_idle": {
+   "start": 6008,
+   "frames": 75,
+   "loop": true
+  },
+  "u03_bow_run": {
+   "start": 6083,
+   "frames": 24,
+   "loop": true
+  },
+  "u03_bow_shoot": {
+   "start": 6107,
+   "frames": 33,
+   "loop": false
+  },
+  "u03_bow_high": {
+   "start": 6140,
+   "frames": 33,
+   "loop": false
+  },
+  "u03_bow_snap": {
+   "start": 6173,
+   "frames": 33,
+   "loop": false
+  },
+  "u03_hit_front": {
+   "start": 6206,
+   "frames": 24,
+   "loop": false
+  },
+  "u03_hit_head": {
+   "start": 6230,
+   "frames": 24,
+   "loop": false
+  },
+  "u03_hit_left": {
+   "start": 6254,
+   "frames": 24,
+   "loop": false
+  },
+  "u03_hit_right": {
+   "start": 6278,
+   "frames": 24,
+   "loop": false
+  },
+  "u03_hit_back": {
+   "start": 6302,
+   "frames": 24,
+   "loop": false
+  },
+  "u03_knockdown": {
+   "start": 6326,
+   "frames": 72,
+   "loop": false
+  },
+  "u03_death_forward": {
+   "start": 6398,
+   "frames": 73,
+   "loop": false
+  },
+  "u03_death_twist": {
+   "start": 6471,
+   "frames": 73,
+   "loop": false
+  },
+  "u03_death_thrown": {
+   "start": 6544,
+   "frames": 33,
+   "loop": false
+  },
+  "u03_death_crumple": {
+   "start": 6577,
+   "frames": 30,
+   "loop": false
+  },
+  "u05_block": {
+   "start": 6607,
+   "frames": 75,
+   "loop": true
+  },
+  "u05_shield_run": {
+   "start": 6682,
+   "frames": 24,
+   "loop": true
+  },
+  "u05_attack_chop": {
+   "start": 6706,
+   "frames": 33,
+   "loop": false
+  },
+  "u05_attack_overhead": {
+   "start": 6739,
+   "frames": 38,
+   "loop": false
+  },
+  "u05_attack_finisher": {
+   "start": 6777,
+   "frames": 42,
+   "loop": false
+  },
+  "u05_attack_bash": {
+   "start": 6819,
+   "frames": 28,
+   "loop": false
+  },
+  "u05_hit_front": {
+   "start": 6847,
+   "frames": 24,
+   "loop": false
+  },
+  "u05_hit_head": {
+   "start": 6871,
+   "frames": 24,
+   "loop": false
+  },
+  "u05_hit_left": {
+   "start": 6895,
+   "frames": 24,
+   "loop": false
+  },
+  "u05_hit_right": {
+   "start": 6919,
+   "frames": 24,
+   "loop": false
+  },
+  "u05_hit_back": {
+   "start": 6943,
+   "frames": 24,
+   "loop": false
+  },
+  "u05_knockdown": {
+   "start": 6967,
+   "frames": 72,
+   "loop": false
+  },
+  "u05_death_forward": {
+   "start": 7039,
+   "frames": 73,
+   "loop": false
+  },
+  "u05_death_twist": {
+   "start": 7112,
+   "frames": 73,
+   "loop": false
+  },
+  "u05_death_thrown": {
+   "start": 7185,
+   "frames": 33,
+   "loop": false
+  },
+  "u05_death_crumple": {
+   "start": 7218,
+   "frames": 30,
+   "loop": false
+  },
+  "u12_sword_idle": {
+   "start": 7248,
+   "frames": 100,
+   "loop": true
+  },
+  "u12_run": {
+   "start": 7348,
+   "frames": 24,
+   "loop": true
+  },
+  "u12_attack_slash": {
+   "start": 7372,
+   "frames": 33,
+   "loop": false
+  },
+  "u12_attack_backhand": {
+   "start": 7405,
+   "frames": 33,
+   "loop": false
+  },
+  "u12_attack_finisher": {
+   "start": 7438,
+   "frames": 42,
+   "loop": false
+  },
+  "u12_attack_lunge": {
+   "start": 7480,
+   "frames": 36,
+   "loop": false
+  },
+  "u12_hit_front": {
+   "start": 7516,
+   "frames": 24,
+   "loop": false
+  },
+  "u12_hit_head": {
+   "start": 7540,
+   "frames": 24,
+   "loop": false
+  },
+  "u12_hit_left": {
+   "start": 7564,
+   "frames": 24,
+   "loop": false
+  },
+  "u12_hit_right": {
+   "start": 7588,
+   "frames": 24,
+   "loop": false
+  },
+  "u12_hit_back": {
+   "start": 7612,
+   "frames": 24,
+   "loop": false
+  },
+  "u12_knockdown": {
+   "start": 7636,
+   "frames": 72,
+   "loop": false
+  },
+  "u12_death_forward": {
+   "start": 7708,
+   "frames": 73,
+   "loop": false
+  },
+  "u12_death_twist": {
+   "start": 7781,
+   "frames": 73,
+   "loop": false
+  },
+  "u12_death_thrown": {
+   "start": 7854,
+   "frames": 33,
+   "loop": false
+  },
+  "u12_death_crumple": {
+   "start": 7887,
+   "frames": 30,
+   "loop": false
+  },
+  "u04_xbow_idle": {
+   "start": 7917,
+   "frames": 75,
+   "loop": true
+  },
+  "u04_xbow_run": {
+   "start": 7992,
+   "frames": 23,
+   "loop": true
+  },
+  "u04_xbow_shoot": {
+   "start": 8015,
+   "frames": 60,
+   "loop": false
+  },
+  "u04_xbow_high": {
+   "start": 8075,
+   "frames": 60,
+   "loop": false
+  },
+  "u04_xbow_snap": {
+   "start": 8135,
+   "frames": 60,
+   "loop": false
+  },
+  "u04_hit_front": {
+   "start": 8195,
+   "frames": 24,
+   "loop": false
+  },
+  "u04_hit_head": {
+   "start": 8219,
+   "frames": 24,
+   "loop": false
+  },
+  "u04_hit_left": {
+   "start": 8243,
+   "frames": 24,
+   "loop": false
+  },
+  "u04_hit_right": {
+   "start": 8267,
+   "frames": 24,
+   "loop": false
+  },
+  "u04_hit_back": {
+   "start": 8291,
+   "frames": 24,
+   "loop": false
+  },
+  "u04_knockdown": {
+   "start": 8315,
+   "frames": 72,
+   "loop": false
+  },
+  "u04_death_forward": {
+   "start": 8387,
+   "frames": 73,
+   "loop": false
+  },
+  "u04_death_twist": {
+   "start": 8460,
+   "frames": 73,
+   "loop": false
+  },
+  "u04_death_thrown": {
+   "start": 8533,
+   "frames": 33,
+   "loop": false
+  },
+  "u04_death_crumple": {
+   "start": 8566,
+   "frames": 30,
+   "loop": false
+  },
+  "u06_fist_idle": {
+   "start": 8596,
+   "frames": 60,
+   "loop": true
+  },
+  "u06_fist_run": {
+   "start": 8656,
+   "frames": 22,
+   "loop": true
+  },
+  "u06_fist_right": {
+   "start": 8678,
+   "frames": 40,
+   "loop": false
+  },
+  "u06_fist_left": {
+   "start": 8718,
+   "frames": 40,
+   "loop": false
+  },
+  "u06_fist_both": {
+   "start": 8758,
+   "frames": 40,
+   "loop": false
+  },
+  "u06_hit_front": {
+   "start": 8798,
+   "frames": 24,
+   "loop": false
+  },
+  "u06_hit_head": {
+   "start": 8822,
+   "frames": 24,
+   "loop": false
+  },
+  "u06_hit_left": {
+   "start": 8846,
+   "frames": 24,
+   "loop": false
+  },
+  "u06_hit_right": {
+   "start": 8870,
+   "frames": 24,
+   "loop": false
+  },
+  "u06_hit_back": {
+   "start": 8894,
+   "frames": 24,
+   "loop": false
+  },
+  "u06_knockdown": {
+   "start": 8918,
+   "frames": 72,
+   "loop": false
+  },
+  "u06_death_forward": {
+   "start": 8990,
+   "frames": 73,
+   "loop": false
+  },
+  "u06_death_twist": {
+   "start": 9063,
+   "frames": 73,
+   "loop": false
+  },
+  "u06_death_thrown": {
+   "start": 9136,
+   "frames": 33,
+   "loop": false
+  },
+  "u06_death_crumple": {
+   "start": 9169,
+   "frames": 30,
+   "loop": false
+  },
+  "u07_great_idle": {
+   "start": 9199,
+   "frames": 60,
+   "loop": true
+  },
+  "u07_great_run": {
+   "start": 9259,
+   "frames": 27,
+   "loop": true
+  },
+  "u07_maul_over": {
+   "start": 9286,
+   "frames": 52,
+   "loop": false
+  },
+  "u07_maul_slash": {
+   "start": 9338,
+   "frames": 49,
+   "loop": false
+  },
+  "u07_maul_back": {
+   "start": 9387,
+   "frames": 49,
+   "loop": false
+  },
+  "u07_hit_front": {
+   "start": 9436,
+   "frames": 24,
+   "loop": false
+  },
+  "u07_hit_head": {
+   "start": 9460,
+   "frames": 24,
+   "loop": false
+  },
+  "u07_hit_left": {
+   "start": 9484,
+   "frames": 24,
+   "loop": false
+  },
+  "u07_hit_right": {
+   "start": 9508,
+   "frames": 24,
+   "loop": false
+  },
+  "u07_hit_back": {
+   "start": 9532,
+   "frames": 24,
+   "loop": false
+  },
+  "u07_knockdown": {
+   "start": 9556,
+   "frames": 72,
+   "loop": false
+  },
+  "u07_death_forward": {
+   "start": 9628,
+   "frames": 73,
+   "loop": false
+  },
+  "u07_death_twist": {
+   "start": 9701,
+   "frames": 73,
+   "loop": false
+  },
+  "u07_death_thrown": {
+   "start": 9774,
+   "frames": 33,
+   "loop": false
+  },
+  "u07_death_crumple": {
+   "start": 9807,
+   "frames": 30,
+   "loop": false
+  },
+  "u09_staff_idle": {
+   "start": 9837,
+   "frames": 75,
+   "loop": true
+  },
+  "u09_staff_run": {
+   "start": 9912,
+   "frames": 22,
+   "loop": true
+  },
+  "u09_cast_throw": {
+   "start": 9934,
+   "frames": 42,
+   "loop": false
+  },
+  "u09_cast_sweep": {
+   "start": 9976,
+   "frames": 42,
+   "loop": false
+  },
+  "u09_cast_raise": {
+   "start": 10018,
+   "frames": 44,
+   "loop": false
+  },
+  "u09_cast_slam": {
+   "start": 10062,
+   "frames": 44,
+   "loop": false
+  },
+  "u09_hit_front": {
+   "start": 10106,
+   "frames": 24,
+   "loop": false
+  },
+  "u09_hit_head": {
+   "start": 10130,
+   "frames": 24,
+   "loop": false
+  },
+  "u09_hit_left": {
+   "start": 10154,
+   "frames": 24,
+   "loop": false
+  },
+  "u09_hit_right": {
+   "start": 10178,
+   "frames": 24,
+   "loop": false
+  },
+  "u09_hit_back": {
+   "start": 10202,
+   "frames": 24,
+   "loop": false
+  },
+  "u09_knockdown": {
+   "start": 10226,
+   "frames": 72,
+   "loop": false
+  },
+  "u09_death_forward": {
+   "start": 10298,
+   "frames": 73,
+   "loop": false
+  },
+  "u09_death_twist": {
+   "start": 10371,
+   "frames": 73,
+   "loop": false
+  },
+  "u09_death_thrown": {
+   "start": 10444,
+   "frames": 33,
+   "loop": false
+  },
+  "u09_death_crumple": {
+   "start": 10477,
+   "frames": 30,
+   "loop": false
+  },
+  "u10_staff_idle": {
+   "start": 10507,
+   "frames": 75,
+   "loop": true
+  },
+  "u10_staff_run": {
+   "start": 10582,
+   "frames": 22,
+   "loop": true
+  },
+  "u10_cast_throw": {
+   "start": 10604,
+   "frames": 42,
+   "loop": false
+  },
+  "u10_cast_sweep": {
+   "start": 10646,
+   "frames": 42,
+   "loop": false
+  },
+  "u10_cast_raise": {
+   "start": 10688,
+   "frames": 44,
+   "loop": false
+  },
+  "u10_cast_slam": {
+   "start": 10732,
+   "frames": 44,
+   "loop": false
+  },
+  "u10_hit_front": {
+   "start": 10776,
+   "frames": 24,
+   "loop": false
+  },
+  "u10_hit_head": {
+   "start": 10800,
+   "frames": 24,
+   "loop": false
+  },
+  "u10_hit_left": {
+   "start": 10824,
+   "frames": 24,
+   "loop": false
+  },
+  "u10_hit_right": {
+   "start": 10848,
+   "frames": 24,
+   "loop": false
+  },
+  "u10_hit_back": {
+   "start": 10872,
+   "frames": 24,
+   "loop": false
+  },
+  "u10_knockdown": {
+   "start": 10896,
+   "frames": 72,
+   "loop": false
+  },
+  "u10_death_forward": {
+   "start": 10968,
+   "frames": 73,
+   "loop": false
+  },
+  "u10_death_twist": {
+   "start": 11041,
+   "frames": 73,
+   "loop": false
+  },
+  "u10_death_thrown": {
+   "start": 11114,
+   "frames": 33,
+   "loop": false
+  },
+  "u10_death_crumple": {
+   "start": 11147,
+   "frames": 30,
    "loop": false
   }
  }

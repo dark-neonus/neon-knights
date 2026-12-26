@@ -50,9 +50,12 @@ def material(folder):
     mix = n.new("ShaderNodeMix")
     mix.data_type = "RGBA"
     l.new(k, mix.inputs[0]); l.new(img.outputs["Color"], mix.inputs[6]); l.new(sc_.outputs[0], mix.inputs[7])
+    dim = n.new("ShaderNodeVectorMath")  # baked shade
+    dim.operation = "SCALE"
+    l.new(mix.outputs[2], dim.inputs[0]); l.new(math("ADD", .30, math("MULTIPLY", sep.outputs[2], .70)), dim.inputs[3])
     b = n["Principled BSDF"]
     b.inputs["Roughness"].default_value = .8
-    l.new(mix.outputs[2], b.inputs["Base Color"]); l.new(mix.outputs[2], b.inputs["Emission Color"]); l.new(math("MULTIPLY", sep.outputs[1], 2.0), b.inputs["Emission Strength"])
+    l.new(dim.outputs[0], b.inputs["Base Color"]); l.new(mix.outputs[2], b.inputs["Emission Color"]); l.new(math("MULTIPLY", sep.outputs[1], 2.0), b.inputs["Emission Strength"])
     m.use_backface_culling = True
     m.cycles.emission_sampling = "NONE"
     nt_mat[folder] = m
@@ -87,7 +90,7 @@ def add(folder, meta, clips, uid, pose, at):
     ly = me.uv_layers.new(name="uv")
     ly.data.foreach_set("uv", (uv[f.ravel()] * [1, -1] + [0, 1]).ravel())
     col = me.color_attributes.new("mask", "FLOAT_COLOR", "POINT")
-    col.data.foreach_set("color", np.c_[uv1, np.zeros(len(v)), np.ones(len(v))].ravel())
+    col.data.foreach_set("color", np.c_[uv1, a["COLOR_0"][:, 0] if "COLOR_0" in a else np.ones(len(v)), np.ones(len(v))].ravel())
     me.normals_split_custom_set_from_vertices((conv(nor) / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)).tolist())
     me.materials.append(material(folder))
     sc.collection.objects.link(bpy.data.objects.new(uid, me))

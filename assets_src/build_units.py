@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import atlas, shapes as S
 from gltf import GlbWriter, Gltf
-from rig import BASE, IDX, OUTFIT, Rig, add_skeleton, write_clips, BONES
+from forms import FORMS, shade
+from rig import BASE, IDX, OUTFIT, Rig, add_skeleton, animate, write_clips, BONES
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 PARTS = OUTFIT + "Exports/glTF (Godot-Unreal)/Modular Parts/"
@@ -316,6 +317,11 @@ WEAPONS = {"H-W01": ("Arming sword", S.sword()), "H-W02": ("Legion spear", S.spe
            "H-W05": ("Knight's longsword", S.sword(0.95, 0.06, 0.24, 0.19, True)), "H-W06": ("Tower shield", S.shield("scutum")), "H-W07": ("Heater shield", S.shield("heater")), "H-W14": ("War hammer", war_hammer())}
 
 
+SWORDS = ["sword_idle", "run", "attack_slash", "attack_backhand", "attack_overhead", "attack_lunge"]
+STATES = {"H-U01": SWORDS, "H-U12": SWORDS, "H-U02": ["spear_idle", "spear_run", "spear_attack", "spear_high", "spear_low", "attack_bash"],
+          "H-U03": ["bow_idle", "bow_run", "bow_shoot", "bow_shoot", "bow_high", "bow_snap"], "H-U05": ["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"]}
+
+
 def flag():
     """Capture-point flag: 6 m pole with a team-coloured pennant."""
     t = np.linspace(0, 1, 9)
@@ -330,7 +336,7 @@ WEAPONS["X-P00"] = ("Capture flag", flag())
 
 def add_mesh(w, name, d):
     a = {"POSITION": w.acc(d["pos"], "VEC3", minmax=True, target=34962), "NORMAL": w.acc(d["nor"], "VEC3", target=34962), "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962),
-         "TEXCOORD_1": w.acc(np.c_[d["tint"], 0 * d["tint"]], "VEC2", target=34962)}
+         "TEXCOORD_1": w.acc(np.c_[d["tint"], 0 * d["tint"]], "VEC2", target=34962), "COLOR_0": w.acc(shade(d), "VEC4", target=34962)}
     if d.get("j") is not None:
         z = np.zeros((len(d["pos"]), 2))
         a["JOINTS_0"], a["WEIGHTS_0"] = w.acc(np.c_[d["j"], z], "VEC4", "u1", target=34962), w.acc(np.c_[d["w"], z], "VEC4", target=34962)
@@ -340,12 +346,12 @@ def add_mesh(w, name, d):
 
 os.makedirs(OUT, exist_ok=True)
 sources = atlas.build(OUT + "/atlas.png")
-meta = {"clips": write_clips(rig, OUT + "/clips.glb"), "units": {}, "weapons": {}}
+rig.made, own = rig.all_clips(), {}
+meta = {"clips": {}, "units": {}, "weapons": {}}
 for uid, (title, fn) in UNITS.items():
     ps = fn()
-    w = GlbWriter()
-    _, skin = add_skeleton(w, rig)
-    tris = []
+    w, form, packs, pre = GlbWriter(), FORMS[uid].fit(rig), [], "u" + uid[3:].lower() + "_"
+    ids, skin = add_skeleton(w, form)
     # A budget of 0 or below marks small detail that disappears at the far level.
     l0 = [decimate(p, abs(t) or 999) for p, t in ps]
     detail = [t <= 0 for _, t in ps]
@@ -363,12 +369,18 @@ for uid, (title, fn) in UNITS.items():
                     break
                 goal *= budget / total * 0.97
             use = got
-        d = pack(use)
-        tris.append(len(d["idx"]) // 3)
-        w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=skin))
+        packs.append(form.mesh(pack(use)))
+        w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", packs[-1]), skin=skin))
+    form.probe = packs[1]
+    names, made = form.clips(rig, rig.made, STATES[uid])
+    for n, (m, loop, g) in made.items():
+        own[pre + n] = m, loop
+        animate(w, ids, pre + n, np.concatenate([g, g[:1]]) if loop else g)
     w.save(f"{OUT}/{uid}.glb")
-    meta["units"][uid] = {"name": title, "race": "Human", "tris": tris, "clips": CLIPS[uid], "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"}
+    tris, names = [len(d["idx"]) // 3 for d in packs], [pre + n for n in names]
+    meta["units"][uid] = {"name": title, "race": "Human", "tris": tris, "clips": list(dict.fromkeys(names)), "states": names, "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"}
     print(uid, title, tris, flush=True)
+meta["clips"] = write_clips(rig, OUT + "/clips.glb", own)
 for wid, (title, p) in WEAPONS.items():
     w = GlbWriter()
     d = pack([S.rigid(p, "hand_r")])

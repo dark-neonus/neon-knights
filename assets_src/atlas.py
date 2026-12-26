@@ -32,6 +32,93 @@ def noise(n, cells, rng):
     return top * (1 - f[:, None]) + bot * f[:, None]
 
 
+def strokes(n, count, long, rng, slope=.35, wide=1):
+    """Fine lines over a tile that repeats: 0..1."""
+    out = np.zeros((n, n))
+    for _ in range(count):
+        x, y, a, k = rng.uniform(0, n), rng.uniform(0, n), rng.normal(0, slope), rng.uniform(.4, 1)
+        t = np.arange(int(rng.uniform(.3, 1) * long * n))
+        for w in range(wide):
+            i, j = (y + t * np.cos(a)).astype(int) % n, (x + w + t * np.sin(a) + .8 * np.sin(t / 17 + x)).astype(int) % n
+            out[i, j] = np.maximum(out[i, j], k * np.sin(np.pi * (t + 1) / (len(t) + 1)))
+    return out
+
+
+def detail(kind, rgb, rng):
+    """Traces of use and handiwork on a finished tile. v runs from one edge of a part to the other, so hems, seams and rivets sit along the edges."""
+    n = rgb.shape[0]
+    y, x = np.mgrid[0:n, 0:n] / n
+    edge = np.minimum(y, 1 - y)
+    broad, fine = noise(n, 5, rng), noise(n, 70, rng)
+    k, extra = np.ones((n, n)), np.zeros((n, n))
+    if kind == "metal":
+        k *= .90 + .20 * broad
+        k += .30 * strokes(n, 46, .30, rng, 1.2) - .20 * strokes(n, 30, .25, rng, 1.2)
+        for _ in range(9):  # dents: dark on one side, bright on the other
+            cx, cy, r = rng.random(), rng.random(), rng.uniform(.015, .045)
+            dx, dy = (x - cx + .5) % 1 - .5, (y - cy + .5) % 1 - .5
+            q = np.exp(-(dx ** 2 + dy ** 2) / r ** 2)
+            k += .55 * q * (dy - dx) / r * .7
+        rx, ry = ((x * 8) % 1 - .5) / 8, edge - .055  # rivets
+        q = np.hypot(rx, ry)
+        k = np.where(q < .0135, 1.35 - 22 * ry, np.where(q < .021, .55, k))
+        k *= np.where(np.abs(edge - .095) < .004, .60, 1) * np.where(np.abs(edge - .104) < .004, 1.18, 1)
+        k *= 1 - .35 * np.clip((noise(n, 9, rng) - .60) * 4, 0, 1) * (.5 + fine)  # soot
+    elif kind == "leather":
+        k *= .82 + .30 * broad + .12 * (fine - .5)
+        k -= .22 * strokes(n, 60, .16, rng, 1.6)
+        k += .16 * strokes(n, 40, .10, rng, 1.6)
+        seam = np.abs(edge - .07) < .006
+        k = np.where(np.abs(edge - .07) < .016, k * .72, k)
+        k = np.where(seam & ((x * 20) % 1 < .62), 1.9, k)
+        k *= np.where(edge < .018, 1.25, 1)
+    elif kind == "cloth":
+        folds = .5 + .5 * np.sin(2 * np.pi * (x * 3 + .35 * noise(n, 4, rng) + .12 * y))
+        k *= .84 + .20 * folds + .10 * (broad - .5)
+        motif = np.abs(((x * 6) % 1) - .5) + np.abs(((y * 6) % 1) - .5)  # woven diamonds
+        k *= np.where(np.abs(motif - .36) < .035, .90, 1) * np.where(motif < .09, 1.12, 1)
+        k = np.where(edge < .075, k * .66, k)
+        k = np.where(np.abs(edge - .080) < .007, 1.30, k)
+        k = np.where((np.abs(edge - .040) < .006) & ((x * 24) % 1 < .55), 1.45, k)
+        k *= 1 - .30 * np.clip((noise(n, 8, rng) - .62) * 4, 0, 1)
+        k += .07 * (fine - .5)
+    elif kind == "wood":
+        k *= .88 + .2 * broad
+        k -= .35 * strokes(n, 34, .5, rng, .05)
+        k += .14 * strokes(n, 30, .4, rng, .05)
+        for _ in range(3):
+            cx, cy = rng.random(2)
+            q = np.hypot(((x - cx + .5) % 1 - .5) * 2.2, (y - cy + .5) % 1 - .5)
+            k *= np.where(q < .055, .55 + .4 * np.abs(np.sin(q * 230)), 1)
+    elif kind == "bone":
+        k *= .88 + .22 * broad
+        k -= .42 * strokes(n, 16, .45, rng, .5)
+        rgb = rgb * (1 - .35 * np.clip((noise(n, 7, rng) - .52) * 3, 0, 1)[..., None] * (1 - np.array([.62, .50, .34])))
+        k -= .22 * ((fine > .80) & (broad > .4))
+    elif kind == "flesh":
+        veins = np.abs(noise(n, 10, rng) - .5)
+        k *= .86 + .28 * broad + .10 * (fine - .5)
+        k -= .22 * np.clip(1 - veins * 28, 0, 1)
+        blotch = np.clip((noise(n, 6, rng) - .58) * 4, 0, 1)[..., None]
+        rgb = rgb * (1 - .30 * blotch) + np.array([.34, .13, .20]) * .30 * blotch
+    elif kind == "hide":  # folds of thick skin
+        a, b = noise(n, 26, rng), noise(n, 48, rng)
+        k *= .80 + .30 * broad + .45 * np.clip(np.abs(a - .5) * 5, 0, 1) * .5 + .15 * np.clip(np.abs(b - .5) * 5, 0, 1)
+        k -= .16 * strokes(n, 60, .25, rng, 1.5)
+    elif kind == "fur":
+        k *= .78 + .30 * broad
+        k += .42 * strokes(n, 700, .09, rng, .35) - .34 * strokes(n, 500, .10, rng, .35)
+        rgb = rgb * (1 + (noise(n, 12, rng)[..., None] - .5) * np.array([.30, .16, .05]))
+    elif kind == "bark":
+        k *= .80 + .35 * broad
+        k -= .40 * strokes(n, 60, .35, rng, .12, 2)
+        moss = np.clip((noise(n, 7, rng) * .6 + fine * .4 - .56) * 6, 0, 1)[..., None]
+        rgb = rgb * (1 - .75 * moss) + np.array([.24, .36, .12]) * .75 * moss
+    elif kind == "hair":
+        k += .40 * strokes(n, 260, .8, rng, .06) - .35 * strokes(n, 200, .8, rng, .06)
+    return np.clip(rgb * np.clip(k, .15, 2.2)[..., None], 0, 1)
+
+
 def tile(name, rng):
     n = 256
     y, x = np.mgrid[0:n, 0:n] / n
@@ -59,6 +146,9 @@ def tile(name, rng):
     elif name in ("hair", "leaf"):
         shade = 0.6 + 0.8 * noise(n, 48, rng) * (0.6 + 0.6 * fine)
     rgb = np.array(col)[None, None] * shade[..., None]
+    kind = {"steel": "metal", "darksteel": "metal", "gold": "metal", "leather": "leather", "wood": "wood", "cloth": "cloth", "quarter": "cloth", "bone": "hide", "bark": "bark", "hair": "hair"}.get(name)
+    if kind:
+        rgb = detail(kind, rgb, rng)
     return np.dstack([np.clip(rgb, 0, 1), alpha])
 
 

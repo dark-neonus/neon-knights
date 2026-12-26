@@ -94,9 +94,10 @@ def e_u06(lod):
         ps.append(S.rigid(S.lathe([(0, -.010), (.016, 0), (0, .010)], pick(lod, 6, 4, 3), "glow", center=e + [0, 0, .006 * lod]), "Head"))
         ps += claws(s, lod, (sg * .80, 1.42, -.06), "bark", 1.15)
         x = B["foot_" + s][0]
-        for a, r in ((-.4, .19), (.15, .21), (.75, .17), (np.pi, .13))[:pick(lod, 4, 3, 1)]:
+        for a, r in ((.15, .27), (-.45, .24), (.80, .25), (1.6, .22), (np.pi, .24), (2.4, .20), (-2.5, .16))[:pick(lod, 7, 4, 2)]:
             a *= sg
-            ps.append(sweep([(x, .10, -.06), (x + np.sin(a) * r * .5, .055, -.05 + np.cos(a) * r * .55), (x + np.sin(a) * r, .010, -.03 + np.cos(a) * r)], [.070, .045, .010], pick(lod, 5, 4, 3), "bark", "foot_" + s, up=(0, 1, 0)))
+            wig = V(np.cos(a), 0, -np.sin(a)) * .035 * (-1) ** int(a * 7)
+            ps.append(sweep([V(x, .16, -.06), V(x + np.sin(a) * r * .5, .060, -.05 + np.cos(a) * r * .55) + wig, V(x + np.sin(a) * r, .008, -.03 + np.cos(a) * r)], [.075, .042, .006], pick(lod, 5, 4, 3), "bark", "foot_" + s, up=(0, 1, 0)))
         # Broken boughs on the shoulders.
         o = V(sg * .15, 1.50, -.06)
         for d, L_ in ((V(sg * .10, .22, -.05), 1), (V(sg * .24, .13, .02), .8))[:pick(lod, 2, 2, 1)]:

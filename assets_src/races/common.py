@@ -6,7 +6,8 @@ SRC = os.path.dirname(HERE)
 sys.path.insert(0, SRC)
 import atlas, shapes as S
 from gltf import GlbWriter, Gltf
-from rig import BASE, BONES, IDX, OUTFIT, PARENT, Rig, add_skeleton, norm, rot, swing, write_clips
+from forms import FORMS, SUFFER, shade, veil
+from rig import BASE, BONES, IDX, OUTFIT, PARENT, Rig, add_skeleton, animate, norm, rot, swing, write_clips
 
 
 class _Human:
@@ -41,8 +42,11 @@ def strip(p):
     return {**p, "w": None}
 
 
+KINDS = {"steel": "metal", "darksteel": "metal", "gold": "metal", "leather": "leather", "wood": "wood", "cloth": "cloth", "quarter": "cloth", "hair": "hair"}  # handiwork on the tiles, see atlas.detail
+
+
 # --- atlas: same layout and tile names as the Humans, so shared shapes work, but every race has its own colours ------------
-def paint(name, look, rng):
+def paint(name, look, rng, kinds={}):
     """look = (rgb, pattern, contrast, tint)."""
     n = 256
     y, x = np.mgrid[0:n, 0:n] / n
@@ -71,7 +75,8 @@ def paint(name, look, rng):
     elif pattern == "rings":
         shade = .55 + .6 * np.abs(np.sin(x * 32 * np.pi + (np.floor(y * 40) % 2) * np.pi / 2)) * np.abs(np.sin(y * 40 * np.pi))
     a = np.full((n, n), float(tint))
-    return np.dstack([np.clip(rgb * shade[..., None], 0, 1), a])
+    rgb = np.clip(rgb * shade[..., None], 0, 1)
+    return np.dstack([atlas.detail(kinds[name], rgb, rng) if name in kinds else rgb, a])
 
 
 def build_atlas(path, looks, recolour):
@@ -85,7 +90,7 @@ def build_atlas(path, looks, recolour):
     for t in atlas.TILES:
         if t not in recolour:
             x, y, w = atlas.RECT[t]
-            a[y:y + w, x:x + w] = paint(t, looks[t], rng)
+            a[y:y + w, x:x + w] = paint(t, looks[t], rng, KINDS | looks.get("kinds", {}))
     a[..., 3] = 1 - .8 * a[..., 3]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{atlas.SIZE}x{atlas.SIZE}", "-i", "-", path],
                    input=(np.clip(a, 0, 1) * 255).astype("u1").tobytes(), check=True)
@@ -412,16 +417,18 @@ def fit_budget(ps, budget):
 
 
 def add_mesh(w, name, d):
-    """Like the Human one, but TEXCOORD_1.y is 1 on glowing parts (the glow tile)."""
+    """Like the Human one, but TEXCOORD_1.y is 1 on glowing parts (the glow tile). Flames (tint 3) carry their height in COLOR.b."""
     x, y, s = atlas.RECT["glow"]
     u = d["uv"] * atlas.SIZE
     d["tint"] = d["tint"].astype(float)
     lit = d["tint"] > 1.5  # tint 2 makes any tile shine, 1.5 to 2 a little
     shine = np.where(lit, np.clip((d["tint"] - 1.5) * 2, 0, 1), 0)
+    fire = d["tint"] > 2.5
+    tip = np.where(fire, np.clip(1 - (d["uv"][:, 1] * atlas.SIZE % 256 - 4) / 248, 0, 1), 0)
     d["tint"][lit] = 0
     glow = np.maximum(((u >= [x, y]) & (u <= [x + s, y + s])).all(1), shine).astype(float)
     a = {"POSITION": w.acc(d["pos"], "VEC3", minmax=True, target=34962), "NORMAL": w.acc(d["nor"], "VEC3", target=34962),
-         "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962), "TEXCOORD_1": w.acc(np.c_[d["tint"], glow], "VEC2", target=34962)}
+         "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962), "TEXCOORD_1": w.acc(np.c_[d["tint"], glow], "VEC2", target=34962), "COLOR_0": w.acc(shade(d, glow, tip), "VEC4", target=34962)}
     if d.get("j") is not None:
         z = np.zeros((len(d["pos"]), 2))
         a["JOINTS_0"], a["WEIGHTS_0"] = w.acc(np.c_[d["j"], z], "VEC4", "u1", target=34962), w.acc(np.c_[d["w"], z], "VEC4", target=34962)
@@ -456,17 +463,43 @@ def write_arms(path, ps):
     w.save(path)
 
 
+def old_clips(out, meta):
+    """Clips of single units from the last build, so that one unit can be made again without the others."""
+    if not os.path.exists(out + "/clips.bin"):
+        return {}
+    rows = np.fromfile(out + "/clips.bin", "<f4").reshape(-1, len(BONES), 3, 4)
+    got = {}
+    for n, c in meta.get("clips", {}).items():
+        if n[0] == "u" and n[1:3].isdigit() or n.startswith(("ride_", "giant_")):
+            m = np.tile(np.eye(4), (c["frames"], len(BONES), 1, 1))
+            m[:, :, :3] = rows[c["start"]:c["start"] + c["frames"]]
+            got[n] = m, c["loop"]
+    return got
+
+
+def write_unit(out, uid, rig, base, states, packs, own):
+    """Model of a man in his own form, with his own clips. packs: mesh of every level. Returns the names of the states."""
+    form, w, pre = FORMS[uid].fit(rig), GlbWriter(), "u" + uid[3:].lower() + "_"
+    packs = [form.mesh(d) for d in packs]
+    form.probe = {k: packs[1][k] for k in ("pos", "j", "w")}
+    names, made = form.clips(rig, base, states)
+    ids, sk = add_skeleton(w, form)
+    for lod, d in enumerate(packs):
+        w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=sk))
+    for n, (m, loop, g) in made.items():
+        own[pre + n] = m, loop
+        animate(w, ids, pre + n, np.concatenate([g, g[:1]]) if loop else g)
+    w.save(f"{out}/{uid}.glb")
+    return [pre + n for n in names]
+
+
 def write(out, race, rig, looks, recolour, units, weapons):
     """units: id -> dict(name, make(lod) -> pieces, states, clips, scale). weapons: id -> (name, piece)."""
     only = [a for a in sys.argv[sys.argv.index("--") + 2:]]  # build just these units while working on them
     os.makedirs(out, exist_ok=True)
-    old = json.load(open(out + "/meta.json")) if only else {"units": {}, "weapons": {}}
-    if not looks and not only:
-        old = json.load(open(out + "/meta.json"))
-    if only and "clips" not in only:
-        meta = old
-    else:
-        meta = {**old, "clips": write_clips(rig, out + "/clips.glb")}
+    meta = json.load(open(out + "/meta.json")) if only or not looks else {"units": {}, "weapons": {}, "clips": {}}
+    own = old_clips(out, meta)
+    rig.made = rig.all_clips()
     if looks:
         build_atlas(out + "/atlas.png", looks, recolour)
     for uid, u in units.items():
@@ -474,24 +507,21 @@ def write(out, race, rig, looks, recolour, units, weapons):
             continue
         if "beast" in u:
             u["beast"].write(out, uid, u, race, meta)
+            own.update(u["beast"].baked())
             continue
-        w = GlbWriter()
-        _, sk = add_skeleton(w, rig)
-        tris = []
+        packs = []
         for lod, budget in enumerate(BUDGET):
             made = u["make"](lod)
             if lod == 0:  # seen from close by, so they keep four times the detail
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in made])
-            d = U.pack(fit_budget(made, budget))
-            tris.append(len(d["idx"]) // 3)
-            w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=sk))
-        w.save(f"{out}/{uid}.glb")
-        missing = [c for c in u["clips"] + u["states"] if c not in meta["clips"]]
-        if missing:
-            raise RuntimeError(f"{uid}: no such clips {missing}")
-        meta["units"][uid] = {"name": u["name"], "race": race, "tris": tris, "clips": u["clips"], "states": u["states"], "source": u["source"]}
-        print(uid, u["name"], tris, flush=True)
+            packs.append(U.pack(fit_budget(made, budget)))
+        states = write_unit(out, uid, rig, rig.made, u["states"], packs, own)
+        meta["units"][uid] = {"name": u["name"], "race": race, "tris": [len(d["idx"]) // 3 for d in packs], "clips": list(dict.fromkeys(states)), "states": states, "source": u["source"]}
+        print(uid, u["name"], meta["units"][uid]["tris"], flush=True)
+    meta["clips"] = write_clips(rig, out + "/clips.glb", own)
     for wid, (title, p) in weapons.items():
+        if only and wid not in only and "weapons" not in only:
+            continue
         w = GlbWriter()
         d = U.pack([S.rigid(p, "hand_r")])
         d["j"] = None

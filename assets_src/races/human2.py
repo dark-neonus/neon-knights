@@ -134,7 +134,7 @@ def h_u10(lod):
     """Ice mage: white furs, white beard, a crown of ice."""
     n, k = pick(lod, 16, 10, 6), pick(lod, 7, 5, 3)
     c = HEAD + [0, .0, -.012]
-    ps = robed(lod, ICE) + long_beard(lod, "white", .34) + [mantle(lod, "white", 0, .262, .15, .03), S.rigid(S.lathe([(.310, -.022), (.330, 0), (.310, .022)], n, "white", rz=.95, center=(0, .085, -.055)), "pelvis")]
+    ps = robed(lod, ICE) + long_beard(lod, "white", .34) + [mantle(lod, "white", 0, .262, .15, .03), (lambda p: {**p, "w": legs_follow(p["v"], .06, 1.03, .62)})(S.lathe([(.310, -.022), (.330, 0), (.310, .022)], n, "white", rz=.95, center=(0, .085, -.055)))]
     ps += [on(S.lathe([(.100, -.17), (.112, -.05), (.114, .05), (.092, .110), (.045, .146), (0, .155)], n, "cloth", rz=1.16, center=c, arc=(.80, 2 * np.pi - .80), double=lod < 2, tint=1, smooth=60), "Head"),
            on(S.lathe([(.116, .040), (.112, .070), (.104, .118)], n, "white", rz=1.17, center=c, smooth=50), "Head")]
     for i in range(k):

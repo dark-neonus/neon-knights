@@ -434,34 +434,40 @@ def add_skeleton(w, rig):
     return ids, w.add("skins", {"joints": ids, "skeleton": ids[0], "inverseBindMatrices": w.acc(inv.reshape(-1, 16), "MAT4")})
 
 
-def write_clips(rig, path):
+def animate(w, ids, name, m):
+    """One clip as glTF animation of the bone nodes."""
+    loc = locals_of(m)
+    t = w.acc(np.arange(len(m)) / 30.0, "SCALAR", minmax=True)
+    an = {"name": name, "samplers": [], "channels": []}
+    for i, n in enumerate(ids):
+        q = mat_quat(loc[:, i, :3, :3])
+        for k in range(1, len(q)):
+            if q[k] @ q[k - 1] < 0:
+                q[k] = -q[k]
+        tracks = [("rotation", q, "VEC4")]
+        if i <= 1 or np.ptp(loc[:, i, :3, 3], axis=0).max() > 1e-4 or np.abs(loc[0, i, :3, 3] - np.array(w.j["nodes"][n]["translation"])).max() > 1e-4:
+            tracks.append(("translation", loc[:, i, :3, 3], "VEC3"))
+        for path_, v, kind in tracks:
+            an["samplers"].append({"input": t, "output": w.acc(v, kind)})
+            an["channels"].append({"sampler": len(an["samplers"]) - 1, "target": {"node": n, "path": path_}})
+    w.add("animations", an)
+
+
+def write_clips(rig, path, own=None):
+    """own: clips of single units (name -> (skin matrices, looped)); their models carry the animation."""
     w = GlbWriter()
     ids, _ = add_skeleton(w, rig)
     info, rows, row = {}, [], 0
     inv = np.array([rig.inv[b] for b in BONES])
-    for name, (m, loop) in rig.all_clips().items():
+    for name, (m, loop) in (rig.made if hasattr(rig, "made") else rig.all_clips()).items():
         # The crowd shader reads skin matrices (3 rows of 4) from a texture: one line per frame.
         rows.append((m @ inv)[:, :, :3, :].reshape(len(m), -1).astype("<f4"))
         info[name] = {"start": row, "frames": len(m), "loop": loop}
         row += len(m)
         if loop:  # close the loop so players interpolate back to the first frame
             m = np.concatenate([m, m[:1]])
-        loc = locals_of(m)
-        t = w.acc(np.arange(len(m)) / 30.0, "SCALAR", minmax=True)
-        an = {"name": name, "samplers": [], "channels": []}
-        for i, n in enumerate(ids):
-            q = mat_quat(loc[:, i, :3, :3])
-            for k in range(1, len(q)):
-                if q[k] @ q[k - 1] < 0:
-                    q[k] = -q[k]
-            tracks = [("rotation", q, "VEC4")]
-            if i <= 1 or np.ptp(loc[:, i, :3, 3], axis=0).max() > 1e-4 or np.abs(loc[0, i, :3, 3] - np.array(w.j["nodes"][n]["translation"])).max() > 1e-4:
-                tracks.append(("translation", loc[:, i, :3, 3], "VEC3"))
-            for path_, v, kind in tracks:
-                an["samplers"].append({"input": t, "output": w.acc(v, kind)})
-                an["channels"].append({"sampler": len(an["samplers"]) - 1, "target": {"node": n, "path": path_}})
-        w.add("animations", an)
-    for name, (m, loop) in getattr(rig, "beast_clips", {}).items():  # skin matrices of beasts with a skeleton of their own; their models carry the animation
+        animate(w, ids, name, m)
+    for name, (m, loop) in {**getattr(rig, "beast_clips", {}), **(own or {})}.items():  # skin matrices of beasts with a skeleton of their own; their models carry the animation
         rows.append(m[:, :, :3, :].reshape(len(m), -1).astype("<f4"))
         info[name] = {"start": row, "frames": len(m), "loop": loop}
         row += len(m)

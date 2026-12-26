@@ -36,7 +36,9 @@ def read(path):
             f = g.acc(pr["indices"]).reshape(-1, 3).astype(int)
             uv, tint = g.acc(a["TEXCOORD_0"]).astype(float)[f], g.acc(a["TEXCOORD_1"])[:, 0].astype(float)[f].mean(1)
             t = tile_of(uv)
-            yield n["name"], n.get("translation", [0, 0, 0]), [{"v": g.acc(a["POSITION"]).astype(float), "f": f[t == k], "uv": uv[t == k], "tint": tint[t == k], "tile": k} for k in dict.fromkeys(t)]
+            if "COLOR_0" in a:  # flames keep their glow and the height that makes them dance
+                t = np.where((g.acc(a["COLOR_0"])[:, 2][f] > .02).any(1), t.astype(str) + "*", t.astype(str)).astype(object)
+            yield n["name"], n.get("translation", [0, 0, 0]), [{"v": g.acc(a["POSITION"]).astype(float), "f": f[t == k], "uv": uv[t == k], "tint": tint[t == k], "tile": k.partition("*")[0], "fire": "*" in k} for k in dict.fromkeys(t)]
 
 
 def mesh(p):
@@ -89,7 +91,7 @@ def smooth(p, level, shell=False, hard=None, fix=False, grow=.8):
         for v, n in zip(out.vertices, [Vector(x.vector) for x in out.vertex_normals]):
             v.co += n * d
     bpy.data.objects.remove(ob)
-    out["tile"] = p["tile"]
+    out["tile"], out["fire"] = p["tile"], int(p.get("fire", False))
     return out
 
 
@@ -277,11 +279,12 @@ def bake(meshes, reach, flat=False):
             ao[i] = max(free / tot, .8 if flat and me["tile"] in METAL else 0)
         me.calc_loop_triangles()
         uv, ti, cn = me.uv_layers["uv"].data, me.uv_layers["tint"].data, me.corner_normals
-        glow = float(me["tile"] == "glow")
+        fire = bool(me.get("fire", 0))
+        glow = float(me["tile"] == "glow" or fire)
         for t in me.loop_triangles:
             for l in t.loops:
                 i = me.loops[l].vertex_index
-                rows.append((*me.vertices[i].co, *cn[l].vector, *uv[l].uv, ti[l].uv[0], glow, ao[i], np.clip(conv[i] * 2.2, 0, 1), 0, 1))
+                rows.append((*me.vertices[i].co, *cn[l].vector, *uv[l].uv, ti[l].uv[0], glow, 1 if fire else ao[i], 0 if fire else np.clip(conv[i] * 2.2, 0, 1), np.clip(1 - (uv[l].uv[1] * atlas.SIZE % 256 - 4) / 248, 0, 1) if fire else 0, 1))
     a = np.array(rows)
     _, first, inv = np.unique(np.round(a, 4), axis=0, return_index=True, return_inverse=True)
     return a[first], inv.ravel()
@@ -339,7 +342,7 @@ def make(path):
             for n, i in (("string_top", v[:, 1].argmax()), ("string_bottom", v[:, 1].argmin())):
                 w.j["scenes"][0]["nodes"].append(w.node(name=n, translation=[float(q) for q in v[i]]))
         level = 0 if uid == "X-W01" else 1 if size(ps) > 400 else 2
-        q = [smooth(p, 0 if p["tile"] == "glow" else level, hard=.45 if p["tile"] in METAL | {"white", "cloth", "quarter"} else .95, grow=.8) for p in ps]
+        q = [smooth(p, 0 if p["tile"] == "glow" or p["fire"] else level, hard=.45 if p["tile"] in METAL | {"white", "cloth", "quarter"} else .95, grow=.8) for p in ps]
         q += [smooth(p, 0, fix=True) for p in extra]
         tris.append(node(w, name, at, q, .10, uid[-1] in "1235"))
     w.save(f"{ROOT}/game/assets/first_person/{uid}.glb")

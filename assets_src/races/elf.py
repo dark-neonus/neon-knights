@@ -11,7 +11,7 @@ LOOKS = {  # tile: (colour, pattern, contrast, team tint)
     "cloth": ((.60, .60, .60), "leaf", .6, 1), "quarter": ((.24, .33, .14), "weave", .7, 0), "bone": ((.76, .65, .47), "grain", .4, 0),
     "bark": ((.46, .33, .21), "bark", .6, 0), "leaf": ((.33, .52, .16), "leaf", .6, 0), "black": ((.10, .08, .06), "plain", .4, 0),
     "eye": ((.3, .6, .3), "plain", .1, 0), "hair": ((.82, .66, .36), "grain", .7, 0), "white": ((.92, .90, .82), "plain", .2, 0),
-    "glow": ((.85, 1.0, .35), "plain", .1, 0)}
+    "glow": ((.85, 1.0, .35), "plain", .1, 0), "kinds": {"leather": "fur", "bark": "bark", "bone": "wood"}}
 SKIN = "mail"  # plain skin colour for ears
 TEX = BASE + "Base Characters/Textures/"
 pale = lambda c: np.clip(c * [1.02, 1.04, 1.06] + .03, 0, 1)

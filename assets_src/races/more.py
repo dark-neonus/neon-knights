@@ -13,6 +13,7 @@ MAUL = ["great_idle", "great_run", "maul_over", "maul_slash", "maul_back", "maul
 CAST = ["staff_idle", "staff_run", "cast_throw", "cast_sweep", "cast_raise", "cast_slam"]
 XBOW = ["xbow_idle", "xbow_run", "xbow_shoot", "xbow_shoot", "xbow_high", "xbow_snap"]
 FISTS = ["fist_idle", "fist_run", "fist_right", "fist_left", "fist_both", "fist_right"]
+COUNT = ["count_idle", "count_run", "count_slash", "count_back", "count_claw", "count_pierce"]
 GHOST = ["ghost_idle", "ghost_run", "ghost_scream", "ghost_wail", "ghost_reach", "ghost_scream"]
 
 
@@ -49,7 +50,12 @@ def flame(lod, at, h=.30, r=.07, outer="glow", core="white", shine=True):
         ps.append(strip(sweep(path if lod < 2 else path[1:], [r * .5, r * .55, r * .33, .002][-len(path if lod < 2 else path[1:]):], pick(lod, 5, 4, 3), outer, "hand_r")))
     if lod < 2:
         ps.append(S.lathe([(0, -.1 * h), (r * .62, .12 * h), (r * .4, .36 * h), (0, .62 * h)], pick(lod, 7, 5), core, center=at))
-    return S.merge([lit(p) for p in ps] if shine else ps)
+    return S.merge([burning(p) for p in ps] if shine else ps)
+
+
+def burning(p):
+    """Marks fire: it shines, and the game makes its tips dance."""
+    return {**p, "tint": np.full(len(p["f"]), 3.0)}
 
 
 def crystal(lod, at, h=.26, r=.045, mat="leaf"):
@@ -462,7 +468,7 @@ class Horse(Beast):
                 roll = -sx * (1.52 * k - b)
                 feet = {}
                 g = self.rest()
-                self.turn(g, "body", rot(Z, roll) @ rot(X, .16 * j * (1 - k)), (sx * .55 * k, -(1.04 * k + .22 * j * (1 - k)), 0))
+                self.turn(g, "body", rot(Z, roll) @ rot(X, .16 * j * (1 - k)), (sx * .55 * k, -(.93 * k + .22 * j * (1 - k)), 0))
                 self.turn(g, "neck", rot(Z, roll * .10) @ rot(X, .45 * j - .1 * k))
                 self.turn(g, "tail", rot(X, .3 * k))
                 for leg, (up, lo, ft, sole, pole) in self.legs.items():
@@ -472,7 +478,7 @@ class Horse(Beast):
                     self.legs[leg] = (up, lo, ft, sole, pole)
                     self.step(g, leg, p * (1 - k) + flat * k, 0)
                     g[self.i[ft], :3, :3] = rot(Z, roll) @ g[self.i[ft], :3, :3] if k > .3 else g[self.i[ft], :3, :3]
-                self.ride(g, man((-.40, 1.10, .16, -.6, .7, .3, .5 * sx * j, .35 * j)))
+                self.ride(g, man((-.40, 1.10, .16, -.6 * sx, .7, .3, .5 * sx * j, .35 * j)))
                 fr.append(g)
             self.add(name, fr, False)
 
@@ -510,10 +516,10 @@ class Horse(Beast):
             o = np.array([0, 1.78 + .52 * t, .60 + .36 * t - .04])
             tip = o + (np.array([.20 + .03 * (i % 2), -.30 + .06 * (i % 3), -.10]) if not wild else np.array([.03 * (-1) ** i, .16 + .05 * (i % 2), -.30]))
             mid = o * .5 + tip * .5 + ([.07, .05, .02] if not wild else [0, .05, 0])
-            ps.append(sweep([o - [0, .06, -.02], mid, tip], [.050, .046, .004] if lod < 2 else [.085, .06, .01], pick(lod, 5, 4, 3), mane, nw, tint=2.0 if wild else 0.0))
-        ps.append(sweep([(0, 2.28, .98), (0, 2.27, 1.10), (.02, 2.10, 1.20)], [.03, .035, .004], pick(lod, 5, 4, 3), mane, self.w("head"), tint=2.0 if wild else 0.0))
+            ps.append(sweep([o - [0, .06, -.02], mid, tip], [.050, .046, .004] if lod < 2 else [.085, .06, .01], pick(lod, 5, 4, 3), mane, nw, tint=3.0 if wild else 0.0))
+        ps.append(sweep([(0, 2.28, .98), (0, 2.27, 1.10), (.02, 2.10, 1.20)], [.03, .035, .004], pick(lod, 5, 4, 3), mane, self.w("head"), tint=3.0 if wild else 0.0))
         tail = [(0, 1.58, -.86), (0, 1.56, -1.04), (0, 1.22, -1.15), (.02, .72, -1.10)] if not wild else [(0, 1.58, -.86), (0, 1.66, -1.06), (0, 1.55, -1.34), (.02, 1.70, -1.62)]
-        ps.append(sweep(tail if lod < 2 else tail[::1], [.035, .070, .095, .008], pick(lod, 7, 5, 3), mane, self.w("tail"), tint=2.0 if wild else 0.0))
+        ps.append(sweep(tail if lod < 2 else tail[::1], [.035, .070, .095, .008], pick(lod, 7, 5, 3), mane, self.w("tail"), tint=3.0 if wild else 0.0))
         return [keep(p) if wild and i else p for i, p in enumerate(ps)]
 
     def tack(self, lod, leather="leather", metal="gold", blanket="cloth", tint=1.0, y0=.98, tear=0.0, seed=1, length=.62):

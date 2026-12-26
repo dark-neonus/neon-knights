@@ -11,8 +11,8 @@ LOOKS = {  # tile: (colour, pattern, contrast, team tint)
     "gold": ((.50, .40, .20), "metal", .5, 0), "leather": ((.23, .17, .14), "plain", .6, 0), "wood": ((.27, .21, .17), "grain", .7, 0),
     "cloth": ((.55, .55, .55), "weave", .9, 1), "quarter": ((.30, .27, .25), "weave", .9, 0), "bone": ((.83, .77, .62), "plain", .45, 0),
     "bark": ((.56, .48, .35), "plain", .6, 0), "leaf": ((.52, .16, .15), "plain", .8, 0), "black": ((.07, .07, .08), "plain", .4, 0),
-    "eye": ((.37, .39, .29), "plain", .7, 0), "hair": ((.16, .14, .13), "grain", .8, 0), "white": ((.90, .85, .70), "plain", .3, 0),
-    "glow": ((.35, 1.0, .42), "plain", .1, 0)}
+    "eye": ((.37, .39, .29), "plain", .7, 0), "hair": ((.16, .14, .13), "grain", .8, 0), "white": ((.88, .85, .77), "plain", .3, 0),
+    "glow": ((.35, 1.0, .42), "plain", .1, 0), "kinds": {"bone": "bone", "bark": "bone", "eye": "flesh", "leaf": "flesh", "black": "hide"}}
 OLDBONE, FLESH = "bark", "leaf"
 RECOLOUR = {"skin": (BASE + "Base Characters/Textures/T_Superhero_Male_Ligh.png", lambda c: graded(c, (.46, .56, .40), .25, .95)),
             "peasant": (OUTF + "Peasant/T_Peasant_BaseColor.png", lambda c: graded(c, (.50, .46, .40), .3, .75)),

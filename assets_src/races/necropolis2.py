@@ -163,7 +163,7 @@ def n_u09(lod):
     for s in "lr":
         a, b = sleeve(U.fit, s, lod, "cloth", 1.0, .085)
         ps += [a, ragsleeve(b, s, 5)] + hand(s, lod) + arm(s, lod)[1:]
-    return ps + [keep(S.place(soul_staff(lod), GR, "hand_r"))]
+    return veil(ps) + [keep(S.place(soul_staff(lod), GR, "hand_r"))]
 
 
 torso_n = U.torso
@@ -203,7 +203,7 @@ def n_u10(lod):
     # Shroud: gown that thins out into rags above the ground, bright from within.
     ps[0] = ps[0] if lod else lit(ps[0], .3)
     ps += [torso_n([(-.08, .0), (.3, -.004), (.7, .006), (.95, .0), (1.06, -.03)], n, "white", smooth=70)]
-    layers = ((.30, "white", 0, .13, .30, 61, (.150, .122)), (.12, "cloth", 1, .06, .34, 62, (.135, .108)), (.02, "glow", 0, .0, .42, 63, (.105, .085)))
+    layers = ((.42, "white", 0, .08, .30, 61, (.150, .122)), (.20, "cloth", 1, .0, .30, 62, (.135, .108)), (.02, "glow", 0, -.055, .34, 63, (.105, .085)))
     for y0, m, t, fl, tear, seed, r in layers[:pick(lod, 3, 3, 2)]:
         p = robe(lod, m, t, y0, fl, tear=tear, seed=seed, r=r, folds=.09)
         p = {**p, "v": p["v"] + np.c_[0 * p["v"][:, 0], 0 * p["v"][:, 0], -.20 * np.clip(1.0 - p["v"][:, 1], 0, 1) ** 1.6]}
@@ -229,7 +229,7 @@ def n_u10(lod):
             ps.append(sweep([o - V(sg * .07, 0, z * .5), o, o + V(sg * .09, .01, z * .5), o + V(sg * .17, -.035, z * .7)], [.016, .014, .010, .002], pick(lod, 4, 3), "white", "hand_" + s))
         o = B["hand_" + s] + V(sg * .03, -.01, .03)
         ps.append(sweep([o, o + V(sg * .05, -.02, .05), o + V(sg * .10, -.03, .07)], [.014, .011, .002], pick(lod, 4, 3), "white", "hand_" + s))
-    return ps
+    return veil(ps)
 
 
 def back_drift(v):
@@ -262,8 +262,128 @@ def n_u08(lod):
                 a = 2.1 * i + .6
                 d = V(np.sin(a), 0, np.cos(a))
                 o = V(at[0], .08, at[2] + .03) + d * .05
-                ps.append(sweep([o, o + d * .055 + UP * .09, o + d * .045 + UP * .20 + V(0, 0, -.05)], [.026, .024, .002], pick(lod, 4, 3, 3), "glow", HORSE.w(leg + s)))
+                ps.append(sweep([o, o + d * .055 + UP * .09, o + d * .045 + UP * .20 + V(0, 0, -.05)], [.026, .024, .002], pick(lod, 4, 3, 3), "glow", HORSE.w(leg + s), tint=3.0))
     return ps + list(HORSE.mount(n_rider(lod)))
+
+
+def pale_hands(lod, claws_=True):
+    """Pale fists with long nails."""
+    ps = []
+    for s in "lr":
+        p = shrink(U.cut(U.hands, U.hands["v"][:, 0] * (1 if s == "l" else -1) > 0), pick(lod, 230, 70, 14))
+        ps.append({**p, "uv": planar(p, "white"), "tint": np.zeros(len(p["f"]))})
+        for f in ("thumb", "index", "middle", "ring", "pinky")[:pick(lod, 5, 3, 0)] if claws_ else ():
+            j = [(RIG.fingers[f"{f}_0{k}_{s}"] @ RIG.bind[f"{f}_0{k}_{s}"])[:3, 3] for k in (2, 3)]
+            d = norm(j[1] - j[0])
+            ps.append(S.rigid(spike(j[1] + d * .012, j[1] + d * .075, .0085, "black", "hand_" + s, pick(lod, 4, 3)), "hand_" + s))
+    return ps
+
+
+def dracula_head(lod):
+    """Long pale face: high brow, hooked nose, hollow cheeks, moustache and a pointed beard."""
+    def f(p):
+        q = mirrored(p)
+        d = join(.030, ell(q, (0, 1.745, -.020), (.080, .100, .103)), ell(q, (0, 1.665, .028), (.056, .082, .062)))
+        d = join(.016, d, cap(q, (.046, 1.688, .062), (.066, 1.695, .015), .014), cap(q, (0, 1.592, .070), (.018, 1.602, .060), .017))  # cheekbones, chin
+        d = join(.010, d, cap(q, (.010, 1.737, .082), (.060, 1.752, .056), .011))  # brows rise outwards
+        d = join(.008, d, cap(q, (0, 1.728, .086), (0, 1.688, .118), .009, .011), ell(q, (.010, 1.683, .106), (.009, .007, .010)))
+        d = carve(.008, d, ell(q, (.031, 1.716, .096), (.021, .010, .022)))
+        d = carve(.014, d, ell(q, (.062, 1.645, .050), (.014, .034, .030)))
+        d = join(.006, d, cap(q, (0, 1.647, .091), (.018, 1.645, .084), .0065), cap(q, (0, 1.635, .089), (.014, 1.636, .083), .0070))
+        return join(.005, d, cap(q, (.082, 1.690, -.012), (.094, 1.748, -.036), .013, .004))  # pointed ears
+
+    def mat(c, n):
+        x, y, z = np.abs(c[:, 0]), c[:, 1], c[:, 2]
+        m = np.full(len(c), "white", object)
+        edge = 1.795 - .55 * np.maximum(x - .012, 0) + .9 * np.maximum(.020 - x, 0) * -1  # widow's peak
+        m[((y > edge) & (z > -.02)) | ((z < -.02) & (y > 1.60) & (x < .086)) | ((x > .058) & (y > 1.735) & (z < .035) & (x < .084))] = "hair"
+        m[(np.abs(y - (1.742 + .22 * x)) < .0055) & (x > .010) & (x < .062) & (z > .05)] = "black"
+        m[(np.abs(y - 1.6405) < .0035) & (x < .020) & (z > .080)] = "leaf"
+        return m
+    ps = [sculpt(f, (-.13, 1.54, -.16), (.13, 1.88, .15), pick(lod, .0056, .0068, .0072), pick(lod, 1150, 330, 80), mat, "Head", smooth=60)]
+    for s in (-1, 1):
+        ps.append(keep(lit(S.rigid(S.lathe([(0, -.006), (.0125, 0), (0, .006)], pick(lod, 7, 5, 3), "leaf", rz=.7, center=(s * .031, 1.716, .0745 + .012 * lod)), "Head"))))
+        if lod < 2:
+            ps += [sweep([(s * .002, 1.660, .103), (s * .020, 1.657, .099), (s * .037, 1.640, .080), (s * .044, 1.622, .068)], [.0055, .0070, .0050, .001], pick(lod, 5, 4), "black", "Head"),
+                   spike((s * .009, 1.643, .092), (s * .009, 1.628, .094), .0032, "white", "Head", 3)]
+    ps.append(sweep([(0, 1.620, .084), (0, 1.588, .092), (0, 1.545, .096), (0, 1.505, .102)], [.013, .019, .012, .001], pick(lod, 7, 5, 3), "black", "Head", flat=.7))
+    for t in range(pick(lod, 3, 2, 1)):  # hair swept back, long over the shoulders
+        k = pick(lod, 11, 7, 5)
+        for i in range(k):
+            a = np.pi + (i - (k - 1) / 2) / (k - 1) * (3.7 - .3 * t)
+            d, L_ = V(np.sin(a), 0, np.cos(a)), .40 + .08 * ((i * 5 + t) % 3) - .05 * t
+            o = V(0, 1.800 - .035 * t, -.030) + d * V(.050 + .012 * t, 0, .066)
+            ps.append(sweep([o, o + d * .040 + UP * -.07, o + d * V(.050, 0, .058) + UP * -.20, o + d * V(.085, 0, .080) + UP * -L_, o + d * V(.100 + .02 * (i % 2), 0, .10) + UP * -(L_ + .13)][:: pick(lod, 1, 1, 2)], [.020, .030, .030, .022, .002][:: pick(lod, 1, 1, 2)], pick(lod, 5, 4, 3), "hair", back_drift, flat=.6))
+    return ps
+
+
+def n_dracula(lod):
+    """Hero: the count in a long black coat, high collar and a cape lined with red."""
+    n, m = pick(lod, 18, 11, 7), pick(lod, 9, 6, 4)
+    ps = dracula_head(lod) + pale_hands(lod)
+    ps += [torso_n([(-.08, .018), (.2, .016), (.45, .017), (.72, .022), (.92, .016), (1.04, .004)], n, "black", smooth=70)]
+    ps += [robe(lod, "black", 0, .03, .15, seed=81, r=(.146, .118), folds=.035)]
+    if lod < 2:  # waistcoat of the side's colour, gold seams and buttons, belt
+        ps += [torso_n([(.06, .022), (.30, .021), (.60, .025), (.90, .022)], pick(lod, 7, 5), "cloth", arc=(-.42, .42), tint=1, smooth=70)] + [torso_n([(.06, .025), (.30, .024), (.60, .028), (.93, .025)], 2, "gold", arc=(a - .05, a + .05), smooth=70) for a in (-.46, .46)]
+        ps += [S.rigid(S.lathe([(0, -.006), (.009, 0), (0, .006)], 5, "gold", center=(0, y, z)), b) for y, z, b in ((1.40, .140, "spine_03"), (1.33, .150, "spine_03"), (1.26, .150, "spine_02"), (1.19, .145, "spine_02"))[:pick(lod, 4, 2)]]
+    ps += [torso_n([(-.02, .026), (.045, .027)], n, "leather", smooth=60), S.rigid(S.box((.062, .055, .018), "gold", (0, 1.0, .130)), "pelvis")]
+    for x in (-1, 1):  # the coat is open below the belt: red inside, gold along the edge
+        k = pick(lod, (0, .2, .5, 1), (0, .5, 1), (0, 1))
+        edge = lambda t, o: (x * (.012 + .060 * t + o), 1.0 - .955 * t, .118 + .155 * t ** .85)
+        for mat_, a, b in (("leaf", -.03 - .02, .022), ("gold", .022, .040)):
+            p = cloth(np.array([[edge(t, a if x > 0 else b), edge(t, b if x > 0 else a)] for t in k])[::-1] if x > 0 else np.array([[edge(t, b), edge(t, a)] for t in k])[::-1], mat_, smooth=70)
+            if x < 0: p = {**p, "v": p["v"] * 1.0}
+            ps.append({**p, "w": legs_follow(p["v"], .03, 1.03, .62)})
+    # Cape: black without, red within, a band of the side's colour and gold along the hem.
+    rows, cols, wide = pick(lod, 8, 4, 2), pick(lod, 12, 7, 4), 2.10
+    def sheet(off, t0=0.0, t1=1.0, rows=rows):
+        out = []
+        for i in range(rows + 1):
+            t = t0 + (t1 - t0) * i / rows
+            r = []
+            for c in range(cols + 1):
+                a = np.pi + (2 * c / cols - 1) * (wide - .55 * t)
+                k = 1 + .055 * t * (-1) ** c
+                r.append((np.sin(a) * (.205 + .235 * t ** .9 + off) * k, 1.485 - 1.465 * t - .05 * (1 - t) * abs(np.sin(a)), np.cos(a) * (.150 + .300 * t ** .9 + off) * k - .035))
+            out.append(r)
+        return np.array(out)[::-1]
+    def hang(p):
+        v = p["v"]
+        w = legs_follow(v, .0, 1.0, .9)
+        top = np.clip((v[:, 1] - 1.02) / .30, 0, 1)[:, None]
+        w = w * (1 - top)
+        w[:, IDX["spine_03"]] += top[:, 0]
+        return {**p, "w": w}
+    cape_ = [keep(hang(S.grid(sheet(.0), "black", closed=False, smooth=70))), keep(hang(S.grid(sheet(-.024)[:, ::-1], "leaf", closed=False, smooth=70)))]
+    if lod < 2:
+        cape_ += [keep(hang(S.grid(sheet(.007, .90, .98, 1), "cloth", closed=False, tint=1, smooth=70))), keep(hang(S.grid(sheet(.009, .975, 1.0, 1), "gold", closed=False, smooth=70)))]
+    # High collar, open in front.
+    for off, mat_ in ((0, "black"), (-.006, "leaf")):
+        r = []
+        for y, q in ((1.455, .120), (1.56, .128), (1.70, .172), (1.775, .205))[::pick(lod, 1, 1, 3)]:
+            r.append([((q + off) * np.sin(a), y - .10 * (y > 1.6) * (abs(a - np.pi) / 2.2) ** 3 + .035 * (y > 1.75) * (abs(a - np.pi) > 1.0), (q + off) * .95 * np.cos(a) - .030) for a in np.linspace(np.pi - 2.2, np.pi + 2.2, pick(lod, 13, 8, 5))])
+        r = np.array(r)
+        ps.append(S.rigid(S.grid(r if off == 0 else r[:, ::-1], mat_, closed=False, smooth=60), "spine_03"))
+        if off == 0 and lod < 2:
+            ps.append(sweep(r[-1], .0065, pick(lod, 4, 3), "gold", "spine_03"))
+    for s in "lr":
+        sg = 1 if s == "l" else -1
+        ps += [U.limb("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.18, .030), (.02, .036), (.25, .022), (.6, .016), (1.03, .016)], m, "black", s, smooth=65), U.limb("lowerarm", "hand", ["lowerarm"], [(-.03, .016), (.5, .018), (.80, .026)], m, "black", s, smooth=65),
+               U.limb("lowerarm", "hand", ["lowerarm"], [(.70, .032), (.74, .040), (.97, .062)], m, "leaf", s, smooth=60, double=lod < 2)]
+        if lod < 2:  # turned cuffs with gold, clasps and chain
+            ps += [U.limb("lowerarm", "hand", ["lowerarm"], [(q, .0345 + (q - .70) * .11), (q + .035, .0385 + (q - .70) * .11)], m, "gold", s, smooth=40) for q in (.70, .93)]
+            ps.append(S.rigid(S.lathe([(0, -.012), (.026, 0), (.018, .010), (0, .016)], pick(lod, 8, 5), "gold", center=(sg * .125, 1.452, .088)), "spine_03"))
+    if lod < 2:
+        ps += [sweep([(.125 * x, 1.452 - .055 * (1 - x * x), .100 + .040 * (1 - x * x)) for x in np.linspace(-1, 1, pick(lod, 9, 5))], .0055, pick(lod, 4, 3), "gold", "spine_03"), lit(S.rigid(S.lathe([(0, -.022), (.017, 0), (0, .022)], 6, "leaf", center=(0, 1.400, .150)), "spine_03"), .5)]
+    return veil(ps + cape_, range(len(ps), len(ps) + len(cape_))) + [keep(S.place(count_sword(lod), GR, "hand_r"))]
+
+
+def count_sword(lod=0):
+    """Long narrow blade with swept bats' wings for a guard."""
+    q = pick(lod, 1, 1, 3)
+    wing = lambda s: strip(sweep(np.array([(0, .105, 0), (0, .150, s * .060), (0, .135, s * .120), (0, .200, s * .165)])[::q], np.array([.020, .017, .014, .002])[::q], pick(lod, 5, 4, 3), "gold", "hand_r"))
+    return S.merge([notched(1.02, .046, "black", 4, h=.12, n=pick(lod, 6, 4, 2), teeth=.0), wing(1), wing(-1), S.rod((0, -.125, 0), (0, .12, 0), .0155, .0170, "leather", pick(lod, 7, 5, 3)),
+                    S.lathe([(0, -.03), (.024, 0), (0, .026)], pick(lod, 7, 5, 3), "gold", center=(0, -.14, 0))] + ([lit(S.lathe([(0, -.014), (.013, 0), (0, .014)], 6, "leaf", center=(.012, .125, 0)))] if lod < 2 else []))
 
 
 RIG = NecroMore()
@@ -272,7 +392,8 @@ RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
 UNITS |= {"N-U04": soldier("Bone Crossbowman", n_u04, XBOW, SRC_BONES), "N-U06": soldier("Dread Guard", n_u06, GREAT, SRC_BONES), "N-U07": soldier("Abomination", n_u07, MAUL, "Generated; animations Quaternius (CC0), adapted"),
           "N-U08": dict(name="Black Knight", beast=HORSE, make=n_u08, arms=n_rider, states=HORSE_STATES, source="Generated horse, rider and armour"),
           "N-U09": soldier("Lich", n_u09, CAST, SRC_BONES), "N-U10": soldier("Ghost", n_u10, GHOST, "Generated; animations Quaternius (CC0), adapted")}
+UNITS["N-U12"] = dict(name="Dracula", make=n_dracula, states=COUNT, clips=[], source="Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted")
 UNITS["N-U11"] = giant("Black Widow", GIANT_, widow, lambda lod: n_u01(lod)[:-1], "Generated")
-WEAPONS |= {"N-W04": ("Bone crossbow", n_xbow(0)), "N-W08": ("Dread blade", dread_blade()), "N-W09": ("Grave cross", cross()), "N-W10": ("Grave blade", grave_blade()), "N-W11": ("Staff of soul fire", soul_staff())}
+WEAPONS |= {"N-W05": ("Count's sword", count_sword()), "N-W04": ("Bone crossbow", n_xbow(0)), "N-W08": ("Dread blade", dread_blade()), "N-W09": ("Grave cross", cross()), "N-W10": ("Grave blade", grave_blade()), "N-W11": ("Staff of soul fire", soul_staff())}
 if __name__ == "__main__":
     write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS)

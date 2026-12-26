@@ -83,8 +83,13 @@ def four_legs(front, hind):
     return bones, legs
 
 
+def face_x(m, a):
+    """Bend about the sideways axis of a turned bone."""
+    return m @ rot(X, a) @ m.T
+
+
 class Elephant(Giant):
-    HALF = .36  # half the width of the body, for lying on the side
+    HALF = .445  # half the width of the body, for lying on the side
 
     def __init__(self, rig):
         bones = [("body", None, (0, 1.05, 0)), ("head", "body", (0, 1.18, .52)), ("t1", "head", (0, 1.08, .88)), ("t2", "t1", (0, .84, .99)), ("t3", "t2", (0, .58, 1.01)), ("t4", "t3", (0, .34, 1.02)),
@@ -103,6 +108,13 @@ class Elephant(Giant):
         self.turn(g, "ear_l", rot(Y, -ears))
         self.turn(g, "ear_r", rot(Y, ears))
         self.turn(g, "tail", rot(Z, tail) @ rot(X, .1))
+        for _ in range(40):  # the trunk curls up before it reaches the ground
+            i = self.i["t4"]
+            low = [g[i, :3, 3] + g[i, :3, :3] @ np.array(q) for q in ((0, 0, 0), (0, -.10, .01), (0, -.19, .10))]
+            if min(q[1] for q in low) > .06 or abs(roll) > .5:
+                break
+            for k in range(1, 5):
+                self.turn(g, f"t{k}", face_x(g[self.i["head"], :3, :3], -.05 - .02 * k))
         return g
 
     def make_clips(self):
@@ -235,6 +247,7 @@ def elephant(b, lod, driver, hide="bone"):
 
 # --- bear -----------------------------------------------------------------------------------------------------------------------
 class Bear(Elephant):
+    HALF = .40
     DRIVER = (0, 1.43, .30)
 
     def __init__(self, rig):
@@ -383,12 +396,12 @@ class Widow(Giant):
             fr.append(g)
         self.add("stumble", fr, False)
         fr = []
-        for i in range(100):  # sinks, and the legs curl over the body
+        for i in range(100):  # sinks, and the legs slide apart under it
             j, k, twitch = ease(i, 0, 40), ease(i, 34, 84), .03 * math.sin(i * 1.7) * (1 - ease(i, 70, 99)) * ease(i, 0, 20)
             g = self.base(body=(0, -.40 * j, 0), pitch=.10 * j, roll=.10 * j, belly=-.05 * j, fang=.7 * j)
             for m, (leg, (_, _, _, sole, _)) in enumerate(self.legs.items()):
                 p = np.array(sole)
-                curl = self.HUB + (p - self.HUB) * .46 + [0, .10 + .08 * (m % 3) + twitch, 0]
+                curl = self.HUB + (p - self.HUB) * (1.16 + .10 * (m % 3)) + [0, max(twitch, 0), 0]
                 self.step(g, leg, p * [1 + .12 * j, 1, 1 + .12 * j] * (1 - k) + curl * k)
             fr.append(g)
         self.add("death", fr, False)
