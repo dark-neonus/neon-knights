@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bnv41gqegkfew"
-path="res://.godot/imported/H-B17.glb-da6aec38ff025fa31e1ccee4df799547.scn"
+uid="uid://bxacuvhf81u2m"
+path="res://.godot/imported/H-B22.glb-a682b5ccc203f1161f9bb80d8c17ab52.scn"
 
 [deps]
 
-source_file="res://assets/human/buildings/H-B17.glb"
-dest_files=["res://.godot/imported/H-B17.glb-da6aec38ff025fa31e1ccee4df799547.scn"]
+source_file="res://assets/human/buildings/H-B22.glb"
+dest_files=["res://.godot/imported/H-B22.glb-a682b5ccc203f1161f9bb80d8c17ab52.scn"]
 
 [params]
 

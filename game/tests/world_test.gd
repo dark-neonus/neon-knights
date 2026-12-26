@@ -54,13 +54,17 @@ func _ready() -> void:
 		views.merge({
 			"castle": [eye.call(c + o * (h + 110) + l * 95, 16.0), c + Vector3(0, 16, 0)],
 			"foot": [eye.call(c + o * (h + 50) + l * 9, 1.7), c + o * h + Vector3(0, 11, 0)],
-			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 7.7, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],
+			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 22.0, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],
 			"town": [eye.call(c + o * (h - 14) + l * 2, 1.7), c + Vector3(0, 22, 0)],
-			"court": [eye.call(c + o * 22 + l * 24, 1.7), c - o * 36 + Vector3(0, 24, 0)],
+			"court": [eye.call(c + o * 60 + l * 14, 1.7), c - o * 26 + Vector3(0, 50, 0)],
 			"front": [eye.call(c + o * (h + 58) + l * 22, 15.0), c + Vector3(0, 28, 0)],
 			"graves": [eye.call(c + o * 62 + l * 46, 1.7), c + Vector3(0, 30, 0)],
 			"bridge": [c + l * 92 + Vector3(0, 10.5, 0), c + Vector3(0, 30, 0)],
-			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 9.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
+			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 22.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
+			"flank": [eye.call(c + o * (h + 230) - l * 120, 24.0), c + Vector3(0, 78, 0)],
+			"lane": [eye.call(c + o * 238 + l * 3, 1.7), c + Vector3(0, 70, 0)],
+			"yard": [eye.call(c + o * 40 + l * 5, 1.7), c + Vector3(0, 34, 0)],
+			"ways": [c + o * 150 + l * 120 + Vector3(0, 62, 0), c + o * 20 + Vector3(0, 55, 0)],
 			"sky": [c + o * (h + 60) + l * 100 + Vector3(0, 95, 0), c],
 		})
 		for k in (arg.call(4, "") as String).split(","): # "in:x:y:z:tx:ty:tz" looks from one place of the great building to another
@@ -68,6 +72,18 @@ func _ready() -> void:
 			var q := k.split(":"); var keep: Dictionary = Array(sim.castle_pieces()).filter(func(e: Dictionary) -> bool: return e.id == "B18" and e.castle == forts.size() - 1)[0]
 			var turn := Basis(Vector3.UP, deg_to_rad(keep.yaw)) * Basis.from_scale(keep.scale)
 			views[k] = [keep.pos + turn * Vector3(float(q[1]), float(q[2]), float(q[3])), keep.pos + turn * Vector3(float(q[4]), float(q[5]), float(q[6]))]
+		for k in (arg.call(4, "") as String).split(","): # "up:B07:0:.5[:yaw]" stands at a part of the way up a piece and looks on along it, or to a side (degrees, `in`, `out`) of the piece
+			if not k.begins_with("up:"): continue
+			var q := k.split(":"); var e: Dictionary = Array(sim.castle_pieces()).filter(func(e: Dictionary) -> bool: return e.id == q[1] and e.castle == forts.size() - 1)[0]
+			var turn := Basis(Vector3.UP, deg_to_rad(e.yaw)) * Basis.from_scale(e.scale)
+			var way: Array = CastleView.meta()[(races[1] as String).left(1).to_upper() + "-" + q[1]].ways.values()[int(q[2])]
+			var i := int(float(q[3]) * (way.size() - 1)); var j := mini(i + 5, way.size() - 1)
+			var here: Vector3 = e.pos + turn * Vector3(way[i][0], way[i][1], way[i][2]) + Vector3(0, 1.65, 0)
+			var there: Vector3 = e.pos + turn * Vector3(way[j][0], way[j][1], way[j][2]) + Vector3(0, 1.5, 0)
+			var out: Vector3 = (here - e.pos) * Vector3(1, 0, 1)
+			if q.size() > 4 and q[4] in ["in", "out"]: there = here + out.normalized() * (30 if q[4] == "out" else -30) - Vector3(0, 5, 0)
+			elif q.size() > 4: there = here + turn * Vector3(sin(deg_to_rad(float(q[4]))), -.18, cos(deg_to_rad(float(q[4])))) * 30
+			views[k] = [here, there]
 	# At one's feet: a man's eye, looking down a little.
 	var feet := func(at: Vector3, to: Vector3) -> Array: var e: Vector3 = eye.call(at, 1.7); var d := (to - at).normalized() * 5.0; return [e, eye.call(at + d, .2)]
 	views.merge({"feetroad": feet.call(b + Vector3(0, 0, 8), f), "feetgrass": feet.call(f + Vector3(-26, 0, 20), f), "feetflag": feet.call(f + Vector3(-9, 0, 5), f)})

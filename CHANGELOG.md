@@ -5,6 +5,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased (0.7.0)
 
 ### Added
+- Castles four times larger: a royal city, a Gothic vampire castle and an elven forest city, with high keeps, bridges between walls and towers, crowded streets, houses, markets and fields. Every tower and keep can be climbed to the top.
 - New land on every map: mountains, canyons, caves, waterfalls, bridges and lone watchtowers; dead land around the Necropolis, magical land around the elves. L03 and L04 are 3 km wide.
 - Sharp ground at your feet, new cliffs, moodier light and haze; optional day and night, with music that follows the hour.
 - Beasts and riders climb where men cannot; high grass hides soldiers.

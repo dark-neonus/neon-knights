@@ -1,7 +1,7 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
-use wild::{Fin, Wild};
+use wild::{Climber, Fin, Wild};
 
 pub const CELL: f32 = 4.0;
 pub const WATER: f32 = 0.0;
@@ -39,6 +39,8 @@ pub struct Terrain {
     pub n: usize, // cells per side; heights are (n + 1)^2
     pub h: Vec<f32>,
     pub blocked: Vec<bool>,
+    /// What a step from every cell to each of its eight neighbours costs, SHUT or OUTSIDE. All flow fields share it.
+    pub paths: [Vec<u8>; 3],
     /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
     pub trunks: Vec<Vec<[f32; 3]>>,
     /// Cells under walls and houses.
@@ -198,11 +200,22 @@ impl Map {
     }
 
     /// `places` are relative to the centre; `land` gives the height there.
-    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<Site>, nature: Nature, seed: u32, land: impl Fn(f32, f32) -> f32) -> Self {
+    fn build(size: f32, bases: [(f32, f32); 2], flags: Vec<(f32, f32)>, castles: Vec<Site>, nature: Nature, seed: u32, land: impl Fn(f32, f32) -> f32 + Sync) -> Self {
         let (c, n) = (size / 2.0, (size / CELL) as usize);
         let w = n + 1;
-        let h = (0..w * w).map(|i| land((i % w) as f32 * CELL - c, (i / w) as f32 * CELL - c)).collect();
-        let mut terrain = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
+        let mut h = vec![0.0; w * w];
+        std::thread::scope(|s| {
+            for (k, part) in h.chunks_mut(w * w.div_ceil(8)).enumerate() {
+                let land = &land;
+                s.spawn(move || {
+                    for (i, h) in part.iter_mut().enumerate() {
+                        let i = i + k * w * w.div_ceil(8);
+                        *h = land((i % w) as f32 * CELL - c, (i / w) as f32 * CELL - c);
+                    }
+                });
+            }
+        });
+        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
@@ -417,7 +430,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
+        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
         t.rebuild_blocked();
         t
     }
@@ -454,6 +467,27 @@ impl Terrain {
         }
     }
 
+    /// Direction for a man who goes by `d`, led around the next round obstacle on the side that is open.
+    pub fn around(&self, p: &[f32; 3], d: [f32; 2]) -> [f32; 2] {
+        let (c, n) = (self.cell(p[0], p[2]) as i32, self.n as i32);
+        for k in [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n] {
+            for t in self.trunks.get((c + k) as usize).into_iter().flatten() {
+                let (x, z) = (t[0] - p[0], t[1] - p[2]);
+                let (ahead, side) = (x * d[0] + z * d[1], x * d[1] - z * d[0]);
+                if ahead > 0.0 && ahead < t[2] + 1.6 && side.abs() < t[2] + 0.4 {
+                    // `side` > 0: it stands to the left of (d.z, -d.x), so he goes the other way, if there is room.
+                    let to = |s: f32| (t[0] + d[1] * s * (t[2] + 0.7), t[1] - d[0] * s * (t[2] + 0.7));
+                    let s = if side > 0.0 { -1.0 } else { 1.0 };
+                    let s = if self.is_blocked(to(s).0, to(s).1) { -s } else { s };
+                    let (x, z) = (to(s).0 - p[0], to(s).1 - p[2]);
+                    let l = x.hypot(z).max(0.1);
+                    return [x / l, z / l];
+                }
+            }
+        }
+        d
+    }
+
     pub fn rebuild_blocked(&mut self) {
         let w = self.n + 1;
         (self.blocked, self.closed) = (0..self.n * self.n)
@@ -472,6 +506,29 @@ impl Terrain {
                 (shut & 1 != 0, shut)
             })
             .unzip();
+        let t = &*self;
+        self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap()));
+    }
+
+    /// What every step between neighbours costs, for the search of ways.
+    fn costs(&self, class: Climber) -> Vec<u8> {
+        let n = self.n as i32;
+        let shut = |x: i32, z: i32| self.closed[(z * n + x) as usize] & class.bit() != 0;
+        let mut out = Vec::with_capacity(self.closed.len() * 8);
+        for c in 0..n * n {
+            let (cx, cz) = (c % n, c / n);
+            for (dx, dz) in NEIGHBOURS {
+                let (x, z) = (cx + dx, cz + dz);
+                out.push(if x < 0 || z < 0 || x >= n || z >= n {
+                    OUTSIDE
+                } else if shut(x, z) || dx * dz != 0 && (shut(x, cz) || shut(cx, z)) {
+                    SHUT // never cut a blocked corner
+                } else {
+                    self.toll((z * n + x) as usize, c as usize, class).map_or(SHUT, |t| (if dx * dz != 0 { 14 } else { 10 } + t).min(253) as u8)
+                });
+            }
+        }
+        out
     }
 
     pub fn height(&self, x: f32, z: f32) -> f32 {
@@ -496,11 +553,20 @@ impl Terrain {
         c(z) * self.n + c(x)
     }
 
+    /// Does masonry stand on this place?
+    pub fn walled(&self, x: f32, z: f32) -> bool {
+        self.built[self.cell(x, z)]
+    }
+
     pub fn is_blocked(&self, x: f32, z: f32) -> bool {
         x < 1.0 || z < 1.0 || x > self.size - 1.0 || z > self.size - 1.0 || self.blocked[self.cell(x, z)]
     }
 }
 
+pub const SHUT: u8 = 254;
+pub const OUTSIDE: u8 = 255;
+/// Direction code back from a neighbour.
+pub const BACK: [u8; 8] = [2, 1, 4, 3, 8, 7, 6, 5];
 pub const NEIGHBOURS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
 #[cfg(test)]
@@ -512,6 +578,9 @@ mod tests {
         let flow = t.flow_field(to, f32::MAX).ground;
         let (mut c, goal, mut len) = (t.cell(from.0, from.1), t.cell(to.0, to.1), 0.0);
         while c != goal {
+            if flow[c] > 8 { // over the stairs of his castle
+                return Some(len + ((c % t.n) as f32 * CELL - to.0).hypot((c / t.n) as f32 * CELL - to.1));
+            }
             let (dx, dz) = NEIGHBOURS[(flow[c] as usize).checked_sub(1)?];
             c = (c as i32 + dx + dz * t.n as i32) as usize;
             len += CELL * (dx as f32).hypot(dz as f32);

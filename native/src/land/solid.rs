@@ -3,24 +3,86 @@
 use crate::land::castle::{Piece, STEP};
 use crate::land::world::{Terrain, WATER};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 type V = [f32; 3];
 const CELL: f32 = 2.0;
+const WIDE_CELL: f32 = 16.0;
 /// Half width of a man.
 const WIDE: f32 = 0.3;
 pub const TALL: f32 = 1.75;
 /// Steepest land he walks up.
 const STEEP: f32 = 1.25;
 
-#[derive(Default, Clone)]
-pub struct Solid {
-    n: usize,
+/// Triangles of one kind of piece with a grid over them, in its own measures.
+struct Shape {
+    lo: [f32; 2],
+    n: [usize; 2],
     /// Triangles of cell c: list[head[c]..head[c + 1]].
     head: Vec<u32>,
     list: Vec<u32>,
     tris: Vec<[V; 3]>,
-    /// First triangle of every piece.
-    parts: Vec<u32>,
+}
+
+/// One standing piece: its shape, place, turn and size.
+#[derive(Clone)]
+struct Body {
+    shape: u32,
+    pos: V,
+    turn: [f32; 2],
+    scale: V,
+    alive: bool,
+}
+
+/// Equal pieces share their triangles, so a great city needs no more memory than a village.
+#[derive(Default, Clone)]
+pub struct Solid {
+    n: usize,
+    shapes: Arc<Vec<Shape>>,
+    bodies: Vec<Body>,
+    /// Bodies over each wide cell of the map, like the triangles of a shape.
+    head: Arc<Vec<u32>>,
+    list: Arc<Vec<u32>>,
+}
+
+/// Lists what lies over each cell. `span`: cells of item k as (x0, x1, z0, z1).
+fn sort(cells: usize, wide: usize, items: usize, span: impl Fn(usize) -> [usize; 4]) -> (Vec<u32>, Vec<u32>) {
+    let mut head = vec![0u32; cells + 2];
+    let each = |f: &mut dyn FnMut(usize, usize)| {
+        for k in 0..items {
+            let [x0, x1, z0, z1] = span(k);
+            for j in z0..=z1 {
+                for i in x0..=x1 {
+                    f(j * wide + i, k);
+                }
+            }
+        }
+    };
+    each(&mut |c, _| head[c + 2] += 1);
+    for c in 2..head.len() {
+        head[c] += head[c - 1];
+    }
+    let mut list = vec![0; *head.last().unwrap() as usize];
+    each(&mut |c, k| {
+        list[head[c + 1] as usize] = k as u32;
+        head[c + 1] += 1;
+    });
+    (head, list)
+}
+
+impl Shape {
+    fn new(v: &[V]) -> Self {
+        let tris: Vec<[V; 3]> = v.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect();
+        let ends = |k: usize| v.iter().fold((f32::MAX, f32::MIN), |a, p| (a.0.min(p[k]), a.1.max(p[k])));
+        let (x, z) = (ends(0), ends(2));
+        let (lo, n) = ([x.0, z.0], [((x.1 - x.0) / CELL) as usize + 1, ((z.1 - z.0) / CELL) as usize + 1]);
+        let (head, list) = sort(n[0] * n[1], n[0], tris.len(), |k| {
+            let t = &tris[k];
+            let c = |a: usize, i: usize, f: fn(f32, f32) -> f32| ((f(f(t[0][a], t[1][a]), t[2][a]) - lo[i]).max(0.0) / CELL) as usize;
+            [c(0, 0, f32::min), c(0, 0, f32::max), c(2, 1, f32::min), c(2, 1, f32::max)].map(|q| q).into_iter().enumerate().map(|(i, q)| q.min(n[i / 2] - 1)).collect::<Vec<_>>().try_into().unwrap()
+        });
+        Self { lo, n, head, list, tris }
+    }
 }
 
 fn sub(a: V, b: V) -> V {
@@ -74,73 +136,87 @@ fn slab(t: &[V; 3], lo: f32, hi: f32, out: &mut Vec<[f32; 2]>) {
     out.extend(a[..n].iter().map(|p| [p[0], p[2]]));
 }
 
+impl Body {
+    /// From its own measures into the world.
+    fn out(&self, p: V) -> V {
+        let q = [p[0] * self.scale[0], p[1] * self.scale[1], p[2] * self.scale[2]];
+        let [sin, cos] = self.turn;
+        [self.pos[0] + q[0] * cos + q[2] * sin, self.pos[1] + q[1], self.pos[2] - q[0] * sin + q[2] * cos]
+    }
+}
+
 impl Solid {
     /// `shapes`: corners of the triangles of each kind of piece. Gates are left out, for they open.
     pub fn build(size: f32, shapes: &HashMap<String, Vec<V>>, pieces: &[Piece], name: impl Fn(&Piece) -> String) -> Self {
-        let n = (size / CELL).ceil() as usize + 1;
-        let mut s = Solid { n, ..Default::default() };
-        for p in pieces {
-            s.parts.push(s.tris.len() as u32);
-            let Some(shape) = shapes.get(&name(p)).filter(|_| p.gate == crate::land::castle::NONE) else { continue };
+        let n = (size / WIDE_CELL).ceil() as usize + 1;
+        let mut names: Vec<&String> = shapes.iter().filter(|s| s.1.len() > 2).map(|s| s.0).collect();
+        names.sort();
+        let all: Vec<Shape> = names.iter().map(|k| Shape::new(&shapes[*k])).collect();
+        let bodies: Vec<Body> = pieces.iter().map(|p| {
+            let k = names.binary_search(&&name(p)).ok().filter(|_| p.gate == crate::land::castle::NONE);
             let (sin, cos) = p.yaw.to_radians().sin_cos();
-            s.tris.extend(shape.chunks_exact(3).map(|t| {
-                [0, 1, 2].map(|i| {
-                    let q = [t[i][0] * p.scale[0], t[i][1] * p.scale[1], t[i][2] * p.scale[2]];
-                    [p.pos[0] + q[0] * cos + q[2] * sin, p.pos[1] + q[1], p.pos[2] - q[0] * sin + q[2] * cos]
-                })
-            }));
-        }
-        let span = |t: &[V; 3], k: usize| {
-            let (a, b) = (t[0][k].min(t[1][k]).min(t[2][k]), t[0][k].max(t[1][k]).max(t[2][k]));
-            let c = |v: f32| ((v / CELL).max(0.0) as usize).min(n - 1);
-            c(a)..=c(b)
-        };
-        s.head = vec![0; n * n + 2];
-        for t in &s.tris {
-            for j in span(t, 2) {
-                for i in span(t, 0) {
-                    s.head[j * n + i + 2] += 1;
-                }
-            }
-        }
-        for c in 2..s.head.len() {
-            s.head[c] += s.head[c - 1];
-        }
-        s.list = vec![0; *s.head.last().unwrap() as usize];
-        for (k, t) in s.tris.iter().enumerate() {
-            for j in span(t, 2) {
-                for i in span(t, 0) {
-                    let h = &mut s.head[j * n + i + 1];
-                    s.list[*h as usize] = k as u32;
-                    *h += 1;
-                }
-            }
-        }
-        s
+            Body { shape: k.unwrap_or(0) as u32, pos: p.pos, turn: [sin, cos], scale: p.scale, alive: k.is_some() }
+        }).collect();
+        let (head, list) = sort(n * n, n, bodies.len(), |k| {
+            let b = &bodies[k];
+            let Some(s) = all.get(b.shape as usize).filter(|_| b.alive) else { return [1, 0, 1, 0] };
+            let (x1, z1) = (s.lo[0] + s.n[0] as f32 * CELL, s.lo[1] + s.n[1] as f32 * CELL);
+            let q = [(s.lo[0], s.lo[1]), (x1, s.lo[1]), (s.lo[0], z1), (x1, z1)].map(|c| b.out([c.0, 0.0, c.1]));
+            let c = |a: usize, f: fn(f32, f32) -> f32| ((q.iter().map(|p| p[a]).reduce(f).unwrap() / WIDE_CELL).max(0.0) as usize).min(n - 1);
+            [c(0, f32::min), c(0, f32::max), c(2, f32::min), c(2, f32::max)]
+        });
+        Self { n, shapes: Arc::new(all), bodies, head: Arc::new(head), list: Arc::new(list) }
     }
 
     /// A piece has fallen: nothing meets its triangles any more.
     pub fn remove(&mut self, k: usize) {
-        if let Some(a) = self.parts.get(k).copied() {
-            let b = self.parts.get(k + 1).map_or(self.tris.len(), |b| *b as usize);
-            self.tris[a as usize..b].fill([[0.0, -1e6, 0.0]; 3]);
+        if let Some(b) = self.bodies.get_mut(k) {
+            b.alive = false;
         }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tris.is_empty()
+        self.shapes.is_empty()
     }
 
     fn each(&self, lo: (f32, f32), hi: (f32, f32), mut f: impl FnMut(&[V; 3])) {
         if self.n == 0 {
             return;
         }
-        let c = |v: f32| ((v / CELL).max(0.0) as usize).min(self.n - 1);
-        for j in c(lo.1)..=c(hi.1) {
-            for i in c(lo.0)..=c(hi.0) {
+        let c = |v: f32| ((v / WIDE_CELL).max(0.0) as usize).min(self.n - 1);
+        let (x0, x1, z0, z1) = (c(lo.0), c(hi.0), c(lo.1), c(hi.1));
+        let mid = [(lo.0 + hi.0) / 2.0, 0.0, (lo.1 + hi.1) / 2.0];
+        let half = [(hi.0 - lo.0) / 2.0, (hi.1 - lo.1) / 2.0];
+        for j in z0..=z1 {
+            for i in x0..=x1 {
                 let k = j * self.n + i;
-                for t in &self.list[self.head[k] as usize..self.head[k + 1] as usize] {
-                    f(&self.tris[*t as usize]);
+                for b in &self.list[self.head[k] as usize..self.head[k + 1] as usize] {
+                    // Once only, though it may lie over several cells.
+                    if (i > x0 || j > z0) && (z0..=j).any(|q| (x0..=x1).any(|p| (q < j || p < i) && { let o = q * self.n + p; self.list[self.head[o] as usize..self.head[o + 1] as usize].contains(b) })) {
+                        continue;
+                    }
+                    let b = &self.bodies[*b as usize];
+                    if !b.alive {
+                        continue;
+                    }
+                    let s = &self.shapes[b.shape as usize];
+                    let [sin, cos] = b.turn;
+                    let (dx, dz) = (mid[0] - b.pos[0], mid[2] - b.pos[2]);
+                    let q = [(dx * cos - dz * sin) / b.scale[0], (dx * sin + dz * cos) / b.scale[2]];
+                    let r = [(half[0] * cos.abs() + half[1] * sin.abs()) / b.scale[0], (half[0] * sin.abs() + half[1] * cos.abs()) / b.scale[2]];
+                    let (a, e) = ([0, 1].map(|a| (q[a] - r[a] - s.lo[a]) / CELL), [0, 1].map(|a| (q[a] + r[a] - s.lo[a]) / CELL));
+                    if e[0] < 0.0 || e[1] < 0.0 || a[0] >= s.n[0] as f32 || a[1] >= s.n[1] as f32 {
+                        continue;
+                    }
+                    let (u0, u1) = (a[0].max(0.0) as usize, (e[0] as usize).min(s.n[0] - 1));
+                    for v in a[1].max(0.0) as usize..=(e[1] as usize).min(s.n[1] - 1) {
+                        for u in u0..=u1 {
+                            let k = v * s.n[0] + u;
+                            for t in &s.list[s.head[k] as usize..s.head[k + 1] as usize] {
+                                f(&s.tris[*t as usize].map(|p| b.out(p)));
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -263,7 +339,13 @@ impl Solid {
             let deep = f < WATER - 1.2 && f < was;
             let y = p[1] + 1.0;
             let through = self.crossing([p[0], y, p[2]], [q[0], y, q[2]]).is_some() || self.crossing([q[0], y, q[2]], [q[0], q[1] + 1.0, q[2]]).is_some();
-            if steep || deep || through || shut(&q) {
+            // Doors span several cells, but `shut` knows only the middle one: ask there when he steps into the passage.
+            let gate = land.gate_at(q[0], q[2]);
+            let door = gate != crate::land::castle::NONE && land.gate_at(p[0], p[2]) != gate && {
+                let c = land.cell_middle(land.works.gates[gate as usize].cell as usize);
+                shut(&[c.0, q[1], c.1])
+            };
+            if steep || deep || through || door {
                 continue;
             }
             let now = self.stuck(q[0], q[2], q[1], tall).0;

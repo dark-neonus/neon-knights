@@ -184,7 +184,7 @@ impl Sim {
         self.arrows.push(Arrow {
             pos: from,
             prev: from,
-            vel: [aim[0] / time, aim[1] / time + 0.5 * GRAVITY * if fire { FLOAT } else { 1.0 } * time, aim[2] / time],
+            vel: [aim[0] / time, aim[1] / time + 0.5 * GRAVITY * if fire { FLOAT } else { 1.0 } * (time + DT), aim[2] / time],
             team: u.team,
             damage: def.damage,
             life: 6.0,

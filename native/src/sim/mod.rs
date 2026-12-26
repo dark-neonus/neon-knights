@@ -40,6 +40,13 @@ const CAPTURE_TIME: f32 = 8.0;
 /// Points per second for each flag held.
 const FLAG_POINTS: f32 = 0.4;
 const GATE_HP: f32 = 1500.0;
+
+/// The gates inside a castle are weaker, for no ram comes to them.
+fn gate_hp(w: &crate::land::castle::Works, g: &crate::land::castle::Gate) -> f32 {
+    let c = &w.castles[g.castle as usize];
+    let out = (g.pos[0] - c.centre.0).hypot(g.pos[2] - c.centre.1) > c.half * 0.75;
+    GATE_HP * if out { 1.0 } else { 0.4 }
+}
 /// Seconds the player needs to reload a bow and a crossbow. There is no limit of arrows.
 const RELOAD: [f32; 2] = [0.8, 2.0];
 /// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
@@ -459,7 +466,10 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
     }
     let v = if wades(terrain, &u.pos) { v.map(|s| s * WADE) } else { v };
     let (nx, nz) = (u.pos[0] + v[0] * DT, u.pos[2] + v[1] * DT);
-    if terrain.open_to(u.kind, nx, u.pos[2], u.pos[1], free, shut) {
+    // Whoever was pushed or fell into masonry walks out of it.
+    if terrain.walled(u.pos[0], u.pos[2]) && !terrain.open_to(u.kind, u.pos[0], u.pos[2], u.pos[1], free, shut) && terrain.gate_at(u.pos[0], u.pos[2]) == crate::land::castle::NONE && !(nx < 1.0 || nz < 1.0 || nx > terrain.size - 1.0 || nz > terrain.size - 1.0) {
+        (u.pos[0], u.pos[2]) = (nx, nz);
+    } else if terrain.open_to(u.kind, nx, u.pos[2], u.pos[1], free, shut) {
         u.pos[0] = nx;
     }
     if terrain.open_to(u.kind, u.pos[0], nz, u.pos[1], free, shut) {
@@ -507,7 +517,8 @@ fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8,
         let s = i as f32 / n as f32;
         let (x, z) = (a[0] + dx * s, a[2] + dz * s);
         if def.ranged {
-            terrain.cover(x, z) < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
+            // A hand's breadth to spare, or he shoots into the bank before his enemy for ever.
+            terrain.cover(x, z) + 0.35 < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
         } else {
             !terrain.shut_for(kind, x, z)
         }
@@ -664,7 +675,7 @@ impl Sim {
         });
         self.owners = owners.to_vec();
         self.posts = w.castles.iter().map(|c| vec![NONE; c.posts.len()]).collect();
-        self.gates = w.gates.iter().map(|g| Gate { hp: GATE_HP, team: owners[g.castle as usize], open: false }).collect();
+        self.gates = w.gates.iter().map(|g| Gate { hp: gate_hp(w, g), team: owners[g.castle as usize], open: false }).collect();
         self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t).collect());
         self.build_siege();
         self.holes = mind::holes(&self.terrain, &[]);
@@ -844,7 +855,7 @@ impl Sim {
             if g.hp == 0.0 {
                 self.shut.iter_mut().for_each(|s| s[k] = false);
             }
-            let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / GATE_HP);
+            let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / gate_hp(&self.terrain.works, &self.terrain.works.gates[k]));
             self.tell(What::Gate, pos, k as f32, left);
         }
     }

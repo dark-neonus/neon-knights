@@ -86,19 +86,21 @@ fn conquest_is_won_by_empty_pool() {
 /// Many small fights to the last man on every open map: none may end in a stand-off.
 #[test]
 fn no_stand_offs() {
+    // The way through three gates of a great castle takes a few men up to 20 minutes.
+    const LONG: u32 = 30 * 60 * 20;
     let run = |map: &'static str, seed: u32| {
         let m = crate::land::world::Map::load(map, seed);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         s.start(&m.flags, [30, 30], &[1.0, 1.0, 1.0, 0.0, 1.0], [10, 10], 1e9);
         let mut old = vec![];
-        for t in 0..30 * 60 * 12 {
+        for t in 0..LONG {
             s.step();
             s.events.clear();
             if s.game.as_ref().unwrap().winner >= 0 {
                 return None;
             }
-            if t == 30 * 60 * 12 - 300 {
+            if t == LONG - 300 {
                 old = s.units.iter().map(|u| u.pos).collect();
             }
         }
@@ -549,7 +551,18 @@ fn ice_freezes_and_beasts_throw() {
 #[test]
 fn same_seed_same_battle() {
     let run = || {
-        let mut s = siege("L03", 300);
+        // The besiegers start close to the walls, so that men fight and fall within the two minutes.
+        let mut m = crate::land::world::Map::of("L03", 5, [0; 2]);
+        let foe = 1 - m.owners[0] as usize;
+        let (c, half) = (m.terrain.works.castles[0].centre, m.terrain.works.castles[0].half);
+        let b = m.bases[foe];
+        let k = (half + 45.0) / (b.0 - c.0).hypot(b.1 - c.1);
+        m.bases[foe] = (c.0 + (b.0 - c.0) * k, c.1 + (b.1 - c.1) * k);
+        let mut pool = [400; 2];
+        pool[foe] = 700;
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.start(&m.flags, [300; 2], &[0.35, 0.2, 0.3, 0.0, 0.15], pool, 1e9);
         assert!(s.enter(0, 0));
         s.player.input.walk = [0.5, 0.0];
         let k = (0..s.walls.len()).find(|k| siege::soft(s.terrain.works.pieces[*k].id)).unwrap();

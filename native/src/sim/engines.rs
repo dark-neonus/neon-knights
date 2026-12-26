@@ -135,10 +135,14 @@ impl Sim {
 
     /// Hands out the places at the engines, once a second.
     fn man_engines(&mut self) {
+        // The last men of an army leave the engines and go themselves.
+        let mut men = [0u32; 2];
+        self.units.iter().filter(|u| u.alive).for_each(|u| men[u.team as usize] += 1);
+        let last = [0, 1].map(|t| men[t] < 12 && self.game.as_ref().is_some_and(|m| m.pool[t] <= 0));
         for k in 0..self.engines.len() {
             let e = self.engines[k];
             let mut on = 0;
-            let idle = self.idle(&e);
+            let idle = self.idle(&e) || last[e.team as usize];
             for u in self.units.iter_mut().filter(|u| u.alive && u.crew != 0 && u.crew as usize / 4 == k + 1) {
                 if idle || e.hp <= 0.0 { u.crew = 0 } else { on |= 1 << (u.crew % 4) }
             }

@@ -562,13 +562,12 @@ def n_bridge():
 def n_inside(ps):
     """Opens the castle: hall with a throne and two stairs, gallery, library, attic, and the winding stairs of the great tower to its balcony."""
     top, c = 64.0, (-13, -17)
-    steps, end = winding(c, 2.5, 31.3, top, 200, rail=True)
     cuts = [box(*b, "stone") for b in (
         (-31, 29, .25, 16.3, -25, -7), (-6.6, 6.6, .25, 16.3, -8, -5.2), (-28.6, -21.4, .25, 16.3, -8, -5.8), (18.8, 25.2, .25, 14.0, -8, -5.8),  # hall and its bays
         (-19, 17, 17.2, 30.2, -23, -10), (6, 13.5, 16, 17.6, -23.2, -20.2),  # library, stairs to it
         (-17, 0, 31.3, 40.3, -22, -12), (-13.2, -5.5, 30, 31.6, -21.9, -19.3),  # attic, stairs to it
         (-15.2, -13.6, 17.2, 20, -11, -7.5), (14.6, 16.2, 17.2, 20, -11, -7.5))]  # doors to the terrace in front
-    cuts += [arch(2.0, .25, 3.0, 5.0, -9, -3.4, "stone", 8), well(c, 3.7, 40, top + 5)] + [door(c, a, 2, 8, top, 1.5, 2.8) for a in (0, 90, 180, 270)]
+    cuts += [arch(2.0, .25, 3.0, 5.0, -9, -3.4, "stone", 8)]
     glass = {"glass"}
     # The panes of the hall's windows glow inwards as well.
     cuts += [arch(.5 if y > 20 else .82, y, y + h * .62, y + h, 0, 3, "stone", 8).move(x, 0, z, yaw=a) for x, y, h, z, a in
@@ -596,7 +595,7 @@ def n_inside(ps):
     # attic with coffins, stairs to the tower
     ps += flight((-4, 24.2, -20.6), (-13, 31.3, -20.6), 2.2) + balustrade((-12.9, -19.2), (-5.6, -19.2), 31.3) + balustrade((-5.5, -21.8), (-5.5, -19.2), 31.3)
     ps += [box(x - .5, x + .5, 31.3, 32.0, -14.6, -12.6, "wood", (1.1, 1.05), core="wood") for x in (-2, -4.2, -6.4)]
-    ps += steps + landing(c, .3, 3.8, top, end, end + 215) + landing(c, 3.6, 7.0, top, 0, 360, rail=True, th=.4)
+    ps += landing(c, 3.8, 7.0, top, 0, 360, rail=True, th=.4)
     ps += [claw([polar(4.4, top - 6, a), polar(6.4, top - 3, a), polar(6.7, top - .3, a)], .5, segs=4).move(c[0], 0, c[1]) for a in range(0, 360, 45)]
     return ps
 
@@ -667,17 +666,37 @@ def n_castle():
             ps.append(spike((x, 17, -6), (x, u(18.6, 19.6), -6), .34))
         ps.append(spike((x, 17, -25.9), (x, u(18.6, 19.6), -25.9), .34))
     # towers, all a little out of true
-    for x, z, a in ((-13, -17, dict(r=4.6, y0=36, y1=74, h=48, wins=(45, 53), tilt=0, turn=2.2)), (14.5, -13, dict(r=2.4, y0=26, y1=54, h=29, wins=(41, 48), tilt=2.0, turn=.6)), (7, -20, dict(r=1.9, y0=28, y1=64, h=32, wins=(52,), tilt=2.0, turn=4.0)),
-                    (-32, -8, dict(r=3.4, y0=D, y1=32, h=33, wins=(8, 17, 26), tilt=1.2, turn=1.2)), (30.5, -9, dict(r=3.8, y0=D, y1=50, h=46, wins=(9, 19, 34), tilt=1.0, turn=5.6)), (24, -20, dict(r=2.3, y0=12, y1=38, h=24, wins=(26,), tilt=2.4, turn=.2)),
-                    (-31, -25, dict(r=3.0, y0=D, y1=42, h=30, wins=(24, 33), tilt=1.0, turn=3.4)), (-20, -24, dict(r=1.7, y0=14, y1=48, h=24, wins=(34, 41), tilt=2.2, turn=2.6)), (1.5, -11.5, dict(r=1.5, y0=28, y1=50, h=22, wins=(41,), tilt=2.6, turn=.4)),
+    for x, z, a in (
+                    (24, -20, dict(r=2.3, y0=12, y1=38, h=24, wins=(26,), tilt=2.4, turn=.2)),
+                    (-20, -24, dict(r=1.7, y0=14, y1=48, h=24, wins=(34, 41), tilt=2.2, turn=2.6)), (1.5, -11.5, dict(r=1.5, y0=28, y1=50, h=22, wins=(41,), tilt=2.6, turn=.4)),
                     (8.8, -5.6, dict(r=1.05, y0=17, y1=31, h=17, wins=(24,), tilt=1.5, turn=.9)), (-8.9, -5.6, dict(r=1.05, y0=17, y1=28, h=16, wins=(22,), tilt=1.8, turn=4.4)), (-20.2, -6.6, dict(r=1.1, y0=17, y1=37, h=19, wins=(30,), tilt=1.6, turn=2.9)), (17.6, -6.4, dict(r=.95, y0=17, y1=26, h=14, wins=(), tilt=2.2, turn=5.2))):
         a = dict(a); base = a["y0"]
         q = needle(a["r"], 0, a["y1"] - base, a["h"], [w - base for w in a["wins"]], 4, 8, a["tilt"], a["turn"])
         ps += move(q, x, base, z)
         if base > 0:
             ps += [lathe([(.1, -a["r"] * 2.2, "trim"), (a["r"] * 1.12, 0, "stone"), (a["r"] * 1.12, .3)], 8, "stone", smooth=0).move(x, base, z)]
-    ps = n_inside(ps)
-    ps += skywalk(-8.7, 5.4, 57, -17.6, -19.8) + skywalk(16.3, 27.4, 40, -12.6, -9.6) + skywalk(-28.8, -17.2, 38, -23, -18.5, .7)
+    import towers as TW
+    main, right = (-13, -17), (30.5, -9)
+    ways, near, far, free = {}, [], [], []
+    for name, at, r, y0, y1, h, ri, y, deg, stops, enter in (
+            ("Vampire's castle", main, 4.6, 36, 76, 46, 3.0, 31.3, 160, ((38, TW.side(main, (-28.8, -23)), 5.6), (57, TW.side(main, (5.4, -19.8)), 1), (64, 90, 1)), False),
+            ("Tower of bats", (-32, -8), 3.4, D, 34, 32, 2.2, .3, 125, ((18, None, 0),), True), ("Tower of thorns", right, 3.8, D, 52, 45, 2.6, .3, 235, ((20, None, 0), (40, TW.side(right, (14.5, -13)), 1)), True),
+            ("Tower of ravens", (14.5, -13), 2.5, 26, 55, 28, 1.65, 40, TW.side((14.5, -13), right), (), True), ("Tower of dust", (7, -20), 2.4, 28, 67, 30, 1.6, 57, TW.side((7, -20), main), (), True),
+            ("Tower of whispers", (-31, -25), 3.0, D, 46, 28, 2.0, 38, TW.side((-31, -25), main), (), True)):
+        body, more, s = TW.needle_tower(r, y0, y1, h, ri, y, deg, stops=[(a, d, bool(o)) for a, d, o in stops], c=at, enter=enter, wins=() if enter and y < 1 else tuple(q for q in range(y0 + 8, int(y) - 4, 12)))
+        if name[0] == "V":
+            more = more + [p for a in (20, 100, 290) for p in pillar(-13 + 4.1 * np.sin(np.radians(a)), -17 + 4.1 * np.cos(np.radians(a)), 31.3, 36.6, .4)]
+        elif y0 > 0:
+            body += [lathe([(.1, -r * 2.2, "trim"), (r * 1.12, 0, "stone"), (r * 1.12, .3)], 8, "stone", smooth=0).move(at[0], y0, at[1])]
+        if name[0] == "V":
+            s.cuts += [door(main, a, 2, 8, 64, 1.5, 2.8) for a in (0, 180, 270)]
+        near, far, free = near + carve(body, s.cutters(), "stone") + s.ps + more, far + body + more, free + s.cutters()
+        ways[name] = s.way()
+    ways["Vampire's castle"] = [[0, .3, -1], [0, .3, -7], [9.9, .3, -7.7], [9.9, 8.2, -19.8], [18.4, 8.2, -19.8], [18.4, 8.2, -21.7], [5, 17.2, -21.7], [4.6, 17.2, -18.5], [8, 17.2, -18], [9.6, 17.2, -11.5], [-2, 24.2, -11.5], [-2.4, 24.2, -20.6], [-14.4, 31.3, -20.6]] + ways["Vampire's castle"]
+    closed = list(ps)
+    ps = [q for p in n_inside(ps) for q in (carve([p], free, "stone") if p.closed else [p])]
+    done = len(ps)
+    ps += skywalk(-8.7, 4.9, 57, -17.6, -19.8) + skywalk(16.3, 27.4, 40, -12.6, -9.6) + skywalk(-28.8, -17.2, 38, -23, -18.5, .7)
     ps += [p for x, y, z in ((-7.6, 17.2, -4.2), (7.6, 17.2, -4.2), (-29.6, 17.4, -4.8), (-20.4, 17.4, -4.8), (17.8, 14.6, -4.8), (26.2, 14.6, -4.8), (-12.5, 31.1, -9), (-4.4, 31.1, -9), (13.8, 31.1, -8.4)) for p in gargoyle(x, y, z, 0, 1.25)]
     for lo, hi in ((-19.6, -8.4), (8.4, 17.2)):  # blind arcade under the eaves
         ps += [p for x in np.arange(lo + .6, hi - .5, 1.2) for p in move(arch_ring(.42, 13.6, 14.9, 15.9, -.05, .2, .16, 4), x, 0, -6)] + [box(lo, hi, 13.35, 13.6, -6.05, -5.65, "trim", core="trim")]
@@ -687,7 +706,7 @@ def n_castle():
     # a hanging walk between two towers, and bats
     ps += [prism([(-.4, 0), (.4, 0), (.4, .7), (-.4, .7)], -12, -1, "x", "stone").move(26, 24.5, -12.5)]
     ps += [p for x, y, z, s, a in ((-20, 96, -10, 1.6, 20), (-8, 106, -14, 1.3, -30), (-24, 76, -6, 1.2, 50), (22, 70, -4, 1.5, -20), (36, 78, -10, 1.2, 35), (4, 82, -8, 1.1, 0), (12, 64, 0, 1.0, -40), (-36, 62, -4, 1.3, 15), (30, 58, 2, .9, 60), (-3, 66, 2, 1.0, 25)) for p in move(bat(s), x, y, z, yaw=a)]
-    return dict(parts=ps, whole=True, **rest("keep", 1e6, [66, 124, 28]))
+    return TW.whole(ps + near, closed + ps[done:] + far, ways, [66, 124, 28], "keep")
 
 
 ELF = {"B01": ("Spike wall", e_wall), "B02": ("Shield wall", e_wall_shield), "B04": ("Spike wall with stairs", e_stairs), "B05": ("Living gate", e_gate), "B06": ("Gate doors", gate), "B07": ("Lantern post", e_post), "B08": ("Lookout", e_lookout),
