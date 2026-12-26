@@ -38,7 +38,7 @@ pub fn build(m: &mut Mason) {
     on.extend([6, 14].map(|k| (k, Tower(half + 20.0))));
     m.circuit(&outer, &wood, &on);
     let h2 = INNER * 15f32.to_radians().tan();
-    m.circuit(&inner, &Wall { ids: ["B03", "B03"], y: RISE, rise: 9.0, corner: "B08", made: 15.0 }, &[(0, Gate(h2)), (4, Gate(h2)), (8, Gate(h2)), (2, Stairs(h2)), (6, Stairs(h2)), (10, Stairs(h2)), (1, Stairs(h2)), (11, Stairs(h2))]);
+    m.circuit(&inner, &Wall { ids: ["B03", "B03"], y: RISE, rise: 9.0, corner: "B22", made: 15.0 }, &[(0, Gate(h2)), (4, Gate(h2)), (8, Gate(h2)), (2, Stairs(h2)), (6, Stairs(h2)), (10, Stairs(h2)), (1, Stairs(h2)), (11, Stairs(h2))]);
     let walk = RISE + 9.0;
 
     // Giant trees, bridges between them, to both walls and to the great tree.

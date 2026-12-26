@@ -45,10 +45,10 @@ pub fn build(m: &mut Mason) {
     let len = |k: usize| far(STAR[k], STAR[(k + 1) % STAR.len()]);
     let black = Wall { ids: ["B01", "B02"], y: 0.0, rise: 15.0, corner: "B07", made: 15.0 };
     let mut on = vec![(0, Gate(52.0)), (6, Gate(58.0)), (11, Gate(56.0)), (16, Gate(58.0)), (3, Breach(len(3) / 2.0)), (13, Postern(len(13) / 2.0 - 10.0))];
-    on.extend([1, 2, 4, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20].map(|k| (k, Stairs(len(k) / 2.0 + 16.0))));
+    on.extend([1, 2, 4, 7, 8, 9, 10, 12, 14, 17, 18, 19, 20].map(|k| (k, Stairs(len(k) / 2.0 + if k == 9 || k == 19 { 26.0 } else { 16.0 }))));
     on.extend([2, 9, 12, 19, 14].map(|k| (k, Magic(len(k) / 2.0 - 30.0))));
     m.circuit(&STAR, &black, &on);
-    m.circuit(&EDGE, &Wall { ids: ["B03", "B03"], y: ROCK, rise: 8.0, corner: "B08", made: 15.0 }, &[(0, Gate(46.0)), (1, Stairs(38.0)), (7, Stairs(38.0))]);
+    m.circuit(&EDGE, &Wall { ids: ["B03", "B03"], y: ROCK, rise: 8.0, corner: "B22", made: 15.0 }, &[(0, Gate(46.0)), (1, Stairs(38.0)), (7, Stairs(38.0))]);
 
     // Bridges from the walls of the crag down to the outer walls.
     for s in [-1.0, 1.0] {
