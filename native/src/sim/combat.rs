@@ -59,12 +59,12 @@ impl Sim {
         if !self.units.get(i).is_some_and(|u| u.alive) {
             return;
         }
-        let damage = if by == self.player.id && by != NONE && by != i as u32 && self.units[i].team != 0 { self.sharpen(i, damage, from.is_some()) } else { damage };
+        let damage = self.sharpen(i, damage, by, from.is_some());
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;
         let mine = i as u32 == self.player.id;
-        let damage = if mine { damage * self.ward(from.is_some()) } else { damage };
+        let damage = damage * self.ward(i, from.is_some());
         if damage <= 0.0 {
             return;
         }
@@ -104,14 +104,16 @@ impl Sim {
         let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
         u.shove = away.map(|a| a * far * SHOVE_DRAG);
         u.hp -= dmg;
-        if mine && u.hp <= 0.0 && self.reborn() {
+        if u.hp <= 0.0 && self.reborn(i) {
             self.units[i].hp = 0.5 * def.hp;
         }
         let u = &mut self.units[i];
         u.flash = 1.0;
         let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
         let arrow = from_arrow(from, pos);
-        self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32, b: team as f32 });
+        // For the blood: how heavy the blow was and where it went, in the fractions.
+        let way = away[0].atan2(away[1]).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
+        self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32 + (dmg / 200.0).min(0.99), b: team as f32 + 0.99 * way });
         if !blocked && !dead && pick < 0.45 {
             self.events.push(Event { what: What::Hurt, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
         }
@@ -122,11 +124,9 @@ impl Sim {
         if by == self.player.id && by != NONE && team != 0 {
             self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: dmg });
             self.player.kills += dead as u32;
-            if dead {
-                self.feast();
-            }
         }
         if dead {
+            self.feast(by);
             let killer = self.units.get(by as usize).map_or(-1.0, |k| k.kind as f32);
             self.events.push(Event { what: What::Death, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
             self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });

@@ -44,7 +44,8 @@ Menu > choose race, banner, mode, map, weather, difficulty, army size > choose u
 | Left mouse | Attack; hold to draw a bow or charge a heavy hit |
 | Right mouse | Block with shield or weapon; aim with ranged weapons |
 | 1-5 | Select item |
-| Q | Tap: last item. Hold: weapon wheel with time slowed to 20% (Doom Eternal style) |
+| Q | Hero only. Hold: spellbook, flick or 1-9, release to cast. Tap: last spell |
+| Z X V B G T H N, Y | Hero only. Spells of the book by letter; wings |
 | E **(D)** | Interact: siege engine, gate, mount, healing pack |
 | F **(D)** | Active skill |
 | Tab / Esc **(D)** | Scoreboard and skill tree / pause |
@@ -193,18 +194,19 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 | Guard | +15% HP | +8% armour | Second Wind: heal 40% |
 | Tempo | +8% speed | Full speed while blocking | War Cry: allies in 12 m +20% speed and damage for 8 s |
 
-**The hero's skills (player only, only as hero, saved in `user://hero.cfg`):** a battle won 100 XP, lost 35, +1 per kill, with any unit; level N costs 60 + 30 x N. Three points at the start, one per level; all can be taken back for free. 28 skills in four branches; the first of a branch has three ranks, each other needs the one above it. Up to five active skills lie on Q, Z, X, V, G. Page in the title menu and the pause page (`game/ui/tree.gd`, texts in `skills.gd`, rules in `native/src/magic.rs`, looks in `magic_view.gd`, pictures by `game/ui/src/skills.py`).
+**The hero's skills (player only, only as hero, saved in `user://hero.cfg`):** a battle won 100 XP, lost 35, +1 per kill, with any unit; level N costs 60 + 30 x N. Three points at the start, one per level; all can be taken back for free. 28 skills in four branches and Wings, known to every hero; the first of a branch has three ranks, each other needs the one above it. Active skills cost mana: 100, +1 a second, +2 per kill (at most 3 a second in the long run). Eight places in the spellbook (Q). At most 40 summoned per team. Pages: title menu and pause. Files: `native/src/sim/magic.rs`, `game/profile/skills.gd`, `game/ui/pages/tree.gd`, `game/ui/hud/spellbook.gd`, `game/battle/view/magic_view.gd`; pictures by `assets_src/ui/skills.py`.
 
-| Branch | Passive | Active (seconds until ready) |
+| Branch | Passive | Active (mana / seconds until ready) |
 |---|---|---|
-| War | Sharp Steel (3), Bloodthirst, Executioner, Earthbreaker | Whirlwind 14, Titan's Leap 10, Giant 60 |
-| Storm | Embers (3), Burning Blade, Quick Hands, Phoenix | Chain Lightning 12, Meteor Rain 28, Vortex 30 |
-| Spirit | Thick Skin (3), Deep Breath, Banner of Courage, Wind Steed | Frost Nova 18, Spirit Guard 50, Dome of Light 35 |
-| Shadow | Shadow Step (3), Backstab | Blink 6, Life Drain 14, Terror 24, Swarm of Bats 30, Raise the Dead 45 |
+| War | Sharp Steel (3), Bloodthirst, Executioner | Titan's Leap 15/3, Earthsplitter 25/4, Giant 45/30, Rallying Banner 40/20 |
+| Storm | Embers (3), Burning Blade, Phoenix | Chain Lightning 20/2, Frost Nova 30/6, Meteor Rain 50/8, Tornado 40/6 |
+| Wild | Caller's Voice (3), Deep Well | Spectral Archers 35/10, Quagmire 25/5, Living Wall 20/4, Ghost Riders 45/8, Guardian 60/20 |
+| Shadow | Shadow Step (3), Backstab | Blink 12/1, Life Drain 25/3, Mirror Images 30/12, Night Fog 25/8, Raise the Dead 40/8 |
+| Wings | | 20/1.5, then 2.5 mana a second, up to 60 m high; attack is a dash |
 
 The table above for common soldiers is planned, not built yet.
 
-**Cheats** (settings, off by default): every skill is free and needs no other; the player takes no harm, weapons and skills are ready in under 0.3 s, no wait before respawn. Skills chosen with cheats are kept apart, and no experience is won.
+**Cheats** (settings, off by default): every skill is free, needs no other and no mana; the player takes no harm, weapons and skills are ready in under 0.3 s, no wait before respawn. Skills chosen with cheats are kept apart, and no experience is won.
 
 ## 12. Audio
 

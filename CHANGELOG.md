@@ -5,6 +5,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased (0.7.0)
 
 ### Added
+- New skill tree for the hero: 28 skills, 7 of them summon; they cost mana instead of long waits. Points spent on the old skills are returned.
+- Spellbook on Q. Every hero can grow wings (Y), fly and dash.
+- New spell effects, 29 painted skill cards; blood on the ground, bodies and blade.
 - Battle setup: numbers for every kind of soldier on both sides (up to 10000), equal armies, heroes chosen apart, day and night; the last choice is remembered.
 - Gallery inside the game: every model with its clips, detail levels, team colours and damage, and every sound. The browser viewer is gone.
 - Blood can be switched off in the settings; the version number shows on the title page.

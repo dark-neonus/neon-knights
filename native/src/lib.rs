@@ -122,34 +122,52 @@ impl BattleSim {
     #[func]
     fn cheat(&mut self, on: bool) {
         if let Some(s) = &mut self.sim {
-            s.magic.cheat = on;
+            s.magic.heroes[0].cheat = on;
         }
     }
 
-    /// Uses an active skill, 1 to 14 in the order of `ACTIVE`.
+    /// Uses an active skill, 1 to 19 in the order of `ACTIVE`.
     #[func]
     fn cast(&mut self, skill: u8) {
         if let Some(s) = &mut self.sim {
-            s.magic.cast = skill;
+            s.magic.heroes[0].cast = skill;
         }
     }
 
     /// Share of the waiting time left of each active skill.
     #[func]
     fn skill_waits(&self) -> PackedFloat32Array {
-        self.sim.iter().flat_map(|s| (0..sim::magic::ACTIVES).map(|k| s.magic.wait[k] / sim::magic::ACTIVE[k].1)).collect()
+        self.sim.iter().flat_map(|s| (0..sim::magic::ACTIVES).map(|k| s.magic.heroes[0].wait[k] / sim::magic::ACTIVE[k].1)).collect()
     }
 
-    /// Seconds left of whirlwind, bats, giant and dome.
+    /// The player's mana, the most he can have, seconds left as a giant and unseen, whether he has wings, seconds left of a dash, share of the wait for the next one.
     #[func]
-    fn spells(&self) -> Vector4 {
-        self.sim.as_ref().map_or(Vector4::ZERO, |s| Vector4::new(s.magic.whirl, s.magic.bats, s.magic.giant, s.magic.dome))
+    fn magic_state(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| {
+            let h = &s.magic.heroes[0];
+            [h.mana, h.most(), h.giant, h.unseen, h.winged as u8 as f32, h.dash, (h.dash_wait / 2.5).clamp(0.0, 1.0)]
+        }).collect()
     }
 
-    /// Places of the summoned guards between two ticks.
+    /// The summoned between two ticks, seven numbers each: x, y, z, yaw, height, team, 1 for a spirit.
     #[func]
-    fn guards(&self, f: f32) -> PackedVector3Array {
-        self.sim.iter().flat_map(|s| s.guards()).map(|u| Vector3::new(u.prev[0] + (u.pos[0] - u.prev[0]) * f, u.prev[1] + (u.pos[1] - u.prev[1]) * f, u.prev[2] + (u.pos[2] - u.prev[2]) * f)).collect()
+    fn guards(&self, f: f32) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.guards()).flat_map(|(u, g)| {
+            let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
+            [l(0), l(1), l(2), u.yaw, DEFS[u.kind as usize].tall * g.size, u.team as f32, g.spirit as u8 as f32]
+        }).collect()
+    }
+
+    /// Magic that lies on the field, ten numbers each: skill, team, x, y, z, yaw, age, seconds left, size, own number.
+    #[func]
+    fn zones(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| &s.magic.zones).flat_map(|z| [z.skill as f32, z.team as f32, z.at[0], z.at[1], z.at[2], z.yaw, z.age, z.left, z.size, z.number as f32]).collect()
+    }
+
+    /// Share of the way between two points after which something built is hit, or 2.
+    #[func]
+    fn strikes(&self, a: Vector3, b: Vector3) -> f32 {
+        self.sim.as_ref().filter(|s| !s.solid.is_empty()).and_then(|s| s.solid.crossing(a.to_array(), b.to_array())).unwrap_or(2.0)
     }
 
     /// Places just above the heads of a team's living men, without the player and the beasts: for the marks.
@@ -507,7 +525,7 @@ impl BattleSim {
         let (sin, cos) = half_angle.min(1.5).sin_cos();
         let lerp = |a: f32, b: f32| a + (b - a) * f;
         // The player sees through his own eyes, so his body is not drawn.
-        for (_, u) in s.units.iter().enumerate().filter(|(i, u)| u.kind != u8::MAX && *i as u32 != s.player.id) {
+        for (i, u) in s.units.iter().enumerate().filter(|(i, u)| u.kind != u8::MAX && *i as u32 != s.player.id) {
             let p = [lerp(u.prev[0], u.pos[0]), lerp(u.prev[1], u.pos[1]), lerp(u.prev[2], u.pos[2])];
             let to = Vector3::new(p[0], p[1] + 1.0, p[2]) - cam;
             let dist = to.length();
@@ -520,10 +538,10 @@ impl BattleSim {
             }
             let lod = LOD_DIST.iter().filter(|d| dist > **d).count();
             let yaw = u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * f;
-            let k = DEFS[u.kind as usize].scale;
+            let k = DEFS[u.kind as usize].scale * s.swell(i, u);
             let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
             // Below 0: how frozen he is.
-            let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
+            let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if s.ghostly(i, u) { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
             let c = &self.clips[u.team as usize][u.kind as usize][u.anim as usize];
             let t = (u.anim_t + f * sim::DT) * c.fps;
             let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };

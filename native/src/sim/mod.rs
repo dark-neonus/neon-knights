@@ -260,7 +260,7 @@ pub struct Arrow {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum What {
     Swing,      // a: unit kind
-    Steel,      // a blow on heavy armour; a: kind of the victim, b: his team, the same for all hits
+    Steel,      // a blow on heavy armour; a: kind of the victim plus harm / 200, b: his team plus the direction of the blow / TAU, the same for all hits
     Flesh,
     Block,
     Shoot,
@@ -286,7 +286,7 @@ pub enum What {
     Ladder,     // a: 1 raised, 0 pushed over
     Engine,     // a: kind of siege engine, b: 1 released, 0 destroyed
     Crash,      // a stone lands; a: radius, b: team
-    Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it
+    Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it, 2 for the dash
     Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
 }
@@ -932,6 +932,7 @@ impl Sim {
         self.step_match();
         self.step_ladders();
         self.step_engines();
+        self.step_magic();
         if self.tick % 60 == 1 {
             self.man_beasts();
         }
@@ -971,7 +972,6 @@ impl Sim {
             }
             if i as u32 == self.player.id {
                 self.units[i] = u;
-                self.step_magic();
                 self.step_player(i);
                 continue;
             }
@@ -1220,6 +1220,8 @@ impl Sim {
                 }
             } else if stunned {
                 want = [0.0; 2];
+            } else {
+                want = self.bidden(i, &u, want);
             }
             let push = if u.kind == BEAST { [0.0; 2] } else { self.crowd(i, &u, def.wide * 1.1) };
             let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 };
@@ -1264,7 +1266,7 @@ impl Sim {
             self.coarse.each(u.pos[0], u.pos[2], r_now, |j| {
                 let o = &self.units[j];
                 let near = !touch || (o.deck == NONE) == (u.deck == NONE) || level(u, o);
-                if o.team != u.team && near {
+                if o.team != u.team && near && !self.veiled(u, j) {
                     // Men on the wings go for the bows.
                     let d = dist2(&u.pos, &o.pos) * if wing && DEFS[o.kind as usize].ranged { 0.4 } else { 1.0 };
                     if d < bd {
