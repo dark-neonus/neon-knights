@@ -328,15 +328,15 @@ impl Map {
         let side = 560.0 + 80.0 * r(3);
         let shift = |s: Vec<(f32, f32, f32)>| s.into_iter().map(|q| (q.0 - 240.0, q.1, q.2)).collect();
         let nature = Nature {
-            fins: vec![fin((60.0, 0.0), (0.0, -side), 0.48, 62.0, 105.0, 74.0), fin((60.0, 0.0), (0.0, side), 0.48, 62.0, 105.0, 74.0), fin((-650.0, 0.0), (-240.0, -330.0), 0.5, 34.0, 70.0, 42.0)],
+            fins: vec![fin((60.0, 0.0), (0.0, -side), 0.48, 62.0, 105.0, 74.0), fin((60.0, 0.0), (0.0, side), 0.48, 62.0, 105.0, 74.0), fin((-480.0, 0.0), (-240.0, -330.0), 0.5, 34.0, 70.0, 42.0)],
             spans: shift(river.spans()),
             lanes: 5,
-            towers: vec![(-420.0, 170.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
+            towers: vec![(-500.0, 330.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
             falls: [-500.0, -165.0, 165.0, 500.0].iter().enumerate().map(|(k, v)| { let s = if k % 2 == 0 { 1.0 } else { -1.0 }; ((river.side(*v) - 240.0 + 95.0 * s, *v), (-s, 0.0)) }).collect(),
         };
         Self::build(
             3072.0,
-            [(-650.0, 0.0), castle],
+            [(-480.0, 0.0), castle],
             vec![(60.0, 0.0), (0.0, -side), (0.0, side), castle],
             vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1, race }],
             nature,
@@ -345,7 +345,7 @@ impl Map {
                 let hills = step(0.72, 0.98, rim(u, v, 1536.0) + 0.09 * even(u, v, 200.0, 3, seed ^ 5));
                 let y = 8.0 + 20.0 * even(u, v, 210.0, 5, seed) + hills * (70.0 + 110.0 * crests(u, v, 260.0, seed ^ 7) + 50.0 * even(u, v, 110.0, 4, seed ^ 8));
                 // Table mountains stand about in the open.
-                let table = step(0.21, 0.25, even(u, v, 150.0, 3, seed ^ 12)) * (1.0 - hills) * [(-650.0, 0.0), (60.0, 0.0), (0.0, -side), (0.0, side)].iter().map(|f: &(f32, f32)| step(110.0, 190.0, (u - f.0).hypot(v - f.1))).fold(step(40.0, 110.0, v.abs()), f32::min);
+                let table = step(0.21, 0.25, even(u, v, 150.0, 3, seed ^ 12)) * (1.0 - hills) * [(-480.0, 0.0), (60.0, 0.0), (0.0, -side), (0.0, side)].iter().map(|f: &(f32, f32)| step(110.0, 190.0, (u - f.0).hypot(v - f.1))).fold(step(40.0, 110.0, v.abs()), f32::min);
                 river.carve(u + 240.0, v, y.max(2.4) + 34.0 * table)
             },
         )
