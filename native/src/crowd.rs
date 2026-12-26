@@ -1,5 +1,5 @@
 //! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
-use crate::sim::{ANIM_DEATH, ANIM_RUN, ANIMS, DEFS, DT, KINDS, NONE, Sim, Unit, angle_delta, crew};
+use crate::sim::{ANIM_DEATH, ANIM_RUN, ANIMS, BEAST, DEFS, DT, KINDS, NONE, Sim, Unit, angle_delta, crew};
 use godot::classes::MultiMesh;
 use godot::prelude::*;
 use rayon::prelude::*;
@@ -11,6 +11,8 @@ pub const LODS: usize = 6;
 const SHADE: usize = 4;
 /// Shadows end here.
 const SHADE_DIST: f32 = 115.0;
+/// Beasts have bones of their own up to this distance.
+pub const BEAST_DIST: f32 = 90.0;
 const STRIDE: usize = 16;
 /// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
 const RUN_PACE: f32 = 1.5;
@@ -38,6 +40,8 @@ type Clips = [[[Clip; ANIMS]; KINDS]; 2];
 #[derive(Default)]
 pub struct Crowd {
     pub clips: Clips,
+    /// Beasts beyond `BEAST_DIST` are drawn here.
+    pub far_beasts: bool,
     meshes: Vec<Option<Gd<MultiMesh>>>,
     arrows: Option<Gd<MultiMesh>>,
 }
@@ -75,8 +79,9 @@ fn write(clips: &Clips, u: &Unit, eye: &Eye, out: &mut [Vec<f32>]) {
         -sy, 0.0, cy, p[2], //
         c.start + frame.floor(), u.team as f32, u.flash, dead,
     ];
+    let size = if u.kind == BEAST { dist / 3.0 } else { dist }; // so much larger in the picture
     if seen {
-        out[slot(team, kind, LOD_DIST.iter().filter(|d| dist > **d).count())].extend_from_slice(&row);
+        out[slot(team, kind, LOD_DIST.iter().filter(|d| size > **d).count())].extend_from_slice(&row);
     }
     if shade {
         out[slot(team, kind, SHADE + (dist > LOD_DIST[0]) as usize)].extend_from_slice(&row);
@@ -99,12 +104,15 @@ impl Crowd {
         }
         // The player sees through his own eyes, so his body is not drawn.
         let own = if s.player.id == NONE { usize::MAX } else { s.player.id as usize };
-        let clips = &self.clips;
+        let (clips, far_beasts) = (&self.clips, self.far_beasts);
         const SHARE: usize = 1024;
         let parts: Vec<Vec<Vec<f32>>> = crew().install(|| {
             s.units.par_chunks(SHARE).enumerate().map(|(c, men)| {
                 let mut out = vec![vec![]; 2 * KINDS * LODS];
                 for (k, u) in men.iter().enumerate() {
+                    if u.kind == BEAST && !(far_beasts && Vector3::from_array(u.pos).distance_to(eye.at) > BEAST_DIST) {
+                        continue;
+                    }
                     if u.kind != u8::MAX && c * SHARE + k != own {
                         write(clips, u, eye, &mut out);
                     }

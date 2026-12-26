@@ -160,10 +160,14 @@ impl BattleSim {
     /// Every beast, living or lately fallen, between two ticks. Ten numbers each: number of the unit, team, x, y, z, yaw, animation state, seconds in it, speed along x and z.
     #[func]
     fn beasts(&self, f: f32) -> PackedFloat32Array {
-        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST)).flat_map(|(i, u)| {
-            let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
-            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, u.anim as f32, u.anim_t, u.vel[0], u.vel[1]]
-        }).collect()
+        self.beast_rows(f, f32::MAX)
+    }
+
+    /// The same for those near the camera. Once this has been asked for, those further away are drawn with the crowd.
+    #[func]
+    fn beasts_near(&mut self, f: f32) -> PackedFloat32Array {
+        self.crowd.far_beasts = true;
+        self.beast_rows(f, crowd::BEAST_DIST)
     }
 
     /// For tests: place of a team's first beast.
@@ -586,6 +590,13 @@ impl BattleSim {
 }
 
 impl BattleSim {
+    fn beast_rows(&self, f: f32, most: f32) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST && Vector3::from_array(u.pos).distance_to(self.eye) <= most)).flat_map(|(i, u)| {
+            let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
+            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, u.anim as f32, u.anim_t, u.vel[0], u.vel[1]]
+        }).collect()
+    }
+
     fn events(&mut self, mut keep: impl FnMut(&Event) -> bool) -> PackedFloat32Array {
         let Some(s) = self.sim.as_mut() else { return PackedFloat32Array::new() };
         let v: Vec<f32> = s.events.drain(..).filter(|e| keep(e)).flat_map(|e| [e.what as u8 as f32, e.pos[0], e.pos[1], e.pos[2], e.a, e.b]).collect();

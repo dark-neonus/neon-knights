@@ -27,7 +27,6 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 		lib.material.set_shader_parameter("chill", CHILL[races[1 - team]])
 		for kind in 16:
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
-			if kind == 10 and lib.meta.units.get(lib.letter + "-U11", {}).has("rig"): continue # beasts have bones of their own
 			for lod in 6: # four to look at; the shadows are cast by the next coarser one
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 				mm.mesh = lib.mesh(lib.id_of(kind), lod if lod < 4 else lod - 3)
