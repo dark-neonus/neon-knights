@@ -360,7 +360,8 @@ impl Sim {
             }
         }
         let at = (at.0 / n, at.1 / n);
-        if inside > 25 && inside > q.men / 2 {
+        // A flag that is lost must be won back, not the gate be watched.
+        if inside > 25 && inside > q.men / 2 || m.flags[goal].owner == 1 - team as i8 {
             if q.hold != 0 {
                 q.hold = 0;
                 self.order(m, team, KEEP, goal);
@@ -467,7 +468,7 @@ impl Sim {
     }
 
     /// Straight to a place that is near and in the open.
-    fn straight(&self, u: &Unit, to: (f32, f32), most: f32) -> Option<[f32; 2]> {
+    pub(super) fn straight(&self, u: &Unit, to: (f32, f32), most: f32) -> Option<[f32; 2]> {
         let (dx, dz) = (to.0 - u.pos[0], to.1 - u.pos[2]);
         let l = dx.hypot(dz).max(0.01);
         let k = (l / 2.0).min(1.0) / l;

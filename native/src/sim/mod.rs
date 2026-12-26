@@ -448,7 +448,10 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
         return;
     }
     let (nx, nz) = (u.pos[0] + v[0] * DT, u.pos[2] + v[1] * DT);
-    if terrain.passable(nx, u.pos[2], u.pos[1], free, shut) {
+    // Whoever was pushed or fell into masonry walks out of it.
+    if !terrain.passable(u.pos[0], u.pos[2], u.pos[1], free, shut) && terrain.gate_at(u.pos[0], u.pos[2]) == crate::land::castle::NONE && !(nx < 1.0 || nz < 1.0 || nx > terrain.size - 1.0 || nz > terrain.size - 1.0) {
+        (u.pos[0], u.pos[2]) = (nx, nz);
+    } else if terrain.passable(nx, u.pos[2], u.pos[1], free, shut) {
         u.pos[0] = nx;
     }
     if terrain.passable(u.pos[0], nz, u.pos[1], free, shut) {

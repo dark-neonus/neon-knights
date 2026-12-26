@@ -243,10 +243,11 @@ impl<'a> Mason<'a> {
     pub fn fits(&self, p: P, deg: f32, half: P) -> bool {
         let y = self.ground(p);
         let (n, m) = ((half.0 / 1.5).ceil().max(1.0), (half.1 / 1.5).ceil().max(1.0));
+        let near: Vec<&Strip> = self.keep.iter().filter(|s| s.near(p.0, p.1).0 <= s.w + half.0.hypot(half.1) + 0.1).collect();
         (-n as i32..=n as i32).all(|i| (-m as i32..=m as i32).all(|j| {
             let q = go(p, deg, j as f32 / m * half.1, i as f32 / n * half.0);
             let c = self.cell(q);
-            !self.t.built[c] && self.t.works.cell[c] == 0 && (self.ground(q) - y).abs() < 0.5 && self.keep.iter().all(|s| s.near(q.0, q.1).0 > s.w)
+            !self.t.built[c] && self.t.works.cell[c] == 0 && (self.ground(q) - y).abs() < 0.5 && near.iter().all(|s| s.near(q.0, q.1).0 > s.w)
         }))
     }
 
@@ -296,7 +297,9 @@ impl<'a> Mason<'a> {
 
     /// Something pretty that nobody uses.
     pub fn ornament(&mut self, id: &'static str, p: P, deg: f32, half: f32, trunk: f32) -> bool {
-        if !self.fits(p, deg, (half, half)) {
+        // Not in the middle of a passage between two houses, where nobody could get past.
+        let shut = |a: f32| { let c = self.cell(go(p, a, 4.2, 0.0)); self.t.built[c] || self.t.works.cell[c] != 0 };
+        if !self.fits(p, deg, (half, half)) || [0.0, 45.0, 90.0, 135.0].iter().any(|a| shut(*a) && shut(a + 180.0)) {
             return false;
         }
         let y = self.ground(p);

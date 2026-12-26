@@ -1,7 +1,7 @@
 //! Castles, one kind per race: walls with a walkable top, stairs, gates, bridges, buildings and shooting posts.
 //! Here: what the simulation asks (floors, stairs, gates, ways). `mason.rs` has the tools that build, `human.rs`, `elf.rs` and `undead.rs` the three plans.
 //! Local axes: +z is the front, x runs along it; `yaw` turns them into the world in quarter turns.
-use crate::land::world::{CELL, NEIGHBOURS, Terrain};
+use crate::land::world::{BACK, OUTSIDE, SHUT, CELL, NEIGHBOURS, Terrain};
 use std::collections::VecDeque;
 mod elf;
 mod human;
@@ -544,7 +544,7 @@ impl Terrain {
 
     /// Ways to `goal` on the ground and over the walls, up to `most` metres.
     pub fn flow_field(&self, goal: (f32, f32), most: f32) -> Flow {
-        let (n, cells, w) = (self.n as i32, self.n * self.n, self.n + 1);
+        let (n, cells) = (self.n as i32, self.n * self.n);
         let most = if most == f32::MAX { u32::MAX } else { (most * 2.5) as u32 };
         let works = &self.works;
         let mut dist = vec![u32::MAX; cells + works.decks.len()];
@@ -584,38 +584,22 @@ impl Terrain {
                 }
                 continue;
             }
-            let (cx, cz) = (c as i32 % n, c as i32 / n);
-            for (i, (dx, dz)) in NEIGHBOURS.iter().enumerate() {
-                let (x, z) = (cx + dx, cz + dz);
-                if x < 0 || z < 0 || x >= n || z >= n {
+            for (i, cost) in self.paths[c * 8..c * 8 + 8].iter().enumerate() {
+                if *cost == OUTSIDE {
                     continue;
                 }
-                let o = (z * n + x) as usize;
+                let o = (c as i32 + NEIGHBOURS[i].1 * n + NEIGHBOURS[i].0) as usize;
                 if i < 4 {
                     if let Some(s) = works.site(o).filter(|s| s.deck != NONE && works.decks[s.deck as usize].ground.contains(&(c as u32))) {
                         reach(cells + s.deck as usize, d + 12, 10 + code(o, c));
                     }
                 }
-                if self.blocked[o] {
-                    continue;
+                if *cost != SHUT {
+                    reach(o, d + *cost as u32, BACK[i]);
                 }
-                // Never cut a blocked corner.
-                if dx * dz != 0 && (self.blocked[(cz * n + x) as usize] || self.blocked[(z * n + cx) as usize]) {
-                    continue;
-                }
-                let climb = (self.h[z as usize * w + x as usize] - self.h[cz as usize * w + cx as usize]).abs();
-                reach(o, d + if dx * dz != 0 { 14 } else { 10 } + (climb * 6.0) as u32, code(o, c));
             }
             if let Ok(i) = entry.binary_search_by_key(&(c as u32), |e| e.0) {
                 reach(cells + entry[i].1 as usize, d + entry[i].2, 9);
-            }
-        }
-        // Who was pushed between the walls of a house finds the way out of its cell.
-        for c in (0..cells).filter(|c| dist[*c] == u32::MAX && works.site(*c).is_some_and(|s| s.block != NONE)) {
-            let (cx, cz) = (c as i32 % n, c as i32 / n);
-            let near = NEIGHBOURS.iter().filter(|(dx, dz)| (0..n).contains(&(cx + dx)) && (0..n).contains(&(cz + dz))).map(|(dx, dz)| ((cz + dz) * n + cx + dx) as usize);
-            if let Some(o) = near.filter(|o| dist[*o] != u32::MAX && !self.blocked[*o]).min_by_key(|o| dist[*o]) {
-                dir[c] = code(c, o);
             }
         }
         let deck = dir.split_off(cells);

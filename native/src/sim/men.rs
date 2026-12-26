@@ -329,7 +329,8 @@ impl Sim {
                 if v == [0.0; 2] {
                     u.yaw = turn(u.yaw, post.map_or(u.yaw, |p| p[0].atan2(p[1])), 4.0 * DT);
                 }
-            } else if left < 22.0 && (level || self.owners.is_empty()) {
+            } else if left < 22.0 && (level || self.owners.is_empty()) && (left < 1.5 || self.owners.is_empty() || u.seek != [0.0; 2] || self.straight(&u, (u.pos[0] + post.unwrap()[0], u.pos[2] + post.unwrap()[1]), 30.0).is_some() || goal.is_some_and(|f| terrain.follow(&f.flow, &u.pos) == [0.0; 2])) {
+                // Houses may stand between him and his place: then he keeps to the ways.
                 let p = post.unwrap();
                 leap = u.deck != NONE; // down from the terrace
                 if u.seek != [0.0; 2] {
@@ -350,6 +351,9 @@ impl Sim {
                 let narrow = u.deck != NONE || terrain.is_blocked(u.pos[0], u.pos[2]);
                 let a = if narrow { 0.0 } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
                 want = [x * a.cos() - z * a.sin(), x * a.sin() + z * a.cos()];
+                if u.deck == NONE && !self.owners.is_empty() {
+                    want = terrain.around(&u.pos, want);
+                }
             }
         }
 
