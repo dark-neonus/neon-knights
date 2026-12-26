@@ -39,6 +39,18 @@ class Giant(Beast):
     def extra(self):
         return {"deck": [round(SIZE * q, 2) for q in self.deck]}  # half width, height, half length, centre along the beast; metres
 
+    def rig_of(self):
+        """What the game needs to move the bones of <uid>-rig.glb itself; metres, the beast looks along +Z."""
+        m = lambda v: [round(float(q), 4) for q in v]
+        legs = []
+        for n, (u, l, f, sole, pole) in self.legs.items():
+            legs.append({"name": n, "bones": [q for q in (u, l, f) if q], "foot": m(SIZE * np.array(sole)), "bend": m(norm(np.array(pole, float))), "phase": round(self.order[n] % 1, 3),
+                         "len": m(SIZE * np.linalg.norm(q) for q in (self.at[self.i[l]] - self.at[self.i[u]], (self.at[self.i[f]] if f else np.array(sole)) - self.at[self.i[l]]))})
+        has = lambda *n: [q for q in n if q in self.i]
+        one = lambda n: n if n in self.i else ""
+        return {"mesh": "body_mesh", "legs": legs, "body": "body", "neck": one("neck"), "head": one("head"), "trunk": has("t1", "t2", "t3", "t4"), "jaw": one("jaw"), "ears": has("ear_l", "ear_r"),
+                "fangs": has("fang_l", "fang_r"), "abdomen": one("belly"), "tail": one("tail"), "gait": {"stride": SIZE * self.stride * 2, "duty": self.duty, "lift": round(SIZE * self.lift, 3), "seconds": self.n / 30}}
+
 
 def rails(b, lod, mat="wood", trim="gold", skirt=True, spikes=False, bone_="body"):
     """Deck with a low rail and two flags; soldiers get on from behind."""

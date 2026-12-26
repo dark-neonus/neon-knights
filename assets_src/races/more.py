@@ -260,7 +260,7 @@ class Beast:
     def baked(self):
         return {n: (self.skin_of(g), loop) for n, (g, loop) in self.clips.items()}
 
-    def write(self, out, uid, u, race, meta):
+    def skeleton(self):
         w = GlbWriter()
         ids = []
         for i, n in enumerate(self.names):
@@ -273,6 +273,10 @@ class Beast:
         inv = np.tile(np.eye(4), (len(ids), 1, 1))
         inv[:, :3, 3] = -self.at * self.scale
         sk = w.add("skins", {"joints": ids, "skeleton": ids[0], "inverseBindMatrices": w.acc(inv.transpose(0, 2, 1).reshape(-1, 16), "MAT4")})
+        return w, ids, sk
+
+    def write(self, out, uid, u, race, meta):
+        w, ids, sk = self.skeleton()
         tris = []
         for lod, budget in enumerate(self.budget):
             made = u["make"](lod)
@@ -282,6 +286,10 @@ class Beast:
             d = U.pack(ps)
             tris.append(len(d["idx"]) // 3)
             w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=sk))
+            if lod == 0 and hasattr(self, "rig_of"):  # the same body with real bones only, for legs that are set in the game
+                r, _, rk = self.skeleton()
+                r.j["scenes"][0]["nodes"].append(r.node(name="body_mesh", mesh=add_mesh(r, "body_mesh", d), skin=rk))
+                r.save(f"{out}/{uid}-rig.glb")
         for name, (g, loop) in self.clips.items():
             g = np.concatenate([g, g[:1]]) if loop else g
             an = {"name": name, "samplers": [], "channels": []}
@@ -298,6 +306,8 @@ class Beast:
             w.add("animations", an)
         w.save(f"{out}/{uid}.glb")
         meta["units"][uid] = {"name": u["name"], "race": race, "tris": tris, "clips": list(self.clips), "states": [self.prefix + s for s in u["states"]], "source": u["source"], "own_rig": True, **u.get("extra", {})}
+        if hasattr(self, "rig_of"):
+            meta["units"][uid]["rig"] = self.rig_of()
         print(uid, u["name"], tris, flush=True)
 
 
