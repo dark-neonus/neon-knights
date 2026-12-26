@@ -203,10 +203,10 @@ impl BattleSim {
 
     /// Where the fireballs are, between two ticks.
     #[func]
-    fn fireballs(&self, f: f32) -> PackedVector3Array {
-        let Some(s) = &self.sim else { return PackedVector3Array::new() };
+    fn fireballs(&self, f: f32) -> PackedVector4Array {
+        let Some(s) = &self.sim else { return PackedVector4Array::new() };
         let l = |a: &sim::Arrow, i: usize| a.prev[i] + (a.pos[i] - a.prev[i]) * f;
-        s.arrows.iter().filter(|a| a.fire).map(|a| Vector3::new(l(a, 0), l(a, 1), l(a, 2))).collect()
+        s.arrows.iter().filter(|a| a.fire).map(|a| Vector4::new(l(a, 0), l(a, 1), l(a, 2), a.team as f32)).collect()
     }
 
     #[func]
@@ -246,7 +246,8 @@ impl BattleSim {
         vdict! {
             "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "healing" => s.player.calm > sim::REST && u.hp < def.hp,
+            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0,
+            "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }
 
@@ -408,10 +409,11 @@ impl BattleSim {
             let yaw = u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * f;
             let k = DEFS[u.kind as usize].scale;
             let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
+            // Below 0: how frozen he is.
+            let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
             let c = &self.clips[u.team as usize][u.kind as usize][u.anim as usize];
             let t = (u.anim_t + f * sim::DT) * c.fps;
             let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
-            let dead = if u.anim >= ANIM_DEATH { 1.0 } else { 0.0 };
             self.buffers[(u.team as usize * DEFS.len() + u.kind as usize) * 3 + lod].extend_from_slice(&[
                 cy, 0.0, sy, p[0], //
                 0.0, k, 0.0, p[1], //
@@ -445,6 +447,12 @@ impl BattleSim {
 
 impl BattleSim {
     fn send(data: &[f32], stride: usize, mm: &mut Gd<godot::classes::MultiMesh>) -> u32 {
+        if data.is_empty() {
+            if mm.get_visible_instance_count() != 0 {
+                mm.set_visible_instance_count(0);
+            }
+            return 0;
+        }
         let cap = mm.get_instance_count() as usize * stride;
         let used = data.len().min(cap);
         let mut full = data[..used].to_vec();

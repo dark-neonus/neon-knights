@@ -22,6 +22,9 @@ var horse: GhostHorse
 var _call := false
 var _riding := false
 const HERO := 11
+const RIDER := 7
+const FIRE_MAGE := 8
+const ICE_MAGE := 9
 const ARMS := {KEY_1: 0, KEY_2: 1, KEY_4: 2, KEY_5: 3} # 3 is kept for the crossbow
 signal stepped
 signal taken
@@ -84,7 +87,8 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	sim.player_input(ahead * walk.y + side * walk.x, yaw, pitch, keys | int(guard) << 3, _attack); _attack = 0.0
 	var v: Vector2 = state.vel; var speed := v.length() if state.air <= 0.0 else 0.0
 	var running: bool = keys & 1 != 0 and walk.y > .3
-	_eye = lerpf(_eye, EYE + .95 if riding else 1.05 if keys & 2 else EYE, 1 - exp((-6 if riding else -12) * dt))
+	var high := minf(EYE * state.scale, state.room - .12) # stoops where the ceiling is low
+	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high, 1 - exp((-6 if riding else -12) * dt))
 	var before := sin(hands._bob)
 	hands.loaded = state.ready
 	hands.update(dt, minf(speed, 6.5), running and not riding, guard)
@@ -93,7 +97,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	cam.position = state.pos + Vector3(0, _eye - _drop - absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5), 0)
 	cam.rotation = Vector3(pitch + (randf() - .5) * _shake * .12, yaw + PI + (randf() - .5) * _shake * .12, _roll + (randf() - .5) * _shake * .1)
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
-	var near := 1.5 if state.kind == HERO and state.item == 3 else 3.0 # how much closer things look while he aims
+	var near := 1.5 if state.kind == HERO and state.item == 3 or state.kind == FIRE_MAGE else 1.0 if state.kind == ICE_MAGE else 3.0 # how much closer things look while he aims
 	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 10.0 else 1.07 if running else 1.0
 	cam.fov = lerpf(cam.fov, fov * zoom, 1 - exp(-8 * dt))
 	var same := tan(deg_to_rad(cam.fov) / 2) / tan(deg_to_rad(fov) / 2)

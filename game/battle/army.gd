@@ -1,6 +1,7 @@
 class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
+const CHILL := {"human": Color(.45, .72, 1), "elf": Color(.12, .42, .08), "necropolis": Color(.42, .30, .62)} # what ice, vines and fear do to a man's colour
 const FLAG := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -10,6 +11,7 @@ void vertex() { float k = UV2.x * smoothstep(0.0, 1.2, abs(VERTEX.x) + abs(VERTE
 void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) / 0.8); ALBEDO = mix(t.rgb, team * (0.5 + 1.2 * dot(t.rgb, vec3(0.33))), k); ROUGHNESS = 0.9; }
 """
 var sim: BattleSim
+var races := ["human", "human"]
 var _mm: Array = [] # [team, kind, lod, MultiMesh]
 var _arrows := MultiMesh.new()
 var _fire: Array[Fireball] = []
@@ -20,6 +22,7 @@ func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> v
 	var size := sim.map_size()
 	for team in 2:
 		var lib := libs[team]
+		lib.material.set_shader_parameter("chill", CHILL[races[1 - team]])
 		for kind: int in kinds:
 			if kind == Player.HERO: # one body at most, when he has fallen
 				lib.set_clips(sim, team, kind, lib.id_of(kind))
@@ -27,7 +30,7 @@ func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> v
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
 			for lod in 3:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most if kind != Player.HERO else 8
+				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most if kind < 3 else 8 if kind == Player.HERO else 40 if kind == 10 else most / 2
 				_mm.append([team, kind, lod, mm])
 				_show(mm, lib.material, lod < 2, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
@@ -82,4 +85,4 @@ func draw(cam: Camera3D, f: float) -> void:
 	while _fire.size() < fire.size(): var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
 	for i in _fire.size():
 		_fire[i].visible = i < fire.size()
-		if i < fire.size(): _fire[i].position = fire[i]
+		if i < fire.size(): _fire[i].race = races[int(fire[i].w)]; _fire[i].position = Vector3(fire[i].x, fire[i].y, fire[i].z)
