@@ -450,7 +450,7 @@ impl Sim {
                 let rows = if q.men > 60 { 6 } else { 3 };
                 let wide = (q.men as f32 * 0.32).clamp(5.0, if camp { 34.0 } else { 26.0 });
                 // Groups side by side, their men stand by the captain.
-                let leads = u.kind == groups::CAPTAIN && s.lead != 0;
+                let leads = groups::named(u.kind) == groups::CAPTAIN && s.lead != 0;
                 let across = if leads { (u.squad as f32 * 0.618).fract() * 2.0 - 1.0 } else { (u.seed % 101) as f32 / 50.0 - 1.0 } * wide;
                 // Shields in front, spears and blades behind them, bows at the back.
                 let deep = if ranged { -12.0 - (u.seed / 101 % rows) as f32 * 1.6 } else if leads { 1.0 } else if u.kind == 4 { 3.2 } else if u.kind == 1 { 2.0 } else { -1.5 - (u.seed / 101 % rows) as f32 * 1.6 };

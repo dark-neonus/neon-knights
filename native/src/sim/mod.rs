@@ -132,8 +132,9 @@ pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
     UnitDef { damage, interval, range, ranged, ..def }
 }
 
-/// Number of kinds. After the hero: general, flyer, peasant man and woman.
-pub const KINDS: usize = 16;
+/// Number of kinds. After the hero: general, flyer, peasant man and woman, and the general while he rides.
+pub const KINDS: usize = 17;
+pub const MOUNTED: u8 = 16;
 /// SPEC section 5, U01..U16.
 pub const DEFS: [UnitDef; KINDS] = [
     d(100.0, 0.15, 6.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
@@ -152,6 +153,7 @@ pub const DEFS: [UnitDef; KINDS] = [
     d(140.0, 0.15, 6.9, 35.0, 1.2, 2.4, false, 0.0, 1.2),
     d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
     d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
+    body(d(200.0, 0.35, 9.0, 45.0, 1.0, 2.8, false, 0.1, 1.0), 2.7, 0.6, 0.9),
 ];
 
 /// What a level of difficulty changes about the enemy.
@@ -374,6 +376,8 @@ struct Squad {
     /// There is room for a line; the captain waits, and for how many ticks already.
     shape: bool,
     halt: bool,
+    /// For how many half seconds there has been room and time to mount.
+    calm: u32,
     wait: u32,
     /// Until these ticks they charge without order, are shot at, falter after the captain's fall.
     charge: u32,

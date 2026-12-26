@@ -321,7 +321,7 @@ impl Sim {
                 u.anim = ANIM_ATTACK + (dice.roll() * 4.0) as u8 % 4;
                 u.anim_t = 0.0;
                 if !def.ranged {
-                    out.events.push(Event { what: What::Swing, pos: u.pos, a: u.kind as f32, b: 0.0 });
+                    out.events.push(Event { what: What::Swing, pos: u.pos, a: groups::named(u.kind) as f32, b: 0.0 });
                 }
             }
         } else if let Some(v) = duty.or(over) {
@@ -406,7 +406,11 @@ impl Sim {
                 }
                 u.balk -= DT;
                 let stuck = !narrow && u.balk > 0.0;
-                let a = if narrow { 0.0 } else if stuck { 2.0 * ((self.tick / 40 + u.seed) as f32 * 2.4).sin() } else if squad.is_some_and(|s| s.loose) {
+                let a = if narrow && squad.is_none_or(|s| s.lead == 0) { 0.0 } else if stuck { 2.0 * ((self.tick / 40 + u.seed) as f32 * 2.4).sin() } else if let Some(s) = squad.filter(|s| s.lead != 0 && !s.shape) {
+                    // No room for a line: a narrow column, shields ahead, bows behind.
+                    pace = if leads { (s.pace / def.speed).min(1.0) } else { groups::haste(u.kind) };
+                    ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.15
+                } else if squad.is_some_and(|s| s.loose) {
                     // Bands of a few men, each with a way of its own: ahead, on the flanks, behind.
                     let band = groups::luck(u.squad * 4 + u.seed % 3);
                     pace = 0.72 + 0.28 * groups::luck(u.squad * 4 + u.seed % 3 + 7777);
@@ -428,14 +432,18 @@ impl Sim {
                 u.guard = u.guard.max(0.3);
             }
         }
-        if u.kind == groups::CAPTAIN {
+        if groups::named(u.kind) == groups::CAPTAIN {
             if (self.tick + i as u32) % 30 == 0 && u.arm == 0 {
                 u.mark = if u.target == NONE { self.far_foe(&u) } else { NONE };
             }
             if let Some(t) = self.units.get(u.mark as usize).filter(|t| u.target == NONE && t.alive && t.team != u.team && !stunned) {
-                u.bow = u.bow.max(1.2);
-                if u.cooldown <= 0.0 && u.strike < 0.0 {
-                    u.arm = if u.spell <= 0.0 && dist2(&t.pos, &u.pos) > 100.0 && self.dense(t) { 2 } else { 1 };
+                // From the saddle he only throws fire.
+                let fire = u.spell <= 0.0 && dist2(&t.pos, &u.pos) > 100.0;
+                if u.kind == groups::CAPTAIN {
+                    u.bow = u.bow.max(1.2);
+                }
+                if u.cooldown <= 0.0 && u.strike < 0.0 && (u.kind == groups::CAPTAIN || fire && self.dense(t)) {
+                    u.arm = if fire && self.dense(t) { 2 } else { 1 };
                     if u.arm == 2 {
                         u.spell = groups::SPELL;
                     }

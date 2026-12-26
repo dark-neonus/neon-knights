@@ -137,7 +137,7 @@ impl Climber {
     pub fn of(kind: u8) -> Self {
         match kind {
             10 => Climber::Beast,
-            _ if kind == crate::sim::RIDER => Climber::Horse,
+            _ if kind == crate::sim::RIDER || kind == crate::sim::MOUNTED => Climber::Horse,
             _ => Climber::Man,
         }
     }

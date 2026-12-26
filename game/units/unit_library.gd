@@ -3,7 +3,7 @@ class_name UnitLibrary
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
 const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
 ## Stand-ins for kinds whose own model (U01 to U16) is missing.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01"]
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13"]
 const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
 const BONES := 23
 const FPS := 30.0
@@ -45,7 +45,7 @@ func _init(race := "human") -> void:
 func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else material
 
 func id_of(kind: int) -> String:
-	var own := "%s-U%02d" % [letter, kind + 1]
+	var own := "%s-U13r" % letter if kind == 16 else "%s-U%02d" % [letter, kind + 1]
 	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
 func name_of(kind: int) -> String:
 	return NAMES[letter][kind - 12] if kind > 11 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
