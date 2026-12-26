@@ -166,17 +166,21 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 - **Wall defence:** each layout lists shooting posts at the battlements (one per 2 m) and the walking routes between posts and stairs. Defending ranged units take the free posts nearest to the enemy, shoot down (+25% range from a wall) and get 50% cover from arrows; a fallen archer's post is refilled. Defending melee units hold gate, breaches and stair heads. Attackers come through gate, breaches and siege ladders, then up the stairs.
 - **Ladders:** soldiers place ladders against walls and climb them. A placed ladder stays and can be used again by anyone. Men on the wall can push it over; everyone on it falls and takes fall damage.
   - Player: **F** raises a ladder at a wall, **E** climbs, pushes a ladder over from above, or lets go. Soldiers use ladders while the gate is shut, at most 8 per castle; one defender needs 6.5 s to push one over (D).
-- **Breakable walls (D):** plain stretches of wall have 4000 health (Elf 1600). Beasts, fireballs and shockwaves harm them; below 65% they crack, at 0 they fall, men on top fall too, and both armies walk through the gap. Towers, stairs and gatehouses stand firm.
-- **Riders:** up to 4 bowmen climb on a beast near them; the player steps on and off with **E** and walks about on its back.
+- **Breakable walls (D):** plain stretches of wall have 4000 health (Elf 1600). Beasts, fireballs and shockwaves harm them; below 65% they crack, at 0 they fall, men on top fall too, and both armies walk through the gap. Fireballs also bring down houses (700 health) and harm gates. Towers, stairs and gatehouses stand firm.
+- **Riders:** up to 4 bowmen climb on a beast near them; the player steps on and off with **E** and walks about on its back. **C** takes or gives back the reins: the beast then goes and strikes as the player wants.
 - HP: gate 1500, wood wall 800, stone wall 4000, tower 6000. Swords and arrows do 2% damage to stone and 30% to wood; hammer and fireball 50%; siege 100%.
-- **Engines (S):** S01 catapult (400 damage, 5 m, 8 s, 250 m), S02 trebuchet (1200, 7 m, 18 s, 400 m), S03 battering ram (250 per hit on gates, 3 s). Crew of 2 bots; the player can take over. Engines can be destroyed.
+- **Engines (S):** S01 catapult (400 damage, 5 m, 8 s, 250 m), S02 trebuchet (1200, 7 m, 18 s, 400 m), S03 battering ram (250 per hit on gates, 3 s). Crew of 2 bots; the player can take over. Engines can be destroyed. Each race builds its own machines with the same values (D), such as the giant zombie with a bag of stones.
 
 ## 10. AI and difficulty
 
-- Army commander assigns squads (8-20) to objectives; squads march in formation, then fight individually.
+- **Commander (D):** each side follows one plan at a time, equally clever on every level of difficulty, and calls it out (horn and a line on the screen). Squads of 8-20 get a part in it. A plan lasts 45 s, or until it succeeds, 40% of the men are lost or the end is near (`native/src/mind.rs`).
+  - Field: all to one flag; one flag from three sides; feint; riders behind the lines; hold when weaker or ahead.
+  - Attacking a castle: wait 66 m outside the wall while the engines work, storm when a gate or wall is open (or after 150 s), fall back for fresh men.
+  - Defending: bowmen on the walls, spears and swords behind the threatened gate or breach, riders out against the engines, men sent up against climbers, the keep at last.
+  - End: with no reserves and fewer than 25 men the weaker side stands together and the stronger one hunts it down.
 - Melee surrounds, ranged keeps distance, spearmen face cavalry, cavalry flanks, mages aim at crowds, defenders man walls, crews man engines. Wounded soldiers seek healing packs if near.
 - **Fronts:** each army marches, forms up out of reach, storms together and draws back when outnumbered. Spearmen stand in front, archers behind and back off while they reload; wings go for the enemy's archers.
-- **Difficulty** (settings, five levels, enemy only): Green, Easy, Medium, Hard, Deadly. It sets scatter and foresight of shots, how far they see, reaction, pace, misses and guard. Green enemies use no tactics. Values: `SKILLS` in `native/src/sim.rs`.
+- **Difficulty** (settings, five levels, enemy only): Green, Easy, Medium, Hard, Deadly. It sets only accuracy (scatter, foresight, misses, guard), how far they see and how fast they react, never their plans. Values: `SKILLS` in `native/src/sim.rs`.
 
 ## 11. Progression
 

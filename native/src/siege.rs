@@ -55,6 +55,7 @@ pub struct Breach {
     solid: Solid,
     flags: Vec<Flow>,
     ways: [Flow; 2],
+    holes: Vec<mind::Hole>,
 }
 
 impl Sim {
@@ -170,6 +171,7 @@ impl Sim {
 
     fn breach_work(&self, pieces: Vec<usize>) -> impl FnOnce() -> Breach + Send + use<> {
         let (terrain, solid, base) = (self.terrain.clone(), self.solid.clone(), self.base);
+        let broken: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0 && soft(self.terrain.works.pieces[*k].id)).collect();
         let flags: Vec<(f32, f32)> = self.game.iter().flat_map(|m| m.flags.iter().map(|f| f.pos)).collect();
         move || {
             let (mut t, mut s) = ((*terrain).clone(), (*solid).clone());
@@ -178,13 +180,14 @@ impl Sim {
                 s.remove(k);
             }
             let ways = [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)];
-            Breach { flags: flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect(), ways, solid: s, terrain: t }
+            Breach { flags: flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect(), ways, holes: mind::holes(&t, &broken), solid: s, terrain: t }
         }
     }
 
     fn take_breach(&mut self, b: Breach) {
         (self.terrain, self.solid) = (Arc::new(b.terrain), Arc::new(b.solid));
         self.flow = b.ways.map(Arc::new);
+        self.holes = b.holes;
         if let Some(m) = &mut self.game {
             for (f, way) in m.flags.iter_mut().zip(b.flags) {
                 f.flow = way;
