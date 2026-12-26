@@ -40,7 +40,8 @@ func run(main: Node, folder: String) -> void:
 	await _press(KEY_F3); await _wait(1.5); _check("F3 shows the frames per second", FpsMeter.visible and FpsMeter._label.text.contains("FPS"))
 	await _shot("battle")
 	await _press(KEY_F3); await _wait(.2); _check("F3 hides them", not FpsMeter.visible)
-	await _press(KEY_ESCAPE); await _wait(.5); _check("Escape pauses", get_tree().paused and b.pause.visible); await _shot("pause")
+	_check("frames are limited to the screen", Engine.max_fps == roundi(DisplayServer.screen_get_refresh_rate()))
+	await _press(KEY_ESCAPE); await _wait(.5); _check("Escape pauses", get_tree().paused and b.pause.visible); _check("the pause needs few frames", Engine.max_fps == 60); await _shot("pause")
 	await _click("Settings"); await _wait(.4); await _shot("settings")
 	await _press(KEY_ESCAPE); await _wait(.4); await _press(KEY_ESCAPE); await _wait(.4); _check("Escape resumes", not get_tree().paused and not b.pause.visible)
 	# Saving: by key, from the pause, any number of times; then loading from the list.

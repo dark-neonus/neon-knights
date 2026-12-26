@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [autoload]
 
 FpsMeter="*res://ui/hud/fps.gd"
+Pace="*res://profile/pace.gd"
 
 [display]
 window/size/viewport_width=1920
