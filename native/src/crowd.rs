@@ -1,0 +1,167 @@
+//! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
+use crate::sim::{ANIM_DEATH, ANIM_RUN, ANIMS, BEAST, DEFS, DT, KINDS, NONE, Sim, Unit, angle_delta, crew};
+use godot::classes::MultiMesh;
+use godot::prelude::*;
+use rayon::prelude::*;
+
+/// Up to these distances a man is drawn with the first, second and third mesh, beyond with the fourth.
+const LOD_DIST: [f32; 3] = [25.0, 80.0, 150.0];
+/// The meshes that are seen, and two that only cast shadows: those of men close by and those further away, each one level coarser than the man.
+pub const LODS: usize = 6;
+const SHADE: usize = 4;
+/// Shadows end here.
+const SHADE_DIST: f32 = 115.0;
+/// Beasts have bones of their own up to this distance.
+pub const BEAST_DIST: f32 = 90.0;
+const STRIDE: usize = 16;
+/// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
+const RUN_PACE: f32 = 1.5;
+
+/// One animation clip inside the baked bone texture.
+#[derive(Clone, Copy, Default)]
+pub struct Clip {
+    pub start: f32,
+    pub frames: f32,
+    pub fps: f32,
+    pub looped: bool,
+}
+
+pub struct Eye {
+    pub at: Vector3,
+    pub forward: Vector3,
+    pub half_angle: f32,
+    /// Fraction between two ticks.
+    pub f: f32,
+}
+
+/// Clip per team, unit kind and animation state.
+type Clips = [[[Clip; ANIMS]; KINDS]; 2];
+
+#[derive(Default)]
+pub struct Crowd {
+    pub clips: Clips,
+    /// Beasts beyond `BEAST_DIST` are drawn here.
+    pub far_beasts: bool,
+    meshes: Vec<Option<Gd<MultiMesh>>>,
+    arrows: Option<Gd<MultiMesh>>,
+}
+
+fn slot(team: usize, kind: usize, lod: usize) -> usize {
+    (team * KINDS + kind) * LODS + lod
+}
+
+/// Writes one man; those out of sight only if their shadow may be seen.
+fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut [Vec<f32>]) {
+    let lerp = |a: f32, b: f32| a + (b - a) * eye.f;
+    let p = [lerp(u.prev[0], u.pos[0]), lerp(u.prev[1], u.pos[1]), lerp(u.prev[2], u.pos[2])];
+    let to = Vector3::new(p[0], p[1] + 1.0, p[2]) - eye.at;
+    let dist = to.length();
+    let (sin, cos) = eye.half_angle.min(1.5).sin_cos();
+    let along = to.dot(eye.forward);
+    let off = (dist * dist - along * along).max(0.0).sqrt() * cos - along * sin; // metres outside the cone of view
+    let seen = dist < 6.0 || off < 3.0;
+    let shade = dist < SHADE_DIST && (dist < 30.0 || off < 9.0);
+    if !seen && !shade {
+        return;
+    }
+    let yaw = u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * eye.f;
+    let k = DEFS[u.kind as usize].scale * swell;
+    let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
+    // Below 0: how frozen he is.
+    let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
+    let (team, kind) = (u.team as usize, u.kind as usize);
+    let c = &clips[team][kind][u.anim as usize];
+    let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
+    let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
+    let row = [
+        cy, 0.0, sy, p[0], //
+        0.0, k, 0.0, p[1], //
+        -sy, 0.0, cy, p[2], //
+        c.start + frame.floor(), u.team as f32, u.flash, dead,
+    ];
+    let size = if u.kind == BEAST { dist / 3.0 } else { dist }; // so much larger in the picture
+    if seen {
+        out[slot(team, kind, LOD_DIST.iter().filter(|d| size > **d).count())].extend_from_slice(&row);
+    }
+    if shade {
+        out[slot(team, kind, SHADE + (dist > LOD_DIST[0]) as usize)].extend_from_slice(&row);
+    }
+}
+
+impl Crowd {
+    pub fn set_mesh(&mut self, team: usize, kind: usize, lod: usize, mm: Gd<MultiMesh>) {
+        self.meshes.resize(2 * KINDS * LODS, None);
+        self.meshes[slot(team, kind, lod)] = Some(mm);
+    }
+
+    pub fn set_arrows(&mut self, mm: Gd<MultiMesh>) {
+        self.arrows = Some(mm);
+    }
+
+    pub fn draw(&mut self, s: &Sim, eye: &Eye) {
+        if self.meshes.is_empty() {
+            return;
+        }
+        // The player sees through his own eyes, so his body is not drawn.
+        let own = if s.player.id == NONE { usize::MAX } else { s.player.id as usize };
+        let (clips, far_beasts) = (&self.clips, self.far_beasts);
+        const SHARE: usize = 1024;
+        let parts: Vec<Vec<Vec<f32>>> = crew().install(|| {
+            s.units.par_chunks(SHARE).enumerate().map(|(c, men)| {
+                let mut out = vec![vec![]; 2 * KINDS * LODS];
+                for (k, u) in men.iter().enumerate() {
+                    if u.kind == BEAST && !(far_beasts && Vector3::from_array(u.pos).distance_to(eye.at) > BEAST_DIST) {
+                        continue;
+                    }
+                    if u.kind != u8::MAX && c * SHARE + k != own {
+                        write(clips, u, s.swell(c * SHARE + k, u), s.ghostly(c * SHARE + k, u), eye, &mut out);
+                    }
+                }
+                out
+            }).collect()
+        });
+        for (k, mm) in self.meshes.iter_mut().enumerate() {
+            if let Some(mm) = mm {
+                let rows: Vec<&[f32]> = parts.iter().map(|p| p[k].as_slice()).filter(|r| !r.is_empty()).collect();
+                send(&rows, STRIDE, mm);
+            }
+        }
+        if let Some(mm) = &mut self.arrows {
+            let mut rows = vec![];
+            for a in s.arrows.iter().filter(|a| !a.fire) {
+                let l = |i: usize| a.prev[i] + (a.pos[i] - a.prev[i]) * eye.f;
+                let z = Vector3::new(a.vel[0], a.vel[1], a.vel[2]).normalized();
+                let x = Vector3::UP.cross(z).try_normalized().unwrap_or(Vector3::RIGHT);
+                let y = z.cross(x);
+                rows.extend_from_slice(&[x.x, y.x, z.x, l(0), x.y, y.y, z.y, l(1), x.z, y.z, z.z, l(2)]);
+            }
+            send(&[&rows], 12, mm);
+        }
+    }
+}
+
+/// Puts the rows of all threads one after the other into a MultiMesh, which grows and shrinks in steps.
+fn send(rows: &[&[f32]], stride: usize, mm: &mut Gd<MultiMesh>) {
+    let used: usize = rows.iter().map(|r| r.len()).sum::<usize>() / stride;
+    if used == 0 {
+        if mm.get_visible_instance_count() != 0 {
+            mm.set_visible_instance_count(0);
+        }
+        return;
+    }
+    let mut room = mm.get_instance_count() as usize;
+    if used > room || used * 6 < room && room > 128 {
+        room = (used * 3 / 2).next_multiple_of(64);
+        mm.set_visible_instance_count(0);
+        mm.set_instance_count(room as i32);
+    }
+    let mut all = PackedFloat32Array::new();
+    all.resize(room * stride);
+    let mut at = 0;
+    for r in rows {
+        all.as_mut_slice()[at..at + r.len()].copy_from_slice(r);
+        at += r.len();
+    }
+    mm.set_buffer(&all);
+    mm.set_visible_instance_count(used as i32);
+}

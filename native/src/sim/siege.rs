@@ -14,8 +14,10 @@ const RAM: f32 = 2000.0;
 /// Metres a second on a ladder, and seconds to raise one.
 const CLIMB: f32 = 2.2;
 const RAISE: f32 = 2.5;
+/// Ticks until the ways through a fallen wall are known.
+const MEND: u32 = 60;
 /// Ladders a side keeps at one castle.
-const LADDERS: usize = 8;
+pub(super) const LADDERS: usize = 8;
 /// Seconds the men on the wall need to push one over.
 /// Men of the reserve that the player's own beast costs.
 const BEAST_PRICE: i32 = 8;
@@ -153,10 +155,12 @@ impl Sim {
 
     /// Opens the ways through broken walls. The work is done on another thread and taken over when ready.
     pub(super) fn step_walls(&mut self) {
-        if let Some(rx) = &self.mending {
-            if let Ok(b) = rx.try_recv() {
+        if let Some((due, rx)) = &mut self.mending {
+            // Always after the same time, so that the battle does not depend on the machine.
+            if *due == self.tick {
+                let b = rx.get_mut().unwrap().recv();
                 self.mending = None;
-                self.take_breach(*b);
+                self.take_breach(*b.expect("the ways are computed"));
             }
         } else if !self.falling.is_empty() {
             let (tx, rx) = channel();
@@ -165,7 +169,7 @@ impl Sim {
             std::thread::spawn(move || {
                 let _ = tx.send(Box::new(work()));
             });
-            self.mending = Some(rx);
+            self.mending = Some((self.tick + MEND, Mutex::new(rx)));
         }
     }
 
@@ -179,8 +183,13 @@ impl Sim {
                 t.breach(k);
                 s.remove(k);
             }
-            let ways = [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)];
-            Breach { flags: flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect(), ways, holes: mind::holes(&t, &broken), solid: s, terrain: t }
+            let (ways, flags, holes) = std::thread::scope(|c| {
+                let holes = c.spawn(|| mind::holes(&t, &broken));
+                let ways = c.spawn(|| [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)]);
+                let flags = flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect();
+                (ways.join().unwrap(), flags, holes.join().unwrap())
+            });
+            Breach { flags, ways, holes, solid: s, terrain: t }
         }
     }
 
@@ -261,6 +270,15 @@ impl Sim {
     }
 
     pub(super) fn step_ladders(&mut self) {
+        self.low = vec![false; self.ladders.len()];
+        if !self.ladders.is_empty() {
+            for u in self.units.iter().filter(|u| u.ladder != 0) {
+                let k = u.ladder as usize - 1;
+                if self.ladders.get(k).is_some_and(|l| u.pos[1] <= self.spots[l.spot as usize].foot[1] + 1.7) {
+                    self.low[k] = true;
+                }
+            }
+        }
         for k in 0..self.ladders.len() {
             let (s, l) = (self.spots[self.ladders[k].spot as usize], &mut self.ladders[k]);
             l.up = if l.raise { (l.up + DT / RAISE).min(1.0) } else { (l.up - DT * 1.5).max(0.0) };
@@ -284,7 +302,7 @@ impl Sim {
     }
 
     /// The way of a man who storms a castle over its walls. None: he goes on as he would.
-    pub(super) fn storm(&mut self, u: &mut Unit, i: usize) -> Option<[f32; 2]> {
+    pub(super) fn storm(&self, u: &Unit, i: usize, out: &mut men::Out) -> Option<[f32; 2]> {
         let m = self.game.as_ref()?;
         let f = m.flags[m.squads[u.squad as usize].goal].pos;
         let c = self.terrain.works.castles.iter().position(|c| c.flag == f)?;
@@ -301,11 +319,10 @@ impl Sim {
             }
             if d < 1.8 {
                 if !l.raise {
-                    self.ladders[k].raise = true;
+                    out.acts.push((i as u32, men::Act::Raise(k)));
                 }
-                let room = l.up >= 1.0 && self.units.iter().all(|o| o.ladder != k as u32 + 1 || o.pos[1] > s.foot[1] + 1.7);
-                if room {
-                    (u.ladder, u.rung) = (k as u32 + 1, 0.0);
+                if l.up >= 1.0 && !self.low[k] {
+                    out.acts.push((i as u32, men::Act::Climb(k)));
                 }
                 return Some([0.0; 2]);
             }
@@ -333,7 +350,7 @@ impl Sim {
         let (d, foot) = (dist2(&pick.foot, &u.pos).sqrt(), pick.foot);
         if d < 5.0 && (foot[1] - u.pos[1]).abs() < 2.0 {
             if self.ladders.len() < LADDERS {
-                self.place_ladder(u.team, &u.pos.clone(), 7.0);
+                out.acts.push((i as u32, men::Act::Bring));
             }
             return None;
         }

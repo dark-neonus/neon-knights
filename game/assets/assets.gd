@@ -1,6 +1,6 @@
 class_name Assets
 ## Where a file lies follows from its ID: the first letter is the people, the next its kind. H-B01 is human/buildings/H-B01.glb.
-## The same rule stands in assets_src/base/places.py and viewer/index.html.
+## The same rule stands in assets_src/base/places.py.
 const ROOT := "res://assets/"
 const RACES := {"H": "human", "E": "elf", "N": "necropolis", "X": "shared"}
 const KINDS := {"U": "units", "W": "units", "B": "buildings", "D": "buildings", "S": "machines", "P": "props", "T": "music", "V": "voices", "F": "effects"}

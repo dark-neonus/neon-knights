@@ -23,6 +23,7 @@ render_mode cull_disabled;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 team : source_color;
+uniform float gore = 0.0; // blood on the steel
 varying vec3 at;
 varying vec3 side;
 void vertex() {
@@ -56,6 +57,7 @@ void fragment() {
 	vec3 r1 = cross(dy, NORMAL); vec3 r2 = cross(NORMAL, dx); float det = dot(dx, r1);
 	vec3 slope = sign(det) * (dFdx(n) * r1 + dFdy(n) * r2) * bump;
 	NORMAL = normalize(abs(det) * NORMAL - slope);
+	if (metal && gore > 0.0) c = mix(c, vec3(0.16, 0.004, 0.005), smoothstep(1.0 - gore * 0.46, 1.10 - gore * 0.46, noise(vec3(5.0)) * 0.7 + n * 0.3) * 0.92);
 	ALBEDO = c; AO = shade; AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = clamp(rough + 0.25 * (n - 0.5) - 0.10 * COLOR.g * float(metal), 0.2, 1.0);
 	METALLIC = metal ? 0.30 : 0.0; SPECULAR = metal ? 0.5 : 0.3;
