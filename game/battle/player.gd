@@ -28,6 +28,8 @@ const RIDER := 7
 const FIRE_MAGE := 8
 const ICE_MAGE := 9
 const ARMS := {KEY_1: 0, KEY_2: 1, KEY_4: 2, KEY_5: 3} # 3 is kept for the crossbow
+var book: Control # the spellbook of the HUD
+var wings: Node3D # set by MagicView: he flies while wings.on
 signal stepped
 signal taken
 signal mounted
@@ -42,6 +44,7 @@ func spawned() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not active or not state.get("alive", false): return
+	if book and book.input(e): return
 	if e is InputEventMouseMotion:
 		var k := sense * cam.fov / 80.0
 		yaw -= e.relative.x * k; pitch = clampf(pitch - e.relative.y * k, -1.45, 1.45); hands.look(e.relative)
@@ -51,14 +54,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F: _raise = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C: _reins = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R: sim.give_up()
-	elif e is InputEventKey and e.pressed and not e.echo and state.kind == HERO and Skills.CODES.has(e.physical_keycode): skill(Skills.CODES.find(e.physical_keycode))
 	elif e is InputEventKey and e.pressed and not e.echo and ARMS.has(e.physical_keycode): take(ARMS[e.physical_keycode])
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: take(posmod(hands.item + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 4))
-
-## Uses the skill that lies on a key.
-func skill(slot: int) -> void:
-	var i: int = Skills.slots[slot]
-	if i >= 0: sim.cast(Skills.ACTIVE.keys().find(i) + 1)
 
 ## The hero changes his weapon.
 func take(item: int) -> void:
@@ -67,6 +64,9 @@ func take(item: int) -> void:
 	if state.item != hands.item: hands.item = state.item; hands.equip(HERO); hands.kick(Vector3(0, -.22, .05)); taken.emit()
 
 func press(down: bool) -> void:
+	if wings and wings.on:
+		if down: _attack = 1.0 # the dash
+		_held = false; hands.charge = 0.0; return
 	if down: _held = true
 	elif _held:
 		_held = false
@@ -80,7 +80,7 @@ func update(dt: float, f: float) -> void:
 	var walk := Vector2.ZERO; var keys := 0; var on := active
 	if on:
 		walk = Vector2(int(_down(KEY_D, KEY_RIGHT)) - int(_down(KEY_A, KEY_LEFT)), int(_down(KEY_W, KEY_UP)) - int(_down(KEY_S, KEY_DOWN))).limit_length()
-		keys = int(_down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump) << 2 | int(_call) << 4 | int(_raise) << 5 | int(_reins) << 6
+		keys = int(_down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump or wings and wings.on and _down(KEY_SPACE)) << 2 | int(_call) << 4 | int(_raise) << 5 | int(_reins) << 6
 	var block := on and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	order(dt, walk, keys, block)
 
@@ -101,17 +101,22 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high, 1 - exp((-6 if riding else -12) * dt))
 	var before := sin(hands._bob)
 	hands.loaded = state.ready
-	hands.update(dt, minf(speed, 6.5), running and not riding, guard)
+	hands.update(dt, minf(speed / 1.5, 6.5), running and not riding, guard)
 	if speed > .5 and signf(before) != signf(sin(hands._bob)): stepped.emit()
 	_shake = move_toward(_shake * exp(-7 * dt), 0, dt * .05); _roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
 	cam.position = state.pos + Vector3(0, _eye - _drop - absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5), 0)
 	cam.rotation = Vector3(pitch + (randf() - .5) * _shake * .12, yaw + PI + (randf() - .5) * _shake * .12, _roll + (randf() - .5) * _shake * .1)
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
+	if wings: wings.ride(self, dt)
 	var near := 1.5 if state.kind == HERO and state.item == 3 or state.kind == FIRE_MAGE else 1.0 if state.kind == ICE_MAGE else 3.0 # how much closer things look while he aims
-	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 10.0 else 1.07 if running else 1.0
+	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 15.0 else 1.07 if running else 1.0
 	cam.fov = lerpf(cam.fov, fov * zoom, 1 - exp(-8 * dt))
 	var same := tan(deg_to_rad(cam.fov) / 2) / tan(deg_to_rad(fov) / 2)
 	hands.scale = Vector3(same, same, 1) # what he holds does not come closer with the view
+
+## His blade takes some of the blood of whom he hits near by.
+func bloodied(effects: Effects, at: Vector3) -> void:
+	if not state.get("ranged", true) and at.distance_to(cam.position) < 7: effects.blade = minf(1., effects.blade + .22)
 
 func hurt(angle: float, damage: float) -> void:
 	_shake += clampf(damage / 45.0, .15, .9); _roll += .10 * signf(angle) * minf(absf(angle), 1.0); _drop += minf(damage * .004, .16)

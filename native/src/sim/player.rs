@@ -59,7 +59,7 @@ impl Sim {
         let mut u = self.units[i];
         let def = self.player_def(&u);
         let item = if u.kind == HERO { self.player.item } else { 0 };
-        let most = if self.magic.cheat { 0.25 } else { f32::MAX };
+        let most = if self.magic.heroes[0].cheat { 0.25 } else { f32::MAX };
         for w in &mut self.player.wait {
             *w = w.min(most) - DT;
         }
@@ -90,14 +90,14 @@ impl Sim {
         let stunned = u.stun > 0.0;
         let busy = input.walk != [0.0; 2] || input.jump || input.attack > 0.0 || input.block || self.player.air > 0.0 || stunned || u.strike >= 0.0;
         self.player.calm = if busy { 0.0 } else { self.player.calm + DT };
-        if self.player.calm > self.quiet() {
+        if self.player.calm > REST {
             u.hp = (u.hp + def.hp * HEALING * DT).min(def.hp);
         }
         self.player.horse = u.kind == RIDER || self.player.horse != input.horse; // a horseman never leaves his own
         let riding = self.player.horse;
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = if riding { HORSE_SPEED * self.steed() * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
+        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
 
         // Blow or shot.
         let mut breath = false;
@@ -162,7 +162,7 @@ impl Sim {
             self.step_rung(&mut u, if ahead > 0.3 { 1.0 } else if ahead < -0.3 { -1.0 } else { 0.0 });
             u.yaw = yaw;
             true
-        } else if self.player.engine != 0 && self.at_engine(&mut u) {
+        } else if self.player.engine != 0 && self.at_engine(&mut u) || self.soar(&mut u, &input, def.speed) {
             true
         } else {
             u.mount != 0 && self.carry(&mut u, input.walk.map(|w| if self.player.reins { 0.0 } else { w * pace }))
@@ -245,7 +245,7 @@ impl Sim {
         }
         let p = self.player.power;
         if wave {
-            let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2 * def.scale, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2 * def.scale], if u.kind == HERO { WAVE * self.earth() * (0.45 + 0.55 * p) } else { QUAKE + 1.0 });
+            let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2 * def.scale, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2 * def.scale], if u.kind == HERO { WAVE * (0.45 + 0.55 * p) } else { QUAKE + 1.0 });
             self.tell(What::Wave, at, radius, p);
             self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32, None);
         }
@@ -253,7 +253,7 @@ impl Sim {
             self.chill(&u, i as u32, &def);
         }
         // A full-power blow cuts through up to three men, a quick one hits one.
-        let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 6.5 { 2.0 } else { 1.0 };
+        let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 9.75 { 2.0 } else { 1.0 };
         for (n, (_, j)) in blows.into_iter().take(if p > 0.7 || u.kind == 5 { 3 } else { 1 }).enumerate() {
             let k = charge * against(u.kind, self.units[j].kind);
             self.hurt(j, def.damage * k * (0.9 + 1.4 * p) * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
@@ -262,9 +262,9 @@ impl Sim {
 
     /// The player ends his life, whatever protects him.
     pub fn give_up(&mut self) {
-        let cheat = std::mem::take(&mut self.magic.cheat);
-        (self.magic.bats, self.magic.reborn) = (0.0, true);
+        let cheat = std::mem::take(&mut self.magic.heroes[0].cheat);
+        (self.magic.heroes[0].dash, self.magic.heroes[0].reborn) = (0.0, true);
         self.hurt(self.player.id as usize, 1.0e9, None, NONE);
-        self.magic.cheat = cheat;
+        self.magic.heroes[0].cheat = cheat;
     }
 }

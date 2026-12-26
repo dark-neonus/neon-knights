@@ -66,7 +66,7 @@ func open_controls() -> void:
 func _open_settings() -> void:
 	page = "settings"
 	_clear()
-	_settings(Vector2(510, 90), _main)
+	_settings(Vector2(510, 50), _main)
 
 
 func _unhandled_input(event: InputEvent) -> void:
