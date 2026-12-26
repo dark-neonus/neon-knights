@@ -12,6 +12,7 @@ func _ready() -> void:
 	elif args.size() > 0 and args[0] == "hero":
 		var h: RefCounted = load("res://battle/hero_test.gd").new(60.0, args[1])
 		_battle(h.options(args.slice(2)), h)
+	elif args.size() > 0 and args[0] == "climb": var c: Node = load("res://battle/climb_test.gd").new(); add_child(c); c.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "walk": var w: Node = load("res://battle/walk_test.gd").new(); add_child(w); w.run(args.slice(1))
 	else:
 		_menu()

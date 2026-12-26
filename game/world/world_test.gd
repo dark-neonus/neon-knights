@@ -47,6 +47,11 @@ func _ready() -> void:
 			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 9.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
 			"sky": [c + o * (h + 60) + l * 100 + Vector3(0, 95, 0), c],
 		})
+		for k in (arg.call(4, "") as String).split(","): # "in:x:y:z:tx:ty:tz" looks from one place of the great building to another
+			if not k.begins_with("in:"): continue
+			var q := k.split(":"); var keep: Dictionary = Array(sim.castle_pieces()).filter(func(e: Dictionary) -> bool: return e.id == "B18" and e.castle == forts.size() - 1)[0]
+			var turn := Basis(Vector3.UP, deg_to_rad(keep.yaw)) * Basis.from_scale(keep.scale)
+			views[k] = [keep.pos + turn * Vector3(float(q[1]), float(q[2]), float(q[3])), keep.pos + turn * Vector3(float(q[4]), float(q[5]), float(q[6]))]
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
 	for w in (arg.call(1, "W01") as String).split(","):
@@ -61,7 +66,7 @@ func _ready() -> void:
 			print("%s %-6s GPU %.2f ms, CPU %.2f ms, draws %d, tris %.2fM" % [w, k, gpu / 60, cpu / 60, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
 			if dir != "":
 				await RenderingServer.frame_post_draw
-				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w, k])
+				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w, k.replace(":", "_")])
 	if a.size() > 6: await _costs(id)
 	get_tree().quit()
 

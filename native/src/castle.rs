@@ -358,7 +358,7 @@ impl Mason<'_> {
         self.terrace(kw, kb, kf, TIER, false);
         // The landmark fills the upper terrace.
         let mid = (kb + kf) as f32 / 2.0 * CELL;
-        self.put("B18", 0.0, 2.0 * TIER, mid - 4.0, 0, [1.0, 1.25, 1.0]);
+        self.put("B18", 0.0, 2.0 * TIER, mid - 4.0, 0, [1.0, 1.45, 1.0]);
         for i in -3..=3 {
             for j in kb + 1..=kf - 3 {
                 self.block(i, j, 2.0 * TIER + 24.0);

@@ -6,12 +6,26 @@ const PART := 60.0
 var _sim: BattleSim
 var _gates := {} # number -> {view, hinges, open, whole}
 
+## Lights inside the great buildings: place, colour, reach.
+const LAMPS := {
+	"N": [[Vector3(0, 10, -12.5), 24.0], [Vector3(-22, 5, -13), 16.0], [Vector3(22, 5, -13), 16.0], [Vector3(6, 22, -15), 17.0], [Vector3(-12, 27, -15), 14.0], [Vector3(-6, 35, -16), 15.0], [Vector3(-13, 52, -17), 13.0]],
+	"H": [[Vector3(0, 10, 4), 20.0], [Vector3(0, 9, -9), 18.0], [Vector3(0, 22, -2.8), 15.0], [Vector3(8, 6, -2.8), 13.0], [Vector3(-8, 6, -2.8), 13.0], [Vector3(8.9, 14, 9), 11.0], [Vector3(-8.9, 14, 9), 11.0]],
+	"E": [[Vector3(0, 9.5, 12), 15.0], [Vector3(9, 50, 0), 14.0], [Vector3(-9, 50, 0), 14.0]]}
+const GLOW := {"N": Color(1, .42, .22), "H": Color(1, .74, .42), "E": Color(1, .80, .45)}
+
+func _lamps(race: String, p: Dictionary) -> void:
+	for l: Array in LAMPS[race]:
+		var o := OmniLight3D.new(); o.light_color = GLOW[race]; o.light_energy = 4.0 if race == "N" else 2.2; o.omni_range = l[1]; o.omni_attenuation = .8; o.light_specular = .2
+		o.distance_fade_enabled = true; o.distance_fade_begin = 90; o.distance_fade_length = 40
+		o.position = p.pos + Basis(Vector3.UP, deg_to_rad(p.yaw)) * (l[0] * p.scale); add_child(o)
+
 func build(sim: BattleSim, races: Array) -> void:
 	_sim = sim
 	var groups := {}
 	for p: Dictionary in sim.castle_pieces():
 		var id: String = LETTER[races[p.team]] + "-" + p.id
 		if p.gate >= 0: _doors(id, p); continue
+		if p.id == "B18": _lamps(id.left(1), p)
 		var at := Vector3(floorf(p.pos.x / PART) + .5, 0, floorf(p.pos.z / PART) + .5) * PART
 		at.y = p.pos.y
 		var key := [id, p.team, at]

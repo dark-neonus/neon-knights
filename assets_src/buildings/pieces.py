@@ -649,8 +649,8 @@ def cathedral():
         ps += move([lathe([(0, y - 3, "trim"), (1.25, y - .2, "trim"), (1.25, y)], 8, "stone", smooth=0)] + turret(1.25, y, y + 7, by(9, 8, 8), 8, 1), polar(4.7, 0, a)[0], 0, polar(4.7, 0, a)[2] - 2.8)
     # front: portal, great window, stairs
     z = 11.0
-    ps += arch_ring(4.2, 1.2, 6.0, 9.4, z - .1, z + 1.3, .7) + arch_ring(3.0, 1.2, 5.4, 8.0, z - .1, z + .7, .5) + [arch(3.0, 1.2, 5.4, 8.0, z - .1, z + .14, "wood", 8)]
-    ps += [box(-1.5, 1.5, y - .13, y + .13, z + .1, z + .24, "metal") for y in (2.6, 4.6)] + [prism([(-3.4, 8.6), (3.4, 8.6), (0, 13.6)], z - .1, z + .9, "z", "trim", "trim")]
+    ps += arch_ring(4.2, 1.2, 6.0, 9.4, z - .1, z + 1.3, .7) + arch_ring(3.0, 1.2, 5.4, 8.0, z - .1, z + .7, .5) + ([arch(3.0, 1.2, 5.4, 8.0, z - .1, z + .14, "wood", 8)] + [box(-1.5, 1.5, y - .13, y + .13, z + .1, z + .24, "metal") for y in (2.6, 4.6)] if R != "H" else [])
+    ps += [prism([(-3.4, 8.6), (3.4, 8.6), (0, 13.6)], z - .1, z + .9, "z", "trim", "trim")]
     ps += arch_ring(3.6, 13.9, 17.2, 20.6, z - .1, z + .5, .5) + [arch(3.6, 13.9, 17.2, 20.6, z - .1, z + .16, by("glass", "glow", "glass"), 8)] + [box(x - .1, x + .1, 13.9, 19.2, z, z + .3, "trim", core="trim") for x in (-.7, .7)]
     ps += [lathe([(0, -.2, "trim"), (1.4, -.2, "trim"), (1.4, .3, "trim"), (1.0, .3, by("glass", "glow", "accent")), (0, .3)], 12, "trim", core="trim").move(0, 23.6, z, r=rot((1, 0, 0), 90))]
     ps += [box(-3.6 - .3 * i, 3.6 + .3 * i, -1, 1.2 - .24 * i, z + 1.2, z + 2.2 + .45 * i, "trim", top="floor", core="trim") for i in range(5)]
@@ -664,7 +664,40 @@ def cathedral():
             ps += vine([(s * 12.6, -.5, 12.6), (s * 11.6, 5, 12.7), (s * 7.6, 11, 13.0), (s * 6.0, 17, 11.8), (s * 8.4, 23, 13.0), (s * 9.6, 28, 12.6)], .6, 12, 6)
             ps += vine([(s * 13, -.5, -9), (s * 11.8, 7, -7.4), (s * 11.7, 13, -2.2), (s * 8, 19, 1.4), (s * 4.6, 26, 1.4), (s * 3.2, 34, 1.4)], .7, 12, 6)
         ps += [clump((s * u(5, 10), u(10, 20), u(-12, 8)), u(1.2, 2.0), rng=rng) for s in (-1, 1) for _ in range(7)]
+    if R == "H":
+        return dict(parts=h_inside(ps), whole=True, kind="keep", hp=30000, size=[27, 60, 30], walk=[], bites=[((8, 26, 10), 4)], stump=4, piece=26)
     return dict(parts=ps, kind="keep", hp=30000, size=[27, 60, 30], walk=[], bites=[((8, 26, 10), 4), ((-5, 20, 4), 4), ((0, 40, -3), 4)], stump=4, piece=26)
+
+
+def h_inside(ps):
+    """Opens the cathedral: nave, aisles and transept, winding stairs in the middle tower and in both front towers."""
+    import rooms as O
+    c, top, y = (0, -2.8), 33.0, 1.2
+    main, end = O.winding(c, 2.6, y, top, 180, rail=True)
+    cuts = [box(-4.8, 4.8, y, 19.2, -13.2, 10.2, "stone"), box(-9.0, 9.0, y, 9.7, -12.2, 8.7, "stone"), box(-10.6, 10.6, y, 16.2, -6.2, .6, "stone"), arch(3.0, y, 5.4, 8.0, 9.8, 12.5, "stone", 8), arch(3.4, 13.9, 17.2, 20.2, 9.9, 10.98, "stone", 8), O.well(c, 3.4, 18.5, top + 3.6)]
+    cuts += [O.door(c, a, 2.2, 6, top, 1.5, 2.8) for a in (0, 90, 180, 270)]
+    side, ways = [], [cuts[-1 - i] for i in range(4)]
+    for s in (-1, 1):
+        f, t = (s * 8.9, 10.0), 24.0
+        q, e = O.winding(f, 2.05, y, t, 230)
+        cuts += [O.well(f, 2.15, y, t + 3), O.door(f, 180, .5, 4, y, 2.2, 3.2), O.door(f, 0, 1.0, 6, t, 1.3, 2.5)]
+        side += q + O.landing(f, .3, 2.2, t, e, e + 210) + O.landing(f, 2.0, 4.6, t, -62, 62, rail=True) + O.rail((f[0] + 4.05, f[1] + 2.05), (f[0] + 1.9, f[1] + 1.0), t) + O.rail((f[0] - 4.05, f[1] + 2.05), (f[0] - 1.9, f[1] + 1.0), t)
+        cuts += [arch(w, h0, h0 + h * .62, h0 + h, 0, 2.2, "stone", 6).move(x, 0, z, yaw=90 * s) for x, w, h0, h, zs in ((s * 8.6, .7, 3.4, 5.0, (-11.5, -8.6, 3.2, 6.4)), (s * 4.4, .6, 15.2, 3.2, (-11.5, -8.6, 3.2, 6.4))) for z in zs] + [arch(1.1, 5.0, 9.3, 12.0, 0, 2.2, "stone", 6).move(s * 10.2, 0, -2.8, yaw=90 * s)]
+    ps = [q for p in ps for q in (carve([p], ways) if set(p.m) <= {"glass", "glow", "accent"} or not p.closed else carve([p], cuts, "stone"))]
+    ps += main + side + O.landing(c, .3, 3.5, top, end, end + 215)
+    for a in (0, 90, 180, 270):
+        ps += O.landing(c, 3.3, 6.6, top, a - 24, a + 24, rail=True) + [prism([(3.4, top - 3), (6.2, top - .3), (3.4, top - .3)], -.3, .3, "x", "trim", core="trim").move(c[0], 0, c[1], yaw=a)]
+        for d in (-23, 23):
+            u0, u1 = polar(3.7, 0, a + d), polar(6.4, 0, a + d)
+            ps += O.rail((u0[0] + c[0], u0[2] + c[1]), (u1[0] + c[0], u1[2] + c[1]), top)
+    for s in (-1, 1):
+        ps += [q for z in (-11.6, -7.0, 1.4, 5.2, 9.0) for q in O.pillar(s * 5.2, z, y, 9.8, .42)]
+        ps += [q for z in (3.0, 5.0, 7.0) for q in [box(s * 2.9 - 1.3, s * 2.9 + 1.3, y + .4, y + .52, z - .25, z + .25, "wood", core="wood"), box(s * 2.9 - 1.3, s * 2.9 + 1.3, y + .5, y + 1.0, z + .2, z + .28, "wood", core="wood")] + [box(s * 2.9 + d - .06, s * 2.9 + d + .06, y, y + .42, z - .2, z + .2, "wood", core="wood") for d in (-1.1, 1.1)]]
+        ps += move(banner(1.6, 5.5), s * 3.6, 18.0, -13.1) + [lathe([(.3, y, "metal"), (.07, y + .15), (.05, y + 1.5), (.22, y + 1.6), (.22, y + 1.7)], 6, "metal", core="metal").move(s * 2.6, 0, -9.0), flame(1.4).move(s * 2.6, y + 1.7, -9.0)]
+    ps += [box(-1.0, 1.0, y - .05, y + .04, -12.8, 10.6, "cloth", core="cloth"), box(-3.6, 3.6, y, y + .3, -13, -10.2, "trim", top="floor", core="trim"), box(-1.5, 1.5, y + .3, y + 1.3, -12.4, -11.6, "trim", core="trim"), box(-1.6, 1.6, y + 1.3, y + 1.42, -12.5, -11.5, "accent", core="accent")]
+    ps += [box(-.14, .14, y + 1.4, y + 4.2, -12.1, -11.9, "accent", core="accent"), box(-.8, .8, y + 3.0, y + 3.3, -12.1, -11.9, "accent", core="accent")]
+    ps += [p for s in (-1, 1) for p in [box(s * 3.0 - .08, s * 3.0 + .08, y, 6.4, 11.2, 13.8, "wood", core="wood")]]
+    return ps
 
 
 def grand_stairs():
