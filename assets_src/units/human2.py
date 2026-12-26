@@ -181,7 +181,7 @@ def captain(lod, horse=False):
         rows.append([o + d * q + V(0, 0, z) for q, z in ((.105, -.026), (.105, .026), (.250, .036), (.268, 0), (.250, -.036))])
     ps.append(on(S.grid(np.array(rows), "cloth", cap=(True, True), tint=1, smooth=35), "Head"))
     ps += [mantle(lod, "white", 0, .262, .10, .03), cap_e(lod, .74 if horse else .10, .36 if horse else .46)]
-    for s in "lr":
+    for s in "lr" if lod < 2 else "":
         ps += [limb("calf", "foot", ["calf"], [(.02, .056), (.35, .058), (.9, .050)], k, "steel", s, smooth=40), limb("lowerarm", "hand", ["lowerarm"], [(-.05, .042), (.15, .044), (.65, .030), (1.0, .046)], k, "steel", s, smooth=40)]
         if lod < 2:
             ps += [limb("lowerarm", "hand", ["lowerarm"], [(.86, .044), (1.0, .050)], k, "gold", s), limb("calf", "foot", ["calf"], [(.0, .060), (.07, .062)], k, "gold", s)]
@@ -269,6 +269,7 @@ PACK = "Quaternius (CC0) body, clothes and animations; "
 UNITS |= {"H-G01": spirit_unit(HORSE, "Spirit horse"), "H-U13": kind("Captain", captain, SWORDS), "H-U13r": dict(name="Captain on his horse", beast=HORSE, make=captain_rides, states=HORSE_STATES, source=SRC_),
           "H-U14": dict(name="Angel Knight", beast=ANGEL, make=h_u14, states=FLYER, source="Generated wings and armour; body Quaternius (CC0)"),
           "H-U15": dict(name="Peasant", make=h_u15, states=BRAWL, work=WORK, source=PACK + "hat and apron generated"), "H-U16": dict(name="Peasant Woman", make=h_u16, states=BRAWL, work=WORK, source=PACK + "skirt and scarf generated")}
+UNITS["H-U13"]["budget"], UNITS["H-U13r"]["budget"] = GENERAL, GENERAL_RIDES
 WEAPONS = {"H-W13": ("Hoe", hoe()), "H-W14": ("Mallet", mallet()), "H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
 if __name__ == "__main__":
     U.atlas.build(U.OUT + "/atlas.png")

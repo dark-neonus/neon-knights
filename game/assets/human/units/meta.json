@@ -1389,6 +1389,346 @@
    "start": 12361,
    "frames": 30,
    "loop": false
+  },
+  "u13_sword_idle": {
+   "start": 12391,
+   "frames": 100,
+   "loop": true
+  },
+  "u13_run": {
+   "start": 12491,
+   "frames": 30,
+   "loop": true
+  },
+  "u13_attack_slash": {
+   "start": 12521,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_attack_backhand": {
+   "start": 12554,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_attack_overhead": {
+   "start": 12587,
+   "frames": 38,
+   "loop": false
+  },
+  "u13_attack_lunge": {
+   "start": 12625,
+   "frames": 36,
+   "loop": false
+  },
+  "u13_hit_front": {
+   "start": 12661,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_head": {
+   "start": 12685,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_left": {
+   "start": 12709,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_right": {
+   "start": 12733,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_hit_back": {
+   "start": 12757,
+   "frames": 24,
+   "loop": false
+  },
+  "u13_knockdown": {
+   "start": 12781,
+   "frames": 72,
+   "loop": false
+  },
+  "u13_death_forward": {
+   "start": 12853,
+   "frames": 73,
+   "loop": false
+  },
+  "u13_death_twist": {
+   "start": 12926,
+   "frames": 73,
+   "loop": false
+  },
+  "u13_death_thrown": {
+   "start": 12999,
+   "frames": 33,
+   "loop": false
+  },
+  "u13_death_crumple": {
+   "start": 13032,
+   "frames": 30,
+   "loop": false
+  },
+  "u15_idle": {
+   "start": 13062,
+   "frames": 75,
+   "loop": true
+  },
+  "u15_run": {
+   "start": 13137,
+   "frames": 26,
+   "loop": true
+  },
+  "u15_box_right": {
+   "start": 13163,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_box_left": {
+   "start": 13187,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_box_hook": {
+   "start": 13211,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_front": {
+   "start": 13235,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_head": {
+   "start": 13259,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_left": {
+   "start": 13283,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_right": {
+   "start": 13307,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_hit_back": {
+   "start": 13331,
+   "frames": 24,
+   "loop": false
+  },
+  "u15_knockdown": {
+   "start": 13355,
+   "frames": 72,
+   "loop": false
+  },
+  "u15_death_forward": {
+   "start": 13427,
+   "frames": 73,
+   "loop": false
+  },
+  "u15_death_twist": {
+   "start": 13500,
+   "frames": 73,
+   "loop": false
+  },
+  "u15_death_thrown": {
+   "start": 13573,
+   "frames": 33,
+   "loop": false
+  },
+  "u15_death_crumple": {
+   "start": 13606,
+   "frames": 30,
+   "loop": false
+  },
+  "u15_walk": {
+   "start": 13636,
+   "frames": 40,
+   "loop": true
+  },
+  "u15_carry": {
+   "start": 13676,
+   "frames": 60,
+   "loop": true
+  },
+  "u15_hoe": {
+   "start": 13736,
+   "frames": 47,
+   "loop": true
+  },
+  "u15_hammer": {
+   "start": 13783,
+   "frames": 24,
+   "loop": true
+  },
+  "u15_harvest": {
+   "start": 13807,
+   "frames": 71,
+   "loop": true
+  },
+  "u15_sow": {
+   "start": 13878,
+   "frames": 79,
+   "loop": true
+  },
+  "u15_mend": {
+   "start": 13957,
+   "frames": 152,
+   "loop": true
+  },
+  "u15_sit": {
+   "start": 14109,
+   "frames": 50,
+   "loop": true
+  },
+  "u15_sit_talk": {
+   "start": 14159,
+   "frames": 88,
+   "loop": true
+  },
+  "u15_talk": {
+   "start": 14247,
+   "frames": 88,
+   "loop": true
+  },
+  "u15_arms_folded": {
+   "start": 14335,
+   "frames": 75,
+   "loop": true
+  },
+  "u16_idle": {
+   "start": 14410,
+   "frames": 75,
+   "loop": true
+  },
+  "u16_run": {
+   "start": 14485,
+   "frames": 25,
+   "loop": true
+  },
+  "u16_box_right": {
+   "start": 14510,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_box_left": {
+   "start": 14534,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_box_hook": {
+   "start": 14558,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_front": {
+   "start": 14582,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_head": {
+   "start": 14606,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_left": {
+   "start": 14630,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_right": {
+   "start": 14654,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_hit_back": {
+   "start": 14678,
+   "frames": 24,
+   "loop": false
+  },
+  "u16_knockdown": {
+   "start": 14702,
+   "frames": 72,
+   "loop": false
+  },
+  "u16_death_forward": {
+   "start": 14774,
+   "frames": 73,
+   "loop": false
+  },
+  "u16_death_twist": {
+   "start": 14847,
+   "frames": 73,
+   "loop": false
+  },
+  "u16_death_thrown": {
+   "start": 14920,
+   "frames": 33,
+   "loop": false
+  },
+  "u16_death_crumple": {
+   "start": 14953,
+   "frames": 30,
+   "loop": false
+  },
+  "u16_walk": {
+   "start": 14983,
+   "frames": 40,
+   "loop": true
+  },
+  "u16_carry": {
+   "start": 15023,
+   "frames": 60,
+   "loop": true
+  },
+  "u16_hoe": {
+   "start": 15083,
+   "frames": 47,
+   "loop": true
+  },
+  "u16_hammer": {
+   "start": 15130,
+   "frames": 24,
+   "loop": true
+  },
+  "u16_harvest": {
+   "start": 15154,
+   "frames": 71,
+   "loop": true
+  },
+  "u16_sow": {
+   "start": 15225,
+   "frames": 79,
+   "loop": true
+  },
+  "u16_mend": {
+   "start": 15304,
+   "frames": 152,
+   "loop": true
+  },
+  "u16_sit": {
+   "start": 15456,
+   "frames": 50,
+   "loop": true
+  },
+  "u16_sit_talk": {
+   "start": 15506,
+   "frames": 88,
+   "loop": true
+  },
+  "u16_talk": {
+   "start": 15594,
+   "frames": 88,
+   "loop": true
+  },
+  "u16_arms_folded": {
+   "start": 15682,
+   "frames": 75,
+   "loop": true
   }
  },
  "units": {
@@ -2100,6 +2440,94 @@
    ],
    "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
   },
+  "H-U13": {
+   "name": "Captain",
+   "race": "Human",
+   "tris": [
+    4934,
+    1857,
+    616
+   ],
+   "clips": [
+    "u13_sword_idle",
+    "u13_run",
+    "u13_attack_slash",
+    "u13_attack_backhand",
+    "u13_attack_overhead",
+    "u13_attack_lunge",
+    "u13_hit_front",
+    "u13_hit_head",
+    "u13_hit_left",
+    "u13_hit_right",
+    "u13_hit_back",
+    "u13_knockdown",
+    "u13_death_forward",
+    "u13_death_twist",
+    "u13_death_thrown",
+    "u13_death_crumple"
+   ],
+   "states": [
+    "u13_sword_idle",
+    "u13_run",
+    "u13_attack_slash",
+    "u13_attack_backhand",
+    "u13_attack_overhead",
+    "u13_attack_lunge",
+    "u13_hit_front",
+    "u13_hit_head",
+    "u13_hit_left",
+    "u13_hit_right",
+    "u13_hit_back",
+    "u13_knockdown",
+    "u13_death_forward",
+    "u13_death_twist",
+    "u13_death_thrown",
+    "u13_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+  },
+  "H-U13r": {
+   "name": "Captain on his horse",
+   "race": "Human",
+   "tris": [
+    7071,
+    2622,
+    846
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated",
+   "own_rig": true
+  },
   "H-U14": {
    "name": "Angel Knight",
    "race": "Human",
@@ -2138,6 +2566,144 @@
    ],
    "source": "Generated wings and armour; body Quaternius (CC0)",
    "own_rig": true
+  },
+  "H-U15": {
+   "name": "Peasant",
+   "race": "Human",
+   "tris": [
+    3070,
+    1187,
+    295
+   ],
+   "clips": [
+    "u15_idle",
+    "u15_run",
+    "u15_box_right",
+    "u15_box_left",
+    "u15_box_hook",
+    "u15_hit_front",
+    "u15_hit_head",
+    "u15_hit_left",
+    "u15_hit_right",
+    "u15_hit_back",
+    "u15_knockdown",
+    "u15_death_forward",
+    "u15_death_twist",
+    "u15_death_thrown",
+    "u15_death_crumple",
+    "u15_walk",
+    "u15_carry",
+    "u15_hoe",
+    "u15_hammer",
+    "u15_harvest",
+    "u15_sow",
+    "u15_mend",
+    "u15_sit",
+    "u15_sit_talk",
+    "u15_talk",
+    "u15_arms_folded"
+   ],
+   "states": [
+    "u15_idle",
+    "u15_run",
+    "u15_box_right",
+    "u15_box_left",
+    "u15_box_hook",
+    "u15_box_left",
+    "u15_hit_front",
+    "u15_hit_head",
+    "u15_hit_left",
+    "u15_hit_right",
+    "u15_hit_back",
+    "u15_knockdown",
+    "u15_death_forward",
+    "u15_death_twist",
+    "u15_death_thrown",
+    "u15_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; hat and apron generated",
+   "work": {
+    "walk": "u15_walk",
+    "carry": "u15_carry",
+    "hoe": "u15_hoe",
+    "hammer": "u15_hammer",
+    "harvest": "u15_harvest",
+    "sow": "u15_sow",
+    "mend": "u15_mend",
+    "sit": "u15_sit",
+    "sit_talk": "u15_sit_talk",
+    "talk": "u15_talk",
+    "arms_folded": "u15_arms_folded"
+   }
+  },
+  "H-U16": {
+   "name": "Peasant Woman",
+   "race": "Human",
+   "tris": [
+    3257,
+    1156,
+    297
+   ],
+   "clips": [
+    "u16_idle",
+    "u16_run",
+    "u16_box_right",
+    "u16_box_left",
+    "u16_box_hook",
+    "u16_hit_front",
+    "u16_hit_head",
+    "u16_hit_left",
+    "u16_hit_right",
+    "u16_hit_back",
+    "u16_knockdown",
+    "u16_death_forward",
+    "u16_death_twist",
+    "u16_death_thrown",
+    "u16_death_crumple",
+    "u16_walk",
+    "u16_carry",
+    "u16_hoe",
+    "u16_hammer",
+    "u16_harvest",
+    "u16_sow",
+    "u16_mend",
+    "u16_sit",
+    "u16_sit_talk",
+    "u16_talk",
+    "u16_arms_folded"
+   ],
+   "states": [
+    "u16_idle",
+    "u16_run",
+    "u16_box_right",
+    "u16_box_left",
+    "u16_box_hook",
+    "u16_box_left",
+    "u16_hit_front",
+    "u16_hit_head",
+    "u16_hit_left",
+    "u16_hit_right",
+    "u16_hit_back",
+    "u16_knockdown",
+    "u16_death_forward",
+    "u16_death_twist",
+    "u16_death_thrown",
+    "u16_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body, clothes and animations; skirt and scarf generated",
+   "work": {
+    "walk": "u16_walk",
+    "carry": "u16_carry",
+    "hoe": "u16_hoe",
+    "hammer": "u16_hammer",
+    "harvest": "u16_harvest",
+    "sow": "u16_sow",
+    "mend": "u16_mend",
+    "sit": "u16_sit",
+    "sit_talk": "u16_sit_talk",
+    "talk": "u16_talk",
+    "arms_folded": "u16_arms_folded"
+   }
   }
  },
  "weapons": {

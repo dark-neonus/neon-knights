@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1xdjnurheqlk"
-path="res://.godot/imported/beasts.png-1bdf9693e5ed546d42fd39cfeed7deb0.ctex"
+path.s3tc="res://.godot/imported/beasts.png-1bdf9693e5ed546d42fd39cfeed7deb0.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/human/units/beasts.png"
-dest_files=["res://.godot/imported/beasts.png-1bdf9693e5ed546d42fd39cfeed7deb0.ctex"]
+dest_files=["res://.godot/imported/beasts.png-1bdf9693e5ed546d42fd39cfeed7deb0.s3tc.ctex"]
 
 [params]
 

@@ -380,6 +380,8 @@ def slim(p, k, bones=("upperarm", "lowerarm", "thigh", "calf", "spine_01", "spin
 BUDGET = (4000, 1200, 300)
 GIANTS = (4400, 1700, 620)  # the few that stand far above the men; their skins cannot be collapsed as far
 
+GENERAL, GENERAL_RIDES = (5400, 1900, 640), (7600, 2700, 900)  # one for each group
+
 
 def keep(p):
     """Marks weapons and shields, whose thin symmetrical shapes break when collapsed."""

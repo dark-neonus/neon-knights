@@ -314,7 +314,7 @@ class Beast:
     def write(self, out, uid, u, race, meta):
         w, ids, sk = self.skeleton()
         tris = []
-        for lod, budget in enumerate(self.budget):
+        for lod, budget in enumerate(u.get("budget", self.budget)):
             made = u["make"](lod)
             if lod == 0 and "arms" in u:
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in u["arms"](0)])
