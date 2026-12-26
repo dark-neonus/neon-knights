@@ -139,7 +139,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.12, 0.18, puddle);
 	// Valleys, feet of cliffs and the ground beside walls and trunks get less light from the sky.
-	AO = mix(1.0, facts.r, 0.9) * (1.0 - 0.35 * mask.a);
+	AO = pow(facts.r, 1.5) * (1.0 - 0.35 * mask.a);
 	AO_LIGHT_AFFECT = 0.45;
 	float near = smoothstep(260.0, 40.0, length(VERTEX)) * (1.0 - 0.7 * white);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + lean * near), 0.0)).xyz);

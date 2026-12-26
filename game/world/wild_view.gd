@@ -169,7 +169,7 @@ func _cave(v: PackedFloat32Array) -> void:
 		var p: Vector3 = place.call(a, s * (wide - 1.1), 0.0)
 		for k in 2:
 			var t := _put(_view._kit.flame() if k else _view._kit.torch(), null, 200); t.position = p + Vector3(0, 2.05 * k, 0); t.scale = Vector3.ONE * (.75 if k else 1.0)
-		_light(p + Vector3(0, 2.9, 0) + (place.call(a, 0.0, 0.0) - p).normalized() * .8, Color(1, .60, .30), 8.0, 26)
+		_light(p + Vector3(0, 2.9, 0) + (place.call(a, 0.0, 0.0) - p).normalized() * .8, Color(1, .60, .30), 4.6, 22)
 	for s in [-1, 1]: _light(place.call(s * (reach - 5), 0.0, 5.0), Color(.50, .68, 1), 3.0, 22)
 	for s in [-1, 1]: # stones fallen before the mouths, beside the way
 		for k in 5:
@@ -181,7 +181,7 @@ var _stones: Array = []
 
 func _light(p: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.position = p; l.light_color = c; l.light_energy = energy; l.omni_range = reach; l.omni_attenuation = 1.1; l.light_specular = .5
-	l.distance_fade_enabled = true; l.distance_fade_begin = 120; l.distance_fade_length = 40; add_child(l)
+	l.distance_fade_enabled = true; l.distance_fade_begin = 60; l.distance_fade_length = 25; add_child(l)
 	return l
 
 # --- Watchtowers ---

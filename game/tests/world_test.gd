@@ -28,7 +28,7 @@ func _ready() -> void:
 		"camp": [eye.call(b + Vector3(-14, 0, 2), 1.7), eye.call(f, 3.0)],
 		"tents": [eye.call(b + Vector3(12, 0, -14), 2.2), eye.call(b + Vector3(-24, 0, 3), 1.5)],
 		"flag": [eye.call(f + Vector3(-30, 0, 24), 1.7), eye.call(f + Vector3(20, 0, -8), 1.0)],
-		"side": [eye.call(g + Vector3(-26, 0, 20), 1.7), eye.call(g + Vector3(30, 0, -16), 2.0)],
+		"side": [eye.call(g + Vector3(-26, 0, 20), 3.6), eye.call(g + Vector3(30, 0, -16), 2.0)],
 		"wood": [eye.call(Vector3(s * .5 + 60, 0, s * .12), 1.7), eye.call(Vector3(s * .5, 0, s * .3), 0.0)],
 		"hill": [eye.call(b.lerp(f, .3) + Vector3(0, 0, 90), 30.0), eye.call(f, 0.0)],
 		"over": [mid + Vector3(0, s * .42, s * .62), mid + Vector3(0, 0, s * .06)],
@@ -89,8 +89,27 @@ func _ready() -> void:
 			if dir != "":
 				await RenderingServer.frame_post_draw
 				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w + hour, k.replace(":", "_")])
-	if a.size() > 6: await _costs(id)
+	if a.size() > 6 and a[6] == "ao": await _shades(id, dir)
+	elif a.size() > 6: await _costs(id)
 	get_tree().quit()
+
+## The last view without the baked shade of the ground, with it, and with shade measured on the screen at half size too.
+func _shades(id: RID, dir: String) -> void:
+	var facts: Image = (view._maps.ground_map as ImageTexture).get_image(); var plain := facts.duplicate() as Image
+	for y in plain.get_height():
+		for x in plain.get_width(): var c := plain.get_pixel(x, y); c.r = 1.0; plain.set_pixel(x, y, c)
+	for kind in ["none", "baked", "screen"]:
+		var tex := ImageTexture.create_from_image(plain if kind == "none" else facts)
+		for m in view._ground: m.set_shader_parameter("ground_map", tex)
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, .5, 2, 50, 300)
+		view._env.ssao_enabled = kind == "screen"
+		var gpu := 0.0
+		for i in 100:
+			await get_tree().process_frame
+			if i >= 40: gpu += RenderingServer.viewport_get_measured_render_time_gpu(id) / 60
+		print("shade %-6s GPU %.2f ms" % [kind, gpu])
+		await RenderingServer.frame_post_draw
+		screen.get_texture().get_image().save_png("%s/shade_%s.png" % [dir, kind])
 
 ## Prints what each part costs in the last view, with a seventh argument.
 func _costs(id: RID) -> void:

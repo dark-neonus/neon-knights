@@ -18,7 +18,7 @@ const WEATHER := {
 	# Sunny: bright, warm, colourful.
 	"W01": {sun = Color(1, .77, .49), sun_energy = 2.35, sun_height = 29.0, ambient = .40, zenith = Color(.075, .19, .40), horizon = Color(.66, .64, .58),
 		cover = .72, crisp = .11, cloud_light = Color(1.35, 1.22, 1.04), cloud_dark = Color(.36, .42, .52), glow = Color(1.1, .72, .36), disc = Color(1.8, 1.4, .9, .8),
-		fog = Color("8fa6bd"), air = Vector2(.0019, 50), most = .62, fog_sky = .30, sun_fog = Color(.30, .19, .085), mist = Vector2(.0035, 7), mist_noise = .8,
+		fog = Color("8fa6bd"), air = Vector2(.0019, 50), most = .62, fog_sky = .30, sun_fog = Color(.23, .145, .065), mist = Vector2(.0035, 7), mist_noise = .8,
 		saturation = .88, contrast = 1.14, vignette = .20, cool = Color(.93, .98, 1.09), warm = Color(1.06, 1.0, .92), tips = .8, sparkle = 1.0, shade = .50, smoke = .16},
 	# Gloomy: mist in front of the hills, campfires visible.
 	"W02": {sun = Color(.90, .88, .84), sun_energy = .80, sun_height = 40.0, ambient = .72, zenith = Color(.235, .265, .30), horizon = Color(.46, .48, .49),

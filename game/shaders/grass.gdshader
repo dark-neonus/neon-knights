@@ -59,7 +59,7 @@ void vertex() {
 	petal = mix(petal, r.w < 0.4 ? vec3(0.62, 0.85, 1.0) : (r.w < 0.75 ? vec3(1.0, 0.78, 0.25) : vec3(0.72, 0.45, 1.0)), elf);
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
-	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.50 * mask.a) * mix(0.55, 1.0, ground_facts(p).r);
+	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.50 * mask.a) * mix(0.40, 1.0, pow(ground_facts(p).r, 1.5));
 }
 
 void fragment() {

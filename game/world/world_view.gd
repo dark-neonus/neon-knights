@@ -184,6 +184,10 @@ func _share(air: Vector4, mist: Vector4, fog: Vector3, above: Vector3) -> void:
 	for k: Array in [["world_air", air], ["world_mist", mist], ["world_fog", fog], ["world_above", above]]: RenderingServer.global_shader_parameter_set(k[0], k[1])
 
 func _process(dt: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if _fall and eye and heights: # no rain under the roof of a cave
+		var at := eye.global_position
+		_fall.visible = not (Rect2(0, 0, _size, _size).has_point(Vector2(at.x, at.z)) and _under_hill(at))
 	if not classic:
 		if _blend < 1.0:
 			_blend = minf(_blend + dt / blend_time, 1.0)
@@ -421,6 +425,9 @@ func _weather_cards(f: Dictionary) -> void:
 	if not classic: _look(_now)
 
 # --- Plants and stones ---
+
+func _under_hill(at: Vector3) -> bool:
+	return heights[int(at.z / CELL) * (int(_size / CELL) + 1) + int(at.x / CELL)] > at.y + 2.0
 
 ## Is the floor here that of a cave, a bridge or a tower, not the hill's?
 func _built(p: Vector2, floor_y: float) -> bool:
