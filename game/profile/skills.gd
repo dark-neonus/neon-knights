@@ -1,46 +1,54 @@
 class_name Skills
 ## The hero's skills: what there is, what the player has learned, experience. Kept in user://hero.cfg. Only the hero has them.
-## Numbers of the skills are those of native/src/magic.rs.
+## Numbers of the skills are those of native/src/sim/magic.rs.
 
-const BRANCHES := [["War", Color("ff6a48")], ["Storm", Color("ffb14a")], ["Spirit", Color("62d0f2")], ["Shadow", Color("c07cff")]]
+const BRANCHES := [["War", Color("ff6a48")], ["Storm", Color("ffb14a")], ["Wild", Color("7fd86a")], ["Shadow", Color("c07cff")]]
 ## Per branch: root, then three rows of left and right. Each needs the one above it.
-const TREE := [[0, 2, 5, 4, 3, 1, 25], [6, 8, 10, 9, 11, 7, 26], [12, 15, 13, 17, 14, 16, 27], [18, 19, 21, 20, 23, 24, 22]]
-const ROOTS := [0, 6, 12, 18] # these have three ranks
-## The active ones in the order of ACTIVE in magic.rs, with their waiting time.
-const ACTIVE := {1: 14, 5: 10, 7: 28, 10: 12, 13: 18, 16: 50, 19: 6, 21: 14, 22: 45, 23: 24, 24: 30, 25: 60, 26: 30, 27: 35}
-const KEYS := ["Q", "Z", "X", "V", "G"]
-const CODES := [KEY_Q, KEY_Z, KEY_X, KEY_V, KEY_G]
+const TREE := [[0, 1, 3, 2, 4, 5, 6], [7, 8, 10, 9, 11, 12, 13], [14, 15, 17, 16, 18, 19, 20], [21, 23, 24, 22, 26, 25, 27]]
+const ROOTS := [0, 7, 14, 21] # these have three ranks
+const WINGS := 28 # every hero has them from the start
+const SUMMONS := [6, 16, 19, 20, 25, 27]
+## The active ones in the order of ACTIVE in magic.rs: seconds until the same one is ready again, and mana.
+const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 28: [1.5, 20]}
+const PLACES := 8 # in the book
+const KEYS := ["Z", "X", "V", "B", "G", "T", "H", "N"]
+const CODES := [KEY_Z, KEY_X, KEY_V, KEY_B, KEY_G, KEY_T, KEY_H, KEY_N]
+const WING_KEY := ["Y", KEY_Y]
+const BOOK := ["Q", KEY_Q]
 const FIRST := 3 # points to begin with
 const ALL := [
-	["steel", "Sharp Steel", "Sword, bow and hammer do 10% more damage with each rank."],
-	["whirl", "Whirlwind", "Three seconds of spinning steel: everyone around you is struck again and again."],
+	["steel", "Sharp Steel", "Sword, bow and hammer do 10% more damage with each rank, and so do your leap and your dash."],
 	["thirst", "Bloodthirst", "Every enemy you kill gives you 12 health."],
-	["earth", "Earthbreaker", "Shockwaves of the hammer and of your leap reach 40% further."],
 	["execute", "Executioner", "Double damage to enemies who have little health left."],
-	["leap", "Titan's Leap", "Jump sixteen metres ahead and land with a shockwave."],
-	["ember", "Embers", "Fireballs and meteors do 12% more damage and burst wider with each rank."],
-	["rain", "Meteor Rain", "Fifteen burning rocks fall where you look. They break walls and houses too."],
-	["brand", "Burning Blade", "Whoever your sword touches catches fire."],
-	["quick", "Quick Hands", "All your weapons are ready 20% sooner."],
-	["lightning", "Chain Lightning", "A bolt leaps through up to ten enemies."],
-	["phoenix", "Phoenix", "Once in every life you do not die: you rise from an explosion of flames with half your health."],
-	["skin", "Thick Skin", "12% more health with each rank."],
-	["nova", "Frost Nova", "Freezes everyone within fourteen metres for four seconds."],
-	["steed", "Wind Steed", "The ghost horse runs 30% faster."],
-	["breath", "Deep Breath", "Your wounds begin to close after one second of rest, not four."],
-	["guard", "Spirit Guard", "Eight ghostly knights fight beside you for 25 seconds."],
-	["banner", "Banner of Courage", "Soldiers near you heal all the time, and neither fire nor frost holds them."],
-	["evade", "Shadow Step", "12% of all blows and arrows miss you with each rank."],
-	["blink", "Blink", "Be twenty metres further on in an instant."],
-	["stab", "Backstab", "Double damage from behind."],
-	["drain", "Life Drain", "Tears life out of eight enemies around you and gives it to you."],
-	["raising", "Raise the Dead", "Up to twelve fallen soldiers of either side get up and fight for you for 35 seconds."],
-	["terror", "Terror", "Everyone within eighteen metres runs from you."],
-	["bats", "Swarm of Bats", "Fly for six seconds as a swarm of bats. Nothing can hurt you, no wall can stop you."],
+	["leap", "Titan's Leap", "Jump sixteen metres ahead, over heads and hedges, and land with a shockwave."],
+	["split", "Earthsplitter", "A crack runs 34 metres ahead, throws up all in its way and breaks gates. The broken ground slows whoever crosses it."],
 	["giant", "Giant", "For fifteen seconds you are three metres taller, reach further, hit almost twice as hard and take half the harm."],
-	["vortex", "Vortex", "Drags everyone within seventeen metres to one place, then bursts."],
-	["dome", "Dome of Light", "For twelve seconds no arrow and no stone comes within nine metres of you."],
+	["banner", "Rallying Banner", "Plant a banner: eight fallen comrades of your people gather around it and hold that place for 35 seconds."],
+	["ember", "Embers", "Fireballs, meteors and lightning do 12% more damage with each rank, and fire bursts wider."],
+	["brand", "Burning Blade", "Whoever your sword touches catches fire."],
+	["phoenix", "Phoenix", "Once in every life you do not die: you rise from an explosion of flames with half your health."],
+	["lightning", "Chain Lightning", "A bolt leaps through up to ten enemies."],
+	["nova", "Frost Nova", "Freezes everyone within fourteen metres for four seconds."],
+	["rain", "Meteor Rain", "Fifteen burning rocks fall where you look. They break walls and houses too."],
+	["tornado", "Tornado", "A whirlwind walks where you look for eight seconds, draws men in and hurls them into the air."],
+	["voice", "Caller's Voice", "All you summon have 20% more health and stay 15% longer with each rank."],
+	["well", "Deep Well", "You hold 130 mana instead of 100, and every enemy you slay gives half as much again."],
+	["archers", "Spectral Archers", "Eight ghostly bowmen appear where you look, on top of a wall as well, and shoot from there for 30 seconds."],
+	["mire", "Quagmire", "The ground becomes a swamp 24 metres wide. For 14 seconds men and horses hardly get through."],
+	["thorns", "Living Wall", "A wall 16 metres long grows across their path for 18 seconds. It stops men and arrows, and it stings. Beasts tread it down."],
+	["charge", "Ghost Riders", "Ten horsemen of old burst out behind you and ride straight on over everybody."],
+	["guardian", "Guardian", "Calls a stone paladin, a walking tree or a giant of dead flesh, as your people have it. It follows you for 40 seconds."],
+	["evade", "Shadow Step", "12% of all blows and arrows miss you with each rank."],
+	["stab", "Backstab", "Double damage from behind."],
+	["blink", "Blink", "Be twenty metres further on in an instant."],
+	["drain", "Life Drain", "Tears life out of eight enemies around you and gives it to you."],
+	["mirror", "Mirror Images", "Three images of you fight on for 14 seconds, while nobody sees you for the first six."],
+	["fog", "Night Fog", "A bank of black fog, 36 metres wide, for 18 seconds. Enemies cannot see or shoot into it, out of it or through it."],
+	["raising", "Raise the Dead", "Up to twelve fallen soldiers of either side get up and fight for you for 35 seconds."],
+	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms all in its way while nothing harms you. It takes mana; the same key brings you back down."],
 ]
+
+const VERSION := 2 # of the tree
 
 static var path := "user://hero.cfg"
 static var xp := 0
@@ -57,18 +65,19 @@ static func load() -> void:
 	var known := f.load(file()) == OK
 	xp = int(f.get_value("hero", "xp", 0)) if known else 0
 	ranks = PackedByteArray(); ranks.resize(ALL.size())
-	slots = [-1, -1, -1, -1, -1]
-	if not known: return
+	slots = _empty(); ranks[WINGS] = 1
+	if not known or int(f.get_value("hero", "tree", 1)) != VERSION: return # other skills: all points are free again
 	var old: Variant = f.get_value("hero", "ranks", [])
 	if old is Array: for i in mini(old.size(), ranks.size()): ranks[i] = clampi(int(old[i]), 0, most(i))
-	if left() < 0: ranks.fill(0) # a changed file
+	ranks[WINGS] = 1
+	if left() < 0: _none() # a changed file
 	var kept: Variant = f.get_value("hero", "slots", [])
-	if kept is Array: for i in mini(kept.size(), slots.size()): if ACTIVE.has(int(kept[i])) and ranks[int(kept[i])] > 0 and not int(kept[i]) in slots: slots[i] = int(kept[i])
+	if kept is Array: for i in mini(kept.size(), PLACES): if ACTIVE.has(int(kept[i])) and int(kept[i]) != WINGS and ranks[int(kept[i])] > 0 and not int(kept[i]) in slots: slots[i] = int(kept[i])
 
 
 static func save() -> void:
 	var f := ConfigFile.new()
-	f.set_value("hero", "xp", xp); f.set_value("hero", "ranks", Array(ranks)); f.set_value("hero", "slots", slots)
+	f.set_value("hero", "tree", VERSION); f.set_value("hero", "xp", xp); f.set_value("hero", "ranks", Array(ranks)); f.set_value("hero", "slots", slots)
 	var err := f.save(file())
 	if err != OK: push_warning("Skills not saved: " + error_string(err))
 
@@ -91,6 +100,7 @@ static func left() -> int:
 	if Settings.cheats: return 99
 	var used := 0
 	for r in ranks: used += r
+	used -= ranks[WINGS]
 	return FIRST + level()[0] - 1 - used
 
 
@@ -107,6 +117,7 @@ static func can(i: int) -> bool: return left() > 0 and ranks[i] < most(i) and (S
 
 ## Learns a skill, or puts a learned active one on a key or takes it off.
 static func press(i: int) -> bool:
+	if i == WINGS: return false
 	if can(i):
 		ranks[i] += 1
 		if ACTIVE.has(i) and -1 in slots: slots[slots.find(-1)] = i
@@ -120,7 +131,21 @@ static func press(i: int) -> bool:
 
 
 static func forget() -> void:
-	ranks.fill(0); slots = [-1, -1, -1, -1, -1]; save()
+	_none(); slots = _empty(); save()
+
+
+static func _empty() -> Array: var a := []; a.resize(PLACES); a.fill(-1); return a
+static func _none() -> void: ranks.fill(0); ranks[WINGS] = 1
+
+
+## Branch it belongs to, -1 for the wings.
+static func branch(i: int) -> int:
+	for b in 4: if i in TREE[b]: return b
+	return -1
+
+
+## Number for `BattleSim.cast` and `skill_waits`.
+static func order(i: int) -> int: return ACTIVE.keys().find(i)
 
 
 ## After a battle. Returns what was won.

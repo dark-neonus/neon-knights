@@ -21,6 +21,7 @@ struct Saved {
     ladders: Vec<Ladder>,
     engines: Vec<Engine>,
     stones: Vec<Stone>,
+    magic: magic::Magic,
 }
 
 impl Sim {
@@ -39,7 +40,7 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(),
+            posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
@@ -87,6 +88,9 @@ impl Sim {
         }
         (self.units, self.arrows, self.kills, self.tick, self.free, self.corpses, self.rng) = (s.units, s.arrows, s.kills, s.tick, s.free, s.corpses, s.rng);
         self.player = s.player;
+        let cheat = self.magic.heroes[0].cheat;
+        self.magic = s.magic;
+        self.magic.heroes[0].cheat = cheat;
         self.player.input = Input { yaw: self.player.input.yaw, pitch: self.player.input.pitch, ..Default::default() };
         self.game = Some(game);
         self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t && g.hp > 0.0).collect());

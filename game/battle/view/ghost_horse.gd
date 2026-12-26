@@ -91,7 +91,7 @@ static func _along(t: float) -> Array:
 func ride(dt: float, on: bool, eyes: Vector3, yaw: float, speed: float) -> void:
 	_shown = move_toward(_shown, 1.0 if on else 0.0, dt * (2.5 if on else 1.8)); visible = _shown > 0.0
 	if not visible: return
-	var g := clampf(speed / 12.0, 0, 1); _beat += dt * lerpf(2.0, 11.0, g)
+	var g := clampf(speed / 18.0, 0, 1); _beat += dt * lerpf(2.0, 11.0, g)
 	_mat.set_shader_parameter("shown", smoothstep(0, 1, _shown)); _mat.set_shader_parameter("gallop", g)
 	position = eyes + Vector3(0, -.06 + sin(_beat) * (.01 + .05 * g) - (1.0 - _shown) * .5, 0)
 	rotation = Vector3(sin(_beat + 1.2) * (.012 + .055 * g) - .05 * g, yaw, 0)

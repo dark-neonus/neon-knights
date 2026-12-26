@@ -39,6 +39,9 @@ var foes_layer: Control               # the last enemies
 var beast_frame: Control
 var signs := Marks.new()              # over the soldiers' heads, in the world
 var order_line: Control            # the commanders' last word
+var book := preload("res://ui/hud/spellbook.gd").new()
+var mana_text: Control
+var mana_key := 0
 var aim: ColorRect                 # crosshair, hit marker, damage direction
 var slain: Control
 var log_box: Control
@@ -84,7 +87,7 @@ func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	edge = _rect(Kit.shader("edge"))
 	edge.hide()
-	for part: String in ["health", "beast", "score0", "score1"]: fills[part] = _rect(Kit.shader("liquid"))
+	for part: String in ["health", "beast", "mana", "score0", "score1"]: fills[part] = _rect(Kit.shader("liquid"))
 	strip = TextureRect.new()
 	strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	strip.texture_repeat = TEXTURE_REPEAT_ENABLED
@@ -97,6 +100,11 @@ func _ready() -> void:
 	beast_frame = _layer(func() -> void:
 		beast_frame.draw_texture_rect(Kit.pic(race, "trough"), Rect2(_beast_at(), TROUGH), false)
 		Kit.text(beast_frame, Kit.bold, _beast_at() + Vector2(14, 7), "Your beast", 19, skin.light, Kit.LEFT, 6))
+	mana_text = _layer(func() -> void:
+		mana_text.draw_texture_rect(Kit.pic(race, "trough"), Rect2(_mana_at(), TROUGH), false)
+		Kit.text(mana_text, Kit.bold, _mana_at() + Vector2(TROUGH.x - 18, 7), str(int(state.get("mana", 0.))), 21, Color("d3e4ff"), Kit.RIGHT, 6))
+	add_child(book)
+	book.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(chart)
 	add_child(signs)
 	foes_layer = _layer(_draw_foes)
@@ -125,6 +133,7 @@ func set_race(new_race: String) -> void:
 	strip.texture = Kit.pic(race, "strip")
 	_dye(fills.health, skin.health, skin.kind)
 	_dye(fills.beast, [Color("4a2c08"), Color("d99a3c")], 3)
+	_dye(fills.mana, [Color("0b1a66"), Color("4f9dff")], skin.kind)
 	chart.race = race
 	for team in 2: _dye(fills["score%d" % team], [Kit.DYE[team].darkened(.6), Kit.DYE[team].lightened(.25)], 3)
 	fills.score0.material.set_shader_parameter("flip", 1.)
@@ -163,7 +172,8 @@ func _add(c: Control) -> void:
 
 
 func _vitals_at() -> Vector2: return Vector2(14, size.y - VITALS.y - 12)
-func _beast_at() -> Vector2: return _vitals_at() + Vector2(100, -30)
+func _mana_at() -> Vector2: return _vitals_at() + Vector2(100, -30)
+func _beast_at() -> Vector2: return _mana_at() + Vector2(0, -36. if state.has("mana") else 0.)
 func _top_at() -> Vector2: return Vector2(roundf(size.x * .5 - TOP.x * .5), 4)
 
 
@@ -172,6 +182,7 @@ func _place() -> void:
 	edge.size = size
 	_fit(fills.health, Rect2(_vitals_at() + HEALTH.position, HEALTH.size).grow(2))
 	_fit(fills.beast, Rect2(_beast_at() + BEAST_BAR.position, BEAST_BAR.size).grow(1))
+	_fit(fills.mana, Rect2(_mana_at() + BEAST_BAR.position, BEAST_BAR.size).grow(1))
 	for team in 2:
 		var r := SCORE_BAR
 		if team == 1: r.position.x = TOP.x - r.end.x
@@ -180,7 +191,7 @@ func _place() -> void:
 	strip.size = WINDOW.size + Vector2(4, 4)
 	aim.position = size * .5 - aim.size * .5
 	chart.place(Cfg.map, size)
-	for c: Control in [frames, bars_text, items, top_text, beast_frame, order_line, slain, log_box, cloth, cloth_text]: c.queue_redraw()
+	for c: Control in [frames, bars_text, items, top_text, beast_frame, mana_text, order_line, slain, log_box, cloth, cloth_text]: c.queue_redraw()
 
 
 func _fit(on: ColorRect, r: Rect2) -> void:
@@ -203,6 +214,19 @@ func update(s: Dictionary) -> void:
 	aim.visible = s.hp > 0.
 	mat.set_shader_parameter("charge", s.charge)
 	mat.set_shader_parameter("blocking", 1. if s.blocking else 0.)
+	book.show_state(s)
+	var magic := s.has("mana")
+	if magic != mana_text.visible or mana_key == 0:
+		mana_key = 1
+		mana_text.visible = magic
+		fills.mana.visible = magic
+		_place()
+	if magic:
+		fills.mana.material.set_shader_parameter("amount", s.mana / s.mana_most)
+		fills.mana.material.set_shader_parameter("trail", 1. if book._poor > 0. else 0.)
+		if int(s.mana) != mana_key - 2:
+			mana_key = int(s.mana) + 2
+			mana_text.queue_redraw()
 	var beast: float = s.get("beast", 0.)
 	fills.beast.visible = beast > 0.
 	beast_frame.visible = beast > 0.
@@ -588,8 +612,7 @@ func _draw_items() -> void:
 		var pic := Kit.item_pic(race, it.name)
 		if pic:
 			var big := side * 1.08
-			if it.has("skill"): items.draw_texture_rect(Skills.pic(it.skill), Rect2(c - Vector2(big, big) * .36, Vector2(big, big) * .72), false, tone)
-			else: items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
+			items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
 		var wait: float = it.get("wait", 0.0)
 		if wait > .02: # what is left of the waiting time, like the hand of a clock
 			var r := side * .40; var pie := PackedVector2Array([c]); var steps := maxi(2, int(40 * wait))

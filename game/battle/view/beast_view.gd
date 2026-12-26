@@ -10,7 +10,7 @@ var _all := {} # number of the unit -> Beast
 var _frame := 0
 
 func draw(sim: BattleSim, libs: Array[UnitLibrary], cam: Camera3D, f: float) -> void:
-	var d := sim.beasts(f); var dt := minf(get_process_delta_time(), .1); _frame += 1
+	var d := sim.beasts_near(f); var dt := minf(get_process_delta_time(), .1); _frame += 1
 	for b: Beast in _all.values(): b.seen = false
 	for i in range(0, d.size(), 10):
 		var id := int(d[i]); var team := int(d[i + 1])
@@ -19,7 +19,8 @@ func draw(sim: BattleSim, libs: Array[UnitLibrary], cam: Camera3D, f: float) -> 
 			var fresh := Beast.new(); fresh.start(libs[team], team, sim); add_child(fresh.root); _all[id] = fresh
 		var b: Beast = _all[id]; b.seen = true; b.wait += dt
 		var at := Vector3(d[i + 2], d[i + 3], d[i + 4])
-		if at.distance_to(cam.global_position) > FAR and (_frame + id) % 4: b.root.position = at; continue
+		var far := at.distance_to(cam.global_position); var hidden := far > 25.0 and not cam.is_position_in_frustum(at + Vector3(0, 5, 0)) and (at - cam.global_position).normalized().dot(-cam.global_basis.z) < .3
+		if (_frame + id) % (8 if hidden else 4 if far > FAR else 2 if far > 60.0 else 1): b.root.position = at; continue
 		b.live(at, d[i + 5], int(d[i + 6]), d[i + 7], Vector3(d[i + 8], 0, d[i + 9]), b.wait); b.wait = 0.0
 	for id: int in _all.keys():
 		if not _all[id].seen: _all[id].root.queue_free(); _all.erase(id)
