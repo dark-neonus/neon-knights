@@ -64,6 +64,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	_mask.resize(_mask_n * _mask_n * 4)
 	_keeps = sim.castles()
 	_noise(); wild = sim.wild(false); _maps.ground_tex = load("res://assets/shared/props/X-P20_ground.webp")
+	_maps.near_tex = load("res://assets/shared/props/X-P21_near.webp"); _maps.near_side = load("res://assets/shared/props/X-P21_near_n.webp")
 	var way: Vector3 = places.bases[1] - places.bases[0]
 	_ahead = fposmod(rad_to_deg(atan2(way.x, way.z)) - 7.0, 360.0)
 	for f: Vector3 in places.flags: _floor += f.y / places.flags.size()
@@ -95,7 +96,15 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	_id = opts.get("weather", "W01"); set_weather(_id)
 	if opts.get("classic", false): set_classic(true)
 
+## Is the sun down, by the hour of the day?
+func is_night() -> bool: return hour < 5.8 or hour > 18.3
+
+## How far from the eye the ground is drawn in fine detail.
+func set_near(reach: float) -> void:
+	for m in _ground: m.set_shader_parameter("near_reach", reach)
+
 func set_quality(q: int) -> void:
+	set_near([14., 36., 50.][clampi(q, 0, 2)])
 	quality = clampi(q, 0, 2)
 	for t in _trees:
 		var n: GeometryInstance3D = t[0]; var r: Array = RANGES[quality].map(func(x: float) -> float: return x + (0. if _size < 700 else (18. if _size < 1500 else 30.)))

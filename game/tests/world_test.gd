@@ -68,8 +68,20 @@ func _ready() -> void:
 			var q := k.split(":"); var keep: Dictionary = Array(sim.castle_pieces()).filter(func(e: Dictionary) -> bool: return e.id == "B18" and e.castle == forts.size() - 1)[0]
 			var turn := Basis(Vector3.UP, deg_to_rad(keep.yaw)) * Basis.from_scale(keep.scale)
 			views[k] = [keep.pos + turn * Vector3(float(q[1]), float(q[2]), float(q[3])), keep.pos + turn * Vector3(float(q[4]), float(q[5]), float(q[6]))]
+	# At one's feet: a man's eye, looking down a little.
+	var feet := func(at: Vector3, to: Vector3) -> Array: var e: Vector3 = eye.call(at, 1.7); var d := (to - at).normalized() * 5.0; return [e, eye.call(at + d, .2)]
+	views.merge({"feetroad": feet.call(b + Vector3(0, 0, 8), f), "feetgrass": feet.call(f + Vector3(-26, 0, 20), f), "feetflag": feet.call(f + Vector3(-9, 0, 5), f)})
+	if wild.caves.size() > 0:
+		var v: PackedFloat32Array = wild.caves[0]; var m := Vector3(v[0], 0, v[1]); var d := Vector3(v[2], 0, v[3]); var l := Vector3(-d.z, 0, d.x)
+		views.merge({"feetrock": [eye.call(m - d * (v[4] + 5) + l * 7, 1.7), eye.call(m - d * (v[4] + 5) + l * 7, 1.2) + d * 5 + l * 4], "feetcave": feet.call(m - d * v[4] * .6 + l * v[5] * -.6, m)})
+	if wild.bridges.size() > 0:
+		var q: PackedFloat32Array = wild.bridges[0]; var at := Vector3(q[0] - 1, 0, q[3] + 9)
+		for i in 30: if sim.height(at.x, at.z) > .5: at.x += .7
+		views["feetsand"] = feet.call(at - Vector3(3, 0, 0), at + Vector3(2, 0, 3))
+	if forts: var c: Vector3 = forts[-1].centre; var o := Vector3(forts[-1].front.x, 0, forts[-1].front.y); views["feetland"] = feet.call(c + o * (forts[-1].half + 70) + Vector3(o.z, 0, -o.x) * 40, c)
 	var id := screen.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(id, true)
+	if a.size() > 6 and a[6] == "plain": view.set_near(0.0) # as it was
 	var looks := []
 	for w in (arg.call(1, "W01") as String).split(","):
 		for hour: String in hours: looks.append([w, hour])
@@ -89,7 +101,8 @@ func _ready() -> void:
 			if dir != "":
 				await RenderingServer.frame_post_draw
 				screen.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [dir, opts.map, w + hour, k.replace(":", "_")])
-	if a.size() > 6 and a[6] == "ao": await _shades(id, dir)
+	if a.size() > 6 and a[6] == "near": await _near(id)
+	elif a.size() > 6 and a[6] == "ao": await _shades(id, dir)
 	elif a.size() > 6: await _costs(id)
 	get_tree().quit()
 
@@ -110,6 +123,17 @@ func _shades(id: RID, dir: String) -> void:
 		print("shade %-6s GPU %.2f ms" % [kind, gpu])
 		await RenderingServer.frame_post_draw
 		screen.get_texture().get_image().save_png("%s/shade_%s.png" % [dir, kind])
+
+## What the fine ground costs in the last view.
+func _near(id: RID) -> void:
+	for turn in 3:
+		for reach in [0.0, 30.0]:
+			view.set_near(reach)
+			var gpu := 0.0
+			for i in 90:
+				await get_tree().process_frame
+				if i >= 30: gpu += RenderingServer.viewport_get_measured_render_time_gpu(id) / 60
+			print("near %4.0f m GPU %.2f ms" % [reach, gpu])
 
 ## Prints what each part costs in the last view, with a seventh argument.
 func _costs(id: RID) -> void:

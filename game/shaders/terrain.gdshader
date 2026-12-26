@@ -33,6 +33,13 @@ void fragment() {
 	vec4 turf = texture(ground_tex, vec3(p / 5.3, 0.0));
 	vec4 soil = texture(ground_tex, vec3(p.yx / 4.7, 2.0));
 	vec2 bend = (turf.xy - 0.5) * 0.9;
+	// At one's feet: fine pictures of every material over the coarse ones.
+	float close = near_reach > 0.0 ? smoothstep(near_reach, near_reach * 0.3, length(VERTEX)) : 0.0;
+	vec4 tint = vec4(1.0, 1.0, 1.0, 0.5);
+	vec2 fine = vec2(0.0);
+	vec2 q = p / 1.3;
+	vec2 qx = dFdx(q);
+	vec2 qy = dFdy(q);
 
 	vec3 col = meadow(a, b, c, mask.g) * (0.62 + 0.76 * turf.b);
 
@@ -58,6 +65,14 @@ void fragment() {
 	earth *= 0.35 + 1.3 * soil.b;
 	earth = mix(earth, vec3(0.072, 0.064, 0.070) * (0.7 + 0.6 * c), dead * 0.93);
 	float path = smoothstep(0.34, 0.5, worn + (0.5 - turf.a) * 0.22) * used;
+	if (close > 0.0) {
+		if (path < 1.0) near_ground(tint, fine, q, qx, qy, 0.0, 1.0);
+		if (dead > 0.02) near_ground(tint, fine, q * 0.7, qx * 0.7, qy * 0.7, 5.0, dead);
+		if (path > 0.0) {
+			near_ground(tint, fine, q, qx, qy, 1.0, path);
+			path = mix(path, clamp((path - 0.5) * 3.0 + (tint.a - 0.5) * 0.8 + 0.5, 0.0, 1.0), close); // stones, not a blur, end the road
+		}
+	}
 	bend = mix(bend, (soil.xy - 0.5) * 1.3, path);
 	col = mix(col, grass_dry * 0.7, smoothstep(0.2, 0.36, worn) * used * 0.7 * (1.0 - dead));
 	col = mix(col, earth, path);
@@ -67,6 +82,7 @@ void fragment() {
 	vec3 sand = mix(earth_high * 1.25, earth_high * 1.75, c) * (0.45 + 1.1 * soil.b);
 	col = mix(sand * (0.93 + 0.14 * e), col, smoothstep(0.95, 1.35, shore));
 	col *= mix(0.42, 1.0, smoothstep(-0.05, 0.28, y));
+	if (close > 0.0 && shore < 1.35) near_ground(tint, fine, q, qx, qy, 4.0, 1.0 - smoothstep(0.95, 1.35, shore));
 
 	// Scree and bare soil where it gets steep, then cliffs: layers of rock with upright cracks, grass on every ledge.
 	float up = n.y + (b - 0.5) * 0.10 + (c - 0.5) * 0.08;
@@ -76,9 +92,12 @@ void fragment() {
 		bare = mix(bare, vec3(dot(bare, vec3(0.3))), dead * 0.9);
 		col = mix(col, bare, slope * 0.85);
 		bend = mix(bend, (soil.xy - 0.5) * 1.6, slope);
+		if (close > 0.0) near_ground(tint, fine, q * 0.8, qx * 0.8, qy * 0.8, 2.0, slope);
 	}
 	float cliff = 1.0 - smoothstep(0.66, 0.75, up + (soil.a - 0.5) * 0.12);
+	if (cliff > 0.0) cliff *= 1.0 - smoothstep(0.86, 0.96, abs(normalize(cross(dFdx(pos), dFdy(pos))).y)); // flat scraps at the feet of steep walls
 	vec3 lean = vec3(bend.x, 0.0, -bend.y);
+	vec3 fine_lean = vec3(fine.x, 0.0, -fine.y);
 	if (cliff > 0.0) {
 		vec2 side = pow(abs(n.xz), vec2(5.0)) + 1e-4;
 		side /= side.x + side.y;
@@ -98,12 +117,21 @@ void fragment() {
 		vec2 t = (st.xy - 0.5) * 1.7 + (big.xy - 0.5) * 1.1;
 		lean = mix(lean, side.x > side.y ? vec3(0.0, t.y, t.x) : vec3(t.x, t.y, 0.0), cliff);
 		rough = 0.85;
+		if (close > 0.0) {
+			vec2 r = vec2(side.x > side.y ? p.y : p.x, -y) / 1.7;
+			near_ground(tint, fine, r, side.x > side.y ? vec2(dFdx(p.y), -dFdx(y)) / 1.7 : vec2(dFdx(p.x), -dFdx(y)) / 1.7, side.x > side.y ? vec2(dFdy(p.y), -dFdy(y)) / 1.7 : vec2(dFdy(p.x), -dFdy(y)) / 1.7, 3.0, cliff);
+			fine_lean = mix(fine_lean, side.x > side.y ? vec3(0.0, fine.y, fine.x) : vec3(fine.x, fine.y, 0.0), cliff);
+		}
 	}
 
+	if (close > 0.0) {
+		col *= mix(vec3(1.0), tint.rgb * mix(0.55, 1.12, smoothstep(0.0, 0.55, tint.a)), close);
+		lean += fine_lean * 1.1 * close;
+	}
 	float damp = wet * smoothstep(-0.1, 0.1, y);
 	col *= 1.0 - 0.42 * damp;
-	rough = mix(rough, 0.88, damp);
-	float puddle = damp * smoothstep(0.56, 0.60, 1.0 - b + (path - 0.6) * 0.18 + (c - 0.5) * 0.22 + (d - 0.5) * 0.16 + (puddles - 0.5) * 0.12) * smoothstep(0.985, 0.996, n.y);
+	rough = mix(rough, mix(0.88, 0.60 + 0.3 * tint.a, close), damp); // water stands between the stones
+	float puddle = damp * smoothstep(0.56, 0.60, 1.0 - b - (tint.a - 0.5) * 0.10 * close + (path - 0.6) * 0.18 + (c - 0.5) * 0.22 + (d - 0.5) * 0.16 + (puddles - 0.5) * 0.12) * smoothstep(0.985, 0.996, n.y);
 	puddle *= step(0.01, puddles);
 	rough = mix(rough, 0.42, puddle);
 	col *= 1.0 - 0.45 * puddle;
@@ -127,6 +155,13 @@ void fragment() {
 	float white = snow * smoothstep(0.62, 0.80, up) * smoothstep(0.15, 0.7, shore) * (1.0 - path * smoothstep(0.75, 0.3, b * 0.5 + c * 0.5) * 0.9);
 	col = mix(col, mix(vec3(0.44, 0.54, 0.72), vec3(0.86, 0.89, 0.93), smoothstep(0.32, 0.56, b * 0.5 + c * 0.3 + d * 0.2)), white);
 	rough = mix(rough, 0.8, white);
+	if (close > 0.0 && white > 0.0) {
+		vec4 grains = vec4(1.0, 1.0, 1.0, tint.a);
+		vec2 dent = vec2(0.0);
+		near_ground(grains, dent, q * 0.6, qx * 0.6, qy * 0.6, 6.0, 1.0);
+		col *= mix(vec3(1.0), max(grains.rgb, vec3(0.8)), close * white);
+		lean = mix(lean, vec3(dent.x, 0.0, -dent.y) * 2.2, close * white);
+	}
 	if (drift > 0.0) {
 		vec2 g = vec2(dot(p, vec2(0.93, 0.36)), dot(p, vec2(-0.36, 0.93)));
 		float s = texture(noise_map, vec2(g.x / 46.0 - TIME * 0.32, g.y / 5.0 + b * 0.3)).g * 0.6 + texture(noise_map, vec2(g.x / 17.0 - TIME * 0.75, g.y / 1.9)).b * 0.4;

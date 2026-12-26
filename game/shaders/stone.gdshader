@@ -47,6 +47,14 @@ void fragment() {
 		vec2 id = floor(q);
 		col *= mix(1.0, (0.80 + 0.40 * fract(sin(dot(id, vec2(12.9, 78.2))) * 437.5)) * mix(0.42, 1.0, smoothstep(0.0, 0.055, min(e.x, e.y) + (t.b - 0.5) * 0.03)), fine);
 	}
+	float close = natural && near_reach > 0.0 ? smoothstep(near_reach, near_reach * 0.3, length(VERTEX)) : 0.0;
+	vec2 fine = vec2(0.0);
+	if (close > 0.0) {
+		vec2 r = w.y > max(w.x, w.z) ? at.xz / 1.3 : vec2(w.x > w.z ? at.z : at.x, -at.y) / 1.7;
+		vec4 tint = vec4(1.0, 1.0, 1.0, 0.5);
+		near_ground(tint, fine, r, dFdx(r), dFdy(r), w.y > max(w.x, w.z) && cut ? 1.0 : 3.0, 1.0);
+		col *= mix(vec3(1.0), tint.rgb * mix(0.55, 1.12, smoothstep(0.0, 0.55, tint.a)), close);
+	}
 	float up = n.y + (t.a - 0.5) * 0.5;
 	col = mix(col, grass_low * 1.2, mossy * smoothstep(0.55, 0.85, up) * COLOR.a);
 	float dead = deadness(at.xz, 0.0);
@@ -54,7 +62,7 @@ void fragment() {
 	col *= 1.0 - 0.36 * wet * COLOR.a;
 	col = mix(col, vec3(0.80, 0.85, 0.92), snow * smoothstep(0.45, 0.80, up) * smoothstep(0.6, 0.95, COLOR.a));
 	ALBEDO = col * mix(1.0, shade_of_clouds(at.xz, TIME), COLOR.a);
-	vec2 q = (t.xy - 0.5) * 1.6;
+	vec2 q = (t.xy - 0.5) * 1.6 + fine * 1.1 * close;
 	vec3 lean = w.x > max(w.y, w.z) ? vec3(0.0, q.y, q.x) : (w.z > w.y ? vec3(q.x, q.y, 0.0) : vec3(q.x, 0.0, -q.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + lean * smoothstep(160.0, 30.0, length(VERTEX))), 0.0)).xyz);
 	AO = COLOR.a;

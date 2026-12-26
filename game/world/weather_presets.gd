@@ -74,6 +74,9 @@ static func mixed(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	return out
 
 const DAY := 720.0 # seconds from midnight to midnight
+
+## The hour of the day after so many seconds of battle: all begin at nine in the morning.
+static func hour_of(seconds: float) -> float: return fposmod(9.0 + seconds * 24.0 / DAY, 24.0)
 ## Weathers that are dusk or night by themselves lend the light of these by day.
 const BY_DAY := {"W06": "W02", "W08": "W04"}
 

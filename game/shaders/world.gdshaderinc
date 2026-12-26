@@ -3,6 +3,9 @@ uniform sampler2D height_map : filter_linear, repeat_disable;
 uniform sampler2D path_map : filter_linear, repeat_disable; // R path, G woods, B trampled camp ground, A soft shadow under trees and tents
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D ground_map : filter_linear, repeat_disable; // light from the sky, high grass, slope along x and z
+uniform sampler2DArray near_tex : filter_linear_mipmap_anisotropic, repeat_enable; // the ground at one's feet, see assets_src/props/near_ground.py
+uniform sampler2DArray near_side : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float near_reach = 30.0; // metres; 0: none
 uniform sampler2DArray ground_tex : filter_linear_mipmap_anisotropic, repeat_enable; // see assets_src/props/ground_texture.py
 // Colours of the map: grass in shade, in light and dry; earth; rock dark and light.
 uniform vec3 grass_low = vec3(0.060, 0.098, 0.026);
@@ -90,3 +93,13 @@ bool in_cave(vec3 q) {
 	return false;
 }
 #endif
+
+// One material of the near ground: layer 0 grass, 1 road, 2 scree, 3 rock, 4 sand, 5 ash, 6 snow. Pictures 1.3 m wide.
+// Lays it over what is there: `over` says how much, and stones stand out where two of them meet.
+void near_ground(inout vec4 tint, inout vec2 lean, vec2 q, vec2 dx, vec2 dy, float layer, float over) {
+	vec4 t = textureGrad(near_tex, vec3(q, layer), dx, dy);
+	vec2 s = textureGrad(near_side, vec3(q, layer), dx, dy).xy * 2.0 - 1.0;
+	float k = over >= 1.0 ? 1.0 : clamp((over * 2.0 - 1.0 + (t.a - tint.a) * 0.7) * 4.0 + 0.5, 0.0, 1.0);
+	tint = mix(tint, vec4(t.rgb * t.rgb * 4.0, t.a), k);
+	lean = mix(lean, s, k);
+}

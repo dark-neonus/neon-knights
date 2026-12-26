@@ -339,7 +339,7 @@ func _cliffs(rock: Material) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = kinds[key.z]; mm.instance_count = chunks[key].size()
 		var at := Vector3((key.x + .5) * side, 0, (key.y + .5) * side)
 		for i in mm.instance_count: mm.set_instance_transform(i, (chunks[key][i] as Transform3D).translated(-at))
-		var node := MultiMeshInstance3D.new(); node.multimesh = mm; node.position = at; node.material_override = rock; node.visibility_range_end = 520; add_child(node)
+		var node := MultiMeshInstance3D.new(); node.multimesh = mm; node.position = at; node.material_override = rock; node.visibility_range_end = 420; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(node)
 
 ## Mouths of caves and waterfalls stay free.
 func _near_hole(p: Vector2) -> bool:
