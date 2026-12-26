@@ -4,7 +4,7 @@ signal over(result: Dictionary)
 signal left
 signal load_file(file: String)
 const TICK := 1.0 / 30.0
-const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U12": 11} # what the player can be; the hero is only for him
+const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11} # what the player can be; the hero is only for him; as U11 he rides a beast of his own
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
 const RESPAWN := 5.0
@@ -53,7 +53,7 @@ func _ready() -> void:
 	for team in 2: # men ride on beasts once those have a model with a place for them
 		var deck: Array = libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("deck", [])
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
-	army.races = [options.race, options.enemy_race]; army.build(sim, libs, KINDS.values() + [BEAST], total + 350); add_child(army)
+	army.races = [options.race, options.enemy_race]; army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))

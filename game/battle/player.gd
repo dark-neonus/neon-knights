@@ -21,6 +21,7 @@ var _jump := false
 var horse: GhostHorse
 var _call := false # use what is at hand, or call the ghost horse
 var _raise := false # a ladder
+var _reins := false # of the beast he rides on
 var _riding := false
 const HERO := 11
 const RIDER := 7
@@ -36,7 +37,7 @@ func _ready() -> void:
 	horse = GhostHorse.new(hands.race); add_child(horse)
 
 func spawned() -> void:
-	state = sim.player_state(1.0); yaw = state.yaw; pitch = 0.0; _dead = 0.0; _held = false; _attack = 0.0
+	state = sim.player_state(1.0); yaw = state.yaw; pitch = -.2 if state.reins else 0.0; _dead = 0.0; _held = false; _attack = 0.0
 	hands.item = state.item; hands.equip(state.kind); hands.visible = true
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -48,6 +49,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _jump = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E: _call = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F: _raise = true
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C: _reins = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R: sim.give_up()
 	elif e is InputEventKey and e.pressed and not e.echo and ARMS.has(e.physical_keycode): take(ARMS[e.physical_keycode])
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: take(posmod(hands.item + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 4))
@@ -72,13 +74,13 @@ func update(dt: float, f: float) -> void:
 	var walk := Vector2.ZERO; var keys := 0; var on := active
 	if on:
 		walk = Vector2(int(_down(KEY_D, KEY_RIGHT)) - int(_down(KEY_A, KEY_LEFT)), int(_down(KEY_W, KEY_UP)) - int(_down(KEY_S, KEY_DOWN))).limit_length()
-		keys = int(_down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump) << 2 | int(_call) << 4 | int(_raise) << 5
+		keys = int(_down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump) << 2 | int(_call) << 4 | int(_raise) << 5 | int(_reins) << 6
 	var block := on and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	order(dt, walk, keys, block)
 
 ## Also used by the self-playing test.
 func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
-	_jump = false; _call = false; _raise = false
+	_jump = false; _call = false; _raise = false; _reins = false
 	var riding: bool = state.horse
 	if riding and not _riding: mounted.emit()
 	_riding = riding

@@ -13,6 +13,8 @@ const RAISE: f32 = 2.5;
 /// Ladders a side keeps at one castle.
 const LADDERS: usize = 8;
 /// Seconds the men on the wall need to push one over.
+/// Men of the reserve that the player's own beast costs.
+const BEAST_PRICE: i32 = 8;
 const PUSH: f32 = 6.5;
 /// The battlements stand this far out from the middle of a wall, and this much higher than its walk.
 const FACE: f32 = 2.2;
@@ -407,6 +409,43 @@ impl Sim {
     }
 
     // --- riders ----------------------------------------------------------------------------------------------------
+    /// The beast the player steers.
+    pub(super) fn driven(&self) -> Option<usize> {
+        let u = self.units.get(self.player.id as usize)?;
+        (self.player.reins && u.alive && u.mount != 0).then(|| u.mount as usize - 1)
+    }
+
+    /// The player comes back as a bowman on a beast of his own, with the reins in his hands. It costs as much as `BEAST_PRICE` men; without them he takes a beast that still lives.
+    pub(super) fn enter_beast(&mut self, point: usize) -> bool {
+        let rich = self.game.as_ref().is_none_or(|m| m.pool[0] >= BEAST_PRICE);
+        let old = (0..self.units.len()).find(|i| self.units[*i].alive && self.units[*i].team == 0 && self.units[*i].kind == BEAST);
+        if !rich && old.is_none() || !self.enter(2, point) {
+            return false;
+        }
+        let at = self.units[self.player.id as usize];
+        let beast = match old.filter(|_| !rich) {
+            Some(b) => b,
+            None => {
+                if let Some(m) = &mut self.game {
+                    m.pool[0] -= BEAST_PRICE - 1;
+                }
+                let b = self.spawn(0, BEAST, at.pos[0], at.pos[2], 0.1) as usize;
+                (self.units[b].yaw, self.units[b].prev_yaw) = (at.yaw, at.yaw);
+                b
+            }
+        };
+        if self.decks[0][1] > 0.0 {
+            let b = self.units[beast];
+            let u = &mut self.units[self.player.id as usize];
+            u.mount = beast as u32 + 1;
+            u.seat = [0.0, self.decks[0][3] + self.decks[0][2] * 0.8];
+            u.pos = [b.pos[0], b.pos[1] + self.decks[0][1], b.pos[2]];
+            u.prev = u.pos;
+            self.player.reins = true;
+        }
+        true
+    }
+
     /// Carries a man on the back of his beast; `walk` moves him over its deck. False once he is off.
     pub(super) fn carry(&self, u: &mut Unit, walk: [f32; 2]) -> bool {
         let k = u.mount as usize - 1;
@@ -532,6 +571,30 @@ mod tests {
         let hp = s.units[i].hp;
         s.drop_ladder(0);
         assert!(s.units[i].hp < hp - 20.0 && s.units[i].ladder == 0);
+    }
+
+    #[test]
+    fn the_player_steers_his_beast() {
+        let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (400.0, 256.0)]);
+        s.decks = [[2.0, 10.5, 2.0, -1.0]; 2];
+        assert!(s.enter(BEAST, 0) && s.player.reins);
+        let b = s.driven().unwrap();
+        let from = s.units[b].pos;
+        for _ in 0..240 {
+            s.player.input.walk = [0.0, 1.0];
+            s.step();
+        }
+        let to = s.units[b].pos;
+        assert!(to[2] - from[2] > 8.0 && (to[0] - from[0]).abs() < 8.0, "{from:?} {to:?}");
+        assert!((s.units[s.player.id as usize].pos[1] - to[1] - 10.5).abs() < 0.5);
+        let foe = s.spawn(1, 0, to[0], to[2] + 7.0, 0.1) as usize;
+        s.units[foe].stun = 9.0;
+        s.player.input = Input { attack: 1.0, ..Default::default() };
+        for _ in 0..60 { s.step(); }
+        assert!(!s.units[foe].alive || s.units[foe].hp < 60.0);
+        s.player.input.reins = true;
+        s.step();
+        assert!(!s.player.reins && s.units[s.player.id as usize].mount != 0, "he stays on its back");
     }
 
     #[test]

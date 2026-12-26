@@ -71,6 +71,9 @@ const ICE_MAGE: u8 = 9;
 pub const BEAST: u8 = 10;
 /// Beasts: how long the swing of the head takes to land and in all, and how far it throws a man.
 const SWEEP: [f32; 2] = [1.08, 2.4];
+/// With the player at the reins: how much faster it goes when urged on, and how many seconds earlier it strikes again.
+const TROT: f32 = 1.7;
+const REINS: f32 = 2.0;
 const THROW: f32 = 11.0;
 /// Fire of a mage: radius, seconds, harm per second.
 const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 5.0];
@@ -357,6 +360,8 @@ pub struct Input {
     pub horse: bool,
     /// Set up a ladder.
     pub ladder: bool,
+    /// Take the reins of the beast he rides on, or give them back.
+    pub reins: bool,
     /// Strength of a blow or shot released since the last tick, 0 = none, 1 = full.
     pub attack: f32,
 }
@@ -374,6 +379,10 @@ pub struct Player {
     pub deaths: u32,
     /// He rides the ghost horse.
     pub horse: bool,
+    /// He steers the beast he rides on.
+    pub reins: bool,
+    /// Its next blow has been ordered.
+    strike: bool,
     /// What the hero holds, see `hero_arms`.
     pub item: u8,
     /// Seconds until each of the hero's arms can be used again.
@@ -610,7 +619,7 @@ impl Sim {
             solid: Default::default(),
             level: 3,
             mode: 1,
-            player: Player { id: NONE, input: Input::default(), air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: 0, deaths: 0, horse: false, calm: 0.0, item: 0, wait: [0.0; 4] },
+            player: Player { id: NONE, ..Default::default() },
         }
     }
 
@@ -1145,6 +1154,9 @@ impl Sim {
     // --- player --------------------------------------------------------------------------------------------------
     /// Puts the player on the field. Point 0 is the base, 1.. are flags. False if that place or the pool is not available.
     pub fn enter(&mut self, kind: u8, point: usize) -> bool {
+        if kind == BEAST {
+            return self.enter_beast(point);
+        }
         let mut p = self.base[0];
         if let Some(m) = &mut self.game {
             if m.pool[0] <= 0 {
@@ -1170,7 +1182,7 @@ impl Sim {
         let mid = self.terrain.size / 2.0;
         let yaw = (mid - p.0).atan2(mid - p.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
-        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, horse: false, calm: 0.0, item: 0, wait: [0.0; 4] };
+        self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
         true
     }
 
@@ -1232,11 +1244,17 @@ impl Sim {
         self.player.input.jump = false;
         self.player.input.horse = false;
         self.player.input.ladder = false;
+        self.player.input.reins = false;
+        self.player.reins = u.mount != 0 && self.player.reins != input.reins;
+        if self.player.reins {
+            self.player.strike |= input.attack > 0.0;
+        }
         if input.ladder {
             self.place_ladder(u.team, &u.pos.clone(), 9.0);
         }
         let used = input.horse && !self.player.horse && u.kind != RIDER && self.handle(&mut u);
-        let input = Input { horse: input.horse && !used, ..input };
+        // With the reins in his hands he neither shoots nor walks about.
+        let input = Input { horse: input.horse && !used, attack: if self.player.reins { 0.0 } else { input.attack }, ..input };
         u.cooldown -= DT;
         u.stun -= DT;
         u.poise -= DT;
@@ -1314,7 +1332,7 @@ impl Sim {
             u.yaw = yaw;
             true
         } else {
-            u.mount != 0 && self.carry(&mut u, input.walk.map(|w| w * pace))
+            u.mount != 0 && self.carry(&mut u, input.walk.map(|w| if self.player.reins { 0.0 } else { w * pace }))
         };
         if held {
             (self.player.air, self.player.fall) = (0.0, 0.0);
@@ -1942,8 +1960,16 @@ impl Sim {
         if goal.is_some_and(|f| (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) < 9.0) {
             want = [0.0; 2];
         }
-        if u.strike < 0.0 && u.cooldown <= 0.0 {
-            let mut near = 0;
+        // The player steers: it goes where he wants, turning as fast as its mass allows.
+        let driven = self.driven() == Some(i);
+        let order = driven && std::mem::take(&mut self.player.strike);
+        let input = self.player.input;
+        let pace = if driven && input.run { TROT } else { 1.0 };
+        if driven {
+            want = input.walk;
+        }
+        if u.strike < 0.0 && u.cooldown <= if driven { REINS } else { 0.0 } && (order || !driven) {
+            let mut near = driven as u32;
             let units = &self.units;
             self.coarse.each(u.pos[0], u.pos[2], reach + def.long, |j| {
                 let o = &units[j];
@@ -1974,15 +2000,23 @@ impl Sim {
         if sweeping {
             want = [0.0; 2];
         }
+        if driven {
+            let l = want[0].hypot(want[1]);
+            if l > 0.1 {
+                u.yaw = turn(u.yaw, want[0].atan2(want[1]), 0.9 * DT);
+            }
+            let go = (want[0] * u.yaw.sin() + want[1] * u.yaw.cos()).max(0.0);
+            want = [u.yaw.sin() * go, u.yaw.cos() * go];
+        }
         for a in 0..2 {
-            u.vel[a] += (want[a] * def.speed - u.vel[a]) * (3.0 * DT);
+            u.vel[a] += (want[a] * def.speed * pace - u.vel[a]) * (3.0 * DT);
         }
         let walk = u.vel;
         let shut = &self.shut[u.team as usize];
         slide(&mut u, terrain, walk, false, shut);
         settle(&mut u, terrain);
         let moving = u.vel[0].hypot(u.vel[1]) > 0.4;
-        if moving && !sweeping {
+        if moving && !sweeping && !driven {
             u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 0.8 * DT);
         }
         if !sweeping {
@@ -1999,7 +2033,7 @@ impl Sim {
             self.ram(u.team, u.pos, reach + 5.0);
         }
         for j in thrown {
-            self.hurt(j, def.damage, Some(u.pos), i as u32);
+            self.hurt(j, def.damage, Some(u.pos), if driven { self.player.id } else { i as u32 });
             let o = &mut self.units[j];
             if o.kind != BEAST {
                 let k = 1.0 / DEFS[o.kind as usize].scale;

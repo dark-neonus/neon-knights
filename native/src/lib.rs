@@ -262,7 +262,7 @@ impl BattleSim {
         self.sim.as_mut().expect("setup first").enter(kind, point as usize)
     }
 
-    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block, 16 use or ghost horse, 32 raise a ladder. `attack` is the strength of a released blow, 0 for none.
+    /// `keys` bits: 1 run, 2 crouch, 4 jump, 8 block, 16 use or ghost horse, 32 raise a ladder, 64 take or leave the reins. `attack` is the strength of a released blow, 0 for none.
     #[func]
     fn player_input(&mut self, walk: Vector2, yaw: f32, pitch: f32, keys: u32, attack: f32) {
         let Some(s) = &mut self.sim else { return };
@@ -277,6 +277,7 @@ impl BattleSim {
             block: keys & 8 != 0,
             horse: old.horse || keys & 16 != 0,
             ladder: old.ladder || keys & 32 != 0,
+            reins: old.reins || keys & 64 != 0,
             attack: old.attack.max(attack),
         };
     }
@@ -295,7 +296,7 @@ impl BattleSim {
         vdict! {
             "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1,
+            "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }
