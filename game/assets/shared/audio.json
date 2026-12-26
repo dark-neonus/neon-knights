@@ -39,30 +39,6 @@
   "units": [],
   "source": "Generated"
  },
- "E-T02": {
-  "name": "Elf sneaking",
-  "kind": "Music",
-  "file": "E-T02.ogg",
-  "seconds": 36.0,
-  "units": [],
-  "source": "Generated"
- },
- "E-T03": {
-  "name": "Elf war march",
-  "kind": "Music",
-  "file": "E-T03.ogg",
-  "seconds": 36.92,
-  "units": [],
-  "source": "Generated"
- },
- "E-T04": {
-  "name": "Living forest ambient",
-  "kind": "Music",
-  "file": "E-T04.ogg",
-  "seconds": 58.18,
-  "units": [],
-  "source": "Generated"
- },
  "E-V1101": {
   "name": "Elf man, greeting: The stars shine upon our meeting.",
   "kind": "Voices",
@@ -668,30 +644,6 @@
   "kind": "Music",
   "file": "H-T01.ogg",
   "seconds": 38.4,
-  "units": [],
-  "source": "Generated"
- },
- "H-T02": {
-  "name": "Human sneaking",
-  "kind": "Music",
-  "file": "H-T02.ogg",
-  "seconds": 40.0,
-  "units": [],
-  "source": "Generated"
- },
- "H-T03": {
-  "name": "Human war march",
-  "kind": "Music",
-  "file": "H-T03.ogg",
-  "seconds": 40.0,
-  "units": [],
-  "source": "Generated"
- },
- "H-T05": {
-  "name": "Human town",
-  "kind": "Music",
-  "file": "H-T05.ogg",
-  "seconds": 25.71,
   "units": [],
   "source": "Generated"
  },
@@ -2399,30 +2351,6 @@
   "units": [],
   "source": "Generated"
  },
- "N-T02": {
-  "name": "Necropolis sneaking",
-  "kind": "Music",
-  "file": "N-T02.ogg",
-  "seconds": 43.64,
-  "units": [],
-  "source": "Generated"
- },
- "N-T03": {
-  "name": "March of the dead",
-  "kind": "Music",
-  "file": "N-T03.ogg",
-  "seconds": 45.71,
-  "units": [],
-  "source": "Generated"
- },
- "N-T04": {
-  "name": "Graveyard ambient",
-  "kind": "Music",
-  "file": "N-T04.ogg",
-  "seconds": 64.0,
-  "units": [],
-  "source": "Generated"
- },
  "N-V1101": {
   "name": "Risen man, greeting: You smell of the grave, brother.",
   "kind": "Voices",
@@ -3852,14 +3780,6 @@
   "units": [],
   "source": "Generated"
  },
- "X-T04": {
-  "name": "Meadow ambient",
-  "kind": "Music",
-  "file": "X-T04.ogg",
-  "seconds": 54.86,
-  "units": [],
-  "source": "Generated"
- },
  "H-T10": {
   "name": "Human town: The White City",
   "kind": "Music",
@@ -3920,7 +3840,7 @@
   "name": "Human victory",
   "kind": "Music",
   "file": "H-T17.ogg",
-  "seconds": 20.69,
+  "seconds": 20.09,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
@@ -3928,7 +3848,7 @@
   "name": "Human defeat",
   "kind": "Music",
   "file": "H-T18.ogg",
-  "seconds": 25.42,
+  "seconds": 24.57,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
@@ -3992,7 +3912,7 @@
   "name": "Elven victory",
   "kind": "Music",
   "file": "E-T17.ogg",
-  "seconds": 23.7,
+  "seconds": 20.06,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
@@ -4000,7 +3920,7 @@
   "name": "Elven defeat",
   "kind": "Music",
   "file": "E-T18.ogg",
-  "seconds": 29.46,
+  "seconds": 26.49,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
@@ -4064,7 +3984,7 @@
   "name": "Necropolis victory",
   "kind": "Music",
   "file": "N-T17.ogg",
-  "seconds": 28.92,
+  "seconds": 25.16,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
@@ -4072,7 +3992,7 @@
   "name": "Necropolis defeat",
   "kind": "Music",
   "file": "N-T18.ogg",
-  "seconds": 29.02,
+  "seconds": 28.03,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
