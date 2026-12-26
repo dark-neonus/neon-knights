@@ -5,14 +5,12 @@ use std::time::Instant;
 pub const GRID: usize = 0;
 pub const MATCH: usize = 1;
 pub const SIEGE: usize = 2;
-pub const TARGETS: usize = 3;
-pub const WAYS: usize = 4;
-pub const CROWD: usize = 5;
-pub const MOVE: usize = 6;
-pub const MEN: usize = 7;
-pub const PLAYER: usize = 8;
-pub const ARROWS: usize = 9;
-pub const PARTS: [&str; 10] = ["grid", "match", "siege", "targets", "ways", "crowd", "move", "men", "player", "arrows"];
+pub const BEASTS: usize = 3;
+pub const MEN: usize = 4;
+pub const PLAYER: usize = 5;
+pub const ACTS: usize = 6;
+pub const ARROWS: usize = 7;
+pub const PARTS: [&str; 8] = ["grid", "match", "siege", "beasts", "men", "player", "acts", "arrows"];
 
 #[derive(Default)]
 pub struct Probe {
