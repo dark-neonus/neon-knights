@@ -40,6 +40,13 @@ const CAPTURE_TIME: f32 = 8.0;
 /// Points per second for each flag held.
 const FLAG_POINTS: f32 = 0.4;
 const GATE_HP: f32 = 1500.0;
+
+/// The gates inside a castle are weaker, for no ram comes to them.
+fn gate_hp(w: &crate::land::castle::Works, g: &crate::land::castle::Gate) -> f32 {
+    let c = &w.castles[g.castle as usize];
+    let out = (g.pos[0] - c.centre.0).hypot(g.pos[2] - c.centre.1) > c.half * 0.75;
+    GATE_HP * if out { 1.0 } else { 0.4 }
+}
 /// Seconds the player needs to reload a bow and a crossbow. There is no limit of arrows.
 const RELOAD: [f32; 2] = [0.8, 2.0];
 /// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
@@ -643,7 +650,7 @@ impl Sim {
         });
         self.owners = owners.to_vec();
         self.posts = w.castles.iter().map(|c| vec![NONE; c.posts.len()]).collect();
-        self.gates = w.gates.iter().map(|g| Gate { hp: GATE_HP, team: owners[g.castle as usize], open: false }).collect();
+        self.gates = w.gates.iter().map(|g| Gate { hp: gate_hp(w, g), team: owners[g.castle as usize], open: false }).collect();
         self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t).collect());
         self.build_siege();
         self.holes = mind::holes(&self.terrain, &[]);
@@ -823,7 +830,7 @@ impl Sim {
             if g.hp == 0.0 {
                 self.shut.iter_mut().for_each(|s| s[k] = false);
             }
-            let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / GATE_HP);
+            let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / gate_hp(&self.terrain.works, &self.terrain.works.gates[k]));
             self.tell(What::Gate, pos, k as f32, left);
         }
     }

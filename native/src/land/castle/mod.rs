@@ -610,6 +610,14 @@ impl Terrain {
                 reach(cells + entry[i].1 as usize, d + entry[i].2, 9);
             }
         }
+        // Who was pushed between the walls of a house finds the way out of its cell.
+        for c in (0..cells).filter(|c| dist[*c] == u32::MAX && works.site(*c).is_some_and(|s| s.block != NONE)) {
+            let (cx, cz) = (c as i32 % n, c as i32 / n);
+            let near = NEIGHBOURS.iter().filter(|(dx, dz)| (0..n).contains(&(cx + dx)) && (0..n).contains(&(cz + dz))).map(|(dx, dz)| ((cz + dz) * n + cx + dx) as usize);
+            if let Some(o) = near.filter(|o| dist[*o] != u32::MAX && !self.blocked[*o]).min_by_key(|o| dist[*o]) {
+                dir[c] = code(c, o);
+            }
+        }
         let deck = dir.split_off(cells);
         Flow { ground: dir, deck }
     }

@@ -415,6 +415,9 @@ impl<'a> Mason<'a> {
             if wall.corner != "" {
                 let out = (deg_of(a, b) - 90.0, deg_of(pts[(k + n - 1) % n], a) - 90.0);
                 let mid = out.0 + ((out.1 - out.0 + 540.0).rem_euclid(360.0) - 180.0) / 2.0;
+                // Nothing stands in the tower or before its door on the inner side.
+                self.free(a, a, 10.0);
+                self.free(a, go(a, mid, -15.0, 0.0), 3.0);
                 self.put(wall.corner, a, wall.y + wall.rise - wall.made * wall.tall, mid, [1.0, wall.tall, 1.0]);
                 let h = wall.y + wall.rise;
                 self.strips.push(Strip { a, b: (a.0 + 0.01, a.1), y: (h, h), w: 5.0, thick: 7.0 });
@@ -437,13 +440,19 @@ impl<'a> Mason<'a> {
                 On::Postern(s) => { gaps.push((s, 8.0)); self.gate(p(s), deg, wall, 0.62); }
                 On::Breach(s) => { gaps.push((s, 9.0)); self.breach(p(s), deg, wall.y, tall); }
                 On::Stairs(s) => {
-                    self.free(go(p(s), deg, -7.5, 2.0), go(p(s), deg, -7.5, -rise_run - 7.0), 4.2);
+                    // Room to pass between the stairs and the houses.
+                    self.free(go(p(s), deg, -7.5, 2.0), go(p(s), deg, -7.5, -rise_run - 7.0), 7.0);
                     let k = wall.rise / 15.0;
                     self.put("B04", p(s), wall.y, deg, [k, k, 1.0]);
                     self.stairs.push((p(s), deg, wall.y, wall.rise));
                 }
                 On::Magic(s) => self.magic_tower(p(s), deg, wall.y, h),
                 On::Tower(s) => {
+                    self.free(go(p(s), deg, 7.4, 0.0), go(p(s), deg, 7.5, 0.0), 6.0);
+                    // Its door opens on the walk, where the battlements have a gap.
+                    gaps.push((s, 4.0));
+                    self.put("B30", p(s), base, deg, [1.0, tall, 1.0]);
+                    self.strips.push(Strip { a: p(s - 4.0), b: p(s + 4.0), y: (h, h), w: 3.2, thick: THICK });
                     self.put("B08", p(s), base, deg, [1.0, tall, 1.0]);
                     self.solid(go(p(s), deg, 7.0, 0.0), deg, (4.6, 5.0), false, h + 1.0);
                 }
@@ -460,10 +469,13 @@ impl<'a> Mason<'a> {
         for g in gaps.iter().copied().chain([(len, 0.0)]) {
             let to = g.0 - g.1;
             if to - from > 0.5 {
-                let m = ((to - from) / 8.3).ceil().max(1.0);
-                let l = (to - from) / m;
+                // The towers on the corners are hollow: the walls end in their masonry.
+                let cut = |end: bool| if wall.corner == "B07" && end { 5.5 } else { 0.0 };
+                let (lo, hi) = (from + cut(from <= 0.0), to - cut(to >= len - 0.01));
+                let m = ((hi - lo) / 8.3).ceil().max(1.0);
+                let l = (hi - lo) / m;
                 for i in 0..m as i32 {
-                    let d = from + l * (i as f32 + 0.5);
+                    let d = lo + l * (i as f32 + 0.5);
                     // The great towers and stairs carry the wall behind them.
                     let hard = on.iter().any(|o| match *o { On::Stairs(s) => d > s - rise_run - 4.0 && d < s + 9.0, On::Tower(s) | On::Magic(s) => (s - d).abs() < 6.0, _ => false });
                     let id = if hard && wall.ids[0] != "B03" { "B03" } else { wall.ids[(i % 3 == 1) as usize] };

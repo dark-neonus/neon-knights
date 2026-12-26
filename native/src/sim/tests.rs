@@ -549,7 +549,18 @@ fn ice_freezes_and_beasts_throw() {
 #[test]
 fn same_seed_same_battle() {
     let run = || {
-        let mut s = siege("L03", 300);
+        // The besiegers start close to the walls, so that men fight and fall within the two minutes.
+        let mut m = crate::land::world::Map::of("L03", 5, [0; 2]);
+        let foe = 1 - m.owners[0] as usize;
+        let (c, half) = (m.terrain.works.castles[0].centre, m.terrain.works.castles[0].half);
+        let b = m.bases[foe];
+        let k = (half + 45.0) / (b.0 - c.0).hypot(b.1 - c.1);
+        m.bases[foe] = (c.0 + (b.0 - c.0) * k, c.1 + (b.1 - c.1) * k);
+        let mut pool = [400; 2];
+        pool[foe] = 700;
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.start(&m.flags, [300; 2], &[0.35, 0.2, 0.3, 0.0, 0.15], pool, 1e9);
         assert!(s.enter(0, 0));
         s.player.input.walk = [0.5, 0.0];
         let k = (0..s.walls.len()).find(|k| siege::soft(s.terrain.works.pieces[*k].id)).unwrap();
