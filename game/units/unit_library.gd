@@ -17,6 +17,9 @@ const STATES := {
 	"H-U05": ["block", "shield_run", "attack_chop", "attack_overhead", "attack_finisher", "attack_bash"],
 }
 const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
+## Shield bearers: standing and running with the shield low, then with it raised.
+const SHIELDS := {1: ["spear_rest", "u02_spear_run", "block", "guard_run_spear"], 4: ["u01_sword_idle", "u01_run", "u05_block", "guard_run"]}
+const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
 var ghost: ShaderMaterial
 var meta: Dictionary
@@ -28,7 +31,7 @@ var letter: String
 func _init(race := "human") -> void:
 	dir = "res://assets/%s/units/" % RACES[race][0]; letter = RACES[race][1]
 	meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json"))
-	var data := FileAccess.get_file_as_bytes(dir + "clips.bin")
+	var data := Poses.add(FileAccess.get_file_as_bytes(dir + "clips.bin"), meta.clips)
 	var rows := data.size() / (BONES * 3 * 16)
 	var img := Image.create_from_data(BONES * 3, rows, false, Image.FORMAT_RGBAF, data)
 	material.shader = load("res://shaders/soldier.gdshader")
@@ -52,10 +55,10 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
-	if kind == 1: # raised shield, standing and running
-		for k in 2:
-			var c: Dictionary = meta.clips[["block", "shield_run"][k]]
-			sim.set_clip(team, kind, 16 + k, c.start, c.frames, FPS, c.loop)
+	if SHIELDS.has(kind):
+		for k in 4:
+			var c: Dictionary = meta.clips[SHIELDS[kind][k]]
+			sim.set_clip(team, kind, [0, 1, 16, 17][k], c.start, c.frames, FPS, c.loop)
 
 ## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/base/forms.py.
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.
