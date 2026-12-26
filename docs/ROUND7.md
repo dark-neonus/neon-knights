@@ -65,6 +65,7 @@ The wishes are the user's list of 2026-12-26, shortened. First wave: engine, cas
 
 **setup** (`game/ui/pages/`, `game/profile/settings.gd`, `flow_test.gd`)
 - Number of units of every kind for each team, a box to switch each kind off, a box for equal armies, the heroes apart, day and night, the version number.
+- The asset viewer inside the game: a page `gallery.gd` opened from the main menu that shows every model with its clips, detail levels and states of damage, and plays every sound. The browser viewer goes once this one can do the same.
 
 **music** (`assets_src/audio/` music, `<people>/music/`, music part of `sounds.gd`)
 - New, better soundtracks made with LMMS: full orchestras; some epic, some calm, some ambient.
