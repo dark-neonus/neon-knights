@@ -5,6 +5,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased (0.7.0)
 
 ### Added
+- 28 new orchestral pieces: town, battle, siege, march, day, night, stealth, victory and defeat for each people, and a title theme joining all three.
 - Battles of up to 10000 soldiers.
 - New skill tree for the hero: 28 skills, 7 of them summon; they cost mana instead of long waits. Points spent on the old skills are returned.
 - Spellbook on Q. Every hero can grow wings (Y), fly and dash.
@@ -15,6 +16,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - F3 shows frames per second and the slowest 1%, in menus and in battle.
 
 ### Changed
+- Music changes mood more calmly; night has its own music.
 - Everybody is 1.5 times faster.
 - The same seed gives the same battle.
 - Progress pictures numbered again in the order they were made.
