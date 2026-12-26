@@ -12,6 +12,8 @@ var races := ["human", "human"] # own and enemy
 const FOLDER := {"human": "H", "elf": "E", "necropolis": "N"}
 var _sets := {}   # effect -> streams
 var _voices := {} # "unit/sex/mood" -> streams
+var _forts: Array = []
+var _heard := {} # state -> piece heard last; "" for all together
 var _music := {}  # state -> stream names
 var _cache := {}
 var _free: Array[AudioStreamPlayer3D] = []
@@ -21,7 +23,6 @@ var _on := 0
 var _state := ""
 var _held := HOLD
 var _next_word := 3.0
-var _battle := randi() % 2
 
 func _ready() -> void:
 	for b in ["Music", "Effects", "Voices"]:
@@ -35,7 +36,10 @@ func _ready() -> void:
 			for u in m.units: _put(_voices, "%s/%s/%s" % [u, "woman" if m.voice.contains("woman") else "man", m.mood], id)
 	# The player hears the music of his own people.
 	var r: String = FOLDER[races[0]]
-	_music = {"battle": ["H-T01", "H-T08"] if r == "H" else [r + "-T01"], "sneak": [r + "-T02"], "march": [r + "-T03"], "ambient": ["X-T04" if r == "H" else r + "-T04"]}
+	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12", r + "-T11"], "sneak": [r + "-T16", r + "-T02"], "march": [r + "-T13", r + "-T03"], "ambient": [r + "-T14", r + "-T15", "X-T04" if r == "H" else r + "-T04"]}
+	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(DIR + id + ".ogg")))
+	var sim: BattleSim = get_parent().get("sim")
+	if sim: _forts = sim.castles()
 	for d: Dictionary in [_sets, _voices, _music]: # reading a file during the fight would hold up a frame
 		for list: Array in d.values():
 			for id: String in list: _stream(id)
@@ -84,15 +88,23 @@ func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> vo
 ## Friends and enemies are counts near the player.
 func update(dt: float, friends: int, enemies: int, far_enemies: int, moving: bool) -> void:
 	_held += dt
-	var want := "battle" if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "ambient"
-	if want != _state and (_held > HOLD or want == "battle" and _held > 3.0): music(want)
+	var want := ("siege" if _by_castle() else "battle") if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "ambient"
+	if want != _state and (_held > HOLD or enemies > 0 and _held > 3.0) and not (enemies > 0 and _state in ["battle", "siege"] and _held < 40.0): music(want)
+	elif _tracks[_on].stream and _tracks[_on].get_playback_position() > _tracks[_on].stream.get_length() - FADE: music(_state) # another one of the same mood
 	for i in 2: _tracks[i].volume_db = linear_to_db(maxf(move_toward(db_to_linear(_tracks[i].volume_db), .7 if i == _on else 0.0, dt / FADE), .0005))
+
+func _by_castle() -> bool:
+	if not ear: return false
+	for f: Dictionary in _forts:
+		if Vector2(ear.global_position.x - f.centre.x, ear.global_position.z - f.centre.z).length() < f.half + 45.0: return true
+	return false
 
 func music(state: String) -> void:
 	_state = state; _held = 0.0; _on = 1 - _on
-	var list: Array = _music[state]
-	if state == "battle": _battle += 1
-	var s: AudioStreamOggVorbis = _stream(list[_battle % list.size()]); s.loop = true
+	# Any of the mood's pieces, but never the one heard last.
+	var list: Array = _music[state].filter(func(id: String) -> bool: return id != _heard.get(state, "") and id != _heard.get("", ""))
+	_heard[state] = (list if list else _music[state]).pick_random(); _heard[""] = _heard[state]
+	var s: AudioStreamOggVorbis = _stream(_heard[state]); s.loop = false
 	_tracks[_on].stream = s; _tracks[_on].play()
 
 func words(dt: float, pos: Vector3, friends: int, enemies: int) -> void:

@@ -16,6 +16,9 @@ func open(r: Dictionary) -> void:
 	_clear()
 	var sheet := _board(Rect2(510, 200, 900, 620))
 	var won: bool = r.won
+	var tune := preload("tune.gd").new()
+	add_child(tune)
+	tune.theme(race, "T15" if r.get("draw", false) else "T17" if won else "T18", r.get("draw", false))
 	var cloth := TextureRect.new()
 	cloth.texture = Kit.pic(race, "banner")
 	cloth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

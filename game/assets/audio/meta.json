@@ -3859,5 +3859,221 @@
   "seconds": 54.86,
   "units": [],
   "source": "Generated"
+ },
+ "H-T10": {
+  "name": "Human town: The White City",
+  "kind": "Music",
+  "file": "H-T10.ogg",
+  "seconds": 104.35,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T11": {
+  "name": "Battle: Banners Forward",
+  "kind": "Music",
+  "file": "H-T11.ogg",
+  "seconds": 64.0,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T12": {
+  "name": "Human siege: Stone and Iron",
+  "kind": "Music",
+  "file": "H-T12.ogg",
+  "seconds": 55.65,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T13": {
+  "name": "Human march: The King's Road",
+  "kind": "Music",
+  "file": "H-T13.ogg",
+  "seconds": 73.85,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T14": {
+  "name": "Meadow: Evening Fields",
+  "kind": "Music",
+  "file": "H-T14.ogg",
+  "seconds": 85.71,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T15": {
+  "name": "Meadow: Far from Home",
+  "kind": "Music",
+  "file": "H-T15.ogg",
+  "seconds": 106.67,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T16": {
+  "name": "Human sneaking: Soft Steps",
+  "kind": "Music",
+  "file": "H-T16.ogg",
+  "seconds": 72.0,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T17": {
+  "name": "Human victory",
+  "kind": "Music",
+  "file": "H-T17.ogg",
+  "seconds": 23.77,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "H-T18": {
+  "name": "Human defeat",
+  "kind": "Music",
+  "file": "H-T18.ogg",
+  "seconds": 37.46,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T10": {
+  "name": "Elf town: Houses in the Crowns",
+  "kind": "Music",
+  "file": "E-T10.ogg",
+  "seconds": 85.71,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T11": {
+  "name": "Battle: Leaves like Blades",
+  "kind": "Music",
+  "file": "E-T11.ogg",
+  "seconds": 61.54,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T12": {
+  "name": "Elf siege: The Roots Rise",
+  "kind": "Music",
+  "file": "E-T12.ogg",
+  "seconds": 55.38,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T13": {
+  "name": "Elf march: The Green Host",
+  "kind": "Music",
+  "file": "E-T13.ogg",
+  "seconds": 69.23,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T14": {
+  "name": "Forest: Moon Glade",
+  "kind": "Music",
+  "file": "E-T14.ogg",
+  "seconds": 100.0,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T15": {
+  "name": "Forest: Old Songs",
+  "kind": "Music",
+  "file": "E-T15.ogg",
+  "seconds": 102.86,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T16": {
+  "name": "Elf sneaking: Between the Ferns",
+  "kind": "Music",
+  "file": "E-T16.ogg",
+  "seconds": 68.57,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T17": {
+  "name": "Elf victory",
+  "kind": "Music",
+  "file": "E-T17.ogg",
+  "seconds": 23.32,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "E-T18": {
+  "name": "Elf defeat",
+  "kind": "Music",
+  "file": "E-T18.ogg",
+  "seconds": 43.61,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T10": {
+  "name": "Necropolis town: The Black Spires",
+  "kind": "Music",
+  "file": "N-T10.ogg",
+  "seconds": 126.32,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T11": {
+  "name": "Battle: Dance of Bones",
+  "kind": "Music",
+  "file": "N-T11.ogg",
+  "seconds": 55.38,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T12": {
+  "name": "Necropolis siege: Hammers of the Grave",
+  "kind": "Music",
+  "file": "N-T12.ogg",
+  "seconds": 60.95,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T13": {
+  "name": "Necropolis march: They Do Not Tire",
+  "kind": "Music",
+  "file": "N-T13.ogg",
+  "seconds": 72.0,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T14": {
+  "name": "Graveyard: Cold Lanterns",
+  "kind": "Music",
+  "file": "N-T14.ogg",
+  "seconds": 96.0,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T15": {
+  "name": "Graveyard: Under the Stones",
+  "kind": "Music",
+  "file": "N-T15.ogg",
+  "seconds": 87.27,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T16": {
+  "name": "Necropolis sneaking: Something Walks",
+  "kind": "Music",
+  "file": "N-T16.ogg",
+  "seconds": 62.61,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T17": {
+  "name": "Necropolis victory",
+  "kind": "Music",
+  "file": "N-T17.ogg",
+  "seconds": 30.77,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "N-T18": {
+  "name": "Necropolis defeat",
+  "kind": "Music",
+  "file": "N-T18.ogg",
+  "seconds": 47.5,
+  "units": [],
+  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
  }
 }

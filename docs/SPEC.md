@@ -188,7 +188,8 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 ## 12. Audio
 
-**Music (generated, one set per race):** T01 battle (aggressive, heavy), T02 sneaking (enemies near, player unnoticed), T03 war march (with own troops), T04 ambient (alone, by biome), T05 town, T06 menu, T07 win and lose. Cross-fade 2 s, minimum 8 s per state. Priority: T01 > T02 > T05 > T03 > T04.
+**Music (own compositions, played on recorded instruments):** each race has a leading theme, a battle theme and a quiet theme, arranged anew for every mood: Human noble brass, strings and snare; Elf flute, oboe, harp, solo violin and light drums; Necropolis organ, low choir, tolling bell, bone marimba and a restless fiddle. In the spirit of the town and battle themes of Heroes III, without using any of its tunes.
+Per race: T10 town (title and setup page), T11 battle, T12 siege (enemies near and a castle within 45 m of its wall), T13 march, T14 and T15 exploring, T16 sneaking, T17 victory, T18 defeat; the earlier T01 to T04 and T08 stay as variants. A mood never plays the same piece twice running; when a piece ends another of the same mood follows. Cross-fade 2 s, at least 8 s per mood; enemies cut in after 3 s.
 **Effects:** attacks, hits by material, blocks, bows, spells, siege, destruction, footsteps by surface and unit weight, hooves, interaction, UI, weather.
 **Voices:** each unit type has its own character, as a man and a woman (Human: swordsman average, spearman inspiring, archer quick and agile, knight deep and strong); lines are acted by mood: greeting, charge, order, rage, fear, pain, victory. Each unit has greeting, attack, hurt and death sounds; human speech, elf speech, dendroid creak, skeleton rattle, zombie moan. A nearby ally greets you at most every 6 s. At most 48 voices at once, nearest first.
 

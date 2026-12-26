@@ -27,17 +27,20 @@ const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropol
 var options := {"map": "L01", "weather": "W01", "mode": "M01", "army": 300, "balance": .5, "limit": 500, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
 var page := "title"
 var preview: Preview
+var tune := preload("tune.gd").new()
 var keep := ""        # what was chosen last gets the focus again after a rebuild
 
 
 func _start() -> void:
 	options.seed = randi_range(1, 9999)
+	add_child(tune)
 	_open("title")
 
 
 func _open(new_page: String) -> void:
 	page = new_page
 	_set_race(options.race)
+	tune.theme(race, "T10") # the town of the chosen people
 	if preview and preview.get_parent(): preview.get_parent().remove_child(preview) # outlives the page around it
 	_clear(false)
 	var back := TextureRect.new()

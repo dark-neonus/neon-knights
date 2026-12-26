@@ -46,6 +46,7 @@ Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by 
 | Interface frames, buttons, portraits, menu pictures | `game/ui/src/` | Rendered in Blender from the game's own models and finished with `tools/art` |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/shapes.py` | Weapons, shields, flag |
 | Bow, crossbow, spear and shield-run clips | `assets_src/rig.py` | Inverse kinematics on library clips |
+| H-T10 to H-T18, E-T10 to E-T18, N-T10 to N-T18 | `assets_src/build_music.py` with `assets_src/orchestra.py`; instruments fetched by `scripts/fetch_orchestra.py` | Own compositions, played on recorded instruments of [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios, CC0 1.0). The choir and the great bell are synthesised. -16 LUFS |
 | H-T, X-T, X-F20 to X-F22 | `assets_src/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
 | X-F01 to X-F19, X-F23 to X-F72 | `assets_src/build_effects.py` | Combat effects: layers of the CC0 recordings below, 5 variants each, equal loudness |
 | H-V<unit><1 man, 2 woman><nn> | `scripts/voices.sh` | Lines 01-19 (and women's deaths and war cries) by Qwen3-TTS VoiceDesign (Apache-2.0) from written descriptions in `assets_src/cast.py`; no real person is imitated. Other shouts are cut from the CC0 recordings below. Qwen takes are picked with Whisper and the Chatterbox voice encoder (both MIT) |
