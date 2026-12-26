@@ -12,6 +12,8 @@ pub(super) enum Act {
     /// A blow: whom, how hard, from where.
     Hit(u32, f32, [f32; 3]),
     Shoot(u32),
+    /// A captain's arrow (1) or fireball (2).
+    Loose(u32, u8),
     Chill,
     Quake,
     Gate(usize, f32),
@@ -127,8 +129,10 @@ impl Sim {
                     Act::Shoot(to) => {
                         let t = self.units[to as usize];
                         self.shoot(&u, &t, &def, i);
+                        self.warn(to, &u);
                         self.tell(if u.kind == FIRE_MAGE { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
                     }
+                    Act::Loose(to, arm) => self.loose(i, to, arm),
                     Act::Chill => self.chill(&u, i, &def),
                     Act::Quake => {
                         // The great hammer shakes the ground.
@@ -186,7 +190,16 @@ impl Sim {
         u.cooldown -= DT;
         u.stun -= DT;
         u.poise -= DT;
+        u.guard -= DT;
+        u.spell -= DT;
         let stunned = u.stun > 0.0;
+        if stunned {
+            (u.guard, u.arm) = (0.0, 0);
+        }
+        let group = self.group(&u);
+        let squad = self.game.as_ref().and_then(|m| m.squads.get(u.squad as usize));
+        let leads = squad.is_some_and(|s| s.lead == i as u32 + 1);
+        let waver = squad.is_some_and(|s| s.waver > self.tick);
         let skill = self.skill(u.team);
         let mut reach = if def.ranged { def.range * skill.reach } else { def.range };
         // Where to go on the walls: his shooting place, or after an enemy up there.
@@ -233,7 +246,11 @@ impl Sim {
             let front = self.game.as_ref().filter(|_| u.squad != NONE && u.post == NONE).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal));
             // In the line he keeps his place, drawing back he only defends himself.
             let sight = match front.map_or(MARCH, |q| q.stage) { FORM => 14.0f32.min(skill.sight), DRAW_BACK => 4.0, _ => skill.sight };
-            let wing = u.kind == RIDER || !def.ranged && u.squad != NONE && u.squad % 3 != 0;
+            // In a group nobody runs ahead; without their captain they are at a loss.
+            let sight = if group.is_some() { sight.min(groups::BREAK) } else if waver { sight.min(8.0) } else { sight };
+            // Whoever is shot at looks further for the bowman.
+            let sight = if group.is_none() && !waver && squad.is_some_and(|s| s.fire > self.tick) && sight >= skill.sight { sight * 1.6 } else { sight };
+            let wing = u.kind == RIDER || group.is_none() && !def.ranged && u.squad != NONE && u.squad % 3 != 0;
             let seen = u.target;
             u.target = self.find_target(&u, if !settled { 10.0 } else if def.ranged { reach } else { sight }, !def.ranged, wing);
             if u.target != NONE && !clear(terrain, &u.pos, &self.units[u.target as usize].pos, &def, u.kind, &self.shut[u.team as usize]) {
@@ -285,7 +302,19 @@ impl Sim {
                 want = [u.yaw.sin(), u.yaw.cos()]; // rides through them and turns behind
                 in_range = false;
             }
-            if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
+            // Bowmen of a group stay with it between two shots.
+            if let Some(v) = group.filter(|_| def.ranged && !leads && u.strike < 0.0 && u.cooldown > 0.3).and_then(|s| self.beside(&u, s)) {
+                want = v;
+            }
+            if groups::bears(u.kind) && u.strike < 0.0 && !stunned {
+                if t.target == i as u32 && t.strike > CONTACT - 1.5 * DT && !DEFS[t.kind as usize].ranged && dice.roll() < 0.55 * skill.guard {
+                    u.guard = u.guard.max(CONTACT + 0.15); // sees the blow coming
+                } else if DEFS[t.kind as usize].ranged && !in_range && dist > 4.0 {
+                    u.guard = u.guard.max(0.3);
+                }
+            }
+            if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 && (u.guard <= 0.0 || u.cooldown < -0.3) {
+                u.guard = 0.0;
                 u.cooldown = def.interval * (0.9 + 0.2 * dice.roll()) + skill.react * 0.33;
                 u.strike = CONTACT;
                 u.anim = ANIM_ATTACK + (dice.roll() * 4.0) as u8 % 4;
@@ -324,10 +353,16 @@ impl Sim {
             });
             let left = post.map_or(f32::MAX, |p| p[0].hypot(p[1]));
             let level = goal.is_none_or(|f| (terrain.height(f.pos.0, f.pos.1) - u.pos[1]).abs() < 3.0);
-            let station = self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged));
+            // Forming up the captain keeps to his place instead of going for the enemy.
+            let holds = self.game.as_ref().filter(|_| leads).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal)).is_some_and(|q| matches!(q.stage, FORM | DRAW_BACK));
+            let order = group.and_then(|s| if leads { self.ahead(&u, s, if holds { 0.0 } else { skill.sight }) } else { self.beside(&u, s) });
+            let station = order.or_else(|| self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged)));
             if let Some(v) = station {
                 want = v;
-                if v == [0.0; 2] {
+                if let Some(s) = group.filter(|s| s.face != (0.0, 0.0) && (v == [0.0; 2] || !leads && s.foe != NONE)) {
+                    u.yaw = turn(u.yaw, s.face.0.atan2(s.face.1), 6.0 * DT);
+                    in_range = true; // looks at the enemy, wherever he steps
+                } else if v == [0.0; 2] {
                     u.yaw = turn(u.yaw, post.map_or(u.yaw, |p| p[0].atan2(p[1])), 4.0 * DT);
                 }
             } else if left < 22.0 && (level || self.owners.is_empty()) && (left < 1.5 || self.owners.is_empty() || u.seek != [0.0; 2] || self.straight(&u, (u.pos[0] + post.unwrap()[0], u.pos[2] + post.unwrap()[1]), 30.0).is_some() || goal.is_some_and(|f| terrain.follow(&f.flow, &u.pos) == [0.0; 2])) {
@@ -348,18 +383,78 @@ impl Sim {
                     let l = dx.hypot(dz).max(1.0);
                     ([x, z], leap) = ([dx / l, dz / l], true);
                 }
+                if let Some(f) = goal.filter(|f| u.deck == NONE && ([x, z] == [0.0; 2] || terrain.is_blocked(u.pos[0], u.pos[2]) && f.flow.ground[terrain.cell(u.pos[0], u.pos[2])] == 0 && dist2(&self.units[i].pos, &self.units[i].prev) < 1e-4)) {
+                    // Pushed into a corner without a way: out to the nearest ground that has one.
+                    let out = (0..36).map(|k| ((k % 12) as f32 * std::f32::consts::TAU / 12.0, (k / 12 + 1) as f32 * 2.0)).map(|(a, r)| (a.sin(), a.cos(), r)).find(|(a, b, r)| {
+                        let p = (u.pos[0] + a * r, u.pos[2] + b * r);
+                        !terrain.is_blocked(p.0, p.1) && f.flow.ground[terrain.cell(p.0, p.1)] != 0
+                    });
+                    if let Some((a, b, _)) = out {
+                        ([x, z], leap) = ([a, b], true);
+                        // Climbs out, whatever shuts him in.
+                        (u.pos[0], u.pos[2]) = (u.pos[0] + a * 1.5 * DT, u.pos[2] + b * 1.5 * DT);
+                    }
+                }
                 // A small personal offset keeps columns from marching in one line. On stairs and walls there is no room for it.
                 let narrow = u.deck != NONE || terrain.is_blocked(u.pos[0], u.pos[2]);
-                let a = if narrow { 0.0 } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
-                want = [x * a.cos() - z * a.sin(), x * a.sin() + z * a.cos()];
-                if u.deck == NONE && !self.owners.is_empty() {
+                let mut pace = 1.0;
+                // Who has run against something tries it to the left and right.
+                let old = &self.units[i];
+                if u.balk <= 0.0 && u.vel[0].hypot(u.vel[1]) > 1.0 && dist2(&old.pos, &old.prev).sqrt() < 0.15 * DT * u.vel[0].hypot(u.vel[1]) {
+                    u.balk = 1.5;
+                }
+                u.balk -= DT;
+                let stuck = !narrow && u.balk > 0.0;
+                let a = if narrow { 0.0 } else if stuck { 2.0 * ((self.tick / 40 + u.seed) as f32 * 2.4).sin() } else if squad.is_some_and(|s| s.loose) {
+                    // Bands of a few men, each with a way of its own: ahead, on the flanks, behind.
+                    let band = groups::luck(u.squad * 4 + u.seed % 3);
+                    pace = 0.72 + 0.28 * groups::luck(u.squad * 4 + u.seed % 3 + 7777);
+                    (band - 0.5) * 1.3 + ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.2
+                } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
+                want = [(x * a.cos() - z * a.sin()) * pace, (x * a.sin() + z * a.cos()) * pace];
+                if u.deck == NONE && !leap && !self.owners.is_empty() {
                     want = terrain.around(&u.pos, want);
+                }
+            }
+        }
+
+        if let Some(s) = squad.filter(|_| u.target == NONE && !stunned) {
+            if leads && group.is_some() {
+                want = want.map(|w| w * (s.pace / def.speed).min(1.0));
+            }
+            // The wall: shields up while there is an enemy to face. Others lift them when shot at.
+            if groups::bears(u.kind) && (group.is_some_and(|s| s.foe != NONE && s.form == groups::WALL) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
+                u.guard = u.guard.max(0.3);
+            }
+        }
+        if u.kind == groups::CAPTAIN {
+            if (self.tick + i as u32) % 30 == 0 && u.arm == 0 {
+                u.mark = if u.target == NONE { self.far_foe(&u) } else { NONE };
+            }
+            if let Some(t) = self.units.get(u.mark as usize).filter(|t| u.target == NONE && t.alive && t.team != u.team && !stunned) {
+                if u.cooldown <= 0.0 && u.strike < 0.0 {
+                    u.arm = if u.spell <= 0.0 && dist2(&t.pos, &u.pos) > 100.0 && self.dense(t) { 2 } else { 1 };
+                    if u.arm == 2 {
+                        u.spell = groups::SPELL;
+                    }
+                    u.cooldown = 2.2 * (0.9 + 0.2 * dice.roll()) + skill.react;
+                    (u.strike, u.anim, u.anim_t) = (CONTACT, ANIM_ATTACK, 0.0);
+                }
+                if u.arm != 0 {
+                    (want, in_range) = ([0.0; 2], true);
+                    u.yaw = turn(u.yaw, (t.pos[0] - u.pos[0]).atan2(t.pos[2] - u.pos[2]), 10.0 * DT);
                 }
             }
         }
 
         if u.strike >= 0.0 {
             u.strike -= DT;
+            if u.strike < 0.0 && u.arm != 0 {
+                let arm = std::mem::take(&mut u.arm);
+                if self.units.get(u.mark as usize).is_some_and(|t| t.alive && t.team != u.team) {
+                    act(Act::Loose(u.mark, arm));
+                }
+            } else {
             if u.strike < 0.0 && u.kind == RIDER && gate.is_none() {
                 // In full ride he hits whoever is nearest.
                 let (mut best, units) = ((def.range + 0.9, NONE), &self.units);
@@ -405,6 +500,7 @@ impl Sim {
                     }
                 }
             }
+            }
         }
 
         if u.fear > 0.0 {
@@ -422,7 +518,7 @@ impl Sim {
             want = self.bidden(i, &u, want);
         }
         let push = self.crowd(i, &u, def.wide * 1.1);
-        let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 };
+        let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 };
         for a in 0..2 {
             u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
         }

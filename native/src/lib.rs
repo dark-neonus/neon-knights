@@ -250,7 +250,13 @@ impl BattleSim {
     #[func]
     fn start(&mut self, army: Vector2i, mix: PackedFloat32Array, pool: Vector2i, limit: f32) {
         let s = self.sim.as_mut().expect("setup first");
-        s.start(&self.flags, [army.x as u32, army.y as u32], mix.as_slice(), [pool.x, pool.y], limit);
+        let mut mix = mix.to_vec();
+        if mix.len() <= sim::groups::CAPTAIN as usize && army.x.min(army.y) >= 30 {
+            let all: f32 = mix.iter().sum();
+            mix.resize(sim::groups::CAPTAIN as usize, 0.0);
+            mix.push(all / 36.0); // a captain for every 36 men
+        }
+        s.start(&self.flags, [army.x as u32, army.y as u32], &mix, [pool.x, pool.y], limit);
     }
 
     /// Starts Conquest with the number of soldiers of every kind, U01 first, for each team.
@@ -473,6 +479,13 @@ impl BattleSim {
         let far = |u: &sim::Unit| (u.pos[0] - x).hypot(u.pos[2] - z);
         let best = s.units.iter().filter(|u| u.alive && u.team == 1 && far(u) < radius).min_by(|a, b| far(a).total_cmp(&far(b)));
         best.map_or(Vector4::ZERO, |u| Vector4::new(u.pos[0], u.pos[1], u.pos[2], 1.0))
+    }
+
+    /// Captains whose group stands in line: place and the way it faces, one after the other.
+    #[func]
+    fn captains(&self, team: u8) -> PackedVector3Array {
+        let s = self.sim.as_ref().expect("setup first");
+        s.lines(team).into_iter().flat_map(|(p, f)| [Vector3::from_array(p), Vector3::new(f.0, 0.0, f.1)]).collect()
     }
 
     #[func]

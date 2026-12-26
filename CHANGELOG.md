@@ -5,6 +5,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased (0.7.0)
 
 ### Added
+- Captains lead groups that march, wait and attack together; groups change shape with what happens, and many soldiers roam alone or in small bands.
+- Shields are raised against arrows and blows and stop them from the front; groups form shield walls.
 - Castles four times larger: a royal city, a Gothic vampire castle and an elven forest city, with high keeps, bridges between walls and towers, crowded streets, houses, markets and fields. Every tower and keep can be climbed to the top.
 - New land on every map: mountains, canyons, caves, waterfalls, bridges and lone watchtowers; dead land around the Necropolis, magical land around the elves. L03 and L04 are 3 km wide.
 - Sharp ground at your feet, new cliffs, moodier light and haze; optional day and night, with music that follows the hour.
@@ -23,6 +25,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - F3 shows frames per second and the slowest 1%, in menus and in battle.
 
 ### Changed
+- Soldiers no longer get stuck in corners.
 - Water slows to a quarter of the speed instead of blocking.
 - Ghosts are see-through; units have baked shading in folds and gaps; great beasts cost far less time to draw.
 - Music changes mood more calmly; night has its own music.

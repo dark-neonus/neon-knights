@@ -20,6 +20,7 @@ impl Sim {
                 (u.burn, u.burnt_by, u.burn_harm) = (time, by, harm);
             }
             // From the ground, so that it does not count as an arrow.
+            self.scatter(self.units[j].squad);
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
         self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { siege::WALL_HARM });
@@ -70,6 +71,10 @@ impl Sim {
         }
         // The player blocks on purpose.
         let guard = mine && self.player.input.block;
+        #[cfg(test)]
+        let bare = self.bare;
+        #[cfg(not(test))]
+        let bare = false;
         let u = &mut self.units[i];
         let kind_of = u.kind;
         let def = self.defs[u.team as usize][u.kind as usize];
@@ -84,9 +89,11 @@ impl Sim {
             let ahead = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
             let left = (dx * u.yaw.cos() - dz * u.yaw.sin()) / l;
             facing = left.atan2(ahead);
-            blocked = if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block * shield };
+            // A raised shield stops what comes from the front; one in ten finds a gap, or bowmen and a wall would stand there for ever.
+            let raised = !mine && !bare && u.guard > 0.0 && groups::bears(u.kind) && ahead > 0.3 && roll < 0.9;
+            blocked = raised || if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block * shield };
             if blocked {
-                dmg *= 0.2;
+                dmg *= if !raised { 0.2 } else if from_arrow(from, u.pos) && damage < KNOCKDOWN_DAMAGE { 0.0 } else if damage < KNOCKDOWN_DAMAGE { 0.1 } else { 0.4 };
             }
             if left.abs() > 0.6 {
                 side = if left > 0.0 { 2 } else { 3 };
@@ -111,6 +118,9 @@ impl Sim {
         u.flash = 1.0;
         let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
         let arrow = from_arrow(from, pos);
+        if arrow {
+            self.alarm(squad);
+        }
         // For the blood: how heavy the blow was and where it went, in the fractions.
         let way = away[0].atan2(away[1]).rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU;
         self.events.push(Event { what: if blocked { What::Block } else if arrow { What::ArrowHit } else if def.armour >= 0.4 { What::Steel } else { What::Flesh }, pos, a: kind as f32 + (dmg / 200.0).min(0.99), b: team as f32 + 0.99 * way });
@@ -180,7 +190,8 @@ impl Sim {
         let skill = self.skill(u.team);
         let spread = 0.02 * dist * skill.scatter;
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
-        let aim = [dx + t.vel[0] * time * skill.lead + ex, t.pos[1] + 0.6 * DEFS[t.kind as usize].tall - from[1], dz + t.vel[1] * time * skill.lead + ez];
+        let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
+        let aim = [dx + gone[0] * time * skill.lead + ex, t.pos[1] + 0.6 * DEFS[t.kind as usize].tall - from[1], dz + gone[1] * time * skill.lead + ez];
         self.arrows.push(Arrow {
             pos: from,
             prev: from,

@@ -92,7 +92,8 @@ fn no_stand_offs() {
         let m = crate::land::world::Map::load(map, seed);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
-        s.start(&m.flags, [30, 30], &[1.0, 1.0, 1.0, 0.0, 1.0], [10, 10], 1e9);
+        // Every second time with a captain on each side.
+        s.start(&m.flags, [30, 30], &[1.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, if seed % 2 == 0 { 0.13 } else { 0.0 }], [10, 10], 1e9);
         let mut old = vec![];
         for t in 0..LONG {
             s.step();
@@ -586,7 +587,7 @@ fn huge() {
     let mut s = Sim::new(m.terrain, m.bases);
     s.hold(&m.owners);
     s.mode = 6;
-    s.start(&m.flags, [men / 2; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005], [9999; 2], 1e9);
+    s.start(&m.flags, [men / 2; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005, 0.0, 0.028], [9999; 2], 1e9);
     s.clash(2, 0.5);
     s.probe.on = true;
     let mut all = vec![];
@@ -650,4 +651,96 @@ fn kinds_have_their_own_ways() {
     let man = s.game.as_ref().unwrap().flags[0].flow.ground.iter().filter(|d| **d != 0).count();
     println!("cells with a way: riders {}, men {man}, beasts {}", open(0), open(1));
     assert!(open(0) <= man && open(1) > man);
+}
+
+/// Two captains with their men against a few: they stay together on the march, and go on after his fall.
+#[test]
+fn captains_keep_their_groups_together() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let mut own = vec![0u32; KINDS];
+    (own[0], own[1], own[2], own[4], own[12]) = (30, 16, 20, 14, 2);
+    s.start_counts(&m.flags, [own, vec![6]], [0, 0], 1e9);
+    let with = |s: &Sim| {
+        let g = s.game.as_ref().unwrap();
+        let (mut near, mut all) = (0, 0);
+        for u in s.units.iter().filter(|u| u.alive && u.team == 0 && u.squad != NONE && u.kind != 12) {
+            if let Some(c) = (g.squads[u.squad as usize].lead as usize).checked_sub(1) {
+                (near, all) = (near + (dist2(&u.pos, &s.units[c].pos) < 24.0 * 24.0) as u32, all + 1);
+            }
+        }
+        (near, all)
+    };
+    let apart = |s: &Sim, squad: u32| {
+        let men: Vec<_> = s.units.iter().filter(|u| u.alive && u.squad == squad && u.kind != 12).collect();
+        men.iter().map(|a| men.iter().filter(|b| b.seed != a.seed).map(|b| dist2(&a.pos, &b.pos)).fold(f32::MAX, f32::min).sqrt()).sum::<f32>() / men.len() as f32
+    };
+    let from = s.units.iter().position(|u| u.kind == 12).unwrap();
+    let at = s.units[from].pos;
+    let mut share = 0.0;
+    for t in 1..=30 * 40 {
+        s.step();
+        if t > 30 * 15 && t % 30 == 0 { let (n, all) = with(&s); share += n as f32 / all as f32 / 25.0; }
+    }
+    let gone = dist2(&at, &s.units[from].pos).sqrt();
+    println!("with the captain {share:.2} of {}, he went {gone:.0} m", with(&s).1);
+    assert!(share > 0.75 && gone > 40.0);
+    // On the march they go loosely, under arrows close together.
+    let squad = s.units[from].squad;
+    let loose = apart(&s, squad);
+    for _ in 0..30 * 8 { s.alarm(squad); s.step(); }
+    let close = apart(&s, squad);
+    println!("apart {loose:.1} m, under arrows {close:.1} m");
+    assert!(loose > 1.25 * close);
+    s.hurt(from, 1e6, None, NONE);
+    for _ in 0..20 { s.step(); }
+    let q = &s.game.as_ref().unwrap().squads[squad as usize];
+    assert!(q.lead == 0 && q.waver > s.tick, "they falter");
+    for _ in 0..30 * 600 { s.step(); s.events.clear(); if s.game.as_ref().unwrap().winner >= 0 { break; } }
+    assert_eq!(s.game.as_ref().unwrap().winner, 0);
+}
+
+#[test]
+fn shields_stop_what_comes_from_the_front() {
+    let mut s = battle(0);
+    let i = s.spawn(0, 4, 256.0, 256.0, 0.1) as usize;
+    let p = s.units[i].pos;
+    let mut lost = |z: f32, y: f32| {
+        (s.units[i].yaw, s.units[i].guard, s.units[i].hp) = (0.0, 1.0, 180.0);
+        s.hurt(i, 40.0, Some([p[0], p[1] + y, p[2] + z]), NONE);
+        180.0 - s.units[i].hp
+    };
+    // One in ten may find a gap.
+    let mut through = |y: f32| (0..100).filter(|_| lost(2.0, y) > 4.0).count();
+    let (arrows, blows) = (through(1.0), through(0.0));
+    let behind = (0..100).filter(|_| lost(-2.0, 1.0) > 20.0).count();
+    assert!(arrows < 20 && blows < 20 && behind == 100, "{arrows} {blows} {behind}");
+    // A group walks through the arrows of bowmen, with shields that hold and with such that do not.
+    let fall = |bare: bool| {
+        let m = crate::land::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.bare = bare;
+        let mut own = vec![0u32; KINDS];
+        (own[1], own[4], own[12]) = (18, 18, 1);
+        s.start_counts(&m.flags, [own, vec![0, 0, 60]], [0, 0], 1e9);
+        // The captain leads at bowmen that stand 60 m before him.
+        for _ in 0..30 * 15 { s.step(); }
+        let c = s.units.iter().find(|u| u.kind == 12).unwrap();
+        let (at, v) = (c.pos, c.yaw.sin_cos());
+        let mut n = 0.0;
+        for u in s.units.iter_mut().filter(|u| u.team == 1) {
+            let a = (n - 29.5) * 0.4;
+            (u.pos[0], u.pos[2]) = (at[0] + v.0 * 60.0 + v.1 * a, at[2] + v.1 * 60.0 - v.0 * a);
+            n += 1.0;
+        }
+        let hp = |s: &Sim| s.units.iter().filter(|u| u.alive && u.team == 0).map(|u| u.hp).sum::<f32>();
+        // The first arrows come as a surprise.
+        for _ in 0..30 * 2 { s.step(); }
+        let before = hp(&s);
+        for _ in 0..30 * 12 { s.step(); }
+        before - hp(&s)
+    };
+    let (wall, bare) = (fall(false), fall(true));
+    println!("harm to a wall {wall:.0}, without shields {bare:.0}");
+    assert!(bare > 150.0 && wall < 0.5 * bare, "{wall} {bare}");
 }

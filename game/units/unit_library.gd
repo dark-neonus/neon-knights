@@ -52,6 +52,10 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
+	if kind == 1: # raised shield, standing and running
+		for k in 2:
+			var c: Dictionary = meta.clips[["block", "shield_run"][k]]
+			sim.set_clip(team, kind, 16 + k, c.start, c.frames, FPS, c.loop)
 
 ## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/base/forms.py.
 ## Mesh with bone indices and weights moved to CUSTOM0, which MultiMesh keeps.
