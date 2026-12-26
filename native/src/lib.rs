@@ -120,6 +120,14 @@ impl BattleSim {
         }
     }
 
+    /// Cheats: no harm to the player, hardly any waiting.
+    #[func]
+    fn cheat(&mut self, on: bool) {
+        if let Some(s) = &mut self.sim {
+            s.magic.cheat = on;
+        }
+    }
+
     /// Uses an active skill, 1 to 14 in the order of `ACTIVE`.
     #[func]
     fn cast(&mut self, skill: u8) {
@@ -248,8 +256,7 @@ impl BattleSim {
     #[func]
     fn give_up(&mut self) {
         if let Some(s) = &mut self.sim {
-            let id = s.player.id as usize;
-            s.hurt(id.min(s.units.len()), 1.0e6, None, sim::NONE);
+            s.give_up();
         }
     }
 

@@ -72,7 +72,7 @@ func _draw() -> void:
 	Kit.text(self, Kit.bold, Vector2(42, 58), "Level %d" % l[0], 32, light)
 	draw_rect(Rect2(170, 38, 300, 20), Color(0, 0, 0, .7)); draw_rect(Rect2(173, 41, 294. * l[1] / l[2], 14), Kit.GOLD); draw_rect(Rect2(170, 38, 300, 20), Color(Kit.GOLD, .6), false, 2.)
 	Kit.text(self, Kit.body, Vector2(484, 57), "%d / %d" % [l[1], l[2]], 24, Kit.DIM)
-	Kit.text(self, Kit.bold, Vector2(1878, 58), "%d point%s to spend" % [n, "" if n == 1 else "s"] if n else "No points left", 32, Kit.GOLD if n else Kit.DIM, Kit.RIGHT)
+	Kit.text(self, Kit.bold, Vector2(1878, 58), "Cheats: every skill is free" if Settings.cheats else "%d point%s to spend" % [n, "" if n == 1 else "s"] if n else "No points left", 32, Kit.GOLD if n else Kit.DIM, Kit.RIGHT)
 	_about(light)
 
 

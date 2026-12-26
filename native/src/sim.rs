@@ -1149,8 +1149,9 @@ impl Sim {
         let mut u = self.units[i];
         let def = self.player_def(&u);
         let item = if u.kind == HERO { self.player.item } else { 0 };
+        let most = if self.magic.cheat { 0.25 } else { f32::MAX };
         for w in &mut self.player.wait {
-            *w -= DT;
+            *w = w.min(most) - DT;
         }
         let input = self.player.input;
         self.player.input.attack = 0.0;
@@ -1196,6 +1197,7 @@ impl Sim {
             u.anim = ANIM_ATTACK + self.player.combo;
             u.anim_t = 0.2;
             u.cooldown = if u.kind == HERO || u.kind >= FIRE_MAGE { def.interval * if u.kind == HERO { 1.0 } else { 0.6 } } else if def.ranged { RELOAD[(def.interval > 3.0) as usize] } else { def.interval * 0.6 };
+            u.cooldown = u.cooldown.min(most);
             if u.kind == ICE_MAGE {
                 breath = true;
             } else if def.ranged {
@@ -1436,6 +1438,14 @@ impl Sim {
         std::thread::spawn(move || {
             let _ = tx.send((team, t.flow_field(goal, f32::MAX)));
         });
+    }
+
+    /// The player ends his life, whatever protects him.
+    pub fn give_up(&mut self) {
+        let cheat = std::mem::take(&mut self.magic.cheat);
+        (self.magic.bats, self.magic.reborn) = (0.0, true);
+        self.hurt(self.player.id as usize, 1.0e9, None, NONE);
+        self.magic.cheat = cheat;
     }
 
     pub fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>, by: u32) {

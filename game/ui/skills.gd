@@ -48,9 +48,13 @@ static var ranks := PackedByteArray()
 static var slots: Array = [] # numbers of the skills on the keys, -1 empty
 
 
+## With cheats the skills are kept apart, so the honest ones stay as they are.
+static func file() -> String: return path.replace(".cfg", "_cheats.cfg") if Settings.cheats else path
+
+
 static func load() -> void:
 	var f := ConfigFile.new()
-	var known := f.load(path) == OK
+	var known := f.load(file()) == OK
 	xp = int(f.get_value("hero", "xp", 0)) if known else 0
 	ranks = PackedByteArray(); ranks.resize(ALL.size())
 	slots = [-1, -1, -1, -1, -1]
@@ -65,7 +69,7 @@ static func load() -> void:
 static func save() -> void:
 	var f := ConfigFile.new()
 	f.set_value("hero", "xp", xp); f.set_value("hero", "ranks", Array(ranks)); f.set_value("hero", "slots", slots)
-	var err := f.save(path)
+	var err := f.save(file())
 	if err != OK: push_warning("Skills not saved: " + error_string(err))
 
 
@@ -84,6 +88,7 @@ static func level() -> Array:
 
 
 static func left() -> int:
+	if Settings.cheats: return 99
 	var used := 0
 	for r in ranks: used += r
 	return FIRST + level()[0] - 1 - used
@@ -97,7 +102,7 @@ static func before(i: int) -> int:
 	return -1
 
 
-static func can(i: int) -> bool: return left() > 0 and ranks[i] < most(i) and (before(i) < 0 or ranks[before(i)] > 0)
+static func can(i: int) -> bool: return left() > 0 and ranks[i] < most(i) and (Settings.cheats or before(i) < 0 or ranks[before(i)] > 0)
 
 
 ## Learns a skill, or puts a learned active one on a key or takes it off.
@@ -120,6 +125,7 @@ static func forget() -> void:
 
 ## After a battle. Returns what was won.
 static func gain(won: bool, kills: int) -> int:
+	if Settings.cheats: return 0
 	var n := (100 if won else 35) + kills
 	xp += n; save()
 	return n

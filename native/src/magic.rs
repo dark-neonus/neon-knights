@@ -44,6 +44,8 @@ pub struct Magic {
     pub wait: [f32; ACTIVES],
     /// Number of the active skill to use, from 1.
     pub cast: u8,
+    /// The player cannot be hurt and hardly waits for weapons and skills.
+    pub cheat: bool,
     pub whirl: f32,
     /// Seconds left as a swarm of bats, as a giant, and of the dome.
     pub bats: f32,
@@ -55,7 +57,7 @@ pub struct Magic {
     leap: f32,
     rain: f32,
     rain_at: [f32; 3],
-    reborn: bool,
+    pub reborn: bool,
     /// He would have died a moment ago.
     rise: bool,
     /// Summoned men: number, seed, seconds left.
@@ -64,7 +66,7 @@ pub struct Magic {
 
 impl Default for Magic {
     fn default() -> Self {
-        Self { ranks: [0; SKILL_COUNT], wait: [0.0; ACTIVES], cast: 0, whirl: 0.0, bats: 0.0, giant: 0.0, dome: 0.0, vortex: 0.0, vortex_at: [0.0; 3], leap: 0.0, rain: 0.0, rain_at: [0.0; 3], reborn: false, rise: false, guards: vec![] }
+        Self { ranks: [0; SKILL_COUNT], wait: [0.0; ACTIVES], cast: 0, cheat: false, whirl: 0.0, bats: 0.0, giant: 0.0, dome: 0.0, vortex: 0.0, vortex_at: [0.0; 3], leap: 0.0, rain: 0.0, rain_at: [0.0; 3], reborn: false, rise: false, guards: vec![] }
     }
 }
 
@@ -115,7 +117,7 @@ impl Sim {
 
     /// Part of the harm that reaches the hero. `aimed`: it came from someone.
     pub(super) fn ward(&mut self, aimed: bool) -> f32 {
-        if self.magic.bats > 0.0 || aimed && self.rand() < 0.12 * self.rank(EVADE) { 0.0 } else if self.magic.giant > 0.0 { 0.5 } else { 1.0 }
+        if self.magic.cheat || self.magic.bats > 0.0 || aimed && self.rand() < 0.12 * self.rank(EVADE) { 0.0 } else if self.magic.giant > 0.0 { 0.5 } else { 1.0 }
     }
 
     /// More harm to the weak and from behind, and fire on the blade.
@@ -287,7 +289,7 @@ impl Sim {
                 }
             }
             if done {
-                self.magic.wait[cast - 1] = wait;
+                self.magic.wait[cast - 1] = if self.magic.cheat { 0.3 } else { wait };
                 self.tell(What::Skill, if skill == RAIN { self.magic.rain_at } else if skill == VORTEX { self.magic.vortex_at } else { u.pos }, skill as f32, 0.0);
             }
         }
@@ -488,5 +490,21 @@ mod tests {
         assert!(s.enter(0, 0));
         s.learn(&[1; SKILL_COUNT]);
         assert_eq!(s.rank(STEEL), 0.0, "a common soldier has none of it");
+    }
+
+    #[test]
+    fn cheats_work() {
+        let mut s = hero([1; SKILL_COUNT]);
+        s.magic.cheat = true;
+        let id = s.player.id as usize;
+        let hp = s.units[id].hp;
+        s.hurt(id, 9000.0, None, NONE);
+        assert_eq!(s.units[id].hp, hp);
+        s.magic.cast = 1;
+        s.player.input.attack = 1.0;
+        s.step();
+        assert!(s.magic.wait[0] > 0.0 && s.magic.wait[0] <= 0.3 && s.units[id].cooldown <= 0.25);
+        s.give_up();
+        assert!(s.player.id == NONE, "he can still give up");
     }
 }

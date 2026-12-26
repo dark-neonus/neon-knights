@@ -155,6 +155,14 @@ func _settings(at: Vector2, back: Callable) -> void:
 	marks.toggled.connect(func(on: bool) -> void:
 		marks.caption = "On" if on else "Off"
 		Cfg.write("marks", on))
+	sheet.write("Cheats", Vector2(505, y + 10), 27, Kit.bold)
+	var cheats := _button("token", "On" if Cfg.cheats else "Off", Rect2(715, y, 110, 54), Callable(), 25, sheet)
+	cheats.toggle_mode = true
+	cheats.button_pressed = Cfg.cheats
+	cheats.toggled.connect(func(on: bool) -> void:
+		cheats.caption = "On" if on else "Off"
+		Cfg.write("cheats", on)
+		Skills.load())
 	_button("sign", "Back", Rect2(at + Vector2(290, 790), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)

@@ -88,7 +88,7 @@ func _apply() -> void:
 	if world.has_method("set_quality") and world.quality != Settings.quality: world.set_quality(Settings.quality)
 	if world.has_method("set_classic"): world.set_classic(Settings.old_weather)
 	sim.set_rules(Settings.difficulty, int(str(options.get("mode", "M01")).right(1)))
-	sim.learn(Skills.ranks)
+	sim.learn(Skills.ranks); sim.cheat(Settings.cheats)
 	player.sense = .0022 * Settings.sensitivity; player.fov = Settings.fov
 
 func _capture(on: bool) -> void:
@@ -179,7 +179,7 @@ func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
-	if respawn.has_method("open"): respawn.open(KINDS.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, maxf(RESPAWN - _down, 0.0), options.race)
+	if respawn.has_method("open"): respawn.open(KINDS.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
 
 func _hud() -> void:
 	if _match.is_empty(): return

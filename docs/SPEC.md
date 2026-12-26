@@ -204,6 +204,8 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 
 The table above for common soldiers is planned, not built yet.
 
+**Cheats** (settings, off by default): every skill is free and needs no other; the player takes no harm, weapons and skills are ready in under 0.3 s, no wait before respawn. Skills chosen with cheats are kept apart, and no experience is won.
+
 ## 12. Audio
 
 **Music (own compositions, played on recorded instruments):** each race has a leading theme, a battle theme and a quiet theme, arranged anew for every mood: Human noble brass, strings and snare; Elf flute, oboe, harp, solo violin and light drums; Necropolis organ, low choir, tolling bell, bone marimba and a restless fiddle. In the spirit of the town and battle themes of Heroes III, without using any of its tunes.
