@@ -113,6 +113,8 @@ pub struct Zone {
     pub left: f32,
     /// Radius, half width, or length.
     pub size: f32,
+    /// Tells it from the others.
+    pub number: u32,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -384,7 +386,7 @@ impl Sim {
         let (team, mine, [yaw, _]) = (u.team, id == self.player.id, self.magic.heroes[h].aim);
         let ahead = |l: f32| [u.pos[0] + yaw.sin() * l, u.pos[1], u.pos[2] + yaw.cos() * l];
         let mut told = u.pos;
-        let zone = Zone { skill: skill as u8, team, by: id, at: u.pos, yaw, age: 0.0, left: 1.0, size: 1.0 };
+        let zone = Zone { skill: skill as u8, team, by: id, at: u.pos, yaw, age: 0.0, left: 1.0, size: 1.0, number: 0 };
         let fire = 1.0 + 0.12 * self.magic.heroes[h].ranks[EMBER] as f32;
         match skill {
             LEAP => {
@@ -544,7 +546,8 @@ impl Sim {
         if self.magic.zones.len() >= 16 {
             self.magic.zones.remove(0);
         }
-        self.magic.zones.push(z);
+        let number = self.magic.zones.last().map_or(1, |l| l.number % 9999 + 1);
+        self.magic.zones.push(Zone { number, ..z });
     }
 
     // --- wings ---------------------------------------------------------------------------------------------------

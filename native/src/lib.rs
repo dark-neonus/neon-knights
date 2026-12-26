@@ -158,10 +158,10 @@ impl BattleSim {
         }).collect()
     }
 
-    /// Magic that lies on the field, nine numbers each: skill, team, x, y, z, yaw, age, seconds left, size.
+    /// Magic that lies on the field, ten numbers each: skill, team, x, y, z, yaw, age, seconds left, size, own number.
     #[func]
     fn zones(&self) -> PackedFloat32Array {
-        self.sim.iter().flat_map(|s| &s.magic.zones).flat_map(|z| [z.skill as f32, z.team as f32, z.at[0], z.at[1], z.at[2], z.yaw, z.age, z.left, z.size]).collect()
+        self.sim.iter().flat_map(|s| &s.magic.zones).flat_map(|z| [z.skill as f32, z.team as f32, z.at[0], z.at[1], z.at[2], z.yaw, z.age, z.left, z.size, z.number as f32]).collect()
     }
 
     /// Share of the way between two points after which something built is hit, or 2.

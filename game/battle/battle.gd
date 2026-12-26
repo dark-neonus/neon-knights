@@ -68,6 +68,7 @@ func _ready() -> void:
 	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
 	Settings.load(); Skills.load(); _apply()
 	magic.battle = self; add_child(magic)
+	player.book = hud.book; hud.book.used.connect(func(i: int) -> void: sim.cast(Skills.order(i) + 1))
 	if saved:
 		_look()
 		if sim.player_state(1.0).alive: player.spawned(); player.yaw = saved.look.x; player.pitch = saved.look.y; _capture(true)
@@ -190,11 +191,6 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind == Player.HERO:
-		var waits := sim.skill_waits()
-		for k in 5:
-			var i: int = Skills.slots[k]
-			if i >= 0: item.append({"skill": i, "wait": waits[Skills.ACTIVE.keys().find(i)], "name": "", "ammo": -1, "active": false, "key": Skills.KEYS[k]})
 	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
@@ -205,9 +201,11 @@ func _hud() -> void:
 		pause.open(options.race); pause.open_controls(); _capture(false); get_tree().paused = true
 	var pos := player.cam.position
 	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
-	hud.update({"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
+	var now := {"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
-		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged})
+		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
+	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits()})
+	hud.update(now)
 
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.
 const ORDERS := ["", "All to flag %s!", "Take flag %s from three sides!", "Feint! The others to flag %s!", "Hold flag %s!", "Riders behind their lines, all others to flag %s!", "Form up at the engines, they break the wall!", "Storm the castle!", "Back to the engines, wait for fresh men!", "Riders out, burn their engines!", "Back to the keep!", "Stand together at flag %s!", "They are beaten, hunt them down at flag %s!"]
@@ -229,7 +227,7 @@ func _events(e: PackedFloat32Array) -> void:
 		var pos := Vector3(e[i + 1], e[i + 2], e[i + 3]); var a := e[i + 4]; var b := e[i + 5]
 		var far := pos.distance_to(ear); var what := int(e[i])
 		match what:
-			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); continue
+			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); player.bloodied(effects, pos); continue
 			HEAD: hud.head(); continue
 			PLAYER_HURT: hud.hurt(a); player.hurt(a, b); continue
 			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue
@@ -258,7 +256,7 @@ func _events(e: PackedFloat32Array) -> void:
 				if b > 0: sounds.at(pos + Vector3(0, 2, 0), "block" if a == 2 else "swing", 5.0, .5); if far < 60: effects.burst("dust", pos)
 				else: sounds.at(pos, "fall", 5.0, .7); effects.burst("wood", pos + Vector3(0, 1.5, 0))
 				continue
-			SKILL: magic.show_skill(int(a), pos, b > 0); continue
+			SKILL: magic.show_skill(int(a), pos, b); continue
 			BOLT: magic.bolt(pos, a == 0, b > 0); continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
@@ -276,12 +274,12 @@ func _events(e: PackedFloat32Array) -> void:
 		var mid := pos + Vector3(0, 1.2, 0)
 		match what:
 			SWING: if far < 25: sounds.at(mid, "swing", -9.0)
-			STEEL: sounds.at(mid, "bark" if sounds.races[int(b)] == "elf" else "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid)
-			FLESH: sounds.at(mid, "bone" if sounds.races[int(b)] == "necropolis" else "flesh", -4.0); if far < 50: effects.burst("dust" if sounds.races[int(b)] == "necropolis" else "blood", mid)
+			STEEL: sounds.at(mid, "bark" if sounds.races[int(b)] == "elf" else "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 80., fmod(b, 1.) * TAU)
+			FLESH: sounds.at(mid, "bone" if sounds.races[int(b)] == "necropolis" else "flesh", -4.0); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 200., fmod(b, 1.) * TAU)
 			BLOCK: sounds.at(mid, "block" if a < 4 else "steel", -3.0); if far < 50: effects.burst("wood" if a < 4 else "spark", mid)
 			SHOOT: sounds.at(mid, "bow", -6.0)
-			ARROW_HIT: sounds.at(mid, "arrow", -5.0); if far < 50: effects.burst("dust" if sounds.races[int(b)] == "necropolis" else "blood", mid)
-			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0)
+			ARROW_HIT: sounds.at(mid, "arrow", -5.0); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 200., fmod(b, 1.) * TAU)
+			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0); effects.pool(pos, sounds.races[int(a) / 100], int(a) % 100)
 			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
 			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)
 			CRY: sounds.say(pos, [0, 1, 4].pick_random() + 100 * int(b), randi() % 100, "Charge" if randf() < .6 else "Order", 1.0)
