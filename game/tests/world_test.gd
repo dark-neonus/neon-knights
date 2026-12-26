@@ -38,13 +38,13 @@ func _ready() -> void:
 		views.merge({
 			"castle": [eye.call(c + o * (h + 110) + l * 95, 16.0), c + Vector3(0, 16, 0)],
 			"foot": [eye.call(c + o * (h + 50) + l * 9, 1.7), c + o * h + Vector3(0, 11, 0)],
-			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 7.7, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],
+			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 16.7, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],
 			"town": [eye.call(c + o * (h - 14) + l * 2, 1.7), c + Vector3(0, 22, 0)],
-			"court": [eye.call(c + o * 22 + l * 24, 1.7), c - o * 36 + Vector3(0, 24, 0)],
+			"court": [eye.call(c + o * 60 + l * 14, 1.7), c - o * 26 + Vector3(0, 50, 0)],
 			"front": [eye.call(c + o * (h + 58) + l * 22, 15.0), c + Vector3(0, 28, 0)],
 			"graves": [eye.call(c + o * 62 + l * 46, 1.7), c + Vector3(0, 30, 0)],
 			"bridge": [c + l * 92 + Vector3(0, 10.5, 0), c + Vector3(0, 30, 0)],
-			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 9.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
+			"walk": [c + o * (h - 2) + l * 30 + Vector3(0, 17.0, 0), c + o * 20 - l * 20 + Vector3(0, 16, 0)],
 			"sky": [c + o * (h + 60) + l * 100 + Vector3(0, 95, 0), c],
 		})
 		for k in (arg.call(4, "") as String).split(","): # "in:x:y:z:tx:ty:tz" looks from one place of the great building to another

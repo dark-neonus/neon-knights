@@ -90,7 +90,7 @@ pub fn build(m: &mut Mason) {
     for p in [(30.0, 140.0), (-108.0, 10.0), (96.0, 96.0), (-40.0, -138.0), (108.0, 12.0)] { m.well(p); }
     let r2 = ring(124.0, 72.0);
     for q in r2.windows(2) {
-        rows(m, q[0], q[1], 5.0, &["B13", "B12", "B24", "B13"], 0.14, 1.15);
+        rows(m, q[0], q[1], 5.0, &["B13", "B12", "B24", "B13"], 0.06, 1.4);
     }
     for (x, z) in [(-60.0, -108.0), (60.0, -140.0), (-150.0, -92.0), (92.0, 40.0), (-92.0, 60.0)] { m.ornament("D03", (x, z), 0.0, 2.4, 0.0); }
 
@@ -138,8 +138,8 @@ pub fn build(m: &mut Mason) {
         m.house("B26", (-266.0, z), if z < 0.0 { 90.0 } else { 270.0 }, (7.0, 5.0), [1.0; 3], &[1, 1]);
     }
     for (x, z) in [(200.0, 200.0), (-200.0, 200.0), (200.0, -200.0), (-200.0, -200.0), (-262.0, 20.0), (262.0, 22.0)] { m.well((x, z)); }
-    for q in r4.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B13", "B12"], 0.16, 1.0); }
-    for q in r3.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B26"], 0.3, 1.0); }
+    for q in r4.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B13", "B12"], 0.05, 1.35); }
+    for q in r3.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B26"], 0.14, 1.3); }
     for (a, b, t) in [(r4[0], r4[1], "D06"), (r4[1], r4[2], "D06"), (r4[7], r4[0], "D06")] { m.furnish(a, b, 3.6, 13.0, t); }
 }
 
@@ -162,6 +162,8 @@ pub fn rows(m: &mut Mason, a: P, b: P, w: f32, set: &[&'static str], gap: f32, s
             if q > gap {
                 let p = go(a, deg, d + half.0 - 4.0, s * (w + half.1 + 1.0));
                 m.house(id, p, deg - 90.0 * s, half, [k, k * up, k], if id == "B24" { &[6, 6] } else if id == "B26" { &[1, 1] } else { &[7] });
+                // A tree in the yard behind it.
+                if r > 0.45 { m.ornament("D06", go(a, deg, d + half.0 * (0.4 + q), s * (w + 2.0 * half.1 + 5.0)), 0.0, 0.8, 0.5); }
             }
             d += half.0 * 2.0 + 1.6;
         }

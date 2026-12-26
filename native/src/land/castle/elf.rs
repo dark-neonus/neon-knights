@@ -25,6 +25,7 @@ pub fn land(x: f32, z: f32, _seed: u32) -> P {
     (y, 1.0 - super::step(OUTER + 62.0, OUTER + 100.0, r))
 }
 
+// The trees are the old model, stretched until its floor lies at 15 m.
 pub fn build(m: &mut Mason) {
     use On::*;
     let poly = |n: i32, r: f32, turn: f32| -> Vec<P> { (0..n).map(|k| at(360.0 / n as f32 * (k as f32 - 0.5) + turn, r / (180.0 / n as f32).to_radians().cos())).collect() };
@@ -48,7 +49,7 @@ pub fn build(m: &mut Mason) {
     for k in 0..8 {
         let t = outer_tree(k);
         let up = 0.95 + 0.12 * m.rand();
-        m.put("B20", t, 0.0, 22.5 + 45.0 * k as f32, [1.0, up.min(1.0), 1.0]);
+        m.put("B20", t, 0.0, 22.5 + 45.0 * k as f32, [1.5, 2.5 * up.min(1.0), 1.5]);
         m.solid(t, 0.0, (6.0, 6.0), true, 40.0);
         m.ring(t, 8.4, 15.0, 1.9);
         let deg = 22.5 + 45.0 * k as f32;
@@ -61,7 +62,7 @@ pub fn build(m: &mut Mason) {
     for k in 0..6 {
         let t = inner_tree(k);
         let deg = 30.0 + 60.0 * k as f32;
-        m.put("B20", t, RISE, deg + 180.0, [0.94, 0.94, 0.94]);
+        m.put("B20", t, RISE, deg + 180.0, [1.4, 2.35, 1.4]);
         m.solid(t, 0.0, (5.8, 5.8), true, 46.0);
         let y = RISE + 15.0 * 0.94;
         m.ring(t, 8.0, y, 1.9);

@@ -44,8 +44,7 @@ func add_piece(id: String, pos: Vector3, yaw := 0.0) -> int:
 ## state: "intact", "damaged", "rubble" or "" to hide everything. No effects.
 func set_state(i: int, state: String) -> void:
 	pieces[i].state = state
-	for s in ["intact", "damaged", "rubble", "chunks"]:
-		pieces[i].node.get_node(s).visible = s == state
+	for n: Node3D in pieces[i].node.get_children(): n.visible = n.name == state
 
 ## Turns a piece to rubble; its chunks fly away from `from`, bounce once or twice and sink.
 func shatter(i: int, from: Vector3, power := 7.0) -> void:

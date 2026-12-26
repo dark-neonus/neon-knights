@@ -139,14 +139,10 @@ GW, GS, GA = 4.0, 5.6, 9.2  # half width, spring and top of the passage
 
 
 def gatehouse():
-    p, s = section(-1.5)
-    front = [(a if a < 3 else a + 5.2, b) for a, b in p]
-    front = [(a, b) for a, b in front if b < 15.6]
     block = prism([(-4, -1.5), (9.6, -1.5), (9.0, 2.2), (8.6, 2.6), (8.6, H), (-4, H)], -13, 13, "x", ["big", "big", "trim", "stone", "floor", "stone"], "core")
     ps = carve([block], [arch(GW, -3, GS, GA, -12, 14, n=12)], "stone")
     ps += [q for i in range(3) for q in arch_ring(GW + .42 * i, -.5, GS, GA + .42 * i, 8.4 + .3 * (2 - i), 9.0 + .3 * (2 - i), .46, 12, by("trim", "trim", ("plaster", "accent", "plaster")[i]))] + arch_ring(GW, -.5, GS, GA, -4.3, -3.9, .5, 12)
-    ps += [box(-13, 13, H, H + .2, -4.1, -3.65, "trim", core="trim"), box(x_ := -5.0, 5.0, H - .1, H + 6.5, 4.0, 9.2, "stone") if pieces.R != "E" else box(-5, 5, H - .1, H + 1.2, 6.6, 9.2, "stone")]
-    del x_
+    ps += [box(-13, 13, H, H + .2, -4.1, -3.65, "trim", core="trim"), box(-5, 5, H - .1, H + 6.5, 4.0, 9.2, "stone") if pieces.R != "E" else box(-5, 5, H - .1, H + 1.2, 6.6, 9.2, "stone")]
     ps += [box(x - .09, x + .09, 6.4, 9.6, 7.0, 7.2, "metal") for x in np.linspace(-3.2, 3.2, 7)] + [box(-3.9, 3.9, y - .09, y + .09, 6.98, 7.22, "metal") for y in (6.9, 8.0)]
     for sx in (-1, 1):
         c = (sx * 9.0, 6.6)
@@ -163,7 +159,7 @@ def gatehouse():
             q += [p for t in (0, 180) for p in vine([polar(np.interp(k, [0, .2, 1], [6.2, 4.9, 4.3]), -1 + 19 * k, t + sx * 230 * k) for k in np.linspace(0, 1, 10)], .5, 5, 6)] + [p for y in (6, 12) for p in move(window(1.1, 2.8), *polar(4.1, y, 0))] + move(lantern(2.4), 0, 24.6, 0)
         ps += move(q, c[0], 0, c[1])
     if pieces.R == "H":
-        ps += move(teeth(-4, 4, 0, 0), 0, H + 6.4, 8.7) + brackets(-5, 5) and move(teeth(-4, 4, 0, 0), 0, H + 6.4, 8.7)
+        ps += move(teeth(-4, 4, 0, 0), 0, H + 6.4, 8.7)
         ps += [p for x in (-2.8, 0, 2.8) for p in move(window(1.3, 3.2), x, H + 1.6, 9.2)] + move(D.figure("angel"), 0, 10.6, 9.6, s=1.3) + [box(-1.2, 1.2, 10.0, 10.6, 8.4, 10.6, "trim", core="trim")]
         ps += [prism([(-5.3, H + 6.4), (5.3, H + 6.4), (0, H + 14.5)], 4.6, 7.6, "z", ["trim", "roof", "roof"], "stone", core="wood")]
     elif pieces.R == "N":

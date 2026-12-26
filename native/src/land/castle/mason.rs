@@ -211,6 +211,25 @@ impl<'a> Mason<'a> {
             self.free(q[0], q[1], w);
             let (a, b) = (self.world(q[0]), self.world(q[1]));
             self.t.works.streets.push(Street { a, b, w });
+            self.pave(q[0], q[1], w);
+        }
+    }
+
+    /// Paving is made of pieces too, 8 m long; steep ground stays bare.
+    fn pave(&mut self, a: P, b: P, w: f32) {
+        let (l, lift) = (far(a, b), 0.01 * (self.t.works.streets.len() % 6) as f32);
+        if l < 1.0 {
+            let y = self.ground(a) + 0.07;
+            return self.put("D16", a, y, 0.0, [w / 8.0, 1.0, w / 8.0]);
+        }
+        let n = (l / 8.0).round().max(1.0);
+        let (id, made) = if w < 6.0 { ("D14", 3.6) } else { ("D15", 7.0) };
+        for i in 0..n as i32 {
+            let at = |f: f32| toward(a, b, l * (i as f32 + f) / n);
+            let (y0, y1) = (self.ground(at(0.0)), self.ground(at(1.0)));
+            if (y0 - y1).abs() < 0.12 {
+                self.put(id, at(0.5), y0.max(y1) + lift, deg_of(a, b) - 90.0, [l / n / 8.0, 1.0, w / made]);
+            }
         }
     }
 
