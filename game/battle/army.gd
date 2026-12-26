@@ -13,12 +13,14 @@ void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) 
 var sim: BattleSim
 var races := ["human", "human"]
 var _mm: Array = [] # [team, kind, lod, MultiMesh]
+var _beasts := BeastView.new()
+var _libs: Array[UnitLibrary]
 var _arrows := MultiMesh.new()
 var _fire: Array[Fireball] = []
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
 func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> void:
-	sim = s
+	sim = s; _libs = libs; add_child(_beasts)
 	var size := sim.map_size()
 	for team in 2:
 		var lib := libs[team]
@@ -28,6 +30,7 @@ func build(s: BattleSim, libs: Array[UnitLibrary], kinds: Array, most: int) -> v
 				lib.set_clips(sim, team, kind, lib.id_of(kind))
 				if team == 1: continue
 			lib.set_clips(sim, team, kind, lib.id_of(kind))
+			if kind == 10 and lib.meta.units.get(lib.letter + "-U11", {}).has("rig"): continue # beasts have bones of their own
 			for lod in 3:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 				mm.mesh = lib.mesh(lib.id_of(kind), lod); mm.instance_count = most if kind < 3 else 8 if kind == Player.HERO else 40 if kind == 10 else most / 2
@@ -80,7 +83,7 @@ func show_flags(flags: Array) -> void:
 func draw(cam: Camera3D, f: float) -> void:
 	sim.build(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
 	for m: Array in _mm: sim.upload(m[0], m[1], m[2], m[3])
-	sim.upload_arrows(_arrows)
+	sim.upload_arrows(_arrows); _beasts.draw(sim, _libs, cam, f)
 	var fire := sim.fireballs(f)
 	while _fire.size() < fire.size(): var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
 	for i in _fire.size():
