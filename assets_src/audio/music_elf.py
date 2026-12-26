@@ -100,7 +100,7 @@ def night():
 
 
 def sneak():
-    p = Piece(92, 3, "A dorian", 17, "Elven stealth: Between the Trees"); p.six = True; leaf = lambda s, k=1: s.drum("log", "3..2.2/..3..2", k).drum("cabasa", "2.12.1", k).drum("hand", "3.....", k)
+    p = Piece(92, 3, "A dorian", 17, "Elven stealth: Between the Trees"); p.six = True; leaf = lambda s, k=1: s.drum("log", "3..2.2/..3..2", k).drum("cabasa", "....1./2...../...1../......", k).drum("hand", "3.....", k)
     s = p.sec("Am . . . F . E .", key="A minor", dyn=(.55, .62)); leaf(s); s.ost("vlc_p:50:.6 harp:57:.35", "1..2.3/..1..2").bass("cb_p:0:.8", "1....."); s.pad("vln_t:76:.2:2"); s.line("r:3 | r:3 | r:1.5 e5:.5 d c | r:3 | r:3 | r:1.5 f5:.5 e c | b4:3 | r:3", "clar:0:.5")
     s = p.sec("Am . D . F . E .", dyn=(.62, .7)); leaf(s); s.ost("vla_p:62:.5 harp:57:.32", "1..3.2/..2..1").bass("cb_p:0:.85 vlc_p:0:.6", "1..5.."); s.tune("r:.5 a4 e5 d:1 c:.5 | e:1.5 c:.5 a4:1 | r:.5 a4 f#5 e:1 d:.5 | f#:1.5 d:.5 a4:1 | r:.5 c5 a g:1 f:.5 | a:1.5 f:.5 c:1 | b4:1 d5:.5 g#:1 f:.5 | e:3", "flute:0:.62").pad("vla_t:62:.24:2")
     s = p.sec("Bbmaj7 . Am . Bbmaj7 . E .", key="A phrygian", dyn=(.66, .6)); leaf(s, .8); s.arp("harp:60:.34", 6, "wide", 2); s.pad("vox:67:.22:3 vln_t:80:.18:2 vlc:46:.35"); s.tune("d5:2 f:1 | a:1.5 g:.5 f:1 | e:3 | r:3 | d5:2 f:1 | bb:1.5 a:.5 f:1 | g#:3 | e:3", "oboe:0:.56").ost("glock:88:.2", "...3../.....2").bass("cb_p:0:.7", "1.....").hit("bow", 0, .3)

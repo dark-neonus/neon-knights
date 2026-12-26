@@ -176,7 +176,9 @@ class Drums:
         s = self.sets[min(int(np.clip(hard, 0, .99) * len(self.sets)), len(self.sets) - 1)]; self.turn += 1; f = s[self.turn % len(s)]
         if f not in self.raw:
             x = body(stereo(f)); x = x[:int(12 * SR)]; k = loudest(x.mean(1)); late = float(np.argmax(smooth(np.abs(x).mean(1), 2000))) / SR if self.name == "swell" else min(speak(x), .02); self.raw[f] = (eq(x, 28) * 10 ** ((-17 - k) / 20), late)
-        x, late = self.raw[f]; return [(late, x * vel ** 1.4 * self.level * 1.5, self.pan)] # a swell reaches its peak on its beat
+        x, late = self.raw[f]; k = self.turn * 5 % 7 - 3 if self.name not in ("swell", "gong", "bow", "crash") else 0 # no two hits quite alike, even from one recording
+        if (f, k) not in self.raw: self.raw[f, k] = shift(x, 1 + k * .008) if k else x
+        x = self.raw[f, k]; return [(late, x * vel ** 1.4 * self.level * 1.5, self.pan)] # a swell reaches its peak on its beat
 
 
 def room(seconds, seed=7):

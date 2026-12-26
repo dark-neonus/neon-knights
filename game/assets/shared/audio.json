@@ -4005,75 +4005,75 @@
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T10": {
-  "name": "Necropolis town: The Black Spires",
+  "name": "Necropolis: The Bell Below",
   "kind": "Music",
   "file": "N-T10.ogg",
-  "seconds": 126.32,
+  "seconds": 166.67,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T11": {
-  "name": "Battle: Dance of Bones",
+  "name": "Necropolis battle: Dance of Bones",
   "kind": "Music",
   "file": "N-T11.ogg",
-  "seconds": 55.38,
+  "seconds": 147.69,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T12": {
-  "name": "Necropolis siege: Hammers of the Grave",
+  "name": "Necropolis siege: The Dead Do Not Tire",
   "kind": "Music",
   "file": "N-T12.ogg",
-  "seconds": 60.95,
+  "seconds": 160.0,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T13": {
-  "name": "Necropolis march: They Do Not Tire",
+  "name": "Necropolis march: The Long Column",
   "kind": "Music",
   "file": "N-T13.ogg",
-  "seconds": 72.0,
+  "seconds": 120.0,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T14": {
-  "name": "Graveyard: Cold Lanterns",
+  "name": "Dead land by day: Ash and Wind",
   "kind": "Music",
   "file": "N-T14.ogg",
-  "seconds": 96.0,
+  "seconds": 177.78,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T15": {
-  "name": "Graveyard: Under the Stones",
+  "name": "Dead land by night: What Sleeps Beneath",
   "kind": "Music",
   "file": "N-T15.ogg",
-  "seconds": 87.27,
+  "seconds": 168.0,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T16": {
-  "name": "Necropolis sneaking: Something Walks",
+  "name": "Necropolis stealth: Among the Graves",
   "kind": "Music",
   "file": "N-T16.ogg",
-  "seconds": 62.61,
+  "seconds": 120.0,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T17": {
   "name": "Necropolis victory",
   "kind": "Music",
   "file": "N-T17.ogg",
-  "seconds": 30.77,
+  "seconds": 28.45,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
  "N-T18": {
   "name": "Necropolis defeat",
   "kind": "Music",
   "file": "N-T18.ogg",
-  "seconds": 47.5,
+  "seconds": 28.72,
   "units": [],
-  "source": "Own composition; instruments: VSCO 2 Community Edition (CC0)"
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  }
 }
