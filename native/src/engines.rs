@@ -105,7 +105,8 @@ impl Sim {
             for _ in 0..4000 {
                 let d = t.follow(&f.flow, &p);
                 let q = [p[0] + d[0] * 1.5, 0.0, p[2] + d[1] * 1.5];
-                if d == [0.0; 2] || t.is_blocked(q[0], q[2]) {
+                // Closed gates of the own castle do not end the road.
+                if d == [0.0; 2] {
                     break;
                 }
                 p = [q[0], t.height(q[0], q[2]), q[2]];

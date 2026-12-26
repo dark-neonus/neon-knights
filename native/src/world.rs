@@ -230,7 +230,7 @@ impl Map {
         )
     }
 
-    /// Two castle grounds far apart, a long border river, ridges and five flags.
+    /// Two castle grounds far apart, a long border river, ridges, five flags and the two keeps.
     fn two_kingdoms(seed: u32, races: [u32; 2]) -> Self {
         let r = |k: i32| hash(k, 80, seed);
         let river = River {
@@ -246,7 +246,7 @@ impl Map {
         Self::build(
             2048.0,
             bases,
-            vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b)],
+            vec![(0.0, 0.0), (-a, -b), (a, b), (-a * 0.9, b), (a * 0.9, -b), bases[0], bases[1]], // the last two are the keeps
             vec![Site { at: bases[0], yaw: 1, plan: castle::CAPITAL, owner: 0, race: races[0] }, Site { at: bases[1], yaw: 3, plan: castle::CAPITAL, owner: 1, race: races[1] }],
             seed,
             |u, v| {

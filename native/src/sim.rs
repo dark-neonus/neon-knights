@@ -2250,21 +2250,17 @@ mod tests {
 
     #[test]
     fn archers_man_the_walls_and_gates_fall() {
-        for (id, race) in [("L03", 0), ("L03D", 0), ("L04", 0)] {
-            walls_and_gates(id, race);
-        }
+        std::thread::scope(|t| ["L03", "L03D", "L04"].map(|id| t.spawn(move || walls_and_gates(id, 0))).map(|h| h.join().unwrap()));
     }
 
     #[test]
     fn archers_man_the_walls_of_the_elves() {
-        walls_and_gates("L03", 1);
-        walls_and_gates("L04", 1);
+        std::thread::scope(|t| ["L03", "L04"].map(|id| t.spawn(move || walls_and_gates(id, 1))).map(|h| h.join().unwrap()));
     }
 
     #[test]
     fn archers_man_the_walls_of_the_dead() {
-        walls_and_gates("L03", 2);
-        walls_and_gates("L03D", 2);
+        std::thread::scope(|t| ["L03", "L03D"].map(|id| t.spawn(move || walls_and_gates(id, 2))).map(|h| h.join().unwrap()));
     }
 
     fn walls_and_gates(id: &str, race: u32) {
@@ -2275,7 +2271,7 @@ mod tests {
                 s.step();
                 s.events.clear();
                 manned = manned.max(s.units.iter().filter(|u| u.alive && u.post != NONE && u.deck != NONE).count());
-                if broken.is_none() && s.gates.iter().any(|g| g.hp == 0.0) {
+                if broken.is_none() && (s.gates.iter().any(|g| g.hp == 0.0) || s.walls.iter().any(|w| *w <= 0.0)) {
                     broken = Some(t / 30);
                 }
                 let c = &s.terrain.works.castles[0];
@@ -2283,7 +2279,7 @@ mod tests {
                     taken = Some(t / 30);
                 }
             }
-            println!("{id} race {race}: {manned} archers on the walls, gate broken after {broken:?} s, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.kills, s.game.as_ref().unwrap().pool);
+            println!("{id} race {race}: {manned} archers on the walls, first way in after {broken:?} s, gates {:?}, walls broken {}, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.gates.iter().map(|g| g.hp as i32).collect::<Vec<_>>(), s.walls.iter().filter(|w| **w <= 0.0).count(), s.kills, s.game.as_ref().unwrap().pool);
             assert!(manned >= 12 && (id == "L04" || broken.is_some()), "{id}: {manned} {broken:?}");
         }
     }

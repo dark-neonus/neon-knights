@@ -137,8 +137,13 @@ impl Sim {
                     s.kind = if castle { MASS } else if flags > 2 && r < 0.28 && s.other != s.goal { FEINT } else if r < 0.62 { PINCER } else if r < 0.82 && flags > 2 { RAID } else { MASS };
                 }
             }
+            // Where nothing but the castle counts its garrison stays in it; `defend` calls the orders then.
+            let shut_in = home.filter(|_| end == 0 && matches!(m.mode, 4 | 5));
+            if let Some(h) = shut_in {
+                (s.kind, s.goal) = (HOLD, h);
+            }
             m.schemes[team] = s;
-            if Some(s.goal) != theirs || s.kind == HOLD {
+            if shut_in.is_none() && (Some(s.goal) != theirs || s.kind == HOLD) {
                 self.order(&mut m, team, s.kind, s.goal);
             }
 
@@ -163,7 +168,7 @@ impl Sim {
             };
             if let Some(h) = home.filter(|_| s.kind != HUNT) {
                 // A castle keeps its garrison: all of it if it is besieged and nothing else counts.
-                let share = if m.mode == 4 || m.mode == 5 { 0.8 } else if near[h][1 - team] > 10 { 0.6 } else { 0.4 };
+                let share = if shut_in.is_some() { 1.0 } else if near[h][1 - team] > 10 { 0.6 } else { 0.4 };
                 // Bowmen man the walls, so they stay first.
                 give(&mut m, &mut free, h, 0, (alive[team] as f32 * share * 0.5) as u32, &|k| DEFS[at[k].2 as usize].ranged);
                 give(&mut m, &mut free, h, 0, (alive[team] as f32 * share * 0.5) as u32, &foot);
@@ -171,11 +176,18 @@ impl Sim {
             if s.kind < STAND {
                 // Every flag of ours that is threatened gets as many men as come for it.
                 for k in 0..flags {
-                    if ours(&m.flags[k]) && Some(k) != home {
+                    if ours(&m.flags[k]) && Some(k) != home && shut_in.is_none() {
                         let foes = near[k][1 - team];
                         let want = if s.kind == HOLD { foes + alive[team] / (held.max(1) as u32 * 2) } else if foes > 0 { foes.min(alive[team] / 3) } else if m.mode < 2 { 6 } else { 0 };
                         give(&mut m, &mut free, k, 0, want, &foot);
                     }
+                }
+            }
+            if let Some(k) = theirs.filter(|k| *k != s.goal && end == 0) {
+                // Whatever the others do, some serve and guard the engines before the castle.
+                let c = self.castle_of(m.flags[k].pos);
+                if self.engines.iter().any(|e| Some(e.castle as usize) == c && e.team as usize == team && e.hp > 0.0) {
+                    give(&mut m, &mut free, k, 0, alive[team] / 5, &foot);
                 }
             }
             match s.kind {
@@ -185,7 +197,7 @@ impl Sim {
                     let k = (0..flags).filter(|k| !ours(&m.flags[*k]) && *k != s.goal && Some(*k) != theirs).min_by_key(|k| near[*k][1 - team]).unwrap_or(s.goal);
                     give(&mut m, &mut free, k, 0, u32::MAX, &|k| at[k].2 == RIDER);
                 }
-                HOLD => {
+                HOLD if shut_in.is_none() => {
                     let k = (0..flags).filter(|k| ours(&m.flags[*k])).max_by_key(|k| near[*k][1 - team] * 8 / (sent[*k] + 1)).unwrap_or(s.goal);
                     s.goal = k;
                 }
@@ -309,7 +321,9 @@ impl Sim {
                 let hole = self.open(c) || ram || !working;
                 // A second try waits for fresh men, unless none are left.
                 let fresh = q.hold == 0 || men[2] >= 40 || q.time > 60 * 30 || m.pool[team] <= 0;
-                if ready && hole && fresh || q.time > PATIENCE * 30 {
+                // Those who only guard the engines wait for the others.
+                let main = m.schemes[team].goal == goal;
+                if main && (ready && hole && fresh || q.time > PATIENCE * 30) {
                     (q.stage, q.time, q.hold) = (STORM, 0, men[0]);
                     self.order(m, team, ASSAULT, goal);
                     self.tell(What::Cry, [q.at.0, self.terrain.height(q.at.0, q.at.1), q.at.1], -1.0, team as f32);
@@ -353,8 +367,12 @@ impl Sim {
             }
             return;
         }
-        if q.hold == 0 && q.time < 20 * 30 {
-            return; // no running to and fro
+                // Nobody stands behind a wall that the engines are breaking: out of reach at the keep until the storm.
+        let coming = m.fronts.get((1 - team) * m.flags.len() + goal).is_none_or(|f| f.stage != FORM);
+        let stones = self.engines.iter().any(|e| e.castle as usize == c && e.team as usize != team && e.hp > 0.0 && e.kind != engines::RAM);
+        let shelter = stones && !coming && inside < 5;
+        if shelter {
+            q.stage = FORM;
         }
         // Guards behind the threatened hole, or the threatened gate.
         let hole = self.holes.iter().position(|h| h.castle as usize == c);
@@ -363,8 +381,8 @@ impl Sim {
             let cost = |k: usize| far(self.holes[k].at) - if self.holes[k].breach { 25.0 } else { 0.0 };
             cost(*a).total_cmp(&cost(*b))
         });
-        let now = best.map_or(0, |b| b as u32 + 1);
-        if now != q.hold && (q.time > 12 * 30 || q.hold == 0) {
+        let now = best.filter(|_| !shelter).map_or(0, |b| b as u32 + 1);
+        if now != q.hold && (q.time > 12 * 30 || q.hold == 0 || now == 0) {
             (q.hold, q.time) = (now, 0);
         }
         // Riders go out against the engines while the enemy still waits.
@@ -374,7 +392,7 @@ impl Sim {
         for k in 0..m.squads.len() {
             if m.squads[k].team as usize == team {
                 let rider = self.squad_kind.get(k).is_some_and(|t| *t == RIDER);
-                m.squads[k].sally = rider && prize && (waiting || m.squads[k].sally);
+                m.squads[k].sally = rider && prize && inside < 5 && (waiting || m.squads[k].sally);
                 out |= m.squads[k].sally;
             }
         }
@@ -396,10 +414,16 @@ impl Sim {
             return Some(self.straight(u, (e.pos[0], e.pos[2]), 70.0).unwrap_or_else(|| self.terrain.follow(&self.flow[u.team as usize], &u.pos)));
         }
         if let Some(c) = castle.filter(|c| self.owners[*c] == u.team) {
+            if q.stage == FORM {
+                // Scattered over the yard, so that one stone does not hit many.
+                let (a, r) = ((u.seed % 89) as f32 / 89.0 * std::f32::consts::TAU, 7.0 + (u.seed / 89 % 23) as f32);
+                let p = (f.0 + a.sin() * r, f.1 + a.cos() * r);
+                return if far(p) < 1.0 || far(f) < 30.0 && self.straight(u, p, 40.0).is_none() { Some([0.0; 2]) } else { self.straight(u, p, 40.0) };
+            }
             let h = self.holes.get((q.hold as usize).checked_sub(1)?).filter(|h| h.castle as usize == c)?;
             // Behind the gate: spears nearest, bows further back.
             let a = ((u.seed % 97) as f32 / 48.0 - 1.0) * 1.1;
-            let d = if ranged { 11.0 } else if u.kind == 1 { 4.0 } else { 6.0 } + (u.seed / 97 % 5) as f32 * 1.3;
+            let d = if ranged { 11.0 } else if u.kind == 1 { 4.0 } else { 6.0 } + (u.seed / 97 % 7) as f32 * 2.0;
             let (sin, cos) = a.sin_cos();
             let inward = (-h.out.0 * cos + h.out.1 * sin, -h.out.1 * cos - h.out.0 * sin);
             let p = (h.at.0 + inward.0 * (d - 5.0), h.at.1 + inward.1 * (d - 5.0));
@@ -509,6 +533,15 @@ mod tests {
                 let from = std::time::Instant::now();
                 while s.tick < 30 * 600 && s.game.as_ref().unwrap().winner < 0 {
                     s.step();
+                    // For a drawing: PLANS=<folder> writes where everybody is every ten seconds.
+                    if let Some(f) = std::env::var_os("PLANS").filter(|_| s.tick % 300 == 0) {
+                        let men: String = s.units.iter().filter(|u| u.alive).map(|u| format!("{} {} {:.0} {:.0} {}\n", u.team, u.kind, u.pos[0], u.pos[2], (u.deck != NONE) as u8)).collect();
+                        let gates: String = s.gates.iter().zip(&s.terrain.works.gates).map(|(g, p)| format!("gate {:.0} {:.0} {}\n", p.pos[0], p.pos[2], (g.hp > 0.0) as u8)).collect();
+                        let walls: String = s.terrain.works.pieces.iter().enumerate().filter(|(_, p)| siege::soft(p.id)).map(|(k, p)| format!("wall {:.0} {:.0} {}\n", p.pos[0], p.pos[2], (s.walls[k] > 0.0) as u8)).collect();
+                        let engines: String = s.engines.iter().filter(|e| e.hp > 0.0).map(|e| format!("engine {:.0} {:.0} {}\n", e.pos[0], e.pos[2], e.kind)).collect();
+                        let flags: String = s.game.as_ref().unwrap().flags.iter().map(|f| format!("flag {:.0} {:.0} {}\n", f.pos.0, f.pos.1, f.owner)).collect();
+                        std::fs::write(std::path::Path::new(&f).join(format!("{map}_{race}_{}.txt", s.tick / 30)), gates + &walls + &engines + &flags + &men).unwrap();
+                    }
                     for e in s.events.drain(..).filter(|e| matches!(e.what, What::Order)) {
                         log.push(format!("{}s:{}:{}{}", s.tick / 30, e.b as u32, ["", "mass", "pincer", "feint", "hold", "raid", "bombard", "storm", "regroup", "sally", "keep", "stand", "hunt"][e.a as usize % 100], e.a as usize / 100));
                     }
