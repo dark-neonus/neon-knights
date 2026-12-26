@@ -4064,7 +4064,7 @@
   "name": "Necropolis victory",
   "kind": "Music",
   "file": "N-T17.ogg",
-  "seconds": 28.45,
+  "seconds": 28.92,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  },
@@ -4072,7 +4072,15 @@
   "name": "Necropolis defeat",
   "kind": "Music",
   "file": "N-T18.ogg",
-  "seconds": 28.72,
+  "seconds": 29.02,
+  "units": [],
+  "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "X-T10": {
+  "name": "Neon Knights: title theme",
+  "kind": "Music",
+  "file": "X-T10.ogg",
+  "seconds": 148.09,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
  }

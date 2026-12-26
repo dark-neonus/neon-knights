@@ -256,7 +256,7 @@ def perform(score, loop=True, seconds=2.4, wet=.4, tune_db=1.5, seed=3, extra=No
     y = y + convolve(h, room(seconds))[:len(y)] * wet
     if extra is not None: n = min(len(extra), len(y)); y[:n] += extra[:n]
     if loop: tail = y[size:]; y = y[:size].copy(); y[:len(tail)] += tail[:size]
-    else: e = np.abs(y).max(1); y = y[:len(e) - int(np.argmax(e[::-1] > e.max() * .003))]; k = min(SR, len(y)); y[-k:] *= np.linspace(1, 0, k, dtype="f4")[:, None]
+    else: e = np.abs(y).max(1); y = y[:len(e) - int(np.argmax(e[::-1] > e.max() * .012))]; k = min(int(1.5 * SR), len(y)); y[-k:] *= np.linspace(1, 0, k, dtype="f4")[:, None]
     y = eq(np.concatenate([y[-4096:], y, y[:4096]]) if loop else y, 28, None, [(4500, 2.0)]); y = y[4096:-4096] if loop else y
     y = ride(y, loop, calm); y = eq(np.concatenate([y[-4096:], y, y[:4096]]), None, None, (), balance(y))[4096:-4096]
     return master(y), moved
