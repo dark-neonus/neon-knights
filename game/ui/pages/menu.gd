@@ -5,6 +5,10 @@ signal start(options: Dictionary)
 signal load_file(file: String)
 
 const Preview := preload("res://ui/pages/preview.gd")
+const Muster := preload("res://ui/pages/setup/muster.gd")
+const Tick := preload("res://ui/pages/setup/tick.gd")
+const Armies := preload("res://ui/pages/setup/armies.gd")
+const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
 const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
@@ -26,21 +30,43 @@ const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
-var options := {"map": "L01", "weather": "W01", "mode": "M01", "army": 300, "balance": .5, "limit": 500, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
+var options := {"map": "L01", "weather": "W01", "mode": "M01", "limit": 500, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
 var page := "title"
 var preview: Preview
 var tune := preload("res://ui/pages/tune.gd").new()
 var keep := ""        # what was chosen last gets the focus again after a rebuild
+var muster: Muster
 
 
 func _start() -> void:
 	options.seed = randi_range(1, 9999)
 	Skills.load()
+	muster = Muster.new()
+	muster.load(options, {"race": RACES.map(_first), "enemy_race": RACES.map(_first), "map": MAPS.map(_first), "weather": WEATHERS.map(_first),
+		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "unit": AVAILABLE.filter(func(id: String) -> bool: return id[0] == "U")})
+	if PLACE.has(options.mode): options.map = PLACE[options.mode]
+	elif options.map in PLACE.values(): options.mode = PLACE.find_key(options.map)
 	add_child(tune)
 	_open("title")
 
 
+static func _first(entry: Array) -> String: return entry[0]
+
+
+func _to_battle() -> void:
+	_remember()
+	muster.put_into(options)
+	start.emit(options.duplicate(true))
+
+
+func _remember() -> void:
+	var choice := {}
+	for key: String in ["race", "enemy_race", "map", "weather", "mode", "limit", "unit"]: choice[key] = options[key]
+	muster.save(choice)
+
+
 func _open(new_page: String) -> void:
+	if page in ["setup", "armies"]: _remember()
 	page = new_page
 	_set_race(options.race)
 	tune.theme(race, "T10") # the town of the chosen people
@@ -57,10 +83,12 @@ func _open(new_page: String) -> void:
 	match page:
 		"title": _title_page()
 		"setup": _setup_page()
+		"armies": _armies_page()
+		"gallery": _gallery_page()
 		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
 		"skills": _skills(_open.bind("title"))
 		"controls": _controls(_open.bind("title"))
-		"settings": _settings(Vector2(510, 90), _open.bind("title"))
+		"settings": _settings(Vector2(510, 50), _open.bind("title"))
 
 
 func _picture(piece: String, r: Rect2) -> void:
@@ -77,16 +105,22 @@ func _title_page() -> void:
 	var y := 330.
 	var first: Button
 	var last := Saves.newest()
-	var list: Array = [["Battle", _open.bind("setup")], ["Hero's skills", _open.bind("skills")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
+	var list: Array = [["Battle", _open.bind("setup")], ["Hero's skills", _open.bind("skills")], ["Gallery", _open.bind("gallery")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
 	if last: # goes on where the player stopped
 		list.insert(1, ["Load a battle", _open.bind("saves")])
 		list.push_front(["Continue", func() -> void: load_file.emit(last)])
-	var high := 128. if list.size() < 6 else 98.
+	var high := minf(128., 735. / list.size() - 4.)
 	for e: Array in list:
-		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], 36 if list.size() < 6 else 31)
+		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], mini(36, int(high * .33)))
 		if not first: first = b
-		y += high + 5.
+		y += high + 4.
 	_focus(first)
+	var version := Kit.label("Version %s" % ProjectSettings.get_setting("application/config/version"), 22, Kit.skin(race).light, Kit.bold)
+	version.add_theme_constant_override("outline_size", 6)
+	version.add_theme_color_override("font_outline_color", Kit.INK)
+	version.size = Vector2(400, 30)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_put(version, Vector2(1490, 1034))
 
 
 ## A row of choices of which one is taken.
@@ -113,7 +147,7 @@ func _slider(key: String, caption: String, y: float, low: float, high: float, st
 	var s := _rail(Rect2(290, y, 440, 44), low, high, step, options[key], on)
 	var l: Label = on.write(show_value.call(options[key]), Vector2(750, y + 4), 26, Kit.bold)
 	s.value_changed.connect(func(v: float) -> void:
-		options[key] = v if key == "balance" else int(v)
+		options[key] = int(v)
 		for c: Callable in refresh: c.call())
 	refresh.push_back(func() -> void: l.text = show_value.call(options[key]))
 
@@ -138,10 +172,13 @@ func _setup_page() -> void:
 	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 4) * 222, 530 + (i / 4) * 54, 216, 50), "token", 22, sheet, Callable())
 	sheet.write("Kind of battle", Vector2(70, 644), 27, Kit.title)
 	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 296, 680 + (i / 3) * 54, 290, 50), "token", 22, sheet, Callable(), true)
-	_slider("army", "Soldiers", 798, 20, 1000, 20, sheet, func(v: float) -> String: return "%d in all" % v)
-	_slider("balance", "Our share", 848, .1, .9, .05, sheet, func(v: float) -> String: return "%d against %d" % [roundi(options.army * v), options.army - roundi(options.army * v)])
-	if options.mode == "M01": _slider("limit", "Score to win", 898, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
-	else: sheet.write(KIND[options.mode], Vector2(70, 902), 26, Kit.bold)
+	sheet.write("Armies", Vector2(70, 796), 27, Kit.title)
+	_button("token", "%d against %d" % [muster.total(0), muster.total(1)], Rect2(290, 790, 330, 52), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
+	var cycle: Button = Tick.make(race, "Day and night", muster.day_cycle, 230)
+	_put(cycle, Vector2(690, 793), sheet)
+	cycle.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
+	if options.mode == "M01": _slider("limit", "Score to win", 872, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
+	else: sheet.write(KIND[options.mode], Vector2(70, 878), 26, Kit.bold)
 
 	var crest := func(id: String) -> Texture2D: return Kit.pic(id, "crest")
 	_head("Our people", Vector2(1080, 62))
@@ -149,9 +186,15 @@ func _setup_page() -> void:
 	_head("The enemy", Vector2(1500, 62))
 	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1496 + i * 134, 84, 128, 183), "cloth", 22, null, crest)
 	_head("You fight as", Vector2(1080, 330))
+	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
 	var units := []
 	for i in 12: units.push_back(["U%02d" % (i + 1), UNITS[race][i]])
 	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1080 + (i % 6) * 136, 350 + (i / 6) * 172, 128, 160), "portrait", 20, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	if not muster.heroes[0]:
+		for b: Node in stage.get_children():
+			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:
+				b.locked = true
+				b.tooltip_text = "Our hero is switched off, see the armies"
 	var about := Control.new()
 	about.draw.connect(func() -> void:
 		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 104), false, Color(.03, .022, .02, .9))
@@ -159,8 +202,29 @@ func _setup_page() -> void:
 		Kit.carved(about, Kit.body, Vector2(24, 80), ABOUT[options.unit], 25, Kit.skin(race).light))
 	_put(about, Vector2(1080, 704))
 	_button("sign", "Back", Rect2(1080, 856, 320, 107), _open.bind("title"), 32)
-	var go := _button("sign", "To battle", Rect2(1420, 830, 470, 157), func() -> void: start.emit(options.duplicate()), 44)
+	var go := _button("sign", "To battle", Rect2(1420, 830, 470, 157), _to_battle, 44)
+	go.disabled = muster.total(0) == 0 or muster.total(1) == 0
 	if keep == "": _focus(go)
+
+
+func _armies_page() -> void:
+	var a := Armies.new()
+	a.muster = muster
+	a.race = race
+	a.races = [options.race, options.enemy_race]
+	a.back.connect(func() -> void: _open.call_deferred("setup"))
+	a.go.connect(_to_battle)
+	_put(a, Vector2.ZERO)
+	_focus(a.go_button)
+
+
+func _gallery_page() -> void:
+	var g := Gallery.new()
+	g.race = race
+	g.back.connect(func() -> void: _open.call_deferred("title"))
+	g.sounding.connect(func(on: bool) -> void: tune.stream_paused = on)
+	g.tree_exiting.connect(func() -> void: tune.stream_paused = false)
+	_put(g, Vector2.ZERO)
 
 
 func _head(s: String, at: Vector2) -> void:
@@ -172,7 +236,7 @@ func _head(s: String, at: Vector2) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and page != "title" and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_open("title")
+		_open("setup" if page == "armies" else "title")
 
 
 func demo(mode: String, new_race: String) -> void:
@@ -181,4 +245,5 @@ func demo(mode: String, new_race: String) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and muster and page in ["setup", "armies"]: _remember()
 	if what == NOTIFICATION_PREDELETE and preview and not preview.get_parent(): preview.free()

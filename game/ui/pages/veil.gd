@@ -96,7 +96,7 @@ func _board(r: Rect2) -> Control:
 
 ## Rows of the settings on a sheet of paper; used by the main menu and the pause.
 func _settings(at: Vector2, back: Callable) -> void:
-	var sheet := _board(Rect2(at, Vector2(900, 800)))
+	var sheet := _board(Rect2(at, Vector2(900, 860)))
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
 		["effects", "Battle sounds", .01], ["voices", "Voices", .01]]
@@ -163,7 +163,15 @@ func _settings(at: Vector2, back: Callable) -> void:
 		cheats.caption = "On" if on else "Off"
 		Cfg.write("cheats", on)
 		Skills.load())
-	_button("sign", "Back", Rect2(at + Vector2(290, 790), Vector2(320, 107)), back, 32)
+	y += 62.
+	sheet.write("Blood", Vector2(80, y + 10), 27, Kit.bold)
+	var blood := _button("token", "On" if Cfg.blood else "Off", Rect2(370, y, 114, 54), Callable(), 25, sheet)
+	blood.toggle_mode = true
+	blood.button_pressed = Cfg.blood
+	blood.toggled.connect(func(on: bool) -> void:
+		blood.caption = "On" if on else "Off"
+		Cfg.write("blood", on))
+	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)
 

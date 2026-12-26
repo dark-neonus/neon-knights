@@ -6,10 +6,12 @@ signal load_file(file: String)
 const TICK := 1.0 / 30.0
 const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11} # what the player can be; the hero is only for him; as U11 he rides a beast of his own
 const BEAST := 10
-const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005]
+const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005] # shares of the kinds if the setup page gives no numbers
+const MOST := 10000 # soldiers in all
+const HERO := 11
 const RESPAWN := 5.0
 enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER } # order of `What` in sim/mod.rs
-var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human"}
+var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false}
 var sim := BattleSim.new()
 var magic := MagicView.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -20,7 +22,7 @@ var sounds := Sounds.new()
 var effects := Effects.new()
 var flames := Flames.new() # on men who burn
 var engines := EnginesView.new()
-var bot: RefCounted # plays by itself in tests
+var bot: Object # plays by itself in tests
 var hud: Node
 var respawn: Node
 var pause: Node
@@ -39,9 +41,8 @@ func _ready() -> void:
 	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(options.map, options.seed, peoples.find(options.race), peoples.find(options.enemy_race)); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
 	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://world/plain_world.gd").new(); add_child(world)
-	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race]})
-	var total: int = options.army; var share: float = options.balance
-	var sides := Vector2i(roundi(total * share), roundi(total * (1.0 - share)))
+	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle})
+	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
 	var races := UnitLibrary.RACES.keys(); sim.set_races(races.find(options.race), races.find(options.enemy_race))
 	var pools := sides * 3 + Vector2i(20, 0)
@@ -51,11 +52,11 @@ func _ready() -> void:
 	if mode == 2: pools = Vector2i.ZERO
 	var saved: Dictionary = options.get("saved", {}); options.erase("saved")
 	if saved and not sim.load_battle(saved.sim): push_warning("save does not fit"); saved = {}
-	if not saved: sim.start(sides, PackedFloat32Array(MIX), pools, options.limit if mode < 2 else maxi(sides.x + pools.x, sides.y + pools.y))
+	if not saved: sim.start_counts(counts[0], counts[1], pools, options.limit if mode < 2 else maxi(sides.x + pools.x, sides.y + pools.y))
 	for team in 2: # men ride on beasts once those have a model with a place for them
 		var deck: Array = libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("deck", [])
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
-	army.races = [options.race, options.enemy_race]; army.build(sim, libs, KINDS.values(), total + 350); add_child(army)
+	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
@@ -68,6 +69,7 @@ func _ready() -> void:
 	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
 	Settings.load(); Skills.load(); _apply()
 	magic.battle = self; add_child(magic)
+	player.book = hud.book; hud.book.used.connect(func(i: int) -> void: sim.cast(Skills.order(i) + 1))
 	if saved:
 		_look()
 		if sim.player_state(1.0).alive: player.spawned(); player.yaw = saved.look.x; player.pitch = saved.look.y; _capture(true)
@@ -75,9 +77,32 @@ func _ready() -> void:
 		return
 	for i in int(options.get("skip", 0)) * 30: sim.step() # tests: start in the middle of the fight
 	sim.take_events()
+	if options.unit == "U12" and not options.heroes[0]: options.unit = "U01"
 	if not sim.enter(KINDS[options.unit], int(options.get("point", 0))): sim.enter(KINDS[options.unit], 0)
 	player.spawned(); _capture(true)
 	sounds.own("horn", -6.0)
+
+## Soldiers of every kind for each team, as the setup page gave them or in the usual mix. An enemy hero counts as one more.
+static func armies(o: Dictionary) -> Array[PackedInt32Array]:
+	var all: Array[PackedInt32Array] = []; var total := 0
+	for team in 2:
+		var n := PackedInt32Array(); n.resize(16)
+		if o.has("counts"):
+			for k in mini(o.counts[team].size(), 16): n[k] = maxi(o.counts[team][k], 0)
+		else:
+			var side: float = o.army * (o.balance if team == 0 else 1.0 - o.balance)
+			for k in MIX.size(): n[k] = roundi(side * MIX[k])
+		n[HERO] = 0; total += _sum(n); all.append(n)
+	if total > MOST:
+		for n in 2:
+			for k in 16: all[n][k] = int(all[n][k] * float(MOST) / total)
+	if o.heroes[1]: all[1][HERO] = 1
+	return all
+
+static func _sum(a: PackedInt32Array) -> int:
+	var n := 0
+	for v in a: n += v
+	return n
 
 func _ui(id: String) -> Node:
 	var layer := CanvasLayer.new(); add_child(layer)
@@ -141,7 +166,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	while _acc >= TICK: _acc -= TICK; sim.step()
 	t.append(Time.get_ticks_usec())
-	_events(sim.take_events())
+	_events(sim.take_events_near(player.cam.global_position))
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
@@ -156,6 +181,12 @@ func _process(dt: float) -> void:
 	if _down >= 0.0 and not _ended:
 		_down += dt
 		if _down > 1.6 and not respawn.visible: _ask()
+	if _acc + dt * 1.25 >= TICK: _ahead.call_deferred() # probably due in the next picture
+
+## The next tick runs while this picture is drawn. If it comes a little early, `_acc` is below 0 for a moment.
+func _ahead() -> void:
+	if get_tree().paused: return
+	_acc -= TICK; sim.step_beside()
 
 ## Ten times a second is enough for what the interface and the music need to know.
 func _look() -> void:
@@ -179,7 +210,7 @@ func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
-	if respawn.has_method("open"): respawn.open(KINDS.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
+	if respawn.has_method("open"): respawn.open(KINDS.keys().filter(func(id: String) -> bool: return id != "U12" or options.heroes[0]).map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
 
 func _hud() -> void:
 	if _match.is_empty(): return
@@ -190,11 +221,6 @@ func _hud() -> void:
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind == Player.HERO:
-		var waits := sim.skill_waits()
-		for k in 5:
-			var i: int = Skills.slots[k]
-			if i >= 0: item.append({"skill": i, "wait": waits[Skills.ACTIVE.keys().find(i)], "name": "", "ammo": -1, "active": false, "key": Skills.KEYS[k]})
 	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
@@ -205,9 +231,11 @@ func _hud() -> void:
 		pause.open(options.race); pause.open_controls(); _capture(false); get_tree().paused = true
 	var pos := player.cam.position
 	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
-	hud.update({"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
+	var now := {"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
-		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged})
+		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
+	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits()})
+	hud.update(now)
 
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.
 const ORDERS := ["", "All to flag %s!", "Take flag %s from three sides!", "Feint! The others to flag %s!", "Hold flag %s!", "Riders behind their lines, all others to flag %s!", "Form up at the engines, they break the wall!", "Storm the castle!", "Back to the engines, wait for fresh men!", "Riders out, burn their engines!", "Back to the keep!", "Stand together at flag %s!", "They are beaten, hunt them down at flag %s!"]
@@ -229,13 +257,13 @@ func _events(e: PackedFloat32Array) -> void:
 		var pos := Vector3(e[i + 1], e[i + 2], e[i + 3]); var a := e[i + 4]; var b := e[i + 5]
 		var far := pos.distance_to(ear); var what := int(e[i])
 		match what:
-			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); continue
+			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); player.bloodied(effects, pos); continue
 			HEAD: hud.head(); continue
 			PLAYER_HURT: hud.hurt(a); player.hurt(a, b); continue
 			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue
 			KILL:
 				var victim := int(b); var side := victim / 100
-				if far < 45 or randf() < .06: hud.feed(libs[1 - side].name_of(int(a)) if a >= 0 else "", libs[side].name_of(victim % 100), 1 - side)
+				hud.feed(libs[1 - side].name_of(int(a)) if a >= 0 else "", libs[side].name_of(victim % 100), 1 - side)
 				continue
 			GATE:
 				if b <= 0:
@@ -258,7 +286,7 @@ func _events(e: PackedFloat32Array) -> void:
 				if b > 0: sounds.at(pos + Vector3(0, 2, 0), "block" if a == 2 else "swing", 5.0, .5); if far < 60: effects.burst("dust", pos)
 				else: sounds.at(pos, "fall", 5.0, .7); effects.burst("wood", pos + Vector3(0, 1.5, 0))
 				continue
-			SKILL: magic.show_skill(int(a), pos, b > 0); continue
+			SKILL: magic.show_skill(int(a), pos, b); continue
 			BOLT: magic.bolt(pos, a == 0, b > 0); continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
@@ -276,12 +304,12 @@ func _events(e: PackedFloat32Array) -> void:
 		var mid := pos + Vector3(0, 1.2, 0)
 		match what:
 			SWING: if far < 25: sounds.at(mid, "swing", -9.0)
-			STEEL: sounds.at(mid, "bark" if sounds.races[int(b)] == "elf" else "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid)
-			FLESH: sounds.at(mid, "bone" if sounds.races[int(b)] == "necropolis" else "flesh", -4.0); if far < 50: effects.burst("dust" if sounds.races[int(b)] == "necropolis" else "blood", mid)
+			STEEL: sounds.at(mid, "bark" if sounds.races[int(b)] == "elf" else "armour" if randf() < .5 else "steel", -3.0); if far < 50: effects.burst("spark", mid); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 80., fmod(b, 1.) * TAU)
+			FLESH: sounds.at(mid, "bone" if sounds.races[int(b)] == "necropolis" else "flesh", -4.0); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 200., fmod(b, 1.) * TAU)
 			BLOCK: sounds.at(mid, "block" if a < 4 else "steel", -3.0); if far < 50: effects.burst("wood" if a < 4 else "spark", mid)
 			SHOOT: sounds.at(mid, "bow", -6.0)
-			ARROW_HIT: sounds.at(mid, "arrow", -5.0); if far < 50: effects.burst("dust" if sounds.races[int(b)] == "necropolis" else "blood", mid)
-			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0)
+			ARROW_HIT: sounds.at(mid, "arrow", -5.0); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 200., fmod(b, 1.) * TAU)
+			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0); effects.pool(pos, sounds.races[int(a) / 100], int(a) % 100)
 			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
 			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)
 			CRY: sounds.say(pos, [0, 1, 4].pick_random() + 100 * int(b), randi() % 100, "Charge" if randf() < .6 else "Order", 1.0)

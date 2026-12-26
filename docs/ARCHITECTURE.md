@@ -83,7 +83,7 @@ results.tscn  func open(r: Dictionary); signal again; signal menu   # won, reaso
 pause.tscn    func open(race := "human"); signal resume; signal menu   # includes settings and controls
 settings.gd   autoload-free static class Settings: sensitivity, fov, master, music, effects, voices, quality, difficulty, fullscreen, old_weather, map, marks; load() and save() to user://settings.cfg
 ```
-`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, key, ammo (-1: none), active, on, wait (0..1 left)}], score Vector2, limit, mode, left (s, -1: no end), pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, beast (0..1, 0: not riding), blocking, race` (`human`, `elf` or `necropolis`: picks the skin). `hud.help` is set by F1; the battle opens the controls page and clears it.
+`hud.update` keys: `hp, hp_max, charge (0..1), unit (name), items [{name, key, ammo (-1: none), active, on, wait (0..1 left)}], score Vector2, limit, mode, left (s, -1: no end), pool Vector2i, alive Vector2i, time (s), flags [{name, owner -1/0/1, progress -1..1, pos Vector2, contested}], yaw, pos Vector2, beast (0..1, 0: not riding), blocking, mana, mana_most, flying, waits, race` (`human`, `elf` or `necropolis`: picks the skin). `hud.help` is set by F1; the battle opens the controls page and clears it.
 Each scene must also run alone with made-up data, for screenshots. `tests/hud_test.gd` checks and photographs the display in a real battle. Pieces of the HUD: `src/hud2.py` (Blender), then `src/openings.py`, `src/post.py`, `src/imports.sh`.
 
 ## Units
