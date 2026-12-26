@@ -22,6 +22,7 @@ use grid::{Grid, Sides};
 mod men;
 pub use men::crew;
 mod player;
+pub mod places;
 mod rules;
 mod save;
 #[cfg(test)]
@@ -326,6 +327,7 @@ pub enum What {
     Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it, 2 for the dash
     Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
+    Place,      // a place of places.rs changes hands; a: its number, b: new owner
 }
 
 #[derive(Clone, Copy)]
@@ -421,6 +423,8 @@ pub struct Match {
     pub limit: f32,
     pub pool: [i32; 2],
     pub winner: i8, // -1 while fighting
+    /// Soldiers of the larger side at the beginning.
+    pub start: i32,
     pub by_score: bool,
     squads: Vec<Squad>,
     schemes: Vec<Scheme>,
@@ -650,6 +654,7 @@ pub struct Sim {
     rng: u32,
     pub events: Vec<Event>,
     pub game: Option<Match>,
+    pub places: Vec<places::Place>,
     pub player: Player,
     /// Where the time of a tick goes, only while a benchmark asks for it.
     pub probe: probe::Probe,
@@ -701,6 +706,7 @@ impl Sim {
             rng: 0x1234_5678,
             events: vec![],
             game: None,
+            places: vec![],
             defs: [DEFS; 2],
             solid: Default::default(),
             level: 3,

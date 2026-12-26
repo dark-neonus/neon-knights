@@ -46,6 +46,7 @@ impl BattleSim {
         let m = Map::of(&id.to_string(), seed, [own_race, enemy_race]);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
+        s.lay_places(&m.flags);
         self.owners = m.owners;
         self.sim = Hold::new(s);
         self.flags = m.flags;
@@ -63,6 +64,15 @@ impl BattleSim {
         let bases: Array<Vector3> = s.base.iter().map(at).collect();
         let flags: Array<Vector3> = self.flags.iter().map(at).collect();
         vdict! { "bases" => &bases, "flags" => &flags }
+    }
+
+    /// The places worth a small party, see sim/places.rs. `kind`: 0 camp, 1 shrine, 2 watchtower, 3 relic; `owner`: -1, 0, 1; `progress`: 1 is ours, -1 theirs; `boon`: gift of a relic (health, mana, speed, damage, piercing arrows).
+    #[func]
+    fn sites(&self) -> Array<VarDictionary> {
+        let s = self.sim.as_ref().expect("setup first");
+        s.places.iter().map(|p| vdict! {
+            "kind" => p.kind as i32, "pos" => Vector3::from_array(p.pos), "radius" => p.radius, "owner" => p.owner as i32, "progress" => p.progress, "boon" => p.boon as i32,
+        }).collect()
     }
 
     /// Parts of all castles: id without the race letter, place, turn in degrees, scale, team, castle and gate (-1 for none).

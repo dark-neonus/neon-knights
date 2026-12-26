@@ -55,7 +55,8 @@ impl Sim {
                 }
             }
         }
-        self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        let most = counts.iter().map(|c| c.iter().sum::<u32>() as i32).max().unwrap_or(0);
+        self.game = Some(Match { flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
     }
@@ -87,6 +88,7 @@ impl Sim {
             self.lead(&mut m);
             self.plan(&mut m);
         }
+        self.step_places(&mut m);
         if self.tick % 6 == 0 {
             for (k, f) in m.flags.iter_mut().enumerate() {
                 let (units, mut n) = (&self.units, [0u32; 2]);
