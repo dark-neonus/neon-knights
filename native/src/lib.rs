@@ -106,6 +106,21 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.wall_state()).collect()
     }
 
+    /// Places of the living soldiers of a team, without the player: for the minimap and to show the last enemies.
+    #[func]
+    fn soldiers(&self, team: u8) -> PackedVector3Array {
+        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id)).map(|(_, u)| Vector3::from_array(u.pos)).collect()
+    }
+
+    /// Every beast, living or lately fallen, between two ticks. Ten numbers each: number of the unit, team, x, y, z, yaw, animation state, seconds in it, speed along x and z.
+    #[func]
+    fn beasts(&self, f: f32) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST)).flat_map(|(i, u)| {
+            let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
+            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, u.anim as f32, u.anim_t, u.vel[0], u.vel[1]]
+        }).collect()
+    }
+
     /// For tests: place of a team's first beast.
     #[func]
     fn beast_at(&self, team: u8) -> Vector3 {
