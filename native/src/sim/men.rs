@@ -339,7 +339,7 @@ impl Sim {
                 want = [p[0] * k, p[1] * k];
                 }
             } else {
-                let [mut x, mut z] = terrain.follow(goal.map_or(&self.flow[u.team as usize], |f| &f.flow), &u.pos);
+                let [mut x, mut z] = terrain.follow(self.path(&u, self.game.as_ref(), goal.map(|_| self.game.as_ref().unwrap().squads[u.squad as usize].goal)), &u.pos);
                 if let Some(f) = goal.filter(|_| u.deck != NONE && [x, z] == [0.0; 2]) {
                     // No way leads on from this wall: he jumps.
                     let (dx, dz) = (f.pos.0 - u.pos[0], f.pos.1 - u.pos[2]);
@@ -449,6 +449,10 @@ impl Sim {
     fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool) -> u32 {
         // Men on the wings go for the bows.
         self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], range, if wing { 0.4 } else { 1.0 }, |o, d| {
+            // Who stands in high grass is seen only from close by.
+            if d > 100.0 && self.terrain.hides(o.x, o.z) {
+                return None;
+            }
             let near = !touch || o.up == (u.deck != NONE) || level_at(u.pos[1], u.kind, o.y, o.kind);
             (near && !self.veiled(u, o.id as usize)).then_some(if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d })
         })

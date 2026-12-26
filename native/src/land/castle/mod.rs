@@ -738,7 +738,7 @@ impl Terrain {
 
     /// Ground, stairs or wall top under a man whose feet are at height `y`.
     pub fn floor(&self, x: f32, z: f32, y: f32) -> f32 {
-        let h = self.height(x, z);
+        let h = self.ground_at(x, z, y);
         let Some(s) = self.works.site(self.cell(x, z)) else { return h };
         let mut best = h;
         if s.deck != NONE {

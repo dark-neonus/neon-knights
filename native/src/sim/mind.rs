@@ -471,7 +471,7 @@ impl Sim {
         let (dx, dz) = (to.0 - u.pos[0], to.1 - u.pos[2]);
         let l = dx.hypot(dz).max(0.01);
         let k = (l / 2.0).min(1.0) / l;
-        (l < most && [2.0f32, 5.0].iter().all(|d| !self.terrain.is_blocked(u.pos[0] + dx / l * d.min(l), u.pos[2] + dz / l * d.min(l)))).then_some([dx * k, dz * k])
+        (l < most && [2.0f32, 5.0].iter().all(|d| !self.terrain.shut_for(u.kind, u.pos[0] + dx / l * d.min(l), u.pos[2] + dz / l * d.min(l)))).then_some([dx * k, dz * k])
     }
 }
 

@@ -475,6 +475,11 @@ impl Terrain {
     }
 
     pub fn height(&self, x: f32, z: f32) -> f32 {
+        self.floor_of(self.cell(x, z), x, z, self.hill(x, z))
+    }
+
+    /// The land as it was before caves, bridges and towers.
+    pub fn hill(&self, x: f32, z: f32) -> f32 {
         let m = self.n as f32 - 0.001;
         let (fx, fz) = ((x / CELL).clamp(0.0, m), (z / CELL).clamp(0.0, m));
         let (ix, iz) = (fx as usize, fz as usize);
@@ -483,7 +488,7 @@ impl Terrain {
         let k = iz * w + ix;
         let a = self.h[k] * (1.0 - u) + self.h[k + 1] * u;
         let b = self.h[k + w] * (1.0 - u) + self.h[k + w + 1] * u;
-        self.floor_of(iz * self.n + ix, x, z, a * (1.0 - v) + b * v)
+        a * (1.0 - v) + b * v
     }
 
     pub fn cell(&self, x: f32, z: f32) -> usize {

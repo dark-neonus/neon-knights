@@ -174,6 +174,8 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
+	if world is WorldView and world.day_cycle:
+		world.hour = WeatherPresets.hour_of(_match.get("time", 0.0)); sounds.night = world.is_night()
 	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0); sounds.words(dt, p, _near.x, _near.y)
 	_hud()
 	t.append(Time.get_ticks_usec())

@@ -10,10 +10,18 @@ impl Sim {
 
     /// The same with the number of soldiers of every kind for each team.
     pub fn start_counts(&mut self, flags: &[(f32, f32)], counts: [Vec<u32>; 2], pool: [i32; 2], limit: f32) {
-        let flags = flags.iter().map(|&pos| {
+        let part = [Climber::Horse, Climber::Beast].map(|class| counts.iter().any(|c| c.iter().enumerate().any(|(k, n)| *n > 0 && Climber::of(k as u8) == class)));
+        let (t, base) = (self.terrain.clone(), self.base);
+        let ways;
+        (ways, self.kin) = std::thread::scope(|s| {
+            let ways: Vec<_> = flags.iter().map(|f| { let t = &t; s.spawn(move || t.flow_field(*f, f32::MAX)) }).collect();
+            let kin = kin_ways(&t, base, flags, part);
+            (ways.into_iter().map(|w| w.join().unwrap()).collect::<Vec<_>>(), kin)
+        });
+        let flags = flags.iter().zip(ways).map(|(&pos, flow)| {
             // A castle's flag starts in the hands of its garrison.
             let owner = self.terrain.works.castles.iter().position(|c| c.flag == pos).and_then(|c| self.owners.get(c)).map_or(-1, |t| *t as i8);
-            Flag { pos, owner, progress: [0.0, 1.0, -1.0][(owner + 1) as usize], count: [0; 2], flow: self.terrain.flow_field(pos, f32::MAX) }
+            Flag { pos, owner, progress: [0.0, 1.0, -1.0][(owner + 1) as usize], count: [0; 2], flow }
         }).collect();
         let flags: Vec<Flag> = flags;
         self.bring_engines(&flags);

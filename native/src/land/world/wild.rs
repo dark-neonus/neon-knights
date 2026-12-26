@@ -173,13 +173,51 @@ impl Terrain {
         }
         let (c, class) = (self.cell(x, z), Climber::of(kind));
         if self.lot(c) != 0 {
-            let up = self.height(x, z) - y;
+            let floor = self.ground_at(x, z, y);
+            if floor > self.height(x, z) + 0.01 { // on the hill over a cave
+                return (floor - y).abs() < 0.9 || free && y > floor;
+            }
+            let up = floor - y;
             return self.closed[c] & class.bit() == 0 && up < 0.9 && (free || up > -0.9);
         }
         if class == Climber::Beast && self.blocked[c] && self.closed[c] & class.bit() == 0 {
             return true;
         }
         self.passable(x, z, y, free, shut)
+    }
+
+    /// Height of the land under somebody at height `y`: on the roof of a cave that is the hill, not the cave's floor.
+    pub fn ground_at(&self, x: f32, z: f32, y: f32) -> f32 {
+        let low = self.height(x, z);
+        let k = self.lot(self.cell(x, z)) as usize;
+        if k <= self.wild.bridges.len() || k > self.wild.bridges.len() + self.wild.caves.len() || y < low + 4.0 {
+            return low;
+        }
+        let hill = self.hill(x, z);
+        if hill > low + 7.0 && y > hill - 3.0 { hill } else { low }
+    }
+
+    /// Is this cell shut for a unit kind?
+    pub fn shut_for(&self, kind: u8, x: f32, z: f32) -> bool {
+        x < 1.0 || z < 1.0 || x > self.size - 1.0 || z > self.size - 1.0 || match Climber::of(kind) {
+            Climber::Man => self.blocked[self.cell(x, z)],
+            class => self.closed[self.cell(x, z)] & class.bit() != 0,
+        }
+    }
+
+    /// Strength left of the lone watchtowers, for saved battles.
+    pub fn tower_hp(&self) -> Vec<i32> {
+        self.wild.towers.iter().map(|t| t.hp.load(Relaxed)).collect()
+    }
+
+    pub fn set_tower_hp(&mut self, hp: &[i32]) {
+        if hp.len() == self.wild.towers.len() && *hp != self.tower_hp()[..] {
+            for (t, hp) in self.wild.towers.iter_mut().zip(hp) {
+                t.hp = Arc::new(AtomicI32::new(*hp));
+                t.fallen = false;
+            }
+            self.fell();
+        }
     }
 
     /// Height of the floor in the middle of a cell.
@@ -217,7 +255,8 @@ impl Terrain {
         let k = k - w.bridges.len();
         if let Some(v) = w.caves.get(k) {
             let (a, d) = v.near(x, z);
-            return if d < CAVE && a.abs() < v.reach { h.min(v.floor(a)) } else { h };
+            // Before the mouth the land may rise within the last cell: there one steps in all the same.
+            return if d < CAVE && a.abs() < v.reach + 6.0 { h.min(v.floor(a)) } else { h };
         }
         let t = &w.towers[k - w.caves.len()];
         if t.holds(x, z) { t.y + t.rise(x, z) } else { h }
