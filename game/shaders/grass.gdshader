@@ -31,7 +31,9 @@ void vertex() {
 	k *= 0.55 + 0.75 * smoothstep(0.35, 0.65, c * 0.5 + b * 0.5);
 	k *= mix(1.0, smoothstep(0.48, 0.6, b * 0.6 + a * 0.4), flower);
 	float dead = deadness(p, (b - 0.5) * 0.7 + (c - 0.5) * 0.25);
-	k *= 1.0 - dead * (0.55 + 0.45 * smoothstep(0.3, 0.6, r.z)) ;
+	float elf = wonder(p, (b - 0.5) * 0.5 + (c - 0.5) * 0.2);
+	k = mix(k, max(k, 0.75 * step(0.45, r.z)), flower * elf * smoothstep(1.2, 1.9, y) * (1.0 - step(0.3, mask.r + mask.b)));
+	k *= 1.0 - dead * (0.80 + 0.20 * smoothstep(0.3, 0.6, r.z)) ;
 	k *= mix(1.0, 1.0 - flower, step(0.3, dead));
 	k *= 1.0 - 0.55 * snow;
 	if (k < 0.12) {
@@ -46,8 +48,10 @@ void vertex() {
 	up = n;
 	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
 	tone += tips * vec3(0.16, 0.17, 0.03) * UV.y * UV.y * UV.y;
-	tone = mix(tone, vec3(0.115, 0.098, 0.070) * (0.5 + 0.9 * UV.y), dead * 0.9);
+	tone = mix(tone, vec3(0.110, 0.104, 0.098) * (0.5 + 0.9 * UV.y), dead * 0.9);
+	tone = mix(tone, mix(vec3(0.03, 0.10, 0.06), vec3(0.16, 0.36, 0.25), UV.y * UV.y), elf * 0.75);
 	vec3 petal = r.w < 0.4 ? vec3(0.85, 0.82, 0.70) : (r.w < 0.75 ? vec3(0.80, 0.55, 0.06) : vec3(0.42, 0.28, 0.66));
+	petal = mix(petal, r.w < 0.4 ? vec3(0.62, 0.85, 1.0) : (r.w < 0.75 ? vec3(1.0, 0.78, 0.25) : vec3(0.72, 0.45, 1.0)), elf);
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
 	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.62 * mask.a);

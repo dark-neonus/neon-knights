@@ -8,6 +8,8 @@ uniform float snow = 0.0;
 uniform float cloud_shade = 0.0;
 uniform vec3 dead_a = vec3(0.0); // middle and radius of the land around a castle of the Necropolis
 uniform vec3 dead_b = vec3(0.0);
+uniform vec3 elf_a = vec3(0.0); // the same for the Elves
+uniform vec3 elf_b = vec3(0.0);
 
 vec3 noise(vec2 p) { return textureLod(noise_map, p, 0.0).rgb; }
 
@@ -41,6 +43,12 @@ vec3 meadow(float a, float b, float c, float woods) {
 float deadness(vec2 p, float ragged) {
 	float a = dead_a.z > 0.0 ? 1.0 - smoothstep(0.82, 1.12, distance(p, dead_a.xy) / dead_a.z + ragged) : 0.0;
 	float b = dead_b.z > 0.0 ? 1.0 - smoothstep(0.82, 1.12, distance(p, dead_b.xy) / dead_b.z + ragged) : 0.0;
+	return max(a, b);
+}
+
+float wonder(vec2 p, float ragged) {
+	float a = elf_a.z > 0.0 ? 1.0 - smoothstep(0.70, 1.10, distance(p, elf_a.xy) / elf_a.z + ragged) : 0.0;
+	float b = elf_b.z > 0.0 ? 1.0 - smoothstep(0.70, 1.10, distance(p, elf_b.xy) / elf_b.z + ragged) : 0.0;
 	return max(a, b);
 }
 
