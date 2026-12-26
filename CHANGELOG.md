@@ -4,6 +4,11 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 
 ## Unreleased (0.7.0)
 
+### Added
+- Battle setup: numbers for every kind of soldier on both sides (up to 10000), equal armies, heroes chosen apart, day and night; the last choice is remembered.
+- Gallery inside the game: every model with its clips, detail levels, team colours and damage, and every sound. The browser viewer is gone.
+- Blood can be switched off in the settings; the version number shows on the title page.
+
 ### Changed
 - Progress pictures numbered again in the order they were made.
 - Files sorted anew: one folder per people, tests and views apart, the simulation split into parts.

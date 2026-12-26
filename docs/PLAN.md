@@ -59,7 +59,7 @@ Labelled pictures of test runs: `progress/` (numbered in order, made with `scrip
 Not covered yet: weather, magic, destruction, final assets, audio. Repeat: `./build.sh && tools/godot/godot --path game --fullscreen res://tests/scale_test.tscn -- 1000`.
 To fix in stage 3: melee fighters clump into tight blobs; ground noise shows seams.
 
-**Stage 2, Human slice assets.** 4 units with 3 detail levels, 28 animation clips, 7 weapon models, 19 props (with the flag), 50 sounds. View them with `./viewer.sh`. Rebuild: `scripts/units.sh`, `assets_src/props/build_props.py`, `assets_src/audio/build_audio.py`.
+**Stage 2, Human slice assets.** 4 units with 3 detail levels, 28 animation clips, 7 weapon models, 19 props (with the flag), 50 sounds. View them in the game: Gallery. Rebuild: `scripts/units.sh`, `assets_src/props/build_props.py`, `assets_src/audio/build_audio.py`.
 Scale test repeated with the real models (U04, U06, U07 borrow a similar model), 15 s per view:
 
 | View | Average FPS | 1% low FPS | Worst frame ms |

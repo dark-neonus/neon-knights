@@ -28,7 +28,6 @@ All from OpenGameArt, CC0 (licence shown on each page). `scripts/fetch_sounds.py
 
 Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `game/ui/kit/fonts/`).
 
-Tools shipped in the repository: three.js r188 (MIT, `viewer/vendor/`), used by the viewer only.
 
 ## Generated
 
