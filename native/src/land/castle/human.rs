@@ -10,6 +10,10 @@ const UPPER: P = (84.0, 50.0);
 /// Ground of the second and third ring.
 const T1: f32 = 14.0;
 const T2: f32 = 30.0;
+/// Walks of the three walls over the plain. The tops of their towers lie at about 60, 68 and 77 m, the roofs of the keep at 130, its spire at 254.
+const W0: f32 = 20.0;
+const W1: f32 = 32.0;
+const W2: f32 = 46.0;
 
 pub fn land(x: f32, z: f32, _seed: u32) -> P {
     let d = |r: P| octagon_out(r.0, r.1, x, z);
@@ -35,7 +39,7 @@ pub fn land(x: f32, z: f32, _seed: u32) -> P {
 pub fn build(m: &mut Mason) {
     use On::*;
     let (outer, middle, upper) = (octagon(OUTER.0, OUTER.1), octagon(MIDDLE.0, MIDDLE.1), octagon(UPPER.0, UPPER.1));
-    let wall = |y: f32, rise: f32, soft: bool| Wall { ids: if soft { ["B01", "B02"] } else { ["B03", "B03"] }, y, rise, corner: "B07", made: 15.0 };
+    let wall = |y: f32, rise: f32, soft: bool| Wall { ids: if soft { ["B01", "B02"] } else { ["B03", "B03"] }, y, rise, corner: "B07", made: 15.0, tall: rise / 15.0 };
     let (l, c) = (OUTER.1, 2.0 * OUTER.1);
     // Front, right, back, left are sides 0, 2, 4, 6; the odd ones are the cut corners.
     let mut on = vec![(0, Gate(l)), (2, Gate(l)), (4, Gate(l)), (6, Gate(l)), (0, Breach(l - 118.0)), (4, Postern(l + 122.0))];
@@ -44,22 +48,64 @@ pub fn build(m: &mut Mason) {
     }
     on.extend([1, 3, 5, 7].map(|k| (k, Stairs(110.0))));
     on.extend([1, 3, 5, 7].map(|k| (k, Tower(62.0))));
-    m.circuit(&outer, &wall(0.0, 15.0, true), &on);
+    m.circuit(&outer, &wall(0.0, W0, true), &on);
     let l = MIDDLE.1;
-    m.circuit(&middle, &wall(T1, 9.0, false), &[(0, Gate(l)), (2, Gate(l)), (6, Gate(l)), (0, Stairs(56.0)), (4, Stairs(120.0)), (2, Stairs(56.0)), (6, Stairs(56.0)), (4, Tower(60.0)), (4, Tower(140.0))]);
-    m.circuit(&upper, &wall(T2, 9.0, false), &[(0, Gate(UPPER.1)), (4, Postern(UPPER.1)), (1, Stairs(34.0)), (7, Stairs(34.0))]);
+    m.circuit(&middle, &wall(T1, W1 - T1, false), &[(0, Bridge(l - 60.0)), (2, Bridge(l + 60.0)), (4, Bridge(l + 60.0)), (6, Bridge(l + 60.0)), (0, Gate(l)), (2, Gate(l)), (6, Gate(l)), (0, Stairs(56.0)), (4, Stairs(120.0)), (2, Stairs(56.0)), (6, Stairs(56.0)), (4, Tower(60.0)), (4, Tower(140.0))]);
+    m.circuit(&upper, &wall(T2, W2 - T2, false), &[(0, Gate(UPPER.1)), (4, Postern(UPPER.1)), (2, Stairs(46.0)), (6, Stairs(46.0)), (0, Bridge(UPPER.1 - 34.0)), (0, Bridge(UPPER.1 + 34.0)), (2, Bridge(UPPER.1 + 34.0)), (6, Bridge(UPPER.1 + 34.0))]);
     // Paved causeways between the rings.
     for (deg, r, y, k) in [(0.0, MIDDLE.0, 0.0, 1.0), (90.0, MIDDLE.0, 0.0, 1.0), (270.0, MIDDLE.0, 0.0, 1.0), (0.0, UPPER.0, T1, 16.0 / 14.0), (180.0, UPPER.0, T1, 16.0 / 14.0)] {
         m.put("B19", at(deg, r + 8.0), y, deg, [1.0, k, if k > 1.0 { 64.0 / 58.0 } else { 1.0 }]);
         m.free(at(deg, r), at(deg, r + 80.0), 9.0);
     }
 
-    // Third ring: the keep, the court and its gardens.
-    m.free((0.0, 38.0), (0.0, 38.0), 15.0);
-    m.put("B23", (0.0, -26.0), T2, 0.0, [1.0; 3]);
-    m.solid((0.0, -26.0), 0.0, (22.0, 19.0), false, T2 + 40.0);
+    // Streets come first, everything else keeps off them.
+    let ring = |r: f32, c: f32| { let mut v = octagon(r, c); v.push(v[0]); v };
+    let (r3, r4) = (ring(294.0, 176.0), ring(238.0, 140.0));
+    let (mut avenues, mut lanes) = (vec![], vec![]);
     m.street(&[(0.0, 76.0), (0.0, 0.0)], 7.0);
     m.street(&[(0.0, 38.0), (0.0, 38.01)], 18.0);
+    m.street(&[(122.0, -14.0), (122.0, -14.01)], 16.0);
+    m.street(&[(0.0, 164.0), (0.0, 152.0)], 7.0);
+    m.street(&ring(124.0, 72.0), 5.0);
+    for s in [-1.0, 1.0] { m.street(&[(s * 164.0, 0.0), (s * 124.0, 0.0)], 7.0); }
+    m.street(&r3, 3.6);
+    m.street(&r4, 3.6);
+    for d in [0.0, 90.0, 180.0, 270.0] {
+        let (a, b) = (at(d, 318.0), at(d, if d == 180.0 { 184.0 } else { 236.0 }));
+        m.street(&[a, b], 7.0);
+        avenues.push((a, b));
+    }
+    for d in [24.0, 45.0, 66.0, 114.0, 135.0, 156.0, 204.0, 225.0, 246.0, 294.0, 315.0, 336.0f32] {
+        let k = octagon_scale(d);
+        m.street(&[at(d, 238.0 * k), at(d, 294.0 * k)], 3.6);
+        lanes.push((at(d, 238.0 * k), at(d, 294.0 * k)));
+    }
+    for (a, b) in &avenues { m.furnish(*a, *b, 7.0, 9.0, "D06"); }
+    for (a, b) in &lanes { m.arch(*a, *b); }
+
+    // Bridges: from the outer wall to the middle one, from there to the upper one, and on past the flanks of the keep.
+    let side = |deg: f32, out: f32, off: f32| { let (s, c) = deg.to_radians().sin_cos(); (off * c + out * s, out * c - off * s) };
+    let high = W2 + 6.0;
+    for (deg, off, a, b, ya, yb) in [(0.0, -60.0, OUTER, MIDDLE, W0, W1), (90.0, 60.0, OUTER, MIDDLE, W0, W1), (180.0, 60.0, OUTER, MIDDLE, W0, W1), (270.0, 60.0, OUTER, MIDDLE, W0, W1),
+        (0.0, -34.0, MIDDLE, UPPER, W1, W2), (0.0, 34.0, MIDDLE, UPPER, W1, W2), (90.0, 34.0, MIDDLE, UPPER, W1, W2), (270.0, 34.0, MIDDLE, UPPER, W1, W2)] {
+        m.plank(side(deg, a.0, off), side(deg, a.0 - 4.0, off), (ya, ya), 2.2);
+        m.bridge(side(deg, a.0 - 4.0, off), side(deg, b.0 + 4.0, off), ya, yb);
+        m.plank(side(deg, b.0 + 4.0, off), side(deg, b.0, off), (yb, yb), 2.2);
+    }
+    for s in [-1.0, 1.0] {
+        let hub = (s * 36.0, -26.0);
+        m.landing(hub, high);
+        for (wall, from, to) in [((s * 36.0, UPPER.0), (s * 36.0, UPPER.0 - 4.0), (s * 36.0, -22.0)), ((s * 36.0, -UPPER.0), (s * 36.0, 4.0 - UPPER.0), (s * 36.0, -30.0)), ((s * UPPER.0, -26.0), (s * (UPPER.0 - 4.0), -26.0), (s * 40.0, -26.0))] {
+            m.plank(wall, from, (W2, W2), 2.2);
+            m.bridge(from, to, W2, high);
+            m.plank(to, hub, (high, high), 2.2);
+        }
+    }
+
+    // Third ring: the keep, the court and its gardens.
+    m.free((0.0, 38.0), (0.0, 38.0), 15.0);
+    m.put("B23", (0.0, -26.0), T2, 0.0, [1.25, 1.9, 1.25]);
+    m.solid((0.0, -26.0), 0.0, (27.5, 24.0), false, T2 + 80.0);
     for s in [-1.0, 1.0] {
         m.ornament("D01", (s * 24.0, 38.0), 0.0, 3.0, 0.0);
         m.ornament("D07", (s * 9.6, 22.0), 0.0, 1.0, 1.0);
@@ -71,20 +117,15 @@ pub fn build(m: &mut Mason) {
         for z in [62.0, 46.0, 30.0] { m.ornament("D04", (s * 8.6, z), 0.0, 0.5, 0.35); }
         m.house("B12", (s * 52.0, 18.0), -90.0 * s, (4.0, 3.2), [1.2; 3], &[7]);
         m.house("B13", (s * 55.0, -14.0), -90.0 * s, (4.0, 3.2), [1.2; 3], &[7]);
-        m.place(6, (s * 4.0, -4.0), T2, 180.0);
+        m.place(6, (s * 4.0, 2.0), T2, 180.0);
     }
 
     // Second ring: cathedral with its square on the right, nobles, the training yard on the left.
-    let ring = |r: f32, c: f32| { let mut v = octagon(r, c); v.push(v[0]); v };
     m.free((122.0, -58.0), (122.0, -34.0), 21.0);
-    m.put("B18", (122.0, -52.0), T1, 0.0, [1.0, 1.3, 1.0]);
+    m.put("B18", (122.0, -52.0), T1, 0.0, [1.0, 1.6, 1.0]);
     m.solid((122.0, -52.0), 0.0, (13.0, 15.0), false, T1 + 30.0);
     for x in [-6.0, -2.0, 2.0, 6.0] { m.place(6, (122.0 + x, -31.0), T1, 180.0); }
-    m.street(&[(122.0, -14.0), (122.0, -14.01)], 16.0);
     m.ornament("D01", (122.0, -8.0), 0.0, 3.0, 0.0);
-    m.street(&[(0.0, 164.0), (0.0, 152.0)], 7.0);
-    m.street(&ring(124.0, 72.0), 5.0);
-    for s in [-1.0, 1.0] { m.street(&[(s * 164.0, 0.0), (s * 124.0, 0.0)], 7.0); }
     m.open("D11", (-122.0, -52.0), 90.0, (13.0, 9.0), 0.0, &[(8, -8.0, 0.0, 0.0), (8, 0.0, 5.0, 180.0), (8, 8.0, 0.0, 0.0)]);
     for (p, d) in [((-128.0, 28.0), 90.0), ((60.0, 142.0), 180.0)] { m.house("B25", p, d, (8.0, 6.0), [1.0; 3], &[4, 4, 4, 4]); }
     for p in [(30.0, 140.0), (-108.0, 10.0), (96.0, 96.0), (-40.0, -138.0), (108.0, 12.0)] { m.well(p); }
@@ -95,18 +136,6 @@ pub fn build(m: &mut Mason) {
     for (x, z) in [(-60.0, -108.0), (60.0, -140.0), (-150.0, -92.0), (92.0, 40.0), (-92.0, 60.0)] { m.ornament("D03", (x, z), 0.0, 2.4, 0.0); }
 
     // The town in the first ring: two streets around, four avenues, lanes between them. Fields and workshops have their own quarters.
-    let (r3, r4) = (ring(294.0, 176.0), ring(238.0, 140.0));
-    for d in [0.0, 90.0, 180.0, 270.0] {
-        let (a, b) = (at(d, 318.0), at(d, if d == 180.0 { 184.0 } else { 236.0 }));
-        m.street(&[a, b], 7.0);
-        m.furnish(a, b, 7.0, 9.0, "D06");
-    }
-    m.street(&r3, 3.6);
-    m.street(&r4, 3.6);
-    for d in [24.0, 45.0, 66.0, 114.0, 135.0, 156.0, 204.0, 225.0, 246.0, 294.0, 315.0, 336.0f32] {
-        let k = octagon_scale(d);
-        m.street(&[at(d, 238.0 * k), at(d, 294.0 * k)], 3.6);
-    }
     // Market behind the front gate, taverns around it.
     for s in [-1.0, 1.0] {
         m.house("B27", (s * 34.0, 266.0), 90.0 * s, (7.0, 5.0), [1.0; 3], &[2, 2, 2]);
@@ -141,6 +170,9 @@ pub fn build(m: &mut Mason) {
     for q in r4.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B13", "B12"], 0.05, 1.35); }
     for q in r3.windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B11", "B26"], 0.14, 1.3); }
     for (a, b, t) in [(r4[0], r4[1], "D06"), (r4[1], r4[2], "D06"), (r4[7], r4[0], "D06")] { m.furnish(a, b, 3.6, 13.0, t); }
+    // Whatever is still empty fills up, from the foot of the walls inwards.
+    for v in [&outer, &middle] { for i in 0..v.len() { m.lean(v[i], v[(i + 1) % v.len()]); } }
+    m.crowd(320.0, |p| octagon_out(OUTER.0, OUTER.1, p.0, p.1) < -9.0 && !(-8.0..14.0).contains(&octagon_out(MIDDLE.0, MIDDLE.1, p.0, p.1)) && octagon_out(UPPER.0, UPPER.1, p.0, p.1) > 14.0);
 }
 
 /// How much further the edge of the ring lies in a direction than in front.

@@ -112,11 +112,11 @@ def walls_and_town(race):
     all_ = {"B01": ("Wall", w.wall), "B02": ("Wall with buttresses", w.wall_dressed), "B03": ("Wall of a terrace", w.wall_high), "B04": ("Stairs to the wall", w.stairs), "B05": ("Gatehouse", w.gatehouse), "B06": ("Gate doors", w.doors),
             "B07": ("Corner tower", w.tower_corner), "B08": ("Wall tower", w.tower_front), "B09": ("Magic tower", w.magic_tower), "B10": ("Old breach", w.breach), "B16": ("Barricade", w.breach_doors), "B22": ("Low corner tower", w.tower_low),
             "B25": ("Tavern", t.tavern), "B26": ("Workshop", t.workshop), "B27": ("Market hall", t.hall), "D08": ("Field", t.field), "D09": ("Well", t.well), "D10": ("Bench", t.bench), "D11": ("Training yard", t.yard),
-            "D14": ("Lane", t.paving(3.6)), "D15": ("Street", t.paving(7.0)), "D16": ("Square", t.square)}
+            "D14": ("Lane", t.paving(3.6)), "D15": ("Street", t.paving(7.0)), "D16": ("Square", t.square), "D17": ("Cart", t.cart), "D18": ("Crates and barrels", t.stack), "D19": ("Arch over a lane", t.lane_arch), "D20": ("Kitchen garden", t.plot)}
     if race != "N":
         all_["B24"] = ("Chapel", t.chapel)
     if race == "H":
-        all_ |= {"B19": ("Causeway", w.causeway), "B23": ("Royal keep", t.royal_keep)}
+        all_ |= {"B19": ("Causeway", w.causeway), "B23": ("Royal keep", t.royal_keep), "B17": ("Wall with a way to a bridge", t.wall_open), "B20": ("Stone bridge", t.span(0)), "B21": ("Climbing bridge", t.span(3.0)), "B28": ("Pier", t.pier), "B29": ("Crossing of bridges", t.crossing)}
     return all_
 
 

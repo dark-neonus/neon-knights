@@ -81,8 +81,8 @@ pub enum On {
     Magic(f32),
     /// Tower in front of the wall.
     Tower(f32),
-    /// Nothing breaks here.
-    Firm,
+    /// Opening in the battlements where a bridge comes in from outside.
+    Bridge(f32),
 }
 
 pub struct Wall {
@@ -95,6 +95,8 @@ pub struct Wall {
     pub corner: &'static str,
     /// The models are made for a walk at this height.
     pub made: f32,
+    /// How much the models are stretched upwards.
+    pub tall: f32,
 }
 
 pub struct Mason<'a> {
@@ -321,6 +323,87 @@ impl<'a> Mason<'a> {
         }
     }
 
+    // --- bridges and crowded quarters ---------------------------------------------------------------------------------
+    /// Stone bridge between two points in the air. It climbs near its lower end and runs level from there, on piers wherever the ground is free.
+    pub fn bridge(&mut self, a: P, b: P, ya: f32, yb: f32) {
+        if ya > yb { return self.bridge(b, a, yb, ya) }
+        let (l, deg) = (far(a, b), deg_of(a, b));
+        let m = ((yb - ya) / 3.2).ceil();
+        let k = (yb - ya) / m.max(1.0);
+        let flat = ((l - 16.0 * m) / 17.0).round().max(1.0);
+        let step = (l - 16.0 * m) / flat;
+        let (mut d, mut y) = (0.0, ya);
+        for i in 0..(m + flat) as i32 {
+            let up = (i as f32) < m;
+            let (long, y1) = if up { (16.0, y + k) } else { (step, y) };
+            let mid = toward(a, b, d + long / 2.0);
+            self.put(if up { "B21" } else { "B20" }, mid, y1, deg + 90.0, [long / 16.0, if up { k / 3.0 } else { 1.0 }, 1.0]);
+            self.plank(toward(a, b, d), toward(a, b, d + long), (y, y1), 2.2);
+            (d, y) = (d + long, y1);
+            if d < l - 6.0 {
+                if let Some(q) = [0.0, 2.5, -2.5].map(|s| toward(a, b, d + s)).into_iter().find(|q| self.fits(*q, deg, (2.4, 2.4))) {
+                    let g = self.ground(q);
+                    self.put("B28", q, g, deg, [1.0, (y - 1.0 - g) / 10.0, 1.0]);
+                    self.solid(q, deg, (2.0, 2.0), false, y - 1.0);
+                }
+            }
+        }
+    }
+
+    /// Tower in the air where bridges meet.
+    pub fn landing(&mut self, p: P, y: f32) {
+        let g = self.ground(p);
+        self.put("B29", p, y, 0.0, [1.0, (y - g) / 18.0, 1.0]);
+        self.plank(p, (p.0 + 0.01, p.1), (y, y), 4.2);
+        self.solid(p, 0.0, (3.6, 3.6), false, y - 1.0);
+    }
+
+    fn cottage(&mut self, p: P, deg: f32, size: f32) -> bool {
+        let (r, up) = (self.rand(), 0.9 + 0.25 * self.rand());
+        let id = ["B11", "B12", "B11", "B12", "B13"][(r * 5.0) as usize % 5];
+        let up = if id == "B13" { up * 0.75 } else { up };
+        self.house(id, p, deg, (4.0 * size, 3.2 * size), [size, size * up, size], if r * 5.0 % 1.0 < 0.4 { &[7] } else { &[] })
+    }
+
+    /// Small houses that lean on the inner side of a wall.
+    pub fn lean(&mut self, a: P, b: P) {
+        let (l, deg, mut d) = (far(a, b), deg_of(a, b) - 90.0, 14.0);
+        while d < l - 14.0 {
+            let size = 1.0 + 0.2 * self.rand();
+            let done = self.cottage(go(toward(a, b, d), deg, -THICK - 0.8 - 3.2 * size, 0.0), deg + 180.0, size);
+            d += if done { 8.0 * size + 1.4 } else { 3.0 };
+        }
+    }
+
+    /// Fills what is still empty: houses first, then yards, trees, carts and stacks. `inside` names the ground.
+    pub fn crowd(&mut self, r: f32, inside: impl Fn(P) -> bool) {
+        for (step, small) in [(12.5, false), (6.5, true)] {
+            let n = (r / step) as i32;
+            for i in -n..=n {
+                for j in -n..=n {
+                    let p = ((i as f32 + 0.5 * (self.rand() - 0.5)) * step, (j as f32 + 0.5 * (self.rand() - 0.5)) * step);
+                    let (q, turn) = (self.rand(), (self.rand() * 4.0).floor() * 90.0 + 16.0 * (self.rand() - 0.5));
+                    if !inside(p) { continue }
+                    if !small {
+                        let size = 1.1 + 0.3 * q;
+                        if q < 0.93 { self.cottage(p, turn, size); } else { self.well(p); }
+                    } else if q < 0.6 {
+                        let (id, half, trunk) = [("D06", 0.8, 0.5), ("D17", 1.7, 0.0), ("D18", 1.3, 0.0), ("D20", 2.6, 0.0), ("D06", 0.8, 0.5), ("D18", 1.3, 0.0)][(q * 10.0) as usize % 6];
+                        self.ornament(id, p, turn, half, trunk);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Arch over a lane.
+    pub fn arch(&mut self, a: P, b: P) {
+        let (p, deg) = (toward(a, b, far(a, b) / 2.0), deg_of(a, b));
+        let y = self.ground(p);
+        self.put("D19", p, y, deg, [1.0; 3]);
+        for s in [-1.0, 1.0] { self.trunk(go(p, deg, 0.0, 4.6 * s), 0.8); }
+    }
+
     // --- walls ----------------------------------------------------------------------------------------------------------
     /// Closed wall along the corners, clockwise. `on` names what stands on its sides.
     pub fn circuit(&mut self, pts: &[P], wall: &Wall, on: &[(usize, On)]) {
@@ -332,7 +415,7 @@ impl<'a> Mason<'a> {
             if wall.corner != "" {
                 let out = (deg_of(a, b) - 90.0, deg_of(pts[(k + n - 1) % n], a) - 90.0);
                 let mid = out.0 + ((out.1 - out.0 + 540.0).rem_euclid(360.0) - 180.0) / 2.0;
-                self.put(wall.corner, a, wall.y + wall.rise - wall.made, mid, [1.0; 3]);
+                self.put(wall.corner, a, wall.y + wall.rise - wall.made * wall.tall, mid, [1.0, wall.tall, 1.0]);
                 let h = wall.y + wall.rise;
                 self.strips.push(Strip { a, b: (a.0 + 0.01, a.1), y: (h, h), w: 5.0, thick: 7.0 });
             }
@@ -344,27 +427,31 @@ impl<'a> Mason<'a> {
         let (len, along) = (far(a, b), deg_of(a, b));
         let deg = along - 90.0;
         let h = wall.y + wall.rise;
-        let base = h - wall.made;
+        let (base, tall) = (h - wall.made * wall.tall, wall.tall);
         let rise_run = wall.rise / SLOPE;
-        let firm = on.iter().any(|o| matches!(o, On::Firm));
         let mut gaps: Vec<(f32, f32)> = vec![];
         for o in on {
             let p = |s: f32| toward(a, b, s);
             match *o {
                 On::Gate(s) => { gaps.push((s, 13.0)); self.gate(p(s), deg, wall, 1.0); }
                 On::Postern(s) => { gaps.push((s, 8.0)); self.gate(p(s), deg, wall, 0.62); }
-                On::Breach(s) => { gaps.push((s, 9.0)); self.breach(p(s), deg, wall.y); }
+                On::Breach(s) => { gaps.push((s, 9.0)); self.breach(p(s), deg, wall.y, tall); }
                 On::Stairs(s) => {
+                    self.free(go(p(s), deg, -7.5, 2.0), go(p(s), deg, -7.5, -rise_run - 7.0), 4.2);
                     let k = wall.rise / 15.0;
                     self.put("B04", p(s), wall.y, deg, [k, k, 1.0]);
                     self.stairs.push((p(s), deg, wall.y, wall.rise));
                 }
                 On::Magic(s) => self.magic_tower(p(s), deg, wall.y, h),
                 On::Tower(s) => {
-                    self.put("B08", p(s), base, deg, [1.0; 3]);
+                    self.put("B08", p(s), base, deg, [1.0, tall, 1.0]);
                     self.solid(go(p(s), deg, 7.0, 0.0), deg, (4.6, 5.0), false, h + 1.0);
                 }
-                On::Firm => {}
+                On::Bridge(s) => {
+                    gaps.push((s, 4.0));
+                    self.put("B17", p(s), base, deg, [1.0, tall, 1.0]);
+                    self.strips.push(Strip { a: p(s - 4.0), b: p(s + 4.0), y: (h, h), w: 3.2, thick: THICK });
+                }
             }
         }
         gaps.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -378,9 +465,9 @@ impl<'a> Mason<'a> {
                 for i in 0..m as i32 {
                     let d = from + l * (i as f32 + 0.5);
                     // The great towers and stairs carry the wall behind them.
-                    let hard = firm || on.iter().any(|o| match *o { On::Stairs(s) => d > s - rise_run - 4.0 && d < s + 9.0, On::Tower(s) | On::Magic(s) => (s - d).abs() < 6.0, _ => false });
+                    let hard = on.iter().any(|o| match *o { On::Stairs(s) => d > s - rise_run - 4.0 && d < s + 9.0, On::Tower(s) | On::Magic(s) => (s - d).abs() < 6.0, _ => false });
                     let id = if hard && wall.ids[0] != "B03" { "B03" } else { wall.ids[(i % 3 == 1) as usize] };
-                    self.put(id, toward(a, b, d), base, deg, [l / 8.0, 1.0, 1.0]);
+                    self.put(id, toward(a, b, d), base, deg, [l / 8.0, tall, 1.0]);
                 }
                 self.strips.push(Strip { a: toward(a, b, from), b: toward(a, b, to), y: (h, h), w: 3.2, thick: THICK });
             }
@@ -398,7 +485,7 @@ impl<'a> Mason<'a> {
     /// Gatehouse with doors. `k`: size, 1 is a passage of 8 m.
     fn gate(&mut self, p: P, deg: f32, wall: &Wall, k: f32) {
         let h = wall.y + wall.rise;
-        let up = if k < 1.0 { 0.8 } else { 1.0 };
+        let up = wall.tall;
         self.put("B05", p, wall.y, deg, [k, up, 1.0]);
         self.passage(p, deg, wall.y, "B06", [k, up, 1.0], 4.0 * k, 13.0 * k);
         // The walk over the passage runs behind the towers.
@@ -410,8 +497,8 @@ impl<'a> Mason<'a> {
         }
     }
 
-    fn breach(&mut self, p: P, deg: f32, y: f32) {
-        self.put("B10", p, y, deg, [1.0; 3]);
+    fn breach(&mut self, p: P, deg: f32, y: f32, tall: f32) {
+        self.put("B10", p, y, deg, [1.0, tall, 1.0]);
         self.passage(p, deg, y, "B16", [1.0; 3], 3.2, 9.0);
         for s in [-1.0, 1.0] {
             self.place(8, go(p, deg, -7.0, s * 5.0), y, deg);
@@ -452,17 +539,17 @@ impl<'a> Mason<'a> {
 
     /// Tower behind the wall, joined to its walk by a flying stair. Three mages stand on its top.
     fn magic_tower(&mut self, p: P, deg: f32, y: f32, h: f32) {
-        const UP: f32 = 13.0;
+        let up = (h - y) * 13.0 / 15.0;
         let c = go(p, deg, -36.0, 0.0);
-        self.put("B09", c, y, deg, [1.0, (h - y + UP) / 28.0, 1.0]);
-        self.solid(c, deg, (6.0, 6.0), true, h + UP + 0.9);
+        self.put("B09", c, y, deg, [1.0, (h - y + up) / 28.0, 1.0]);
+        self.solid(c, deg, (6.0, 6.0), true, h + up + 0.9);
         self.plank(go(p, deg, -1.5, 0.0), go(p, deg, -5.0, 0.0), (h, h), 1.6);
-        self.plank(go(p, deg, -5.0, 0.0), go(c, deg, 4.0, 0.0), (h, h + UP), 1.6);
-        self.plank(c, go(c, deg, 0.01, 0.0), (h + UP, h + UP), 4.4);
+        self.plank(go(p, deg, -5.0, 0.0), go(c, deg, 4.0, 0.0), (h, h + up), 1.6);
+        self.plank(c, go(c, deg, 0.01, 0.0), (h + up, h + up), 4.4);
         for a in [0.0, 115.0, 245.0] {
             let q = go(c, deg + a, 3.0, 0.0);
-            self.posts.push((q, true, h + UP));
-            self.place(9, q, h + UP, deg + a);
+            self.posts.push((q, true, h + up));
+            self.place(9, q, h + up, deg + a);
         }
         self.free(c, c, 9.0);
     }

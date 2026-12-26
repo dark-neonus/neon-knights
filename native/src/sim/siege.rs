@@ -95,12 +95,12 @@ impl Sim {
             let Some(far) = far else { continue };
             let (x, z) = (p.pos[0] + nx * far, p.pos[2] + nz * far);
             let h = t.height(x, z);
-            let deck = [0.0, -0.8, 0.8, -1.6, 1.6].iter().map(|m| t.deck_at(p.pos[0] + nx * m, p.pos[2] + nz * m, h + 17.0)).find(|d| *d != NONE);
+            let deck = [0.0, -0.8, 0.8, -1.6, 1.6].iter().map(|m| t.deck_at(p.pos[0] + nx * m, p.pos[2] + nz * m, h + 23.0)).find(|d| *d != NONE);
             let Some(deck) = deck else { continue };
             let y = t.works.decks[deck as usize].height(p.pos[0], p.pos[2]);
             let free = t.floor(x, z, h) - h < 0.1;
             let foot = [x, h, z];
-            if free && (4.0..20.0).contains(&(y - h)) && self.spots.iter().all(|s: &Spot| dist2(&s.foot, &foot) > 9.0) {
+            if free && (4.0..26.0).contains(&(y - h)) && self.spots.iter().all(|s: &Spot| dist2(&s.foot, &foot) > 9.0) {
                 self.spots.push(Spot { foot, rim: [p.pos[0] + nx * FACE, y + RIM, p.pos[2] + nz * FACE], top: [p.pos[0] + nx * 0.3, y, p.pos[2] + nz * 0.3], deck, castle: p.castle });
             }
         }
@@ -146,7 +146,7 @@ impl Sim {
             self.falling.push(k);
             for i in 0..self.units.len() {
                 let u = &self.units[i];
-                if u.alive && u.pos[1] > p.pos[1] + 3.5 && u.pos[1] < p.pos[1] + 18.0 && dist2(&u.pos, &p.pos) < 16.0 {
+                if u.alive && u.pos[1] > p.pos[1] + 3.5 && u.pos[1] < p.pos[1] + 24.0 && dist2(&u.pos, &p.pos) < 16.0 {
                     self.hurt(i, 45.0, None, NONE);
                 }
             }
@@ -609,7 +609,7 @@ mod tests {
             s.step_rung(&mut u, 1.0);
             s.units[i] = u;
             n += 1;
-            assert!(n < 600);
+            assert!(n < 900);
         }
         assert!((s.units[i].pos[1] - spot.top[1]).abs() < 0.2 && s.units[i].deck == spot.deck, "stands on the wall");
         let y = s.terrain.floor(s.units[i].pos[0], s.units[i].pos[2], s.units[i].pos[1] + 0.3);

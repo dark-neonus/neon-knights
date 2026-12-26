@@ -31,7 +31,7 @@ pub fn build(m: &mut Mason) {
     let poly = |n: i32, r: f32, turn: f32| -> Vec<P> { (0..n).map(|k| at(360.0 / n as f32 * (k as f32 - 0.5) + turn, r / (180.0 / n as f32).to_radians().cos())).collect() };
     let (outer, inner) = (poly(16, OUTER, 0.0), poly(12, INNER, 0.0));
     let half = OUTER * 11.25f32.to_radians().tan();
-    let wood = Wall { ids: ["B01", "B02"], y: 0.0, rise: 15.0, corner: "B07", made: 15.0 };
+    let wood = Wall { ids: ["B01", "B02"], y: 0.0, rise: 15.0, corner: "B07", made: 15.0, tall: 1.0 };
     let mut on = vec![(0, Gate(half)), (4, Gate(half)), (8, Gate(half)), (12, Gate(half)), (2, Breach(half)), (10, Postern(half))];
     on.extend([1, 3, 5, 7, 9, 11, 13, 15].map(|k| (k, Stairs(half + 10.0))));
     on.extend([0, 4, 8, 12].map(|k| (k, Stairs(half - 18.0))));
@@ -39,7 +39,7 @@ pub fn build(m: &mut Mason) {
     on.extend([6, 14].map(|k| (k, Tower(half + 20.0))));
     m.circuit(&outer, &wood, &on);
     let h2 = INNER * 15f32.to_radians().tan();
-    m.circuit(&inner, &Wall { ids: ["B03", "B03"], y: RISE, rise: 9.0, corner: "B22", made: 15.0 }, &[(0, Gate(h2)), (4, Gate(h2)), (8, Gate(h2)), (2, Stairs(h2)), (6, Stairs(h2)), (10, Stairs(h2)), (1, Stairs(h2)), (11, Stairs(h2))]);
+    m.circuit(&inner, &Wall { ids: ["B03", "B03"], y: RISE, rise: 9.0, corner: "B22", made: 15.0, tall: 1.0 }, &[(0, Gate(h2)), (4, Gate(h2)), (8, Gate(h2)), (2, Stairs(h2)), (6, Stairs(h2)), (10, Stairs(h2)), (1, Stairs(h2)), (11, Stairs(h2))]);
     let walk = RISE + 9.0;
 
     // Giant trees, bridges between them, to both walls and to the great tree.

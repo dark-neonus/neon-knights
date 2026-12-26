@@ -213,3 +213,73 @@ def royal_keep():
     ps += [tube([(x * .95, 76, -7.8 + z * .95), (x * .8, 82, -7.8 + z * .8), (x * .5, 85.5, -7.8 + z * .5)], [.7, .6, .5], 5, "trim", smooth=0, core="trim") for x in (-6.4, 6.4) for z in (-6.4, 6.4)]
     ps += [p for i in range(12) for p in move([box(-.6, .6, 0, 1.5, -.3, .3, "trim", core="trim")], *(np.array([0, 89.3, -7.8]) + polar(6.4, 0, 30 * i)), yaw=30 * i)] + move(spire(5.6, 89.4, 24, 8), 0, 0, -7.8)
     return dict(parts=ps, whole=True, **rest("keep", 1e6, [44, 118, 38], []))
+
+
+# --- bridges ----------------------------------------------------------------------------------------------------------
+def span(drop):
+    """Stone bridge of 16 m; its deck lies at y = 0 and sinks by `drop` towards +x."""
+    def make():
+        n = 16
+        xs = np.linspace(-8, 8, n + 1)
+        under = [(x, -5.2 + 4.0 * np.sqrt(max(0, 1 - (x / 7.4) ** 2))) for x in xs]
+        ps = [prism([(-8, 0), (8, 0)] + under[::-1], -2.7, 2.7, "z", ["floor"] + ["stone"] * (n + 2), "stone")]
+        ps[0] = Part(*(lambda v: (v, [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)] + [(2 * (n + 1) + i, 3 * (n + 1) + i, 3 * (n + 1) + i + 1, 2 * (n + 1) + i + 1) for i in range(n)] + [(i, 2 * (n + 1) + i, 2 * (n + 1) + i + 1, i + 1) for i in range(n)] + [(n + 1 + i, n + 2 + i, 3 * (n + 1) + i + 1, 3 * (n + 1) + i) for i in range(n)]))(
+            [(x, 0, -2.7) for x in xs] + [(x, y, -2.7) for x, y in under] + [(x, 0, 2.7) for x in xs] + [(x, y, 2.7) for x, y in under]), ["stone"] * (2 * n) + ["floor"] * n + ["core"] * n, closed=False)
+        for s in (-1, 1):
+            a, b = sorted((s * 2.45, s * 2.95))
+            ps += [box(x, x + 4, -.5, 1.0, a, b, "stone") for x in (-8, -4, 0, 4)] + [box(x, x + 4, 1.0, 1.2, a - .1, b + .1, "trim", core="trim") for x in (-8, -4, 0, 4)] + [box(x, x + 4, -.75, -.35, *sorted((s * 2.7, s * 3.05)), "trim", core="trim") for x in (-8, -4, 0, 4)]
+            ps += [box(x - .4, x + .4, -.8, 1.55, a - .15, b + .15, "trim", core="trim") for x in (-7.6, 0, 7.6)] + [lathe([(.34, 1.55), (.42, 1.9), (0, 2.5)], 6, "accent", smooth=0).move(0, 0, s * 2.7)]
+        for p in ps:
+            p.v = p.v - np.c_[np.zeros(len(p.v)), (p.v[:, 0] + 8) / 16 * drop, np.zeros(len(p.v))]
+        return dict(parts=ps, flat=True, whole=True, **rest("bridge", 1e6, [16, 7, 6], []))
+    return make
+
+
+def pier():
+    """Carries a bridge; 10 m high, stretched to need. x runs across the bridge."""
+    ps = [box(-3.2, 3.2, -.6, .6, -2.1, 2.1, "big", (.95, .93)), box(-2.8, 2.8, .5, 9.4, -1.6, 1.6, "stone", (.96, .9)), box(-3.0, 3.0, 9.2, 10, -1.9, 1.9, "trim", core="trim"), box(-3.0, 3.0, 5.0, 5.3, -1.75, 1.75, "trim", core="trim")]
+    return dict(parts=ps + [p for s in (-1, 1) for p in move(arch_ring(1.2, 1, 6.6, 8.4, -.1, .25, .3, 8) + [arch(1.2, 1, 6.6, 8.4, -.1, .06, "core", 8, shade=.6)], 0, 0, s * 1.5, yaw=0 if s > 0 else 180)], whole=True, **rest("bridge", 1e6, [6, 10, 4], []))
+
+
+def crossing():
+    """Tower whose open top joins four bridges; the ground lies 18 m below."""
+    ps = [lathe([(5.4, -18.5, "big"), (4.4, -16.5, "trim"), (4.1, -16), (4.0, -4.5), (4.3, -3.4, "trim"), (5.9, -1.2, "trim"), (5.9, 0, "floor"), (0, 0)], 8, "stone", phase=np.pi / 8, smooth=0)] + D.corbels(4.2, -1.0, 16, 1.0)
+    for a in (45, 135, 225, 315):
+        ps += move([box(-1.6, 1.6, 0, 1.0, -.3, .3, "stone"), box(-1.7, 1.7, 1.0, 1.2, -.4, .4, "trim", core="trim")], *polar(5.1, 0, a), yaw=a) + move(D.lantern_post()["parts"], *polar(4.6, 0, a), yaw=a, s=.8)
+    return dict(parts=ps + [p for y in (-14, -9) for a in range(0, 360, 90) for p in move(window(1.1, 2.6), *polar(3.75, y, a), yaw=a)], flat=True, whole=True, **rest("bridge", 1e6, [12, 21, 12], []))
+
+
+def wall_open():
+    """Wall of a terrace with an opening in its battlements, 6 m wide, for a bridge."""
+    from walls import body, brackets
+    ps = [p for p in [body(-4, 4, -12)]]
+    keep = ps[0]
+    keep.v = np.where((np.abs(keep.v[:, 1:2] - 16.05) < .01) & (keep.v[:, 2:3] > 3), np.c_[keep.v[:, 0], np.full(len(keep.v), 15.02), keep.v[:, 2]], keep.v)
+    ps += [box(s * 3.55 - .5, s * 3.55 + .5, 14.4, 18.0, 3.0, 4.6, "stone") for s in (-1, 1)] + [box(s * 3.55 - .62, s * 3.55 + .62, 18.0, 18.35, 2.9, 4.7, "trim", core="trim") for s in (-1, 1)] + brackets(-4, 4) + [lathe([(.4, 0), (.5, .5), (0, 1.2)], 6, "accent", smooth=0).move(s * 3.55, 18.35, 3.8) for s in (-1, 1)]
+    return dict(parts=ps, whole=True, **rest("wall", 1e6, [8, 18, 12], []))
+
+
+# --- clutter ----------------------------------------------------------------------------------------------------------
+def cart():
+    ps = [box(-1.3, 1.3, .75, .9, -.7, .7, "wood", core="wood")] + [box(-1.3, 1.3, .9, 1.35, z - .05, z + .05, "wood", core="wood") for z in (-.7, .7)] + [beam((1.2, .8, z), (2.5, .35, z), .1, strip="log") for z in (-.45, .45)]
+    ps += [lathe([(.62, -.06), (.62, .06), (0, .06)], 12, "log", core="log").move(-.2, .62, s * .82, r=rot((1, 0, 0), 90)) for s in (-1, 1)]
+    return dict(parts=ps + ([lathe([(1.0, 0), (.9, .5), (0, 1.0)], 7, "thatch", smooth=60, jitter=.08, rng=pieces.rng, squash=(1, .62)).move(-.1, .9, 0)] if pieces.R != "N" else move(skull(.6), 0, 1.2, 0) + move(skull(.5), -.7, 1.15, .1)), whole=True, **rest("decor", 1e6, [3.8, 2, 2], []))
+
+
+def stack():
+    ps = [box(-1.1, -.1, 0, .95, -1.0, 0, "wood", core="wood"), box(0, .95, 0, .8, -.95, -.1, "log", core="wood"), box(-.7, .2, .95, 1.7, -.9, -.1, "log", core="wood")] + barrel(.65, .55) + barrel(-.3, .7)
+    return dict(parts=ps + [lathe([(.36, 0), (.42, .35), (.2, .7), (0, .75)], 7, "cloth", smooth=60, jitter=.06, rng=pieces.rng).move(-1.0, 0, .75)], whole=True, **rest("decor", 1e6, [2.4, 1.8, 2.2], []))
+
+
+def lane_arch():
+    """Room on an arch over a lane, 7.4 m clear; the lane runs along z."""
+    ps = carve([box(-5.6, 5.6, -.3, 6.4, -1.5, 1.5, "stone")], [arch(3.7, -1, 2.6, 5.4, -3, 3, n=10)], "stone") + [p for s in (0, 180) for p in move(arch_ring(3.7, -.2, 2.6, 5.4, 1.4, 1.72, .5, 10, T()), yaw=s)]
+    ps += [under_roof(1.6, 6.3, 8.8, 2.4, -5.2, 5.2, by("plaster", "stone", "plaster"))] + gable(-5.2, 5.2, 1.6, 8.8, 2.4, .5) + [beam((x, 6.3, s * 1.62), (x, 8.8, s * 1.62), .2, .1) for x in (-5, -2.5, 0, 2.5, 5) for s in (-1, 1)]
+    return dict(parts=ps + [p for s in (0, 180) for x in (-3.7, -1.2, 1.3, 3.8) for p in move(move(window(.9, 1.3), x, 7.0, 1.6), yaw=s)], whole=True, **rest("house", 1e6, [11.2, 11, 3.4], []))
+
+
+def plot():
+    """Kitchen garden behind a low hedge."""
+    ps = [box(*q, "leaf", (.94, .8), core="leaf") for q in ((-2.5, 2.5, -.1, .75, -2.5, -2.0), (-2.5, -2.0, -.1, .75, -2, 2.5), (2.0, 2.5, -.1, .75, -2, 2.5))]
+    ps += [box(-1.7, 1.7, -.1, .16, z - .3, z + .3, "core", shade=.6) for z in (-1.2, 0, 1.2)]
+    return dict(parts=ps + [lathe([(.1, .1), (.34, .3), (.28, .5), (0, .6)], 5, pieces.rng.choice(["leaf", "leaf", "accent", "cloth"]), smooth=70, jitter=.1, rng=pieces.rng, core="leaf").move(x, 0, z) for z in (-1.2, 0, 1.2) for x in (-1.3, -.45, .45, 1.3)], whole=True, **rest("decor", 1e6, [5, .8, 5], []))
