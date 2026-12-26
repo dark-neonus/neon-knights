@@ -8,7 +8,8 @@ uniform vec3 deep = vec3(0.75, 0.06, 0.005);
 uniform vec3 middle = vec3(1.0, 0.32, 0.03);
 uniform vec3 hot = vec3(1.0, 0.86, 0.45);
 
-float fire_hash(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
+// Without sin(): rounding differs between neighbouring cells there and tears the flame.
+float fire_hash(vec2 p) { vec3 q = fract(mod(p, 289.0).xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float fire_noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(fire_hash(i), fire_hash(i + vec2(1, 0)), f.x), mix(fire_hash(i + vec2(0, 1)), fire_hash(i + vec2(1, 1)), f.x), f.y);

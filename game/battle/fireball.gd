@@ -6,7 +6,7 @@ render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
 uniform float fade = 1.0;
 #include "res://shaders/fire.gdshaderinc"
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
-float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
+float hash(vec3 p) { p = fract(mod(p, 289.0) * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float noise(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
