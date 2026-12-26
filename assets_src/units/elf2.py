@@ -3,7 +3,10 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from elf import *
 from giants import *
+from folk import *
+from eagle import EagleBody
 from more_clips import More
+from giant_bodies import BearMan, Dendroid
 
 
 class ElfMore(More, ElfRig):
@@ -70,25 +73,7 @@ def claws(s, lod, base, mat, size=1.0, thick=.024, n=3):
 
 def e_u06(lod):
     """Dendroid: an old tree that walks."""
-    def f(p):
-        q = mirrored(p)
-        a, y = np.arctan2(p[..., 0], p[..., 2] + .03), p[..., 1]
-        d = join(.07, cap(q, (0, .96, -.03), (0, 1.18, -.03), .155, .135), cap(q, (0, 1.20, -.02), (0, 1.42, -.03), .14, .185), ell(q, (.10, 1.45, -.04), (.15, .10, .14)))
-        d = join(.05, d, cap(q, (.17, 1.455, -.05), (.45, 1.45, -.07), .095, .070), cap(q, (.45, 1.45, -.07), (.72, 1.425, -.07), .068, .088), ell(q, (.76, 1.42, -.06), (.085, .070, .085)))
-        d = join(.05, d, cap(q, (.115, .95, -.01), (.115, .55, .0), .110, .080), cap(q, (.115, .54, .0), (.115, .08, -.06), .078, .088))
-        d = join(.05, d, cap(q, (0, 1.50, -.02), (0, 1.72, .0), .10, .098), cap(q, (0, 1.66, .05), (0, 1.56, .085), .060, .040))  # head and chin
-        d = join(.015, d, cap(q, (.012, 1.725, .098), (.085, 1.755, .062), .018), cap(q, (0, 1.72, .10), (0, 1.655, .135), .016))
-        d = carve(.008, d, ell(q, (.040, 1.702, .105), (.027, .015, .040)))
-        d = carve(.008, d, cap(q, (0, 1.612, .125), (.035, 1.620, .105), .009))
-        return d + .0075 * np.sin(a * 9 + 3 * np.sin(y * 7)) * (y < 1.52) * (np.abs(p[..., 0]) < .30) + .006 * np.sin(p[..., 2] * 70 + 12 * p[..., 0]) * (np.abs(p[..., 0]) > .30)
-
-    def mat(c, n):
-        m = np.full(len(c), "bark", object)
-        m[(n[:, 1] > .55) & (c[:, 1] > 1.40) & (c[:, 1] < 1.60) & (np.abs(c[:, 0]) < .30)] = MOSS
-        eye = np.linalg.norm((np.c_[np.abs(c[:, 0]), c[:, 1:]] - [.040, 1.702, .098]) / [.028, .017, .042], axis=1) < 1.03
-        m[eye | ((np.abs(c[:, 0]) < .042) & (np.abs(c[:, 1] - 1.615) < .010) & (c[:, 2] > .09))] = "black"
-        return m
-    ps = [sculpt(f, (-.90, -.02, -.32), (.90, 1.90, .22), pick(lod, .0145, .018, .022), pick(lod, 1750, 560, 170), mat, near(man_segs(.07, .09, .15), .035), smooth=40)]
+    ps = [body_of(Dendroid, "own3", man_segs(.07, .09, .15)).levels()[lod]]
     for s, sg in (("l", 1), ("r", -1)):
         e = V(sg * .040, 1.702, .100)
         ps.append(S.rigid(S.lathe([(0, -.010), (.016, 0), (0, .010)], pick(lod, 6, 4, 3), "glow", center=e + [0, 0, .006 * lod]), "Head"))
@@ -136,24 +121,7 @@ def log_club(lod=0):
 
 def e_u07(lod):
     """Great bear that walks upright, with leaves and roots tied on."""
-    def f(p):
-        q = mirrored(p)
-        d = join(.10, ell(q, (0, 1.08, .01), (.27, .26, .25)), ell(q, (0, 1.32, -.03), (.27, .22, .20)), ell(q, (.13, 1.47, -.07), (.16, .13, .15)))
-        d = join(.06, d, cap(q, (.18, 1.46, -.07), (.45, 1.45, -.07), .125, .092), cap(q, (.45, 1.45, -.07), (.72, 1.425, -.07), .098, .085), ell(q, (.76, 1.42, -.06), (.095, .078, .098)))
-        d = join(.07, d, cap(q, (.125, .95, -.01), (.120, .54, .02), .155, .105), cap(q, (.12, .54, .02), (.115, .10, -.05), .102, .080))
-        d = join(.02, d, ell(q, (.115, .05, .02), (.082, .058, .150)))
-        d = join(.06, d, cap(q, (0, 1.50, -.03), (0, 1.66, .02), .16, .125), ell(q, (0, 1.70, .02), (.128, .118, .130)), ell(q, (.075, 1.64, .02), (.080, .085, .085)))
-        d = join(.02, d, cap(q, (0, 1.665, .11), (0, 1.650, .215), .066, .046), cap(q, (0, 1.605, .09), (0, 1.605, .180), .046, .030))
-        d = join(.012, d, ell(q, (.105, 1.810, .0), (.045, .046, .024)))
-        d = carve(.006, d, cap(q, (0, 1.622, .235), (.030, 1.625, .14), .007))
-        return np.maximum(d + .005 * np.sin(q[..., 0] * 60) * np.sin(p[..., 1] * 48 + 2) * np.sin(p[..., 2] * 55), -p[..., 1])
-
-    def mat(c, n):
-        m = np.full(len(c), "leather", object)
-        m[((c[:, 2] > .125) & (c[:, 1] > 1.57) & (c[:, 1] < 1.72)) | ((c[:, 2] > .17) & (np.abs(c[:, 0]) < .15) & (c[:, 1] < 1.22) & (c[:, 1] > .93))] = "wood"
-        return m
-    ps = [sculpt(f, (-.92, -.02, -.34), (.92, 1.92, .32), pick(lod, .0150, .018, .022), pick(lod, 2050, 640, 180), mat, near(man_segs(.09, .11, .18), .04), smooth=60)]
-    ps.append(S.rigid(S.lathe([(0, -.018), (.026, 0), (.018, .016), (0, .02)], pick(lod, 7, 5, 3), "black", center=(0, 1.672, .258)), "Head"))
+    ps = [body_of(BearMan, "own2", man_segs(.09, .11, .18)).levels()[lod]]
     for s, sg in (("l", 1), ("r", -1)):
         ps.append(S.rigid(S.lathe([(0, -.013), (.014, 0), (0, .013)], pick(lod, 6, 4, 3), "glow", center=(sg * .052, 1.722, .128 + .006 * lod)), "Head"))
         if lod < 2:
@@ -316,16 +284,93 @@ def e_u08(lod):
     return ps + list(HORSE.mount(e_rider(lod)))
 
 
+# --- general, eagle rider, townspeople -----------------------------------------------------------------------------------------------
+def warden(lod, horse=False):
+    """Warden: pale gold scales, a crest of leaves, bow and quiver, a long cloak and a banner."""
+    f, n = FIT_HE, pick(lod, 14, 9, 6)
+    ps = head(lod, helmet=True, tris=(460, 160, 36)) + leaf_helm(lod) + hands(lod)
+    ps += [torso(f, [(-.06, .020), (.45, .024), (.97, .010)], n, "quarter", smooth=70), torso(f, [(.18, .036), (.34, .044), (.52, .050), (.74, .054), (.92, .028)], n, "steel", smooth=40), torso(f, [(.66, .058), (.74, .060)], n, "gold"), torso(f, [(.28, .046), (.34, .050)], n, "gold")]
+    if lod < 2:
+        for s in (-1, 1):
+            p = S.place(leaf(.30, .14, "gold", bend=-.35, n=3), aim((s * .02, 1.16, .172), (s * .42, 1, .10), (0, 0, 1)))
+            ps.append({**p, "w": trunk(p["v"])})
+    ps += belt(lod, "gold", r=.160) + leaf_skirt(lod, tint=1, length=.50, out=.26, r=(.165, .140), width=.21) + leaf_pads("l", lod, "gold", 4, .27) + leaf_pads("r", lod, "gold", 4, .27) + boots(f, lod, "leather", .02)
+    ps += [cape(.72 if horse else .14, 1.47, .34 if horse else .42, .20, -.34, -.165, pick(lod, 9, 6, 3), pick(lod, 7, 4, 2), "cloth", tint=1, seed=8)]
+    for s in "lr":
+        m = pick(lod, 9, 6, 4)
+        ps += [limb(f, "upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.08, .014), (.5, .022), (1.04, .018)], m, "quarter", s, smooth=60), limb(f, "lowerarm", "hand", ["lowerarm"], [(-.05, .022), (.4, .022), (.92, .020)], m, "gold", s, smooth=45),
+               limb(f, "thigh", "calf", ["thigh"], [(-.02, .010), (.5, .012), (1.05, .012)], m, "leather", s, smooth=70), limb(f, "calf", "foot", ["calf"], [(-.02, .034), (.3, .032), (.8, .026)], m, "gold", s, smooth=45)]
+    return ps + (elf_quiver(lod) if lod < 2 else []) + standard(lod, pole="gold", tip="gold", wide=.40, high=1.06) + [keep(S.place(elf_bow(max(lod, 1)), ON_BACK, "spine_03")), keep(S.place(leaf_sword(lod, .98, .056, .08, True), GR, "hand_r"))]
+
+
+def warden_rides(lod):
+    return HORSE.flesh(lod, "white") + HORSE.tack(lod, "white", "gold", y0=.62, length=.90) + HORSE.mount(warden(lod, True))
+
+
+def e_u14(lod):
+    """An elf with a long spear on a great eagle."""
+    b, E = EAGLE, np.eye(len(BONES))
+    body = b.w("body")
+    ps = [b.form.levels()[lod]] + b.wing.make(b, lod) + b.tail_feathers(lod) + b.mount(list(e_rider(lod)[:-1]) + [keep(S.place(thorn_spear(lod, 3.1, .95), GR, "hand_r"))])
+    if lod < 2:
+        m = pick(lod, 12, 8)
+        ring = lambda z, w, h, y, r: keep(skin(sweep([(w * math.sin(a), y + h * math.cos(a), z) for a in np.arange(m + 1) * 2 * np.pi / m], r, pick(lod, 5, 3), "leather", body, flat=.45), body))
+        ps += [ring(.42, .405, .455, 1.485, .030), ring(.10, .425, .470, 1.460, .026)]
+        ps.append(keep(skin(sweep([(0, 2.00, .06), (0, 1.955, .20), (0, 1.94, .40), (0, 1.99, .58)], [.12, .19, .185, .07], pick(lod, 9, 6), "leather", body, flat=.36), body)))
+
+        def held(v):
+            t = np.clip((v[:, 2:] - .75) / .3, 0, 1)
+            return E[b.i["neck"]] * t + E[b.i["body"]] * (1 - t)
+        ps += [keep(sweep([(sx * .055, 1.99, 1.33), (sx * .24, 1.94, .98), (sx * .12, 2.08, .80)], .011, 3, "gold", held)) for sx in (-1, 1)]  # reins
+    return ps
+
+
+def garland(lod, y=.055):
+    c, k, out = HEAD + [0, y, -.012], pick(lod, 13, 8, 0), []
+    for i in range(k):
+        a = 2 * np.pi * i / k
+        d = V(math.sin(a), 0, math.cos(a) * 1.18)
+        out.append(S.rigid(S.place(leaf(.070, .036 * pick(lod, 1, 1.4), "leaf" if i % 3 else "white", bend=.3, n=2), aim(c + d * .094, V(math.cos(a), .55 * (-1) ** i, -math.sin(a)), d)), "Head"))
+    return out
+
+
+CLOTHES = {n: slim(U.part("Male_Ranger_" + n, "ranger", .5 if n == "Body" else 0.0), .90) for n in ("Body", "Arms", "Legs")}
+
+
+def e_u15(lod):
+    """Elf of the woods without weapons: tunic, sash, a wreath of leaves."""
+    f, n = FIT_HE, pick(lod, 14, 9, 6)
+    ps = head(lod) + hands(lod) + garland(lod) + boots(f, lod, "leather", .10)
+    ps += [(CLOTHES["Body"], pick(lod, 620, 190, 50)), (CLOTHES["Arms"], pick(lod, 360, 110, 30)), (CLOTHES["Legs"], pick(lod, 380, 130, 36))]
+    return ps + [wide_skirt(lod, .66, "cloth", 1.0, .05, (.165, .140), folds=.03), torso(f, [(.0, .034), (.10, .036)], n, "leather")]
+
+
+def e_u16(lod):
+    """Elf woman: long dress in two colours, golden girdle, flowers in her hair."""
+    f, n, m = FIT_SHE, pick(lod, 14, 9, 6), pick(lod, 9, 6, 4)
+    ps = head(lod, True) + hands(lod, True) + garland(lod)
+    ps += [(U.cut(SHE, (SHE["w"][:, IDX["spine_03"]] + SHE["w"][:, IDX["neck_01"]] > .1) & (SHE["v"][:, 1] > 1.385)), pick(lod, 150, 80, 20)), torso(f, [(-.08, .010), (.2, .008), (.45, .010), (.72, .013), (.90, .007), (.99, -.002)], n, "white", smooth=70)]
+    ps += [wide_skirt(lod, .05, "white", 0, .20, (.143, .118)), wide_skirt(lod, .40, "cloth", 1.0, .15, (.150, .125), .22)] + belt(lod, "gold", r=.150)
+    for s in "lr":
+        ps += [f.tube(L("upperarm", s), L("lowerarm", s), ["upperarm_" + s, "clavicle_" + s], [(-.12, .012), (.4, .014), (1.02, .016)], m, "white", front=UP, smooth=65), f.tube(L("lowerarm", s), L("hand", s), ["lowerarm_" + s], [(-.02, .018), (.5, .030), (.90, .070)], m, "white", front=UP, smooth=65, double=lod < 2)]
+    return ps + (boots(f, 1, "leather", .55) if lod < 2 else [])
+
+
 RIG = ElfMore()
-HORSE, GIANT_ = Horse(RIG), Bear(RIG)
-PICTURES = lambda: [animals.horse_white(), animals.picture("bear")]
-RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked()}
+HORSE, GIANT_, EAGLE = Horse(RIG), Bear(RIG), Eagle(RIG)
+at_ = lambda n, a, b, r: (EAGLE.i[n], a, b, r)
+EAGLE.form = EagleBody("own5", near([at_("body", (0, 1.5, .45), (0, 1.55, -.70), .40), at_("neck", (0, 1.78, .80), (0, 2.05, 1.40), .17), at_("tail", (0, 1.55, -.92), (0, 1.55, -1.05), .12)] + [at_("leg_" + s, (sx * .22, 1.12, -.08), (sx * .25, .34, -.05), .13) for s, sx in (("l", 1), ("r", -1))], .05))
+PICTURES = lambda: [animals.horse_white(), animals.picture("bear"), animals.picture("bearman"), animals.picture("dendroid"), feather_picture((.42, .27, .14), (.17, .10, .06), (.74, .56, .30), .8), animals.picture("eagle")]
+RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked(), **EAGLE.baked()}
 WOOD = "Generated; animations Quaternius (CC0), adapted"
 UNITS |= {
     "E-U04": soldier("Ranger", e_u04, XBOW, "Quaternius (CC0) body, ranger outfit and animations; hat, leaves and crossbow generated"), "E-U06": soldier("Dendroid", e_u06, FISTS, WOOD), "E-U07": soldier("Great Bear", e_u07, MAUL, WOOD),
     "E-U08": dict(name="Unicorn Knight", beast=HORSE, make=e_u08, arms=e_rider, states=HORSE_STATES, source="Generated unicorn, clothes and sword; rider's body and hair Quaternius (CC0)"),
     "E-U09": soldier("Sun Druid", e_u09, CAST, SRC_ALL), "E-U10": soldier("Dryad", e_u10, CAST, SRC_ALL)}
 UNITS["E-U11"] = giant("Gigantic Bear", GIANT_, bear_quad, lambda lod: e_u02(lod)[:-2], "Generated; driver's body Quaternius (CC0)")
+UNITS |= {"E-G01": spirit_unit(HORSE, "Spirit unicorn", horn=True), "E-U13": soldier("Warden", warden, UNITS["E-U01"]["states"], SRC_ALL), "E-U13r": dict(name="Warden on a white horse", beast=HORSE, make=warden_rides, states=HORSE_STATES, source=SRC_ALL),
+          "E-U14": dict(name="Eagle Rider", beast=EAGLE, make=e_u14, states=FLYER, source="Generated eagle, clothes and spear; rider's body and hair Quaternius (CC0)"),
+          "E-U15": dict(name="Elf", make=e_u15, states=BRAWL, work=WORK, source="Quaternius (CC0) body, hair, clothes and animations; sash and wreath generated"), "E-U16": dict(name="Elf Woman", make=e_u16, states=BRAWL, work=WORK, source="Quaternius (CC0) body, hair and animations; dress generated")}
 WEAPONS |= {"E-W04": ("Heartwood crossbow", e_xbow(0)), "E-W09": ("Log", log_club(0)), "E-W10": ("Rider's blade", leaf_sword(0, .95, .050, .10, True)), "E-W11": ("Staff of sunfire", e_fire(0)), "E-W12": ("Flowering staff", e_vine(0))}
 if __name__ == "__main__":
     write(U.OUT, "Elf", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS, PICTURES)

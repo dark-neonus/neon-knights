@@ -273,3 +273,18 @@ class Horse(Beast):
             ps.append(skin(sweep(loop, .013, 4, mat, head, caps=False), head))
         for sx in (-1, 1):
             ps.append(skin(S.lathe([(0, -.014), (.022, 0), (0, .014)], pick(lod, 7, 5), metal, center=(sx * .088, 1.68, 1.365)), head))
+
+
+def spirit(horse, lod, mane="hair", wild=False, horn=False):
+    """The horse that the hero calls: no rider, no tack, mane and tail burn. Drawn as light by ghost_horse.gd."""
+    ps = horse.flesh(lod, mane, wild)
+    ps = [ps[0]] + [burning(p) if i > 2 else lit({**p, "uv": planar(p, "glow")}) for i, p in enumerate(ps) if i]
+    if horn:
+        t = np.linspace(0, 1, 9)
+        base, tip = V(0, 2.03, 1.20), V(0, 2.44, 1.58)
+        ps.append(lit(sweep([base + (tip - base) * q for q in t], (.034 * (1 - t) + .002) * (1 + .22 * (np.arange(9) % 2)), 7, "gold", horse.w("head"))))
+    return ps
+
+
+def spirit_unit(horse, name, **k):
+    return dict(name=name, beast=horse, make=lambda lod: spirit(horse, lod, **k), states=HORSE_STATES, source="Horse by Lyndon (CC0), adapted", extra={"spirit": True})

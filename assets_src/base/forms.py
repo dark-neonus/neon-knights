@@ -169,11 +169,11 @@ class Form:
         per = -np.diff(z[:, 2])[low].mean() * self.k  # way in one frame
         return beat(a, int(np.clip(round(n * per / (self.speed * self.slow / 30)), 22, 52)))
 
-    def clips(self, rig, base, states):
-        """name of the state -> (skin matrices, looped, globals), for all 16 states."""
+    def clips(self, rig, base, states, more=()):
+        """name of the state -> (skin matrices, looped, globals), for all 16 states and then more."""
         self.fit(rig)
         made, out = {}, []
-        for st, name in enumerate(list(states) + SUFFER):
+        for st, name in enumerate(list(states) + SUFFER + list(more)):
             if name in made:
                 out.append(name)
                 continue
@@ -375,6 +375,18 @@ def _forms():
         "N-U09": F(belly=(.88, 1.08, .88), chest=(.95, 1.10, .95), shoulder=1.05, arm=(1.16, .92), leg=(1.12, 1.0), head=1.05, hunch=.12, neck=.8, veil=.06, speed=2.1, lean=.12, sway=.05, breath=.016),
         "N-U10": F(belly=(.86, 1.05, .86), chest=(.88, 1.05, .88), arm=(1.26, .85), leg=(1.06, 1.0), head=1.05, veil=.14, speed=2.1, sway=.34, wind=2.2, lean=.10),
         "N-U12": F(hips=(.92, 1.04, .92), belly=(.88, 1.10, .88), chest=(1.0, 1.10, .94), shoulder=1.08, arm=(1.12, .94), leg=(1.14, 1.0), head=.96, veil=.05, speed=2.58, lean=.10, sway=.02, breath=.006, heft=.4)}
+
+    out |= {
+        "H-U13": F(hips=(1.06, 1, 1.06), belly=(1.06, 1, 1.06), chest=(1.18, 1.03, 1.12), shoulder=1.10, arm=(1.03, 1.10), leg=(1.02, 1.10), head=.95, stance=.04, speed=2.93, sway=.05, breath=.016, heft=.7),
+        "E-U13": F(belly=(.96, 1.03, .96), chest=(1.06, 1.04, 1.02), shoulder=1.05, leg=(1.10, .98), arm=(1.06, .98), head=.96, speed=3.29, sway=.03, breath=.014, heft=.5),
+        "N-U13": F(hips=(1.04, 1, 1.04), belly=(1.0, 1.06, 1.02), chest=(1.20, 1.07, 1.12), shoulder=1.16, arm=(1.12, 1.06), leg=(1.04, 1.06), head=.96, hunch=.10, stance=.05, speed=2.7, sway=.07, breath=.016, heft=.7),
+        # People without weapons: a stout man and a slighter woman, two slim elves, a stooped skeleton, a small ghost.
+        "H-U15": F(hips=(1.06, .98, 1.10), belly=(1.10, .97, 1.20), chest=(1.04, .97, 1.06), leg=(.93, 1.05), arm=(.98, 1.06), head=1.06, hunch=.12, speed=3.2, sway=.05, swing=.9),
+        "H-U16": F(leg=(.94, 1.0), arm=(.96, .98), head=1.04, hunch=.04, speed=3.2, sway=.05, swing=.85),
+        "E-U15": F(hips=(.95, 1, .95), belly=(.90, 1.02, .90), chest=(.93, 1.01, .92), leg=(1.05, .92), arm=(1.04, .90), head=1.0, speed=3.6, sway=.03),
+        "E-U16": F(hips=(.96, 1, .96), belly=(.90, 1.01, .90), chest=(.90, 1.0, .90), leg=(1.03, .92), arm=(1.02, .88), head=1.0, speed=3.6, sway=.04),
+        "N-U15": F(chest=(.98, .96, 1.0), arm=(1.08, .95), leg=(.94, .95), head=1.10, hunch=.34, neck=.85, stance=.02, speed=2.9, sway=.14, limp=.02, breath=.02),
+        "N-U16": F(belly=(.84, 1.0, .84), chest=(.84, 1.0, .84), arm=(1.05, .80), leg=(.96, .92), head=1.05, veil=.12, speed=2.1, sway=.26, wind=1.8, lean=.08)}
 
     def swinging(i, n=80):  # the ghost hangs like a bell and never comes to rest
         a = 2 * np.pi * i / n

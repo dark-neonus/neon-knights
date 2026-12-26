@@ -162,6 +162,36 @@ def beard_w(v, y):
     return w
 
 
+def tresses(lod, mat="hair", length=.40, top=1.800, wide=3.7, layers=(3, 2, 1), out=1.0):
+    """Hair swept back from the brow, long over the shoulders."""
+    ps = []
+    for t in range(pick(lod, *layers)):
+        k = pick(lod, 11, 7, 5)
+        for i in range(k):
+            a = np.pi + (i - (k - 1) / 2) / (k - 1) * (wide - .3 * t)
+            d, L_ = V(np.sin(a), 0, np.cos(a)), length + .08 * ((i * 5 + t) % 3) - .05 * t
+            o = V(0, top - .035 * t, -.030) + d * V(.050 + .012 * t, 0, .066)
+            path = [o, o + d * .040 + UP * -.07, o + d * V(.050, 0, .058) + UP * -.20, o + d * V(.085, 0, .080) * out + UP * -L_, o + d * V(.100 + .02 * (i % 2), 0, .10) * out + UP * -(L_ + .13)]
+            ps.append(sweep(path[::pick(lod, 1, 1, 2)], np.array([.022, .032, .031, .022, .003])[::pick(lod, 1, 1, 2)] * pick(lod, 1, 1.2, 1.7), pick(lod, 5, 4, 3), mat, lambda v: beard_w(v, 1.70)))
+    return ps
+
+
+def standard(lod, cloth_="cloth", pole="wood", tip="gold", tear=0.0, seed=5, high=1.02, wide=.46):
+    """Banner on the back of a general, so that his men find him in the crowd."""
+    o, rng = V(0, 1.18, -.265), np.random.default_rng(seed)
+    top = o + V(0, .55 + high, -.10)
+    ps = [S.rod(o, top, .014, .011, pole, pick(lod, 6, 4, 3)), S.rod(top + V(-.03, -.03, 0), top + V(wide + .02, -.03, 0), .010, .008, pole, pick(lod, 5, 4, 3))]
+    if lod < 2:
+        ps += [strip(spike(top - UP * .02, top + UP * .16, .030, tip, "pelvis", 4)), S.rod(o + V(-.10, .16, .05), o + V(.10, .16, .05), .012, .012, "leather", 4)]
+    k, m = pick(lod, 5, 3, 1), pick(lod, 7, 4, 2)
+    rows = [[(wide * j / k, top[1] - .04 - (.80 - .16 * (j % 2 if k > 1 else 0)) * t - (tear * rng.uniform(-.6, .4) if t == 1 else 0), top[2] + .035 * math.sin(3 * t + 4.5 * j / k) * (.3 + t)) for j in range(k + 1)] for t in np.linspace(0, 1, m)]
+    ps.append(cloth(np.array(rows)[::-1], cloth_, tint=1, smooth=60))
+    if lod < 2:
+        for q in (-.006, .008):  # gold device on both sides
+            ps.append(S.box((.15, .20, .004), tip, (wide * .5, top[1] - .36, top[2] + .02 + q * 3)))
+    return [keep(S.rigid(strip(p), "spine_03")) for p in ps]
+
+
 # --- weights by nearness -----------------------------------------------------------------------------------------------------
 def near(segs, k=.03, n=len(BONES)):
     """segs: [(bone index, a, b, radius)]. Weights of the two nearest bones, blended over a distance of about k."""
