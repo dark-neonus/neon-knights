@@ -13,14 +13,14 @@ for name, h in (("stone", 768), ("big", 512), ("trim", 128), ("core", 256), ("fl
 NAMES = list(STRIPS)
 
 PAL = {
-    "H": dict(stone=(.76, .73, .665), stone_b=(.68, .675, .66), big=(.61, .58, .53), trim=(.86, .83, .76), gap=(.27, .235, .20), core=(.50, .44, .37), floor=(.56, .52, .46),
-              wood=(.45, .29, .16), log=(.36, .235, .14), roof=(.13, .25, .52), roof_tint=.0, plaster=(.83, .76, .62), cloth=(.64, .63, .62), leaf=(.30, .44, .16),
+    "H": dict(stone=(.82, .775, .69), stone_b=(.755, .735, .70), big=(.64, .60, .54), trim=(.92, .88, .79), gap=(.45, .40, .335), core=(.50, .44, .37), floor=(.56, .52, .46),
+              wood=(.45, .29, .16), log=(.36, .235, .14), roof=(.12, .27, .60), roof_tint=.0, plaster=(.83, .76, .62), cloth=(.64, .63, .62), leaf=(.235, .335, .13),
               thatch=(.72, .56, .29), accent=(.80, .58, .22), metal=(.30, .31, .35), glass=(1.0, .72, .30), glow=(1.0, .75, .35), edge=1.0),
-    "N": dict(stone=(.225, .205, .240), stone_b=(.190, .185, .215), big=(.165, .150, .178), trim=(.315, .285, .325), gap=(.05, .05, .065), core=(.20, .185, .20), floor=(.23, .225, .25),
-              wood=(.22, .175, .16), log=(.18, .145, .135), roof=(.185, .150, .205), roof_tint=.0, plaster=(.36, .345, .33), cloth=(.60, .58, .60), leaf=(.24, .27, .20),
-              thatch=(.36, .33, .26), accent=(.80, .755, .60), metal=(.17, .17, .20), glass=(1.0, .10, .05), glow=(1.0, .16, .06), edge=1.5),
+    "N": dict(stone=(.225, .205, .240), stone_b=(.190, .185, .215), big=(.165, .150, .178), trim=(.39, .355, .41), gap=(.05, .05, .065), core=(.20, .185, .20), floor=(.23, .225, .25),
+              wood=(.22, .175, .16), log=(.18, .145, .135), roof=(.185, .165, .265), roof_tint=.0, plaster=(.36, .345, .33), cloth=(.60, .58, .60), leaf=(.24, .27, .20),
+              thatch=(.36, .33, .26), accent=(.80, .755, .60), metal=(.17, .17, .20), glass=(1.0, .15, .06), glow=(1.0, .22, .07), edge=1.5),
     "E": dict(stone=(.77, .755, .68), stone_b=(.69, .73, .66), big=(.62, .625, .55), trim=(.60, .44, .25), gap=(.24, .17, .10), core=(.60, .56, .45), floor=(.68, .665, .56),
-              wood=(.50, .33, .18), log=(.33, .245, .155), roof=(.30, .33, .13), roof_tint=.0, plaster=(.88, .84, .70), cloth=(.66, .66, .62), leaf=(.30, .52, .15),
+              wood=(.60, .41, .235), log=(.47, .355, .235), roof=(.31, .40, .15), roof_tint=.0, plaster=(.88, .84, .70), cloth=(.66, .66, .62), leaf=(.27, .39, .13),
               thatch=(.46, .50, .20), accent=(.88, .70, .32), metal=(.62, .54, .34), glass=(1.0, .62, .20), glow=(1.0, .72, .30), edge=.8)}
 
 
@@ -39,7 +39,7 @@ def step(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def blocks(h, rows, widths, base, alt, gap, rng, edge=1.0, wobble=7, joint=5, rough=1.0):
+def blocks(h, rows, widths, base, alt, gap, rng, edge=1.0, wobble=7, joint=5, rough=1.0, tones=(.80, 1.16)):
     """Courses of hewn stone with bright worn edges. rows = course heights in pixels, widths = (min, max) stone length."""
     yy, xx = np.mgrid[0:h, 0:W].astype(float)
     xw = xx + (noise(h, W, max(h // 40, 1), 26, rng) - .5) * wobble * 2
@@ -61,7 +61,7 @@ def blocks(h, rows, widths, base, alt, gap, rng, edge=1.0, wobble=7, joint=5, ro
         corner = (ax < q) & (ay < q)
         d[m] = np.where(corner, q - np.hypot(q - ax, q - ay), np.minimum(ax, ay))
         side[m] = np.where(np.minimum(l, t) < np.minimum(rr, b), 1.0, -1.0)
-        tone[m], hue[m] = rng.uniform(.80, 1.16, n)[k], rng.random(n)[k]
+        tone[m], hue[m] = rng.uniform(*tones, n)[k], rng.random(n)[k]
     body = step(joint - 2, joint + 3, d)
     rim = body * (1 - step(joint + 3, joint + 11, d))
     soft = noise(h, W, max(h // 90, 1), 9, rng) * .6 + noise(h, W, max(h // 28, 1), 36, rng) * .4
@@ -147,7 +147,7 @@ def build(race, out):
     h = lambda n: STRIPS[n][1]
     e = c["edge"]
     wob = {"H": 6, "N": 9, "E": 5}[race]
-    put("stone", blocks(768, rng.permutation([88, 104, 78, 112, 92, 100, 84, 110]), (130, 215), c["stone"], c["stone_b"], c["gap"], rng, e, wob))
+    put("stone", blocks(768, rng.permutation([88, 104, 78, 112, 92, 100, 84, 110]), (130, 215), c["stone"], c["stone_b"], c["gap"], rng, e, wob, tones=(.90, 1.09) if race == "H" else (.80, 1.16)))
     put("big", blocks(512, [140, 112, 150, 110], (180, 330), c["big"], np.array(c["stone_b"]) * .85, c["gap"], rng, e, 11, 6))
     put("trim", blocks(128, [1], (210, 330), c["trim"], np.array(c["trim"]) * .92, c["gap"], rng, e, 4, 4))
     put("core", rubble(256, c["core"], c["gap"], rng))
@@ -162,7 +162,7 @@ def build(race, out):
     fold = .5 + .5 * np.sin(xx * 2 * np.pi / 128 + 1.5 * noise(128, W, 2, 8, rng))
     put("cloth", (np.array(c["cloth"]) * (.74 + .30 * fold + .10 * noise(128, W, 20, 120, rng))[..., None], fold * .4), 1.0)
     # leaves: small overlapping scales with random tone
-    lf = tiles(256, 9, 40, c["leaf"], rng, "leaf")
+    lf = tiles(256, 16, 72, c["leaf"], rng, "leaf")
     put("leaf", (lf[0] * (.62 + .85 * noise(256, W, 9, 40, rng))[..., None], lf[1]))
     st = noise(192, W, 8, 190, rng)
     lay = (np.arange(192)[:, None] % 48) / 48

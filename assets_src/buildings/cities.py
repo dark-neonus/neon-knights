@@ -114,8 +114,10 @@ def e_stairs():
     return dict(parts=ps, debris="wood", **rest("stairs", 2000, [8, 8.3, 8], [walk(-4, 4)], [((-2.2, 7.0, 1.3), 1.6), ((1.0, 3.0, 2.2), 1.2)], piece=11))
 
 
-def swept(r, y, h, segs=10, strip="roof"):
+def swept(r, y, h, segs=10, strip="roof", cup=False):
     """Roof with a deep curve and eaves that turn up, like a leaf hat."""
+    if cup:  # a small lantern room with a second hat on top
+        return swept(r, y, h, segs, strip)[:1] + [lathe([(r * .36, y + h * .40), (r * .30, y + h * .80)], 8, "glass", smooth=0)] + [tube([polar(r * .40, y + h * .36, a), polar(r * .33, y + h * .82, a)], .05, 4) for a in range(0, 360, 45)] + swept(r * .46, y + h * .78, h * .85, 8)
     return [lathe([(r * .9, y - .1, "wood"), (r * 1.26, y + .16), (r * 1.18, y + .2), (r * .82, y + h * .22), (r * .46, y + h * .46), (r * .18, y + h * .72), (0, y + h)], segs, strip, mode="cone", smooth=30, core="wood"),
             tube([(0, y + h * .9, 0), (0, y + h + .5, 0), (.25, y + h + .95, 0), (.5, y + h + .8, 0), (.42, y + h + .55, 0)], [.13, .09, .07, .05, .02], 5)]
 
@@ -129,7 +131,7 @@ def e_lookout():
             ps.append(tube([(x * 1.15, -.2, z + .3 * s), (x, 3, z + .05 * s), (x, 7, z), (x * .86, 9.4, z * .9)], [.3, .22, .19, .15], 7))
             ps.append(tube([(x, 8.1, z), (x * .7, 8.9, z * .95), (x * .2, 9.25, z * .9)], [.1, .09, .05], 5))
     ps += [beam((-1.9, 9.2, z), (1.9, 9.2, z), .2) for z in (-1.7, 1.9)] + [beam((x, 9.2, -1.8), (x, 9.2, 2.0), .2) for x in (-1.75, 1.75)]
-    ps += move(swept(2.7, 9.3, 4.6, 8), 0, 0, .1) + move(lantern(1.3), 0, 9.1, .1)
+    ps += move(swept(2.7, 9.3, 5.0, 8, cup=True), 0, 0, .1) + move(lantern(1.3), 0, 9.1, .1)
     ps += [box(-2.0, 2.0, 7.0, 7.25, 2.02, 2.2, "wood", mode="beam", core="wood")] + move([swirl((0, 0), .55, 0, 1.4, .1)], 0, 8.0, 2.1)
     return dict(parts=ps, debris="wood", **rest("tower", 1200, [5, 14, 5], [], [((1.4, 9.0, 1.4), 1.6)]))
 
@@ -155,7 +157,7 @@ def e_gate():
         a, b = sorted((s * 2.8, s * 6.1))
         ps += boards(a, b, 1.0, 4.45, 8.2) + [box(a, b, 7.9, 8.1, z - .1, z + .1, "wood", mode="beam", core="wood") for z in (1.1, 4.3)]
         ps += [p for q in (((a, 8.2, 4.4), (b, 8.2, 4.4)), ((a, 8.2, 1.1), (a, 8.2, 4.4)), ((b, 8.2, 1.1), (b, 8.2, 4.4))) for p in rail(*q, 1.1, 2)]
-        ps += move(swept(2.55, 11.5, 5.0, 8), s * 4.45, 0, 2.7) + move(lantern(1.3), s * 4.45, 11.4, 2.7) + move(banner(1.3, 4.0), s * 4.45, 7.7, 4.5)
+        ps += move(swept(2.55, 11.5, 5.6, 8, cup=True), s * 4.45, 0, 2.7) + move(lantern(1.3), s * 4.45, 11.4, 2.7) + move(banner(1.3, 4.0), s * 4.45, 7.7, 4.5)
         ps += [tube([(s * 6.9, -.3, 4.4 + .8 * i), (s * (6.6 + .3 * i), 1.8, 5.8 + .8 * i), (s * (6.4 + .4 * i), 3.4, 7.2 + .7 * i)], [.2, .16, .01], 6) for i in range(3)]
         # two living trees bow to each other over the gate
         ps += [tube([(s * 3.1, -.4, 2.7), (s * 2.95, 3, 2.6), (s * 3.2, 6, 2.6), (s * 2.6, 9, 2.7), (s * 1.2, 11.2, 2.8), (s * -.4, 12.4, 2.9), (s * -1.6, 12.6, 3.0)], [.75, .52, .46, .4, .3, .2, .05], 8)]
@@ -186,7 +188,7 @@ def e_lodge():
         ps += [tube([(x, y1 + h * 1.0, 0), (x + q * .9, y1 + h * 1.2, 0), (x + q * 1.4, y1 + h * 1.5, 0), (x + q * 1.1, y1 + h * 1.66, 0), (x + q * .9, y1 + h * 1.52, 0)], [.17, .13, .09, .06, .02], 6)]
     for x in np.arange(-X + .5, X, .5):
         ps += [box(x - .04, x + .04, .35, y1, s * Z - .05, s * Z + .05, "log", mode="beam", core="wood") for s in (-1, 1)]
-    ps += move(e_door(), 0, .3, Z) + move(gable(-.3, .9, .85, 2.55, 1.1, .3), 0, 0, Z, yaw=-90) + [p for x in (-1.8, 1.8) for p in move(window(.8, 1.2), x, 1.2, Z) + move(window(.8, 1.2), x, 1.2, -Z, yaw=180)]
+    ps += move(e_door(), 0, .3, Z) + move(gable(-.3, .9, .85, 2.55, 1.1, .3), 0, 0, Z, yaw=-90) + [p for x in (-1.8, 1.8) for p in move(window(.8, 1.4), x, .75, Z) + move(window(.8, 1.4), x, .75, -Z, yaw=180)]
     ps += move(lantern(.9), 1.0, 2.6, Z + .7) + [box(-.9, .9, -.2, .16, Z, Z + 1.1, "wood", mode="beam", core="wood")]
     return dict(parts=ps, debris="wood", **rest("house", 500, [7.6, 7.6, 6.4], [], [((2, 4, 1), 1.8)], .8, 9))
 
@@ -199,12 +201,22 @@ def e_hut_parts(r=2.5, y1=5.2, h=4.8, door=True, storey=True):
         ps += [lathe([(r * 1.12, y1 * .54, "accent"), (r * 1.12, y1 * .54 + .16, "accent")], 12, "accent", core="accent")]
         ps += [p for a in (-60, 0, 60, 120, 180, 240) for p in move(window(.7, 1.1), *polar(r * 1.05, y1 * .64, a), yaw=a)]
     ps += [p for a in ((-60, 60, 120, 240) if door else (-50, 0, 50, 130, 230)) for p in move(window(.7, 1.2), *polar(r, .95, a), yaw=a)]
-    return ps + swept(r * 1.12, y1, h, 12) + (move(e_door(), *polar(r, .3, 0)) + [box(-.8, .8, -.2, .16, r, r + 1.0, "wood", mode="beam", core="wood")] if door else [])
+    return ps + swept(r * 1.12, y1, h, 12, cup=storey) + (move(e_door(), *polar(r, .3, 0)) + [box(-.8, .8, -.2, .16, r, r + 1.0, "wood", mode="beam", core="wood")] if door else [])
 
 
 def e_tower_house():
     ps = e_hut_parts() + move(lantern(), 1.0, 2.7, 3.0) + vine([polar(2.9, 0, 100), polar(2.75, 2, 120), polar(2.85, 4, 95), polar(3.1, 5.3, 110)], .13)
+    ps += [clump((*polar(2.75, 0, a)[:1], .3, polar(2.75, 0, a)[2]), u(.35, .6), rng=rng()) for a in (75, 110, 200, 300, 325)]
     return dict(parts=ps, debris="wood", **rest("house", 700, [6.6, 11.5, 6.6], [], [((1.4, 6.6, 1.4), 1.8)], .8, 10))
+
+
+def e_twin_house():
+    """A tall slender house and a low one that lean on each other, with a balcony between."""
+    ps = move(e_hut_parts(1.95, 3.6, 3.4, True, False), 1.5, 0, .3) + move(e_hut_parts(1.6, 8.2, 4.6, False), -1.7, 0, -.5)
+    ps += [p for a in (-60, 20, 100, 200) for p in move(window(.65, 1.2), *(np.array(polar(1.62, 2.9, a)) + (-1.7, 0, -.5)), yaw=a)]
+    ps += [lathe([(2.35, 4.35, "wood"), (2.35, 4.5, "wood")], 12, "wood", core="wood").move(-1.7, 0, -.5)] + [tube([np.array(polar(2.25, 4.4, a)) + (-1.7, 0, -.5), np.array(polar(2.25, 5.4, a)) + (-1.7, 0, -.5)], .05, 4) for a in range(0, 360, 30)] + [tube([np.array(polar(2.25, 5.35, a)) + (-1.7, 0, -.5), np.array(polar(2.25, 5.35, a + 30)) + (-1.7, 0, -.5)], .05, 4) for a in range(0, 360, 30)]
+    ps += [p for a in (-40, 60) for p in move(lantern(1.0), *(np.array(polar(2.3, 4.3, a)) + (-1.7, 0, -.5)))] + [clump((x, y, z), r, rng=rng()) for x, y, z, r in ((-.2, .3, 2.2, .6), (.3, 1.2, 1.9, .5), (-3.2, .3, .8, .6), (3.4, .3, 1.0, .5))]
+    return dict(parts=ps, debris="wood", **rest("house", 700, [7.4, 15, 5.6], [], [((1.4, 3.6, 1.0), 1.6)], .8, 11))
 
 
 # --- the giant trees
@@ -273,6 +285,8 @@ def spiral(r, y0, y1, a0, dirn=1, w=1.5):
     for i in range(n):
         a, y = a0 + da * i, y0 + (i + 1) * (y1 - y0) / n
         ps.append(box(-.44, .44, y - .09, y, r - .7, r + w, "wood", mode="beam", core="wood").move(yaw=a))
+        if i % 14 == 7:
+            ps += move(lantern(1.25), *polar(r + w, y - .15, a))
         if i % 3 == 0:
             ps += [tube([polar(r + w - .1, y - .1, a), polar(r + w - .1, y + 1.0, a)], [.05, .04], 4), tube([polar(r - .3, y - 1.1, a), polar(r + w * .8, y - .12, a)], [.1, .06], 4)]
             if i + 3 < n:
@@ -307,16 +321,16 @@ def perch(r, y, deg, size, arms=3):
 
 
 def e_tree():
-    ps, tips = tree(66, 2.9, 1.9, 1.0, .003, 22)
+    ps, tips = tree(78, 2.9, 1.9, 1.0, .003, 22)
     gaps = [(0, 15), (120, 13), (240, 13), (180, 13)]
     ps += ring_floor(2.6, 7.15, FLOOR, gaps, 30) + [p for a in range(30, 390, 60) for p in brace(3.2, 1.6, 6.8, FLOOR, a, .3)]
     ps += way_up(2.95, FLOOR, 40, ((7.4, 1.9), (6.2, 1.7), (6.6, 1.6)), 1.6)[0]
     ps += [p for a, y in ((95, 9.5), (-60, 9.0), (150, 11)) for p in move(window(.8, 1.4), *polar(2.72, y, a), yaw=a)] + [p for a in (60, 150, 300) for p in move(lantern(1.4), *polar(6.6, FLOOR - .2, a))]
-    return dict(parts=ps, whole=True, tips=tips, **rest("tree", 1e6, [16, 66, 16]))
+    return dict(parts=ps, whole=True, tips=tips, **rest("tree", 1e6, [16, 78, 16]))
 
 
 def e_great_tree():
-    ps, tips = tree(116, 6.4, 1.45, 1.05, .002, 40)
+    ps, tips = tree(136, 6.4, 1.45, 1.05, .002, 40)
     gaps = [(20, 8), (140, 8), (260, 8)]
     ps += ring_floor(6.0, 12.9, FLOOR, gaps, 54) + [p for a in range(0, 360, 30) if a for p in brace(6.6, 1.0, 12.4, FLOOR, a, .42)]
     q, y, a = way_up(6.6, FLOOR, 100, ((9, 2.7), (8, 2.3), (9, 2.6), (8, 2.2)), 1.9)
@@ -326,13 +340,17 @@ def e_great_tree():
     y, a = y + 7, a + turn
     ps += ring_floor(5.3, 12.4, y, [], 44, a - 1, a + 250) + [p for d in range(0, 250, 28) for p in brace(6.0, y - 3.6, 11.8, y, (a + 8 + d) % 360, .42)]
     ps += [p for d in (50, 130, 205) for p in move(e_hut_parts(1.9, 2.6, 3.6, False, False), *polar(9.9, y, (a + d) % 360)) + move(lantern(1.6), *polar(11.6, y + 2.4, (a + d + 25) % 360))]
+    for d, h2, s2 in ((10, 9, 1.9), (125, 12, 1.7), (235, 8, 1.8)):  # houses in the crown, seen from below only
+        ps += perch(5.7, y + h2, (a + d) % 360, s2)
+    for a2, y2, s2 in ((42, 3.0, 1.1), (55, 4.4, .8), (-40, 2.2, 1.2), (-52, 3.7, .9), (200, 3.0, 1.2), (215, 4.3, .8), (300, 3.6, 1.0), (150, 2.4, .9)):  # shining shelves of fungus
+        ps.append(lathe([(0, y2 - .22 * s2), (.9 * s2, y2 - .08 * s2, "accent"), (.95 * s2, y2 + .05 * s2, "accent"), (0, y2 + .3 * s2)], 10, "glow", smooth=40, core="accent").move(*polar(7.0, 0, a2)))
     # the door of the elf king, amber under carved boughs
     z = 6.9
     ps += [arch(2.3, -.2, 3.4, 5.2, z - 1.2, z + 1.35, "log", 10), arch(1.9, 0, 3.2, 4.8, z - 1, z + 1.45, "glass", 10)] + arch_ring(2.2, -.2, 3.4, 5.1, z, z + 1.8, .5, 10, "log") + [box(-.1, .1, 0, 4.7, z + 1.4, z + 1.6, "log", mode="beam")]
     ps += [p for s in (-1, 1) for p in move([swirl((0, 0), 1.2, np.pi / 2 - s, 1.4, .2, sign=s)], s * 2.9, 4.5, z + 1.7)] + [box(-2.4 - .3 * i, 2.4 + .3 * i, -.6, .30 - .15 * i, z + 1, z + 2 + .5 * i, "wood", mode="beam", core="wood") for i in range(2)]
     ps += [p for a, y in ((-28, 11), (30, 12), (70, 9.5), (165, 11), (200, 10), (-75, 12.5), (10, 22), (-15, 28), (190, 27), (240, 21)) for p in move(window(1.2, 2.3), *polar(5.95, y, a), yaw=a)]
     ps += [p for a in range(10, 370, 40) for p in move(lantern(1.7), *polar(12.3, FLOOR - .2, a))] + move(banner(2.2, 6.0), 0, 13.6, 6.5)
-    return dict(parts=ps, whole=True, tips=tips, **rest("keep", 1e6, [28, 116, 28]))
+    return dict(parts=ps, whole=True, tips=tips, **rest("keep", 1e6, [28, 136, 28]))
 
 
 def e_bridge():
@@ -367,6 +385,10 @@ def claw(pts, r, strip="trim", segs=5):
 def lancet(w, h, t=.16):
     """Narrow red window in a pointed frame, origin at the bottom middle."""
     ps = arch_ring(w / 2, 0, h * .62, h, -.1, .22, t, 8) + [arch(w / 2, 0, h * .62, h, -.12, .07, "glass", 8), box(-w / 2 - t * 1.5, w / 2 + t * 1.5, -.22, 0, -.1, .34, "trim", core="trim")]
+    if w > 1.3:  # tracery: two narrow lights and a ring over them
+        q = w / 4
+        ps += [p for s in (-1, 1) for p in move(arch_ring(q - .12, 0, h * .46, h * .62, .0, .16, .1, 4, "metal"), s * q)] + [hoop((0, h * .74, .1), q * .72, .07, "metal", 10)]
+        return ps + [box(-w / 2, w / 2, h * k - .04, h * k + .04, .0, .13, "metal", core="metal") for k in (.16, .32)]
     return ps + ([box(-.045, .045, 0, h * .84, .0, .14, "metal")] if w > .8 else [])
 
 
@@ -453,9 +475,9 @@ def n_tower():
         ps.append(tube([polar(3.85, 5.6, a), polar(4.3, 7.4, a), polar(4.35, 9.0, a), polar(3.5, 10.8, a), polar(2.6, 11.8, a)], [.46, .36, .32, .36, .42], 5, "trim", smooth=0, core="core"))
         ps.append(claw([polar(4.1, 5.2, a), polar(5.6, 6.6, a), polar(6.0, 8.8, a), polar(5.5, 11.0, a)], .36))
         ps.append(claw([polar(4.4, 1.4, a + 30), polar(5.9, 2.2, a + 30), polar(6.5, 4.0, a + 30)], .4))
-    ps += [lathe([(2.9, 11.3, "trim"), (4.0, 11.6), (2.5, 13.2), (1.5, 16.5), (.8, 21), (.3, 26), (0, 30)], 10, "roof", mode="cone", smooth=0, core="wood"), tube([(0, 29, 0), (0, 31.5, 0)], [.1, .03], 4, "metal", core="metal")]
+    ps += [lathe([(2.9, 11.3, "trim"), (4.0, 11.6), (2.6, 13.4), (1.7, 17.5), (1.0, 23), (.4, 30), (0, 37)], 10, "roof", mode="cone", smooth=0, core="wood"), tube([(0, 36, 0), (0, 39, 0)], [.1, .03], 4, "metal", core="metal")]
     ps += [lathe([(0, 9.0, "metal"), (.5, 9.4, "metal"), (.6, 9.8, "metal"), (0, 9.7)], 8, "metal"), lathe([(.36, 9.75), (.42, 10.1), (0, 11.0)], 6, "glow", smooth=0), tube([(0, 10.9, 0), (0, 12, 0)], .05, 4, "metal", core="metal")]
-    return dict(parts=ps + move(bat(1.1), .9, 27.5, .3, yaw=20), **rest("tower", 7000, [9, 31, 9], [], [((2.6, 12.0, 2.0), 2.4), ((-3, 4, 3), 1.6)], 2.4, 16))
+    return dict(parts=ps + move(bat(1.1), .9, 33.5, .3, yaw=20) + [p for a in (0, 120, 240) for p in move(needle(.55, 0, 3.4, 6.5, (), 0, 6), *polar(3.3, 11.4, a))], **rest("tower", 7000, [9, 39, 9], [], [((2.6, 12.0, 2.0), 2.4), ((-3, 4, 3), 1.6)], 2.4, 16))
 
 
 def n_pier():
@@ -579,6 +601,33 @@ def n_inside(ps):
     return ps
 
 
+def rose(x, y, z, r):
+    """Round window with stone spokes."""
+    ps = [lathe([(0, 0), (r + .5, 0, "trim"), (r + .5, .35, "trim"), (r, .45, "glass"), (0, .3)], 18, "trim", core="trim").move(x, y, z, r=rot((1, 0, 0), 90))]
+    ps += [beam((x + np.cos(a) * r * .28, y + np.sin(a) * r * .28, z + .42), (x + np.cos(a) * r, y + np.sin(a) * r, z + .42), .14, .16, "trim", core="trim") for a in np.arange(10) * TAU / 10]
+    ps += [hoop((x, y, z + .42), q, .12) for q in (r * .26, r * .62)]
+    return ps + [claw([(x + np.cos(a) * (r + .4), y + np.sin(a) * (r + .4), z + .2), (x + np.cos(a) * (r + 1.0), y + np.sin(a) * (r + 1.0), z + .5), (x + np.cos(a + .25) * (r + 1.5), y + np.sin(a + .25) * (r + 1.5), z + .3)], .2, segs=4) for a in np.arange(8) * TAU / 8 + .2]
+
+
+def skywalk(x0, x1, y, z0, z1, w=.9):
+    """Thin arched bridge between two towers."""
+    L, yaw = np.hypot(x1 - x0, z1 - z0) / 2, -np.degrees(np.arctan2(z1 - z0, x1 - x0))
+    und = [(L * q, y - .5 - L * .55 * q * q) for q in np.linspace(-1, 1, 9)]
+    ps = [prism([(L, y), (-L, y)] + und, -w, w, "z", ["floor"] + ["stone"] * 10, "stone", core="stone")]
+    for s in (-1, 1):
+        ps += [box(-L, L, y, y + .8, s * w - .14, s * w + .14, "trim", core="trim")] + [spike((x, y + .7, s * w), (x, y + 1.8, s * w), .14) for x in np.arange(-L + .8, L - .5, 1.4)]
+    return move(ps, (x0 + x1) / 2, 0, (z0 + z1) / 2, yaw=yaw)
+
+
+def gargoyle(x, y, z, yaw=0, s=1.0):
+    """Winged beast that leans out from a ledge."""
+    ps = [tube([(0, 0, -.3), (0, .35, .3), (0, .75, 1.0), (0, .85, 1.5)], [.34, .36, .24, .15], 6, "trim", smooth=50, core="trim"), lathe([(0, -.22), (.2, -.05), (.16, .2), (0, .3)], 6, "trim", smooth=50, core="trim").move(0, .95, 1.6)]
+    for q in (-1, 1):
+        ps += [prism([(q * .1, .5), (q * .7, 1.5), (q * 1.7, 1.9), (q * 1.4, 1.1), (q * 1.0, 1.1), (q * .9, .5), (q * .5, .6)][::-q], -.05, .05, "z", "trim", core="trim").move(0, .1, .2), spike((q * .1, 1.1, 1.55), (q * .22, 1.6, 1.4), .06), tube([(q * .28, .1, .1), (q * .34, -.2, .5), (q * .3, -.35, .7)], [.16, .12, .06], 5, "trim", core="trim")]
+        ps.append(lathe([(0, -.05), (.05, 0), (0, .05)], 4, "glow", smooth=0).move(q * .08, 1.0, 1.78))
+    return move(ps, x, y, z, yaw=yaw, s=s)
+
+
 def n_castle():
     """The castle of the vampire lord. Its floor is the top of the crag; the front looks to +Z and ends at z = -3."""
     D = -16
@@ -599,7 +648,7 @@ def n_castle():
         q += [beam((x + s * (w + .35), y1 - .2, z + .15), (x + s * w * .52, y1 + h * .42, z + .15), .5, .5, "trim", core="trim") for s in (-1, 1)] + [beam((x + s * w * .52, y1 + h * .42, z + .15), (x, y1 + h + .4, z + .15), .5, .5, "trim", core="trim") for s in (-1, 1)]
         q += [spike((x, y1 + h, z), (x, y1 + h + 4.5, z), .32)] + [claw([(x + s * w, y1 - 1.5, z), (x + s * (w + 1.4), y1 + .8, z + .6), (x + s * (w + 1.2), y1 + 4.2, z + .4)], .4) for s in (-1, 1)]
         return q + [p for wx, wy, ww, wh in wins for p in move(lancet(ww, wh, .24), x + wx, wy, z)]
-    ps += front(0, 7.6, D, 20, 15, -4.2, [(-2.5, 6.0, 3.0, 10.5), (2.5, 6.0, 3.0, 10.5), (0, 21.5, 2.4, 5.5)])
+    ps += front(0, 7.6, D, 20, 15, -4.2, [(-2.5, 6.0, 3.0, 10.5), (2.5, 6.0, 3.0, 10.5)]) + rose(0, 24.2, -4.2, 2.5)
     ps += front(-25, 4.6, D, 21, 16, -4.8, [(0, 9.5, 2.4, 8.5), (0, 22.6, 1.4, 3.4)]) + front(22, 4.2, D, 15, 14, -4.8, [(0, 6.0, 2.2, 7.0)]) + front(10, 3.8, 14, 33, 13, -8.2, [(0, 21.5, 1.8, 7.0)]) + front(-8.5, 4.0, 14, 43, 13, -10.0, [(-1.3, 33, 1.5, 6.5), (1.3, 33, 1.5, 6.5)])
     # portal
     z = -4.2
@@ -618,22 +667,30 @@ def n_castle():
             ps.append(spike((x, 17, -6), (x, u(18.6, 19.6), -6), .34))
         ps.append(spike((x, 17, -25.9), (x, u(18.6, 19.6), -25.9), .34))
     # towers, all a little out of true
-    for x, z, a in ((-13, -17, dict(r=4.6, y0=36, y1=74, h=36, wins=(45, 53), tilt=0, turn=2.2)), (14.5, -13, dict(r=2.4, y0=26, y1=48, h=24, wins=(41,), tilt=2.0, turn=.6)), (7, -20, dict(r=1.9, y0=28, y1=60, h=24, wins=(52,), tilt=2.0, turn=4.0)),
-                    (-32, -8, dict(r=3.4, y0=D, y1=27, h=30, wins=(8, 17), tilt=1.2, turn=1.2)), (30.5, -9, dict(r=3.8, y0=D, y1=46, h=38, wins=(9, 19, 34), tilt=1.0, turn=5.6)), (24, -20, dict(r=2.3, y0=12, y1=33, h=18, wins=(26,), tilt=2.4, turn=.2)),
-                    (-31, -25, dict(r=3.0, y0=D, y1=35, h=25, wins=(24,), tilt=1.0, turn=3.4)), (-20, -24, dict(r=1.7, y0=14, y1=40, h=17, wins=(34,), tilt=2.2, turn=2.6)), (1.5, -11.5, dict(r=1.5, y0=28, y1=46, h=16, wins=(41,), tilt=2.6, turn=.4))):
+    for x, z, a in ((-13, -17, dict(r=4.6, y0=36, y1=74, h=48, wins=(45, 53), tilt=0, turn=2.2)), (14.5, -13, dict(r=2.4, y0=26, y1=54, h=29, wins=(41, 48), tilt=2.0, turn=.6)), (7, -20, dict(r=1.9, y0=28, y1=64, h=32, wins=(52,), tilt=2.0, turn=4.0)),
+                    (-32, -8, dict(r=3.4, y0=D, y1=32, h=33, wins=(8, 17, 26), tilt=1.2, turn=1.2)), (30.5, -9, dict(r=3.8, y0=D, y1=50, h=46, wins=(9, 19, 34), tilt=1.0, turn=5.6)), (24, -20, dict(r=2.3, y0=12, y1=38, h=24, wins=(26,), tilt=2.4, turn=.2)),
+                    (-31, -25, dict(r=3.0, y0=D, y1=42, h=30, wins=(24, 33), tilt=1.0, turn=3.4)), (-20, -24, dict(r=1.7, y0=14, y1=48, h=24, wins=(34, 41), tilt=2.2, turn=2.6)), (1.5, -11.5, dict(r=1.5, y0=28, y1=50, h=22, wins=(41,), tilt=2.6, turn=.4)),
+                    (8.8, -5.6, dict(r=1.05, y0=17, y1=31, h=17, wins=(24,), tilt=1.5, turn=.9)), (-8.9, -5.6, dict(r=1.05, y0=17, y1=28, h=16, wins=(22,), tilt=1.8, turn=4.4)), (-20.2, -6.6, dict(r=1.1, y0=17, y1=37, h=19, wins=(30,), tilt=1.6, turn=2.9)), (17.6, -6.4, dict(r=.95, y0=17, y1=26, h=14, wins=(), tilt=2.2, turn=5.2))):
         a = dict(a); base = a["y0"]
         q = needle(a["r"], 0, a["y1"] - base, a["h"], [w - base for w in a["wins"]], 4, 8, a["tilt"], a["turn"])
         ps += move(q, x, base, z)
         if base > 0:
             ps += [lathe([(.1, -a["r"] * 2.2, "trim"), (a["r"] * 1.12, 0, "stone"), (a["r"] * 1.12, .3)], 8, "stone", smooth=0).move(x, base, z)]
     ps = n_inside(ps)
+    ps += skywalk(-8.7, 5.4, 57, -17.6, -19.8) + skywalk(16.3, 27.4, 40, -12.6, -9.6) + skywalk(-28.8, -17.2, 38, -23, -18.5, .7)
+    ps += [p for x, y, z in ((-7.6, 17.2, -4.2), (7.6, 17.2, -4.2), (-29.6, 17.4, -4.8), (-20.4, 17.4, -4.8), (17.8, 14.6, -4.8), (26.2, 14.6, -4.8), (-12.5, 31.1, -9), (-4.4, 31.1, -9), (13.8, 31.1, -8.4)) for p in gargoyle(x, y, z, 0, 1.25)]
+    for lo, hi in ((-19.6, -8.4), (8.4, 17.2)):  # blind arcade under the eaves
+        ps += [p for x in np.arange(lo + .6, hi - .5, 1.2) for p in move(arch_ring(.42, 13.6, 14.9, 15.9, -.05, .2, .16, 4), x, 0, -6)] + [box(lo, hi, 13.35, 13.6, -6.05, -5.65, "trim", core="trim")]
+    import decor
+    for s in (-1, 1):
+        ps += move(decor.plinth(.8, 2.2) + move(decor.figure("reaper"), 0, 2.2, 0, s=1.5), s * 5.6, .1, -2.7) + [lathe([(.1, 4.6, "metal"), (.5, 5.0, "metal"), (0, 5.0)], 6, "metal", smooth=0).move(s * 3.4, 0, -3.0), flame(2.2).move(s * 3.4, 5.0, -3.0), tube([(s * 3.4, 0, -3.0), (s * 3.4, 4.7, -3.0)], [.12, .08], 5, "metal", core="metal")]
     # a hanging walk between two towers, and bats
     ps += [prism([(-.4, 0), (.4, 0), (.4, .7), (-.4, .7)], -12, -1, "x", "stone").move(26, 24.5, -12.5)]
-    ps += [p for x, y, z, s, a in ((-20, 88, -10, 1.6, 20), (-8, 95, -14, 1.3, -30), (-24, 76, -6, 1.2, 50), (22, 70, -4, 1.5, -20), (36, 78, -10, 1.2, 35), (4, 82, -8, 1.1, 0), (12, 64, 0, 1.0, -40), (-36, 62, -4, 1.3, 15), (30, 58, 2, .9, 60), (-3, 66, 2, 1.0, 25)) for p in move(bat(s), x, y, z, yaw=a)]
-    return dict(parts=ps, whole=True, **rest("keep", 1e6, [66, 95, 28]))
+    ps += [p for x, y, z, s, a in ((-20, 96, -10, 1.6, 20), (-8, 106, -14, 1.3, -30), (-24, 76, -6, 1.2, 50), (22, 70, -4, 1.5, -20), (36, 78, -10, 1.2, 35), (4, 82, -8, 1.1, 0), (12, 64, 0, 1.0, -40), (-36, 62, -4, 1.3, 15), (30, 58, 2, .9, 60), (-3, 66, 2, 1.0, 25)) for p in move(bat(s), x, y, z, yaw=a)]
+    return dict(parts=ps, whole=True, **rest("keep", 1e6, [66, 124, 28]))
 
 
 ELF = {"B01": ("Spike wall", e_wall), "B02": ("Shield wall", e_wall_shield), "B04": ("Spike wall with stairs", e_stairs), "B05": ("Living gate", e_gate), "B06": ("Gate doors", gate), "B07": ("Lantern post", e_post), "B08": ("Lookout", e_lookout),
-       "B11": ("Lodge", e_lodge), "B12": ("Leaf-hat house", e_tower_house), "B18": ("Great tree", e_great_tree), "B20": ("Giant tree", e_tree), "B21": ("Hanging bridge", e_bridge), "B22": ("Tree stairs", e_spur)}
+       "B11": ("Lodge", e_lodge), "B12": ("Leaf-hat house", e_tower_house), "B13": ("Twin house", e_twin_house), "B18": ("Great tree", e_great_tree), "B20": ("Giant tree", e_tree), "B21": ("Hanging bridge", e_bridge), "B22": ("Tree stairs", e_spur)}
 UNDEAD = {"B01": ("Black wall", n_wall), "B02": ("Red window wall", n_wall_window), "B04": ("Black stairs", n_stairs), "B05": ("Black gate", n_gate), "B06": ("Gate doors", gate), "B07": ("Thorn tower", n_tower), "B08": ("Thorn pier", n_pier),
           "B11": ("Family tomb", n_tomb), "B12": ("Crypt", n_crypt), "B13": ("Gravestone", n_stone), "B14": ("Grave cross", n_cross), "B16": ("Slab with candles", n_slab), "B17": ("Dead tree", n_dead_tree), "B18": ("Vampire's castle", n_castle), "B21": ("Arched bridge", n_bridge)}

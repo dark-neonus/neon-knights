@@ -151,11 +151,12 @@ Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster
 |---|---|---|---|
 | Ground | Sheer rock, three straight terraces | Low green mound, no cliffs | Black crag in a wide graveyard, red mist; nothing green within 185 m |
 | Plan | Square, strict streets, avenue to the cathedral | Rings: giant trees in the middle, wooden houses around them, spike wall outside | Broken star of dark wall, graves inside and outside it, compact castle on the crag |
-| Outline | Many blue spires around one white cathedral | One tree of 86 m with a wide crown, six of 45-55 m around it | Steep and crooked: one tall tower left of the middle, thin needles with bats, steep gables |
+| Outline | Many blue spires around one white cathedral, whose main spire ends 110 m above its foot | One tree of 130 m with a wide crown, six of about 75 m around it | Steep and crooked: one tower of 120 m left of the middle, thin needles with bats and high bridges between them, steep gables, a rose window |
 | Outer wall | High pale stone, round towers, banners | Sharpened trunks, slanted stakes in front, wooden lookouts; archers on a boardwalk | Dark stone with iron thorns and thorn towers |
 | Way up | Stairs of stone | Winding stairs around trunks, hanging bridges from tree to tree | Two long arched bridges and a zigzag path |
 | Gate | Twin-tower gatehouse with portcullis | Heavy wooden gate between two lookouts | Pointed black gate under spikes |
 | Buildings | Timber town, chapel, market, stables | Wooden houses with curved roofs on the ground and on platforms with curled braces | Tombs, crosses, mausoleums, dead trees; no houses |
+| Between the houses | Fountains, statues, gardens, cypresses, lanterns, market stalls | Springs, flower beds with shining mushrooms, rose arches, lanterns, young trees | Blood fountains, reapers, fenced graves with obelisks, red lanterns, iron fence on the crag |
 | Light | Warm windows, torches | Amber windows in green shade | Red windows |
 
 - **Test for the look:** the three castles as black outlines on white, without colour, must be told apart at a glance, and no building piece is shared between races.

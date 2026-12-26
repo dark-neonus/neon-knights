@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 from kit import *
-import cities, pieces, texture
+import cities, decor, pieces, texture
 
 OUT, RACE, ONLY = sys.argv[sys.argv.index("--") + 1], sys.argv[sys.argv.index("--") + 2], sys.argv[sys.argv.index("--") + 3:]
 TITLE = {"H": "Human", "N": "Necropolis", "E": "Elf", "X": "Shared"}
@@ -52,7 +52,7 @@ def build(pid, title, d, folder, tex, race):
     rng = np.random.default_rng(zlib.crc32(pid.encode()))
     if d.get("whole"):  # cannot be broken
         g = Glb(race, tex)
-        m = bake(d["parts"], scene(d["parts"]), race)
+        m = bake(d["parts"], scene(d["parts"]), race, far=.42)
         g.node("intact", m, top=True)
         g.w.save(f"{folder}/{pid}.glb")
         print(pid, title, len(m["i"]) // 3, os.path.getsize(f"{folder}/{pid}.glb") // 1024, "KB", flush=True)
@@ -108,6 +108,8 @@ else:
         texture.build(RACE, folder)
     if not ONLY:
         texture.build(RACE, folder)
+if RACE != "X":
+    todo += [(f"{RACE}-{k}", title, fn, "") for k, (title, fn) in decor.DECOR.items() if RACE in decor.USED.get(k, "HEN")]
 for pid, title, fn, tex in todo:
     if not ONLY or pid[2:] in ONLY:
         race = "H" if RACE == "X" else RACE

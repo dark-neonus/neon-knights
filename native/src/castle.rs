@@ -381,6 +381,7 @@ impl Mason<'_> {
             }
         }
         self.town(plan);
+        self.adorn(plan.half, plan.ward, plan.keep);
     }
 
     fn outer_wall(&mut self, h: i32) {
@@ -517,8 +518,8 @@ impl Mason<'_> {
     /// A house on the cells (i, j) to (i + 1, j + 1).
     fn house(&mut self, i: i32, j: i32, y: f32, side: u32, tall: bool) {
         let r = self.rand();
-        let id = if tall || r < 0.45 { "B12" } else if r < 0.92 { "B11" } else { "B14" };
-        let up = if id == "B14" { 1.0 } else { 1.1 + 0.45 * self.rand() };
+        let id = if tall || r < 0.26 { "B12" } else if r < 0.58 { "B13" } else if r < 0.94 { "B11" } else { "B14" };
+        let up = match id { "B14" => 1.0, "B13" => 1.0 + 0.2 * self.rand(), _ => 1.1 + 0.45 * self.rand() };
         self.put(id, (i as f32 + 0.5) * CELL, y, (j as f32 + 0.5) * CELL, side, [1.08, up, 1.12]);
         for (a, b) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
             self.block(i + a, j + b, y + if id == "B14" { 3.0 } else { 7.0 });

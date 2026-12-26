@@ -152,6 +152,12 @@ def tube(pts, radii, segs=6, strip="log", smooth=60, core="wood", **k):
     return Part(v, f, strip, "tube", core, smooth, data=(pts, ref), **k)
 
 
+def hoop(c, r, w, strip="trim", segs=14):
+    """Upright ring in the XY plane."""
+    a = np.linspace(0, 2 * np.pi, segs + 1)
+    return tube([(c[0] + r * np.cos(q), c[1] + r * np.sin(q), c[2]) for q in a], w, 4, strip, core=strip)
+
+
 def rock(c, size, strip, rng, j=.22, **k):
     """Rough block standing for a broken stone."""
     s = np.broadcast_to(size, 3) / 2
@@ -499,8 +505,9 @@ def scene(ps, ground=True):
     return BVHTree.FromPolygons(v, f)
 
 
-def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3):
-    """Triangles with indices, normals, UVs and baked soft shadows as vertex colour."""
+def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3, far=0):
+    """far: strength of the wide shadows between the towers of a great building.
+    Triangles with indices, normals, UVs and baked soft shadows as vertex colour."""
     data, shades = [], []
     for p in ps:
         t = layout(p)
@@ -518,12 +525,15 @@ def bake(ps, bvh, race, origin=(0, 0, 0), floor=.3):
             x = norm(np.cross(n, (0.31, .9, .2)))
             d = DIRS @ np.stack([x, np.cross(n, x), n])
             o = Vector(row[:3] + n * .04)
-            occ = 0
+            occ, wide = 0, 0
+            for q in d[::3] if far else []:
+                hit = bvh.ray_cast(o, Vector(q), 16.0)[3]
+                wide += (1 - hit / 16.0) / len(d[::3]) if hit is not None else 0
             for q in d:
                 hit = bvh.ray_cast(o, Vector(q), 3.5)[3]
                 if hit is not None:
                     occ += 1 - hit / 3.5
-            seen[k] = max(floor, 1 - 1.05 * occ / len(d))
+            seen[k] = max(floor, (1 - 1.05 * occ / len(d)) * (1 - far * wide))
         ao[i] = seen[k]
     y = a[:, 1]
     wear = np.sin(a[:, 0] * 1.3 + a[:, 2] * .9) * .03 + np.sin(a[:, 0] * .37 - y * .8 + a[:, 2] * 1.7) * .03

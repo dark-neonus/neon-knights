@@ -387,14 +387,41 @@ impl Mason<'_> {
                 if road || (p.0).hypot(p.1 - 24.0) < 14.0 || ways.iter().any(|s| s.near(p.0, p.1).0 < s.w + 5.6) || (0..6).any(|k| (tree(k).0 - p.0).hypot(tree(k).1 - p.1) < 12.5) {
                     continue;
                 }
-                let (tall, up) = (self.rand() < 0.4, 0.95 + 0.25 * self.rand());
+                let (pick, up) = (self.rand(), 0.95 + 0.25 * self.rand());
                 let turn = deg + 180.0 + 16.0 * (self.rand() - 0.5);
-                self.place(if tall { "B12" } else { "B11" }, p, 0.0, turn, [1.0, up, 1.0]);
-                self.solid(p, turn, if tall { (3.3, 3.0) } else { (3.7, 3.0) }, false, 5.0);
+                let id = if pick < 0.35 { "B12" } else if pick < 0.64 { "B13" } else { "B11" };
+                self.place(id, p, 0.0, turn, [1.0, up, 1.0]);
+                self.solid(p, turn, if id == "B12" { (3.3, 3.0) } else { (3.7, 3.0) }, false, 5.0);
             }
             r += if r < 40.0 { 32.0 } else { 14.5 };
         }
         self.doorsteps();
+        // Lanterns along the roads; gardens, springs, statues and young trees between the houses.
+        let mut d = 24.0;
+        while d < radius - 10.0 {
+            for s in [-1.0, 1.0] {
+                for (p, turn) in [((s * 7.6, d), 90.0 + 90.0 * s), ((d, s * 7.6), 90.0 * s), ((-d, s * 7.6), 90.0 * s)] {
+                    if ways.iter().all(|w| w.near(p.0, p.1).0 > w.w + 1.0) {
+                        self.ornament("D04", p, turn);
+                    }
+                }
+            }
+            d += 9.0;
+        }
+        let mut k = 0;
+        for r in [20.0, 27.0, 35.0, 50.0, 58.0, 66.0, 74.0] {
+            let n = (std::f32::consts::TAU * r / 9.0) as i32;
+            for i in 0..n {
+                let deg = 360.0 / n as f32 * (i as f32 + 0.35) + r;
+                let p = at(deg, r);
+                if r > radius - 9.0 || p.0.abs() < 9.5 && p.1 > 0.0 || p.1.abs() < 9.5 || ways.iter().any(|s| s.near(p.0, p.1).0 < s.w + 4.0) || (0..6).any(|k| (tree(k).0 - p.0).hypot(tree(k).1 - p.1) < 10.5) {
+                    continue;
+                }
+                if self.ornament(["D03", "D06", "D01", "D05", "D03", "D02", "D06"][k % 7], p, deg + 180.0) {
+                    k += 1;
+                }
+            }
+        }
     }
 
     pub(super) fn undead_city(mut self) {
@@ -479,12 +506,122 @@ impl Mason<'_> {
                     self.trunk(p, 0.45 * s);
                 } else {
                     let s = 0.85 + 0.35 * self.rand();
+                    if pick > 0.92 && self.ornament("D03", p, turn) {
+                        big.push(p);
+                        continue;
+                    }
                     self.place(if pick < 0.46 { "B13" } else if pick < 0.78 { "B14" } else { "B16" }, p, y - 0.05, turn, [s; 3]);
                     self.trunk(p, 0.5);
                 }
             }
         }
         self.doorsteps();
+        // The court on the crag, and lanterns along the road.
+        for s in [-1.0, 1.0] {
+            self.ornament("D01", (s * 21.0, 12.0), 0.0);
+            for z in [21.5, 6.5] {
+                self.ornament("D02", (s * 7.0, z), 0.0);
+            }
+            for p in [(12.5, 3.0), (30.0, 6.5), (13.5, 21.0)] {
+                self.ornament("D04", (s * p.0, p.1), 0.0);
+            }
+            for z in [95.0, 106.0, 117.0, 73.0] {
+                self.ornament("D04", (s * 5.6, z), 0.0);
+            }
+        }
+        let mut a = 0.0f32;
+        while a < std::f32::consts::TAU {
+            let (x, z) = (45.2 * a.sin(), 32.4 * a.cos());
+            let step = 4.1 / (45.2 * a.cos()).hypot(32.4 * a.sin());
+            if z > 5.5 && way(x, z).0 > 6.5 && self.ground((x, z)) > ROCK - 0.35 {
+                self.place("D05", (x, z), self.ground((x, z)), (x / (45.2 * 45.2)).atan2(z / (32.4 * 32.4)).to_degrees(), [1.0; 3]);
+                self.trunk((x, z), 1.2);
+            }
+            a += step;
+        }
+    }
+
+    /// Something pretty that nobody lives in, if there is room for it. Its ground closes like that of a house or a tree.
+    fn ornament(&mut self, id: &'static str, p: (f32, f32), deg: f32) -> bool {
+        let elf = self.t.works.castles[self.id as usize].race == 1;
+        // Half sizes of closed ground, or the thickness of a trunk.
+        let (half, trunk) = match id { "D01" => ((3.0, 3.0), 0.0), "D03" => ((2.5, 2.5), 0.0), "D05" if !elf => ((2.1, 1.5), 0.0), "D05" => ((2.1, 0.4), 0.3), "D02" | "D07" => ((1.0, 1.0), 1.0), "D06" => ((0.8, 0.8), 0.5), _ => ((0.4, 0.4), 0.35) };
+        let c = &self.t.works.castles[self.id as usize];
+        let at = world(self.p, self.turn, p.0, p.1);
+        if (c.flag.0 - at.0).hypot(c.flag.1 - at.1) < 6.5 + half.0 || c.ramps.iter().any(|r| { let f = self.t.works.ramps[*r as usize].foot; (f.0 - at.0).hypot(f.1 - at.1) < 6.0 + half.0 }) {
+            return false;
+        }
+        let r = half.0 + 0.6;
+        for i in -2..=2 {
+            for j in -2..=2 {
+                let c = self.t.cell(at.0 + i as f32 * r / 2.0, at.1 + j as f32 * r / 2.0);
+                if self.t.built[c] || self.t.works.cell[c] != 0 {
+                    return false;
+                }
+            }
+        }
+        let y = self.ground(p);
+        self.place(id, p, y, deg, [1.0; 3]);
+        if trunk == 0.0 {
+            self.solid(p, deg, half, id == "D01", y + 1.0);
+        } else if id == "D05" {
+            let (s, c) = (deg.to_radians().sin(), deg.to_radians().cos());
+            for k in [-1.85, 1.85] {
+                self.trunk((p.0 + k * c, p.1 - k * s), trunk);
+            }
+        } else {
+            self.trunk(p, trunk);
+        }
+        true
+    }
+
+    /// Trees, fountains and stalls of the Human castle, in places that the streets do not need.
+    pub(super) fn adorn(&mut self, half: i32, ward: (i32, i32, i32), keep: (i32, i32, i32)) {
+        let (h, w, front) = (half as f32 * CELL, ward.0 as f32 * CELL, ward.2 as f32 * CELL);
+        for s in [-1.0, 1.0] {
+            // The avenue and the roads to the side gates.
+            let (mut d, mut k) = (front + 26.0, 0);
+            while d < h - 13.0 {
+                self.ornament(if k % 2 == 0 { "D04" } else { "D06" }, (s * 8.4, d), 0.0);
+                (d, k) = (d + 5.5, k + 1);
+            }
+            let (mut d, mut k) = (w + 7.0, 0);
+            while d < h - 13.0 {
+                for q in [-1.0, 1.0] {
+                    self.ornament(if k % 2 == 0 { "D04" } else { "D06" }, (q * d, s * 8.4), 90.0);
+                }
+                (d, k) = (d + 6.0, k + 1);
+            }
+            // Market behind the front wall.
+            let mut x = 19.0;
+            while x < h - 14.0 {
+                self.ornament("D05", (s * x, h - 12.2), 0.0);
+                x += 7.5;
+            }
+            // Square of the inner ward.
+            self.ornament("D01", (s * 17.0, front - 12.0), 0.0);
+            for z in [front - 19.5, front - 7.5] {
+                self.ornament("D02", (s * 10.4, z), 0.0);
+                self.ornament("D03", (s * 26.0, z), 0.0);
+                self.ornament("D06", (s * 21.5, z), 0.0);
+            }
+            for x in [31.0, 34.5, 38.0] {
+                self.ornament(if x == 34.5 { "D04" } else { "D06" }, (s * x, front - 6.5), 0.0);
+            }
+            self.ornament("D05", (s * 33.5, front - 14.0), 0.0);
+            // Terrace of the cathedral.
+            let f = keep.2 as f32 * CELL;
+            self.ornament("D07", (s * 10.5, f - 6.0), 0.0);
+            for z in [6.0, 14.0, 22.0, 30.0, 38.0] {
+                self.ornament("D06", (s * 17.5, f - z), 0.0);
+            }
+            // Cypresses behind the houses.
+            let mut z = -h + 13.0;
+            while z < h - 13.0 {
+                self.ornament("D06", (s * (h - 12.5), z), 0.0);
+                z += 11.0;
+            }
+        }
     }
 
     fn trunk(&mut self, p: (f32, f32), r: f32) {
