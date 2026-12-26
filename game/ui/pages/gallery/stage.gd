@@ -246,6 +246,9 @@ func _model(material: Material) -> void:
 	_holder.add_child(n)
 	if material:
 		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): m.material_override = material
+	for side: Array in [["hand_r", -.18], ["arm_r", -.18], ["hand_l", .18], ["arm_l", .18]]: # the parts of a pair lie on each other
+		var part: Node3D = n.find_child(side[0], true, false)
+		if part: part.position.x += side[1]
 
 
 func _people_atlas() -> Texture2D:

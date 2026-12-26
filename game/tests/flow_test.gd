@@ -15,7 +15,10 @@ func run(main: Node, folder: String) -> void:
 	_main._menu() # the menu has read the player's choice already
 	await _wait(1.5)
 	var args := OS.get_cmdline_user_args()
-	if args.size() > 3 and args[2] == "tour": return await _tour(args[3]) # `-- flow <folder> tour <people>`: the longer look at the new pages
+	if args.size() > 3 and args[2] == "tour":
+		# `-- flow <folder> tour <people>`: the longer look at the new pages
+		await _tour(args[3])
+		return
 	await _shot("title")
 	await _gallery(false)
 	await _click("Battle"); await _wait(.6)

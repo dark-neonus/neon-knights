@@ -26,14 +26,13 @@ static func build() -> Array[Dictionary]:
 			var id := name.get_basename()
 			if name.ends_with(".glb") and id != "clips" and not id.ends_with("-rig") and not id.ends_with("-arms") and not seen.has(id):
 				_add(out, id, {"X-P00": "Flag"}.get(id, names.get(id, id)), "Weapons" if id[2] == "W" else "Props", {}, {"file": folder + name})
-	for letter: String in Assets.RACES: # arms lie beside the units or in a folder of their own
-		for sub: String in ["/units/", "/arms/"]:
-			var folder: String = Assets.ROOT + Assets.RACES[letter] + sub
-			for name in _files(folder):
-				var id := name.get_basename()
-				if not name.ends_with(".glb") or not (sub == "/arms/" or id.ends_with("-arms")): continue
-				var of := id.trim_suffix("-arms")
-				_add(out, id, "%s, %s" % [names.get(of, of), "arms" if id.ends_with("-arms") else "close up"], "Arms", {}, {"file": folder + name})
+	for letter: String in Assets.RACES: # the close-ups for the player's own hands; the game reads those in arms/ only
+		var folder: String = Assets.ROOT + Assets.RACES[letter] + "/arms/"
+		for name in _files(folder):
+			var id := name.get_basename()
+			if not name.ends_with(".glb"): continue
+			var of := id.trim_suffix("-arms")
+			_add(out, id, "%s, %s" % [names.get(of, of), "arms" if id.ends_with("-arms") else "close up"], "Arms", {}, {"file": folder + name})
 	for list: String in ["buildings", "machines"]:
 		var all: Dictionary = Assets.list(list)
 		for id: String in all:
