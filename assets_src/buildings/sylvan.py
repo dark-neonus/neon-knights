@@ -3,7 +3,7 @@ import numpy as np
 import pieces
 from kit import *
 from pieces import arch, arch_ring, banner, u, vine, window
-from cities import boards, brace, e_hut_parts, lantern, perch, ring_floor, spiral, swept, swirl, tree, way_up
+from cities import boards, brace, e_hut_parts, lantern, perch, ring_floor, spike, spiral, swept, swirl, tree, way_up
 from walls import rest
 
 LOW, HIGH = 20.0, 30.0  # platforms of the giant trees and of the great tree; the plans in native/src/land/castle/elf.rs build on them
@@ -105,3 +105,29 @@ def falls():
     ps += [rock((np.cos(a) * u(5.5, 8), .3, np.sin(a) * u(4, 6) - .5), u(1.0, 2.2), "big", pieces.rng) for a in np.arange(12) * .55] + [clump((np.cos(a) * u(4.5, 7.6), u(.3, 1.2), -4.6 + np.sin(a) * 1.6), u(.7, 1.4), rng=pieces.rng) for a in np.arange(9) * .7]
     ps += [p for s in (-1, 1) for p in vine([(s * 6.5, 0, -4), (s * 5, 5, -4.6), (s * 2.6, 9.4, -4.8), (0, 11.4, -4.6)], .32, 5, 7)] + move(lantern(1.8), 0, 11, -4.4)
     return dict(parts=ps + water, whole=True, **rest("decor", 1e6, [18, 12, 14], []))
+
+
+def mushrooms():
+    """Shining mushrooms with small blossoms between them."""
+    ps, r = [], pieces.rng
+    for i in range(9):
+        x, _, z = polar(r.uniform(.2, 1.9), 0, i * 137)
+        s = r.uniform(.25, .6) * (1.7 if i == 0 else 1)
+        h = s * r.uniform(1.6, 2.6)
+        ps += [tube([(x, -.1, z), (x + .1 * s, h * .6, z), (x, h, z)], [.2 * s, .13 * s, .15 * s], 5, "plaster", core="plaster"),
+               lathe([(0, -.05 * s), (.8 * s, -.14 * s, "glow"), (.85 * s, 0, "accent"), (.5 * s, .38 * s, "accent"), (0, .5 * s)], 8, "glow", smooth=50, core="accent").move(x, h, z)]
+    for i in range(12):
+        x, _, z = polar(r.uniform(.6, 2.2), 0, i * 101)
+        h = r.uniform(.3, .7)
+        ps += [spike((x, -.05, z), (x, h, z), .03, "leaf", 3), lathe([(0, 0), (.16, .1), (0, .06)], 5, ("glow", "accent", "cloth")[i % 3], smooth=0).move(x, h, z)]
+    return dict(parts=ps, **rest("decor", 1e6, [4, 1.8, 4], []))
+
+
+def rune_stone():
+    """Standing stone with a shining rune in a ring of small ones."""
+    ps = [prism([(-.75, -.3), (.75, -.3), (.6, 2.6), (.1, 3.5), (-.5, 2.9)], -.28, .28, "z", "plaster", core="plaster")]
+    for s in (-1, 1):
+        ps += [beam(a, b, .1, .06, strip="glow") for a, b in (((0, .8, s * .3), (0, 2.7, s * .3)), ((0, 2.6, s * .3), (.38, 2.1, s * .3)), ((0, 2.0, s * .3), (.38, 1.5, s * .3)), ((0, 1.4, s * .3), (-.36, 1.0, s * .3)))]
+    for a in range(30, 390, 60):
+        ps += [box(-.22, .22, -.2, .5, -.18, .18, "plaster", (.7, .7), core="plaster").move(*polar(1.7, 0, a)), lathe([(0, -.1), (.1, 0), (0, .14)], 5, "glow", smooth=0).move(*polar(1.7, .62, a))]
+    return dict(parts=ps, **rest("decor", 1e6, [3.8, 3.5, 3.8], []))

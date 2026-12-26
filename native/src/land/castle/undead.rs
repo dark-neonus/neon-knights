@@ -147,4 +147,16 @@ pub fn build(m: &mut Mason) {
             }
         }
     }
+
+    // Thorns, stakes and bones in the ash, also outside the walls.
+    for _ in 0..1100 {
+        let (a, r, pick) = (std::f32::consts::TAU * m.rand(), 110.0 + 360.0 * m.rand(), m.rand());
+        let p = (r * a.sin(), r * a.cos());
+        if fbm(p.0 / 34.0, p.1 / 34.0, 2, 43) < -0.05 || way(p.0, p.1).0 < 10.0 || !m.fits(p, 0.0, (1.6, 1.6)) { continue; }
+        let y = m.ground(p);
+        let (s, turn) = (0.8 + 0.6 * m.rand(), 360.0 * m.rand());
+        if pick < 0.3 && r > 330.0 { m.put("B17", p, y - 0.1, turn, [1.3 * s; 3]); m.trunk(p, 0.6 * s); }
+        else if pick < 0.42 { m.put("D22", p, y - 0.15, turn, [s; 3]); m.trunk(p, 0.8 * s); }
+        else { m.put("D21", p, y - 0.05, turn, [s; 3]); m.trunk(p, 0.5); }
+    }
 }

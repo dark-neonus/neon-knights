@@ -99,3 +99,24 @@ def cathedral():
     ps += [p for i in range(4) for p in arch_ring(2.2 + .55 * i, 0, 5, 8.6 + .8 * i, 25 + .1 * (4 - i), 27.6 - .55 * i, .56, 8)] + [arch(2.2, 0, 5, 8.6, 25, 25.35, "wood", 8)] + [box(-4.8 - .7 * i, 4.8 + .7 * i, -.6, .75 - .25 * i, 25, 27.6 + .5 * i, "floor", core="floor") for i in range(3)]
     ps += skywalk(-5.2, 5.2, 46, 21, 21, .9) + [p for s in (-1, 1) for p in gargoyle(s * 5.4, 34, 25.2, s * 15, 2.0) + move(skull(1.6), s * 4.0, 13.5, 25.4)] + move(needle(1.7, 0, 12, 24, (6,), 4, 6), 0, 46, -6)
     return whole(ps, [26, 98, 54])
+
+
+def thorns():
+    """Black thorns around stakes with skulls."""
+    ps, r = [], pieces.rng
+    for a in range(0, 360, 45):
+        q, far = polar(r.uniform(.1, .7), -.2, a), r.uniform(1.2, 2.1)
+        ps.append(claw([q, polar(far * .55, r.uniform(1.2, 2.4), a + 15), polar(far, r.uniform(.5, 1.4), a + 40), polar(far * 1.1, -.1, a + 60)], .09, "log", 4))
+        ps += [spike(polar(far * k, h, a + d), polar(far * k + .35, h + .5, a + d + 12), .035, "log", 3) for k, h, d in ((.4, .9, 12), (.75, 1.3, 26))]
+    for x, z, h in ((-.5, .2, 3.0), (.7, -.4, 2.3)):
+        ps += [spike((x, -.2, z), (x + .15, h, z + .1), .08, "log")] + move(skull(.55), x + .12, h - .5, z + .08)
+    return dict(parts=ps, **rest("decor", 1e6, [4, 3, 4], []))
+
+
+def ribs():
+    """What is left of a great beast, half in the ash."""
+    ps = [bone([(-3.4, .1, 0), (-1.5, .55, .1), (.5, .6, 0), (2.4, .2, -.1)], .2)]
+    for i, x in enumerate(np.linspace(-2.6, 1.6, 6)):
+        h = 2.3 - .22 * abs(i - 2)
+        ps += [claw([(x, .5, 0), (x + .1, h * .8, s * 1.0), (x + .2, h, s * 1.35), (x + .35, h * .7, s * .75)][:4], .11, "accent", 4) for s in (-1, 1) if (i, s) != (4, 1)]
+    return dict(parts=ps + move(skull(1.5), 3.4, .35, -.1, yaw=70), **rest("decor", 1e6, [7.4, 2.4, 2.8], []))

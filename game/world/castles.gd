@@ -6,7 +6,7 @@ const PART := 80.0
 const QUARTER := 220.0
 const NEAR := 110.0 # metres to the middle of a part, up to which every detail is drawn
 const FAR := 265.0 # from here to the middle of a quarter its plainest version is enough
-const SMALL := ["D05", "D08", "D09", "D10", "D11", "D17", "D18", "D20"] # not drawn at all far away
+const SMALL := ["D05", "D08", "D09", "D10", "D11", "D17", "D18", "D20", "D21", "D22"] # not drawn at all far away
 ## Pieces that have no model of their own yet.
 const INSTEAD := {"N-D06": ["N-B17", Vector3.ONE]}
 const LADDER := 8.46 # metres of the model
@@ -49,7 +49,7 @@ func build(sim: BattleSim, races: Array) -> void:
 		var id: String = key[0]; var all: Array = quarters[key]
 		if not known.has(id):
 			known[id] = true
-			if not id.right(3) in ["D14", "D15", "D16"]: sim.add_shape(id, _mesh(id).get_faces())
+			if not id.right(3) in ["D14", "D15", "D16", "D21"]: sim.add_shape(id, _mesh(id).get_faces())
 		var far: MultiMeshInstance3D = null
 		if not id.right(3) in SMALL:
 			far = _draw(id, key[1], all, Vector3((key[2].x + .5) * QUARTER, all[0][1].pos.y, (key[2].y + .5) * QUARTER), "lod2")

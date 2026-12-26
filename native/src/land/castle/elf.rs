@@ -139,4 +139,14 @@ pub fn build(m: &mut Mason) {
             if if id == "D10" { m.bench(p, deg) } else { m.ornament(id, p, deg + 180.0, half, trunk) } { k += 1; }
         }
     }
+
+    // Shining mushrooms and rune stones in the moss, thinner outside the walls.
+    for _ in 0..1500 {
+        let (d, r) = (360.0 * m.rand(), 24.0 + 440.0 * m.rand());
+        let (p, pick) = (at(d, r), m.rand());
+        if fbm(p.0 / 30.0, p.1 / 30.0, 2, 41) < if r < 320.0 { -0.05 } else { 0.12 } || !m.fits(p, 0.0, (1.4, 1.4)) { continue; }
+        let y = m.ground(p);
+        let s = 0.8 + 0.8 * m.rand();
+        if pick < 0.08 { m.ornament("D22", p, d, 1.0, 0.8); } else { m.put("D21", p, y - 0.04, 360.0 * pick, [s; 3]); }
+    }
 }
