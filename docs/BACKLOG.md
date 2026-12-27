@@ -30,3 +30,8 @@ On the respawn page, in the armies and wherever units are chosen (`KINDS` in `ba
 - Pale smooth patches without texture beside cave mouths on L02.
 - Single frames of 75 to 140 ms in a field battle of 800 (three of four in the drawing of the army, `spent[3]` in `battle.gd`), single ticks of 100 ms at castles.
 - Small models: the elf captain's second bow, the skirt of the elf peasant woman when she sits, horses through their cloth; mages have no posts in castles.
+
+## Decided for the next round (player, 2026-12-27)
+Yes: fighting by hand (1) with camera shake when hitting and being hit; order of units (2); fallen player's view; marks on the compass; short freezes; besiegers start close to the castle but split over several places, defenders split inside it; the hero commands groups near him (follow, hold the line, charge, volley); **pikemen**: better spearmen who stop cavalry, with shields as tall as a man like Roman soldiers; weather: sandstorm, and rain that makes mud and slows riders.
+Models: build only the finest mesh by hand, a script makes the coarser ones.
+Stays as it is: the dark blood moon. Not now: open plain map, campaign (good idea, later). No: war cry and duel skills.
