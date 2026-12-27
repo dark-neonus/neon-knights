@@ -35,3 +35,11 @@ On the respawn page, in the armies and wherever units are chosen (`KINDS` in `ba
 Yes: fighting by hand (1) with camera shake when hitting and being hit; order of units (2); fallen player's view; marks on the compass; short freezes; besiegers start close to the castle but split over several places, defenders split inside it; the hero commands groups near him (follow, hold the line, charge, volley); **pikemen**: better spearmen who stop cavalry, with shields as tall as a man like Roman soldiers; weather: sandstorm, and rain that makes mud and slows riders.
 Models: build only the finest mesh by hand, a script makes the coarser ones.
 Stays as it is: the dark blood moon. Not now: open plain map, campaign (good idea, later). No: war cry and duel skills.
+
+### Pikemen (approved 2026-12-27)
+Reference: `worktrees.local/shots/ref_pikemen_preview.png` (or the full picture beside it): human in steel and bronze with a blue crest and a golden lion, elf in green and gold leaves with a winged helmet, armoured skeleton with horns. All as in the picture, except:
+- **Shield 2x as high and 1.5x as wide as drawn: about 1.9 m by 0.85 m**, curved, as tall as the man. In a line they stand so close (about 0.9 m) that the shields close into a wall without gaps.
+- Pike about 1.5x as long as drawn, over the shield's edge and past the row in front.
+- In first person the shield must not hide the view: low at the side while walking, up only while blocking.
+- They stand in the front row of battle lines; riders who charge into them from the front are stopped and hurt.
+- First unit made with the finest mesh only, the coarser ones by script; the outline of shield and pike must survive.
