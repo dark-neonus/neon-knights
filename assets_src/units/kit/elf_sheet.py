@@ -57,7 +57,7 @@ def main(out):
          "gold": m(gold, keep=.15, contrast=.9, tint=(204, 154, 56)), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(140, 98, 50)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(102, 78, 48)),
          "leather": m(leather, keep=.2, contrast=.8, tint=(108, 74, 46)), "wood": m(wood, keep=.2, contrast=1.2, tint=(128, 92, 56)),
          "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .2), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(78, 100, 52)),
-         "fur": m(fur, keep=.4, contrast=.85, gain=1.15), "muzzle": m(fur, keep=.3, contrast=.5, tint=(140, 100, 64)), "feather": m(feather, keep=.4, gain=1.1),
+         "fur": m(fur, keep=.3, contrast=.6, gain=1.15), "muzzle": m(fur, keep=.3, contrast=.5, tint=(140, 100, 64)), "feather": m(feather, keep=.4, gain=1.1),
          "bone": m(wood, keep=.2, contrast=.5, tint=(226, 214, 186)), "hair": m(wood, keep=.2, contrast=.9, tint=(222, 204, 158)),
          "moss": m(fur, keep=.3, contrast=1.0, tint=(92, 110, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(116, 112, 40))}
     tall = bark[:bark.shape[0] // 2]  # long calm grain for trunks and limbs
