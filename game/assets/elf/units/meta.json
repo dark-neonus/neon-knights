@@ -1,12 +1,55 @@
 {
  "units": {
+  "E-G01": {
+   "name": "Spirit unicorn",
+   "race": "Elf",
+   "tris": [
+    4922,
+    1558,
+    418
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Horse by Lyndon (CC0), adapted",
+   "own_rig": true,
+   "spirit": true
+  },
   "E-U01": {
    "name": "Blade Dancer",
    "race": "Elf",
    "tris": [
-    3922,
-    1154,
-    275
+    7600,
+    1952,
+    425
    ],
    "clips": [
     "u01_sword_idle",
@@ -44,15 +87,16 @@
     "u01_death_thrown",
     "u01_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U02": {
    "name": "Thorn Guard",
    "race": "Elf",
    "tris": [
-    3970,
-    1167,
-    284
+    8369,
+    1936,
+    424
    ],
    "clips": [
     "u02_spear_idle",
@@ -90,15 +134,16 @@
     "u02_death_thrown",
     "u02_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U03": {
    "name": "Elven Archer",
    "race": "Elf",
    "tris": [
-    3948,
-    1191,
-    271
+    8380,
+    1919,
+    440
    ],
    "clips": [
     "u03_bow_idle",
@@ -135,107 +180,16 @@
     "u03_death_thrown",
     "u03_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, ranger outfit and animations; leaves, ears and bow generated"
-  },
-  "E-U05": {
-   "name": "Bark Knight",
-   "race": "Elf",
-   "tris": [
-    3716,
-    1158,
-    295
-   ],
-   "clips": [
-    "u05_block",
-    "u05_shield_run",
-    "u05_attack_chop",
-    "u05_attack_overhead",
-    "u05_attack_finisher",
-    "u05_attack_bash",
-    "u05_hit_front",
-    "u05_hit_head",
-    "u05_hit_left",
-    "u05_hit_right",
-    "u05_hit_back",
-    "u05_knockdown",
-    "u05_death_forward",
-    "u05_death_twist",
-    "u05_death_thrown",
-    "u05_death_crumple"
-   ],
-   "states": [
-    "u05_block",
-    "u05_shield_run",
-    "u05_attack_chop",
-    "u05_attack_overhead",
-    "u05_attack_finisher",
-    "u05_attack_bash",
-    "u05_hit_front",
-    "u05_hit_head",
-    "u05_hit_left",
-    "u05_hit_right",
-    "u05_hit_back",
-    "u05_knockdown",
-    "u05_death_forward",
-    "u05_death_twist",
-    "u05_death_thrown",
-    "u05_death_crumple"
-   ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
-  },
-  "E-U12": {
-   "name": "Elf Queen",
-   "race": "Elf",
-   "tris": [
-    9960,
-    2555,
-    765
-   ],
-   "clips": [
-    "u12_staff_idle",
-    "u12_run",
-    "u12_attack_slash",
-    "u12_attack_backhand",
-    "u12_attack_finisher",
-    "u12_attack_lunge",
-    "u12_hit_front",
-    "u12_hit_head",
-    "u12_hit_left",
-    "u12_hit_right",
-    "u12_hit_back",
-    "u12_knockdown",
-    "u12_death_forward",
-    "u12_death_twist",
-    "u12_death_thrown",
-    "u12_death_crumple"
-   ],
-   "states": [
-    "u12_staff_idle",
-    "u12_run",
-    "u12_attack_slash",
-    "u12_attack_backhand",
-    "u12_attack_finisher",
-    "u12_attack_lunge",
-    "u12_hit_front",
-    "u12_hit_head",
-    "u12_hit_left",
-    "u12_hit_right",
-    "u12_hit_back",
-    "u12_knockdown",
-    "u12_death_forward",
-    "u12_death_twist",
-    "u12_death_thrown",
-    "u12_death_crumple"
-   ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U04": {
    "name": "Ranger",
    "race": "Elf",
    "tris": [
-    3964,
-    1166,
-    288
+    8103,
+    1857,
+    425
    ],
    "clips": [
     "u04_xbow_idle",
@@ -272,15 +226,63 @@
     "u04_death_thrown",
     "u04_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, ranger outfit and animations; hat, leaves and crossbow generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
+  },
+  "E-U05": {
+   "name": "Golden Knight",
+   "race": "Elf",
+   "tris": [
+    8359,
+    1925,
+    415
+   ],
+   "clips": [
+    "u05_block",
+    "u05_shield_run",
+    "u05_attack_chop",
+    "u05_attack_overhead",
+    "u05_attack_finisher",
+    "u05_attack_bash",
+    "u05_hit_front",
+    "u05_hit_head",
+    "u05_hit_left",
+    "u05_hit_right",
+    "u05_hit_back",
+    "u05_knockdown",
+    "u05_death_forward",
+    "u05_death_twist",
+    "u05_death_thrown",
+    "u05_death_crumple"
+   ],
+   "states": [
+    "u05_block",
+    "u05_shield_run",
+    "u05_attack_chop",
+    "u05_attack_overhead",
+    "u05_attack_finisher",
+    "u05_attack_bash",
+    "u05_hit_front",
+    "u05_hit_head",
+    "u05_hit_left",
+    "u05_hit_right",
+    "u05_hit_back",
+    "u05_knockdown",
+    "u05_death_forward",
+    "u05_death_twist",
+    "u05_death_thrown",
+    "u05_death_crumple"
+   ],
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U06": {
    "name": "Dendroid",
    "race": "Elf",
    "tris": [
-    4320,
-    1663,
-    604
+    8552,
+    1823,
+    280
    ],
    "clips": [
     "u06_fist_idle",
@@ -317,15 +319,16 @@
     "u06_death_thrown",
     "u06_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U07": {
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    4381,
-    1668,
-    590
+    8462,
+    1963,
+    440
    ],
    "clips": [
     "u07_great_idle",
@@ -362,7 +365,8 @@
     "u07_death_thrown",
     "u07_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U08": {
    "name": "Unicorn Knight",
@@ -656,48 +660,51 @@
     }
    }
   },
-  "E-G01": {
-   "name": "Spirit unicorn",
+  "E-U12": {
+   "name": "Elf Queen",
    "race": "Elf",
    "tris": [
-    4922,
-    1558,
-    418
+    9960,
+    2555,
+    765
    ],
    "clips": [
-    "ride_idle",
-    "ride_run",
-    "ride_slash_right",
-    "ride_slash_left",
-    "ride_thrust",
-    "ride_rear_strike",
-    "ride_hit_a",
-    "ride_hit_b",
-    "ride_rear_back",
-    "ride_death_left",
-    "ride_death_right"
+    "u12_staff_idle",
+    "u12_run",
+    "u12_attack_slash",
+    "u12_attack_backhand",
+    "u12_attack_finisher",
+    "u12_attack_lunge",
+    "u12_hit_front",
+    "u12_hit_head",
+    "u12_hit_left",
+    "u12_hit_right",
+    "u12_hit_back",
+    "u12_knockdown",
+    "u12_death_forward",
+    "u12_death_twist",
+    "u12_death_thrown",
+    "u12_death_crumple"
    ],
    "states": [
-    "ride_idle",
-    "ride_run",
-    "ride_slash_right",
-    "ride_slash_left",
-    "ride_thrust",
-    "ride_rear_strike",
-    "ride_hit_a",
-    "ride_hit_b",
-    "ride_hit_a",
-    "ride_hit_b",
-    "ride_hit_a",
-    "ride_rear_back",
-    "ride_death_left",
-    "ride_death_right",
-    "ride_death_left",
-    "ride_death_right"
+    "u12_staff_idle",
+    "u12_run",
+    "u12_attack_slash",
+    "u12_attack_backhand",
+    "u12_attack_finisher",
+    "u12_attack_lunge",
+    "u12_hit_front",
+    "u12_hit_head",
+    "u12_hit_left",
+    "u12_hit_right",
+    "u12_hit_back",
+    "u12_knockdown",
+    "u12_death_forward",
+    "u12_death_twist",
+    "u12_death_thrown",
+    "u12_death_crumple"
    ],
-   "source": "Horse by Lyndon (CC0), adapted",
-   "own_rig": true,
-   "spirit": true
+   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
   "E-U13": {
    "name": "Warden",

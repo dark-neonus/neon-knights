@@ -1,0 +1,95 @@
+"""Writes game/assets/elf/units/kit.png from the two sheets (both generated with Gemini for this project):
+tools/voice/env/bin/python -m kit.elf_sheet (from assets_src/units)"""
+import json, os, sys
+import numpy as np
+from PIL import Image, ImageDraw
+from .layout import CELL, STRIP_H, STRIP_W
+from .elf_names import CELLS, LAYOUT
+from . import sheet as S
+
+UNITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def scales(n, step=48):
+    """Rows of rounded scales, each with a lit lower rim and shade under the row above."""
+    y, x = np.mgrid[0:n, 0:n].astype(float)
+    out = np.full((n, n), .30)
+    half = step / 2
+    for r in range(int(n / half) + 3, -3, -1):  # lower rows first, upper rows lie over them
+        cy = r * half
+        cx = (r % 2) * half
+        dx = (x - cx + half) % step - half
+        d = np.hypot(dx / (step * .56), (y - cy) / (step * .80))
+        inside = (d < 1) & (y >= cy - half * .6)
+        v = .34 + .16 * np.clip((y - cy) / step + .35, 0, 1) + .16 * (d > .80) - .08 * (np.abs(dx) < 1.5)
+        out = np.where(inside, v, out)
+    return out
+
+
+def leaf_veins(n):
+    """The face of the great leaf: green turning gold at the rim, golden midrib and side veins."""
+    y, x = np.mgrid[0:n, 0:n].astype(float) / n
+    d = np.hypot((x - .5) / .34, (y - .52) / .5)[..., None]
+    c = np.array((92, 120, 34)) + (np.array((168, 150, 52)) - (92, 120, 34)) * np.clip(d, 0, 1) ** 2
+    im = Image.fromarray(c.clip(0, 255).astype("u1"))
+    g = ImageDraw.Draw(im)
+    gold = (232, 196, 92)
+    g.line([(n * .5, n * .98), (n * .5, n * .02)], gold, int(n * .022))
+    for i in range(6):
+        t = .80 - .125 * i
+        for q in (-1, 1):
+            pts = [(n * (.5 + q * .34 * s * (1 - .08 * i)), n * (t - .20 * s ** .8)) for s in np.linspace(0, 1, 9)]
+            g.line(pts, gold, max(int(n * (.013 - .001 * i)), 3))
+            for j in (3, 5):
+                px, py = pts[j]
+                g.line([(px, py), (px + q * n * .07, py - n * .015)], (206, 180, 80), int(n * .006))
+    return np.asarray(im, float) / 255
+
+
+def main(out):
+    mats, orn = S.read(UNITS + "/sheets/mat_elf.png"), S.read(UNITS + "/sheets/orn_elf.png")
+    t = mats.shape[0] // 3
+    sw = lambda i: mats[i // 3 * t:(i // 3 + 1) * t, i % 3 * t:(i % 3 + 1) * t]
+    leaf, autumn, bark, gold, wood, leather, weave, fur, feather = map(sw, range(9))
+    m = lambda s, **k: S.material(s, CELL, **k)
+    flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
+    p = {"leaf": m(leaf, keep=.3, contrast=.85, gain=.95), "autumn": m(autumn, keep=.3, contrast=.8, gain=1.05), "bark": m(bark, keep=.3, contrast=.85, gain=1.3),
+         "gold": m(gold, keep=.15, contrast=.9, tint=(212, 170, 82)), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(140, 98, 50)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(102, 78, 48)),
+         "leather": m(leather, keep=.2, contrast=.8, tint=(108, 74, 46)), "wood": m(wood, keep=.2, contrast=1.2, tint=(128, 92, 56)),
+         "cloth_b": (m(weave, repeat=3, keep=.1, contrast=.45, tint=(108, 108, 108)), .2), "cloth_g": m(weave, repeat=3, keep=.1, contrast=.45, tint=(78, 100, 52)),
+         "fur": m(fur, keep=.4, contrast=.85, gain=1.15), "muzzle": m(fur, keep=.3, contrast=.5, tint=(172, 130, 88)), "feather": m(feather, keep=.4, gain=1.1),
+         "bone": m(wood, keep=.2, contrast=.5, tint=(226, 214, 186)), "hair": m(wood, keep=.2, contrast=.9, tint=(222, 204, 158)),
+         "moss": m(fur, keep=.3, contrast=1.0, tint=(92, 110, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(116, 112, 40))}
+    s = np.tile(scales(CELL // 2, 32), (2, 2))
+    p["scale"] = (np.dstack([s] * 3), .2)
+    p["leafshield"] = leaf_veins(CELL)
+    p["black"], p["glow"], p["white"], p["skin"] = flat((18, 16, 14)), flat((255, 184, 56)), flat((238, 236, 222)), flat((184, 140, 110))
+    steel = p["gold"].mean(2, keepdims=True)
+    p["steel"] = np.clip(steel / steel.mean() * np.array((182, 190, 198)) / 255, 0, 1)
+    p["iron"] = p["steel"] * .48
+    # ornaments, boxes on the 2048 sheet
+    k = orn.shape[0] / 2048
+    cut = lambda *b: S.cut_out(orn, [int(v * k) for v in b])
+    tree, leaf_o, moon, flower = cut(95, 106, 731, 843), cut(761, 914, 1037, 1277), cut(1126, 906, 1473, 1264), cut(1518, 912, 1892, 1277)
+    blue = p["cloth_b"][0]
+    p["tree_b"] = S.put(blue * .8, .2, tree, .96)
+    p["leaf_e"] = S.put(p["bronze"], 1, leaf_o, .92)
+    p["flower_l"] = S.put(p["leather"], 1, flower, .96)
+    p["moon_b"] = S.put(blue, .2, moon, .85)
+    for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
+        band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
+        w = int(band.shape[1] * STRIP_H / band.shape[0])
+        band = S.resize(band, w, STRIP_H)
+        p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
+    S.save(LAYOUT, p, out)
+    # roughness and metalness of every cell, four to a row
+    like = {"gold": (.44, .40), "bronze": (.48, .35), "bronze_d": (.52, .30), "steel": (.40, .40), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
+            "leafshield": (.55, .15), "leather": (.66, 0), "skin": (.75, 0)}
+    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
+    with open(out[:-4] + ".json", "w") as f:
+        json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)
+    print("wrote", out, LAYOUT.size)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(UNITS)) + "/game/assets/elf/units/kit.png")
