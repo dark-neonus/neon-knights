@@ -233,8 +233,8 @@
    "name": "Golden Knight",
    "race": "Elf",
    "tris": [
-    8792,
-    1925,
+    8823,
+    1939,
     415
    ],
    "clips": [
@@ -280,8 +280,8 @@
    "name": "Dendroid",
    "race": "Elf",
    "tris": [
-    8887,
-    1988,
+    8936,
+    1982,
     280
    ],
    "clips": [
@@ -326,7 +326,7 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8891,
+    8918,
     1923,
     439
    ],

@@ -366,18 +366,19 @@ def bell(at, r=.026, bone="Head"):
 
 
 def stag_mask():
-    ps = E.skull("black", .96)
+    ps = E.skull("cloth_g", 1.05, (0, 0, -.012))
     o = HEAD + (0, .025, .035)
-    ps.append(kept(K.ball(o + (0, .022, .012), .088, .090, .075, "bone", K.n(12, 9, 6), K.n(8, 5, 3), w="Head")))
+    ps.append(kept(K.ball(o + (0, .022, .012), .088, .090, .075, "hair", K.n(12, 9, 6), K.n(8, 5, 3), w="Head")))
+    ps.append(kept(K.tube([o + (0, .035, .03), o + (0, .02, -.04), HEAD + (0, .01, -.07)], [.080, .072, .030], "hair", K.n(10, 7, 4), w="Head", smooth=80)))
     muzzle = [o + (0, .015, .055), o + (0, -.055, .110), o + (0, -.125, .140), o + (0, -.170, .150)]
-    ps.append(kept(K.tube(muzzle, [.062, .040, .028, .022], "bone", K.n(10, 7, 4), w="Head", flat=.85, up=(0, 0, 1))))
+    ps.append(kept(K.tube(muzzle, [.062, .040, .028, .022], "hair", K.n(10, 7, 4), w="Head", flat=.85, up=(0, 0, 1))))
     for q in (-1, 1):
         ps.append(kept(leaf(K, o + (q * .020, .048, .084), (q, -.12, -.25), (q * .3, .1, 1), .072, .050, "black", "Head", two=False)))
         if K.lod < 2:
             ps.append(K.ball(o + (q * .046, .040, .088), .010, .010, .006, "glow", 6, 3, w="Head"))
-            ps.append(leaf(K, o + (q * .006, .085, .080), (q, .12, -.3), (0, .3, 1), .09, .028, "bone", "Head", two=False))
+            ps.append(leaf(K, o + (q * .006, .085, .080), (q, .12, -.3), (0, .3, 1), .09, .028, "hair", "Head", two=False))
             ps.append(leaf(K, o + (q * .008, -.160, .168), (q * .5, -.6, 0), (0, 0, 1), .032, .016, "black", "Head", two=False))
-            ps.append(leaf(K, o + (q * .075, .045, .0), (q, .25, -.35), (0, 0, 1), .13, .065, "bone", "Head"))
+            ps.append(leaf(K, o + (q * .075, .045, .0), (q, .25, -.35), (0, 0, 1), .13, .065, "hair", "Head"))
     ps += antlers(o + (0, .085, -.005), 1.15, "wood")
     if K.lod < 2:
         for q in (-1, 1):
@@ -420,7 +421,7 @@ def u05():
 
 
 # --- U06 Dendroid ---------------------------------------------------------------------------------------------------------
-def sculpted(kind, slot, segs, pick_mat):
+def sculpted(kind, slot, segs, pick_mat, soft=75):
     """A sculpted body with the kit's picture. pick_mat: centres of the faces -> [(mask, cell), ...], the first that fits wins."""
     b = body_of(kind, slot, man_segs(*segs)).levels()[K.lod]
     v, f, w = b["v"], b["f"], b["w"]
@@ -436,7 +437,7 @@ def sculpted(kind, slot, segs, pick_mat):
         if not m.any():
             continue
         used, back = np.unique(f[m], return_inverse=True)
-        p = K.piece(v[used], back.reshape(-1, 3), mat, w=w[used], smooth=75)
+        p = K.piece(v[used], back.reshape(-1, 3), mat, w=w[used], smooth=soft)
         ps.append({**p, "keep": True, "skin": True})
     return ps
 
@@ -549,6 +550,11 @@ def u06():
         ps.append(kept(branch(K, [(q * .06, 1.77, .03), (q * .19, 1.90, .06), (q * .23, 2.05, .07)], [.030, .020, .003], "wood", "Head")))
         ps.append(kept(branch(K, [(q * .19, 1.90, .06), (q * .33, 1.94, .08)], [.016, .002], "wood", "Head")))
     ps += tree_face() + heart()
+    for i, x in enumerate((-.09, -.035, .03, .085)):  # the back is no plank: roots climb it
+        ps.append(branch(K, [(x * .8, .98, -.165), (x * 1.3 + .03 * (i % 2), 1.14, -.19), (x * .6, 1.30, -.215), (x * 1.8, 1.50, -.19)], [.028, .032, .028, .016], "wood" if i % 2 else "trunk", "body", 5))
+    if K.lod < 2:
+        for i, (x, y) in enumerate(((-.12, 1.52), (-.04, 1.46), (.06, 1.55), (.13, 1.47), (-.08, 1.36), (.02, 1.27))):
+            ps.append(leaf(K, (x, y, -.225), (x, -1, -.12), (x, .2, -1), .17, .11, "moss" if i % 2 else "crown_d", "spine_03"))
     for i, a in enumerate(np.linspace(-np.pi, np.pi, K.n(15, 9, 5), endpoint=False)):  # strands of moss from the hips
         d = V(np.sin(a), 0, np.cos(a))
         front = abs(a) < .4
@@ -579,16 +585,15 @@ def u07():
 
     def mats(c):
         x, y, z = c[:, 0], c[:, 1], c[:, 2]
-        nose = np.linalg.norm(c - (0, 1.655, .352), axis=1) < .030
         claws = ((np.abs(x) > .745) & (y < 1.362) & (np.abs(x) < .83)) | ((y < .035) & (z > .14))
         muzzle = (z > .185) & (y > 1.52) & (y < 1.70) & (np.abs(x) < .10)
-        return [(nose | claws, "black"), (muzzle, "muzzle"), (np.ones(len(c), bool), "fur")]
-    ps = sculpted(BearMan, "own2", (.09, .11, .18), mats)
+        return [(claws, "black"), (muzzle, "muzzle"), (np.ones(len(c), bool), "fur")]
+    ps = sculpted(BearMan, "own2", (.09, .11, .18), mats, 180)
     ps.append(kept(K.ball((0, 1.657, .342), .036, .027, .024, "black", 9, 5, w="Head")))
     if K.lod < 2:  # far away the sculpted head is enough
         # broad forehead, long rounded muzzle, nose, small eyes, round ears
-        ps.append(kept(K.ball((0, 1.722, .058), .128, .098, .112, "fur", K.n(14, 10, 6), K.n(9, 6, 4), w="Head", smooth=80)))
-        ps.append(kept(K.tube([(0, 1.690, .12), (0, 1.668, .21), (0, 1.652, .29), (0, 1.648, .335)], [.092, .068, .052, .036], "muzzle", K.n(14, 9, 6), w="Head", flat=.86, up=(0, 1, 0), smooth=80)))
+        ps.append(kept(K.ball((0, 1.722, .058), .138, .112, .128, "fur", K.n(16, 10, 6), K.n(11, 6, 4), w="Head", smooth=180)))
+        ps.append(kept(K.tube([(0, 1.690, .12), (0, 1.668, .21), (0, 1.652, .29), (0, 1.648, .335)], [.092, .068, .052, .036], "muzzle", K.n(14, 9, 6), w="Head", flat=.86, up=(0, 1, 0), smooth=180)))
         ps.append(kept(K.tube([(0, 1.745, .13), (0, 1.710, .22), (0, 1.682, .30)], [.042, .032, .018], "fur", K.n(9, 6, 4), w="Head", smooth=80)))
         ps.append(kept(K.tube([(0, 1.625, .11), (0, 1.605, .22), (0, 1.608, .29)], [.062, .040, .022], "muzzle", K.n(10, 7, 4), w="Head", flat=.7, up=(0, 1, 0), smooth=80)))
         ps.append(kept(K.ball((0, 1.668, .345), .034, .025, .022, "black", K.n(10, 7, 5), K.n(6, 4, 3), w="Head")))
