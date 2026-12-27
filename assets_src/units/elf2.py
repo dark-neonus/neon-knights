@@ -377,5 +377,8 @@ UNITS |= {"E-G01": spirit_unit(HORSE, "Spirit unicorn", horn=True), "E-U13": sol
 UNITS["E-U12"] = soldier("Elf Queen", lambda lod: heroes.elf_queen(FIT_SHE, SHE, lod) + [keep(S.place(heroes.queen_sword(leaf_sword(lod, 1.0, .062, .07, True), lod), GR, "hand_r"))], ["staff_idle", *UNITS["E-U01"]["states"][1:]], SRC_ALL) | {"budget": heroes.HERO}
 UNITS["E-U13"]["budget"], UNITS["E-U13r"]["budget"] = GENERAL, GENERAL_RIDES
 WEAPONS |= {"E-W04": ("Heartwood crossbow", e_xbow(0)), "E-W09": ("Log", log_club(0)), "E-W10": ("Rider's blade", leaf_sword(0, .95, .050, .10, True)), "E-W11": ("Staff of sunfire", e_fire(0)), "E-W12": ("Flowering staff", e_vine(0))}
+import pikemen
+UNITS["E-U17"] = pikemen.unit("Glaive Guard", pikemen.e_u17, RIG, "Quaternius (CC0) body, hair and animations; armour, shield and pike generated")
+WEAPONS |= {"E-W15": ("Leaf pike", pikemen.weapon(pikemen.pike_of_elves())), "E-W16": ("Living shield", pikemen.shield_piece(pikemen.arms_of_elves()))}
 if __name__ == "__main__":
     write(U.OUT, "Elf", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS, PICTURES)
