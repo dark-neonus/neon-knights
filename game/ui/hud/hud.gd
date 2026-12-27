@@ -33,7 +33,7 @@ var bars_text: Control             # unit, health, healing packs
 var items: Control
 var top_text: Control              # scores, time
 var strip: TextureRect
-var marks: Array[Dictionary] = []     # flags and castles under the compass: {node, tick, wide, x, flag or castle}
+var marks: Array[Dictionary] = []     # flags and castles under the compass: {node, tick, wide, x, flag or castle; a flag over a keep also has keep}
 var marked := 0                         # flags and castles they were made for
 var chart := Chart.new()              # the map in the corner
 var foes_layer: Control               # the last enemies
@@ -474,6 +474,7 @@ func _make_marks(list: Array) -> void:
 			f.add_child(letter)
 			if keeps.has(i):
 				var k: Dictionary = keeps[i]
+				m.keep = k
 				var sign := Control.new()
 				sign.mouse_filter = MOUSE_FILTER_IGNORE
 				sign.draw.connect(func() -> void:
