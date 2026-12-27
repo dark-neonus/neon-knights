@@ -1015,6 +1015,25 @@ mod tests {
                 println!("  {}s {}", s.tick / 30, if matches!(e.what, What::Place) { format!("place {} to {}", e.a, e.b) } else { format!("team {}: {} {}", e.b, ["", "mass", "pincer", "feint", "hold", "raid", "bombard", "storm", "regroup", "sally", "keep", "stand", "hunt"][e.a as usize % 100], e.a as usize / 100) });
             }
         }
+        // SHOT=<file>.ppm: the field from above at the end, two metres a pixel.
+        if let Some(f) = std::env::var_os("SHOT") {
+            let (w, t) = ((s.terrain.size / 2.0) as usize, &s.terrain);
+            let mut px: Vec<[u8; 3]> = (0..w * w).map(|i| {
+                let (x, z) = ((i % w) as f32 * 2.0 + 1.0, (i / w) as f32 * 2.0 + 1.0);
+                let h = t.height(x, z);
+                let light = (0.75 + 0.12 * (h - t.height((x - 4.0).max(0.0), (z - 4.0).max(0.0)))).clamp(0.35, 1.1) * if t.is_blocked(x, z) { 0.6 } else { 1.0 };
+                (if h < crate::land::world::WATER { [50.0, 90.0, 140.0] } else { [105.0, 120.0, 85.0] }).map(|c: f32| (c * light) as u8)
+            }).collect();
+            let mut dot = |p: (f32, f32), r: i32, c: [u8; 3]| for dz in -r..=r { for dx in -r..=r {
+                let (x, z) = ((p.0 / 2.0) as i32 + dx, (p.1 / 2.0) as i32 + dz);
+                if x >= 0 && z >= 0 && x < w as i32 && z < w as i32 { px[z as usize * w + x as usize] = c }
+            } };
+            s.terrain.works.pieces.iter().filter(|p| siege::soft(p.id)).for_each(|p| dot((p.pos[0], p.pos[2]), 2, [190, 185, 170]));
+            s.game.as_ref().unwrap().flags.iter().for_each(|f| dot(f.pos, 5, [250, 220, 60]));
+            s.places.iter().for_each(|p| dot((p.pos[0], p.pos[2]), 4, [220, 120, 240]));
+            s.units.iter().filter(|u| u.alive && !civil(u)).for_each(|u| dot((u.pos[0], u.pos[2]), if u.kind == BEAST { 3 } else { 1 }, [[90, 200, 255], [255, 80, 60]][u.team as usize]));
+            std::fs::write(f, [format!("P6 {w} {w} 255\n").into_bytes(), px.concat()].concat()).unwrap();
+        }
         spent.sort_by(|a, b| b.total_cmp(a));
         println!("winner {}, kills {:?}, turned back {back:?}, ways {}, ticks {:.1} ms, one of 100 {:.1} ms", s.game.as_ref().unwrap().winner, s.kills, s.ways.len(), spent.iter().sum::<f32>() / spent.len() as f32, spent[spent.len() / 100]);
     }
