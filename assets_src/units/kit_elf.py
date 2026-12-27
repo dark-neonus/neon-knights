@@ -1295,13 +1295,9 @@ def skull_staff():
     """A pale staff with the skull of a deer and hanging charms."""
     ys = np.linspace(-1.08, .62, K.n(9, 6, 3))
     ps = [K.tube([(.016 * np.sin(i * 1.9) * (abs(y) > .2), y, .016 * np.cos(i * 2.3) * (abs(y) > .2)) for i, y in enumerate(ys)], np.linspace(.015, .022, len(ys)), "wood", K.n(7, 5, 3), w="hand_r")]
-    ps.append(K.ball((0, .70, .01), .055, .068, .052, "hair", K.n(10, 7, 5), K.n(7, 5, 3), w="hand_r"))
-    ps.append(K.tube([(0, .70, .04), (0, .64, .09), (0, .57, .115)], [.042, .026, .010], "hair", K.n(8, 6, 4), w="hand_r"))
-    for q in (-1, 1):
-        ps.append(K.ball((q * .024, .71, .052), .015, .017, .008, "black", 6, 4, w="hand_r"))
-        ps.append(K.tube([(q * .03, .74, 0), (q * .09, .82, -.01), (q * .11, .92, .0)], [.014, .010, .002], "wood", K.n(5, 4, 3), w="hand_r"))
+    ps.append(kept(heads.piece(K, "deerskull", "deerskull")))
+    for q in (-1, 1):  # charms under the antlers
         if K.lod < 2:
-            ps.append(K.tube([(q * .08, .80, -.01), (q * .16, .85, 0)], [.008, .002], "wood", 4, w="hand_r"))
             ps.append(K.tube([(q * .07, .80, -.01), (q * .075, .68, 0)], .003, "leather", 3, w="hand_r", caps=(False, False)))
             ps.append(K.ball((q * .075, .66, 0), .012, .022, .012, "glow" if q > 0 else "gold", 6, 4, w="hand_r"))
     return merge(ps)
@@ -1528,17 +1524,6 @@ def u15():
     return ps
 
 
-def shoulder_owl():
-    o = V(-.225, 1.60, -.04)
-    ps = [kept(K.ball(o, .060, .088, .058, "muzzle", K.n(10, 7, 5), K.n(7, 5, 3), w="clavicle_r")), kept(K.ball(o + (0, .115, .008), .060, .052, .052, "muzzle", K.n(10, 7, 5), K.n(7, 5, 3), w="clavicle_r"))]
-    for q in (-1, 1):
-        ps.append(kept(leaf(K, o + (q * .035, .150, .0), (q * .5, 1, 0), (0, 0, 1), .060, .030, "wood", "clavicle_r")))
-        ps.append(lit(K.ball(o + (q * .023, .120, .055), .013, .013, .006, "glow", 8, 4, w="clavicle_r"), .15))
-        ps.append(K.tube([o + (q * .045, .02, -.01), o + (q * .055, -.05, -.03), o + (q * .025, -.12, -.05)], [.028, .030, .004], "wood", K.n(6, 4, 3), w="clavicle_r", flat=.4))
-    ps.append(K.tube([o + (0, .112, .056), o + (0, .092, .066)], [.010, .001], "black", 5, w="clavicle_r"))
-    return ps
-
-
 def mushroom_basket():
     """A great basket of glowing mushrooms, hung by its handle from her hand."""
     b = V(0, -.27, 0)
@@ -1605,7 +1590,7 @@ def u16():
         ps.append(K.tube([(x, 1.0, z), (x * 1.15, .84, z + .03), (x * 1.3, .68 - .03 * k, z + .02)], [.022, .014, .002], mat, 4, w="pelvis"))
     if K.lod < 2:
         ps += tuft(K, (-.20, .86, .09), .07, K.n(5, 4), .17, "leaf", "pelvis", 4) + tuft(K, (.19, .90, .08), .05, K.n(3, 3), .15, "crown", "pelvis", 8)
-    return ps + shoulder_owl() + [weapon(mushroom_basket(), "l")]
+    return ps + [free(kept(heads.piece(K, "woodowl", "woodowl")))] + [weapon(mushroom_basket(), "l")]
 
 
 def u11():

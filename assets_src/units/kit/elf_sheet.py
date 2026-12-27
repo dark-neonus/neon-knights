@@ -131,6 +131,7 @@ def main(out):
     hero = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float)[3072:4096, 1024:2048] / 255
     p["hero"] = hero[..., :3], hero[..., 3]
     del p["bark"], p["feather"], p["jerkin"]  # bark is only a swatch; the other two gave their cells to the eagle
+    p["deerskull"], p["woodowl"] = heads.cell("deerskull", 256), heads.cell("woodowl", 256)
     p["eaglehead"], p["eaglebody"] = heads.cell("eaglehead"), heads.cell("eaglebody")
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row
