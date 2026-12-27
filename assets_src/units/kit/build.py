@@ -1,0 +1,50 @@
+"""Inside Blender: builds one unit of a people into a part file, or joins the parts into meta.json, clips and kit_shade.png.
+Every unit is its own process (kit/drive.py starts them), so shared files are written only by the join."""
+import json, os, pickle, sys
+import numpy as np
+import common
+from common import U, write, write_clips, old_clips
+from . import bake
+
+
+def _cached_clips(rig, cache):
+    """The common movements take long to make and never change between units."""
+    src = [common.SRC + "/base/rig.py", common.HERE + "/clips.py", common.HERE + "/more_clips.py"]
+    path, make = f"{cache}/clips_{int(max(os.path.getmtime(p) for p in src))}.pkl", rig.all_clips
+
+    def clips():
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                return pickle.load(f)
+        made = make()
+        with open(f"{path}.{os.getpid()}", "wb") as f:
+            pickle.dump(made, f)
+        os.replace(f"{path}.{os.getpid()}", path)
+        return made
+    rig.all_clips = clips
+
+
+def run(race, rig, ids, unit):
+    """ids: the kit units of the race in the order of their cells on kit_shade.png. unit(uid) -> its entry for common.write.
+    Arguments after "--": out folder, cache folder, then a unit id or "join" and ids."""
+    out, cache, what, *rest = sys.argv[sys.argv.index("--") + 1:]
+    _cached_clips(rig, cache)
+    if what != "join":
+        u = unit(what) | {"pack": lambda ps, lod: bake.pack(ps, lod, f"{cache}/{what}.shade.npz", ids.index(what))}
+        write(out, race, rig, None, None, {what: u}, {}, None, part=f"{cache}/{what}.part.npz")
+        return
+    with open(out + "/meta.json") as f:
+        meta = json.load(f)
+    own, cells = old_clips(out, meta), {}
+    for uid in rest:
+        p = np.load(f"{cache}/{uid}.part.npz")
+        meta["units"][uid] = json.loads(str(p["meta"]))
+        own.update({n: (p["clip_" + n], loop) for n, loop in json.loads(str(p["loops"])).items()})
+        cells[ids.index(uid)] = np.load(f"{cache}/{uid}.shade.npz")["cell"]
+    rig.made = rig.all_clips()
+    meta["clips"] = write_clips(rig, out + "/clips.glb", own)
+    meta["units"] = {k: meta["units"][k] for k in sorted(meta["units"])}
+    bake.join(out + "/kit_shade.png", cells)
+    with open(out + "/meta.json", "w") as f:
+        json.dump(meta, f, indent=1)
+    print("joined", " ".join(rest))

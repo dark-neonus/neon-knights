@@ -4,9 +4,9 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import human2
-from common import U, S, IDX, BONES, keep, write, aim
+from common import U, S, IDX, BONES, keep, aim
 from more import crossbow, lit
-from kit import bake
+from kit import build
 from kit.core import Kit, merge, move, facing, draped, unit
 from kit.layout import head_faces
 from kit.human_names import LAYOUT
@@ -156,7 +156,18 @@ def plate_legs(mat="steel", heavy=0.0):
         ps += M.legging(s, "mail" if K.lod < 2 else mat, .12, .99, .006)
         ps += M.legging(s, mat, .57, .92, 0, rows=[(.57, .018 + heavy), (.62, .024 + heavy), (.80, .026 + heavy), (.92, .018 + heavy)], ridge=.010, ends=(True, True))
         ps += M.sabaton(s, mat, .51, .022 + heavy)
-        ps += M.cop(s, "knee", mat, .066 + heavy, "gold")
+        ps += M.cop(s, "knee", mat, .074 + heavy, "gold")
+        ps += leg_rims(s, "gold" if mat == "steel" else "steel", heavy)
+    return ps
+
+
+def leg_rims(s, trim, heavy=0.0):
+    """Raised edges where the plates of thigh and shin end."""
+    if K.lod:
+        return []
+    ps = []
+    for y, th in ((.575, .030), (.80, .034), (.905, .027), (.46, .034), (.145, .022)):
+        ps += M.legging(s, trim, y, y + .022, th + heavy, rows=[(y, th + heavy), (y + .022, th + heavy)])
     return ps
 
 
@@ -232,8 +243,7 @@ def u01():
     for s, q in SIDES:  # linen wound round the forearms
         ps += M.sleeve(s, "linen", .48, .69, 0, rows=[(x, .026 if i % 2 else .017) for i, x in enumerate(np.linspace(.48, .69, 8))])
         ps += M.sleeve(s, "leather", .60, .63, .032)
-    ps += M.torso("quilt", .016) + M.torso("wool", .026, .95, 1.44) + collar("fur", 1.39, 1.58)
-    ps += M.patch("wool", -.02, .06, 1.20, 1.42, .048, 1, 3, 4, False)[:0] + M.patch("leather", .02, .085, 1.27, 1.45, .058, 1, 3, 4, False)  # the end of the scarf
+    ps += M.torso("quilt", .016) + M.torso("wool", .026, .95, 1.44) + collar("fur", 1.45, 1.585, .03)
     ps += M.pauldron("r", "steel", .95, 2) + M.pauldron("l", "steel", .88, 1)
     ps += M.belt(1.04, .036) + M.belt(.99, .040, buckle=None) + M.pouch(-.17, .96, .08) + M.pouch(.11, .95, .13) + M.strap(1, .036)
     ps += hang([(1.02, 1.0, .155), (.86, 1.1, .175), (.72, 1.15, .185), (.60, 1.18, .19)], -.13, .13, 0, "wool", 1, 6, tear=.05)
@@ -241,7 +251,7 @@ def u01():
     ps += skirt(.70, "quilt", r1=(.20, .165), tear=.03, arc=.55)
     if K.lod == 0:
         for x, y, w, h, f in ((.075, 1.30, .09, .10, 1), (-.085, 1.16, .11, .09, 1), (.04, 1.11, .07, .07, 1), (.05, 1.22, .13, .11, -1), (-.07, 1.36, .08, .08, -1)):
-            ps += M.patch("linen", x - w / 2, x + w / 2, y - h / 2, y + h / 2, .032, f, 3, 3, False)
+            ps += M.patch(("quilt_w", "mail", "quilt")[int(w * 100) % 3], x - w / 2, x + w / 2, y - h / 2, y + h / 2, .032, f, 3, 3, False)
         ps += M.patch("mail", -.13, -.03, 1.22, 1.33, .033, 1, 3, 3, False)
         for x, y, mat in ((-.06, 1.37, "lily_w"), (.055, 1.215, "seal_l"), (-.01, 1.29, "rosette"), (.09, 1.14, "lily_w")):
             ps += M.patch(mat, x - .027, x + .027, y - .027, y + .027, .040, 1, 3, 3)
@@ -256,7 +266,8 @@ def u01():
         ps.append((lit(K.tube([base + (0, h + .004, 0), base + (0, h + .024, 0), base + (0, h + .06, 0)], [.006, .014, .001], "fire", K.n(6, 4, 3), w="Head"))))
     sh = K.plate(round_outline(.20, K.n(20, 12, 8)), "dark", .016, .035, rim="steel", w="lowerarm_l", back="leather")
     ps.append(arm_shield(sh, .0))
-    ps.append(arm_shield(K.ball((0, 0, .045), .055, .055, .04, "steel", K.n(10, 6, 4), K.n(5, 3, 3), w="lowerarm_l")))
+    if K.lod < 2:
+        ps.append(arm_shield(K.ball((0, 0, .045), .055, .055, .04, "steel", K.n(10, 6), K.n(5, 3), w="lowerarm_l")))
     return ps + [blade()]
 
 
@@ -299,9 +310,9 @@ def u02():
     ps += crest_arc(HEAD + (0, .02, -.01), .125, .34, -.95, 2.1, "wool")
     ps += [move(p, facing((0, 1, 0), (.75, 0, .66)), (.27, 1.545, .0), bone="upperarm_l") for p in lion_head(K, .11, "gold", "gold")]
     sh = U.on_forearm  # scutum: a tall curved plate with the lion on blue
-    body = K.plate([(-.26, -.48), (-.09, -.50), (.09, -.50), (.26, -.48), (.26, .40), (.09, .44), (-.09, .44), (-.26, .40)], "wool", .022, .02, curve=1.3, emblem="lion_w", rim="gold", back="leather", w="lowerarm_l")
-    ps += [arm_shield(move(body, at=(0, -.12, 0)), -.02), arm_shield(K.ball((0, -.12, .05), .05, .05, .04, "gold", K.n(9, 6, 4), 4, w="lowerarm_l"), -.02)]
-    return ps + [weapon(S.spear())]
+    body = K.plate([(-.26, -.48), (-.09, -.50), (.09, -.50), (.26, -.48), (.26, .40), (.09, .44), (-.09, .44), (-.26, .40)], "wool", .022, .02, curve=1.3, emblem="lion_w", rim="band_vine", back="leather", w="lowerarm_l")
+    ps += [arm_shield(move(body, at=(0, -.12, 0)), -.02)]
+    return ps + [weapon(S.spear(1.8, .36))]
 
 
 def mask_face(r):
@@ -316,7 +327,8 @@ def u03():
     ps += both(M.sleeve, "linen", .15, .70, .012) + both(M.sleeve, "leather", .50, .70, .022) + both(M.hands, "leather")
     ps += M.torso("linen", .020) + M.torso("leather", .030, .98, 1.17) + M.strap(1, .036) + M.strap(-1, .040)
     ps += M.belt(1.04, .040) + M.pouch(-.17, .95, .06) + M.pouch(.15, .95, .10, (.08, .10, .05))
-    ps += skirt(.66, "wool", r1=(.215, .175), tear=.055, arc=.42)
+    ps += hang([(1.02, 1.0, .155), (.86, 1.15, .18), (.70, 1.25, .19), (.55, 1.3, .20)], -.13, .13, 0, "wool", 1, 7, tear=.07, hem=None)
+    ps += hang([(1.02, 1.0, .15), (.82, 1.2, .18), (.55, 1.35, .20)], -.16, .16, 0, "wool", -1, 7, tear=.08, seed=9, hem=None)
     ps += collar("wool", 1.39, 1.56)
     o = HEAD + (0, .005, -.012)
     hood = [(HEAD[1] + .150, .020, .030, -.06), (HEAD[1] + .128, .085, .100, -.02), (HEAD[1] + .075, .125, .140, -.015), (HEAD[1] - .02, .128, .140, -.022), (HEAD[1] - .10, .115, .120, -.03), (HEAD[1] - .17, .155, .140, -.035)]
@@ -326,12 +338,10 @@ def u03():
         a = np.linspace(.95 if y < HEAD[1] + .1 else .55, 2 * np.pi - (.95 if y < HEAD[1] + .1 else .55), n)
         rows.append(np.stack([np.sin(a) * rx, np.full(n, y), np.cos(a) * rz + z], 1))
     ps.append(K.cloth(rows, "wool", out=None, w="Head", gap=.008))
-    tip = HEAD + (0, .005, .26)
-    ps.append(free(keep(K.tube([HEAD + (0, .135, .06), HEAD + (0, .132, .14), HEAD + (0, .10, .21), HEAD + (0, .055, .25), tip], [.072, .058, .036, .020, .002], "wax", K.n(9, 6, 4), w="Head", flat=.75, up=(0, 1, 0))), .5))
+    ps.append(free(keep(K.tube([HEAD + (0, .132, .055), HEAD + (0, .148, .15), HEAD + (0, .135, .23), HEAD + (0, .095, .285), HEAD + (0, .035, .29)], [.050, .040, .029, .018, .002], "dark", K.n(8, 6, 4), w="Head", up=(0, 1, 0))), .55))
     if K.lod < 2:
         for q in (-1, 1):
-            ps.append(K.ball(HEAD + (q * .052, .14, .122), .017, .017, .017, "black", 7, 4, w="Head"))
-        ps.append(K.tube([HEAD + (0, .112, .15), HEAD + (0, .08, .215), HEAD + (0, .03, .252)], [.012, .010, .003], "black", 4, w="Head", flat=.3))
+            ps.append(K.ball(HEAD + (q * .058, .148, .115), .019, .019, .019, "gold", 7, 4, w="Head"))
     for q, L in ((-1, .26), (-1.4, .20), (1, .17))[:K.n(3, 2, 0)]:
         ps.append(feather(K, HEAD + (q * .085, .10, -.04), (q * .3, .85, -.45), (q, .1, .5), L, .06, "linen", "Head"))
     for tier, (y, rx, rz, L) in enumerate(((1.54, .17, .15, .18), (1.51, .26, .185, .22), (1.45, .30, .21, .27))):
@@ -343,7 +353,7 @@ def u03():
             at = np.array((np.sin(a) * rx, y, np.cos(a) * rz - .035))
             out = np.array((np.sin(a), .55, np.cos(a)))
             ps.append(feather(K, at, (np.sin(a) * .5, -1, np.cos(a) * .4), out, L * (1.12 if i % 2 else .9), .095 if K.lod == 0 else .15, "feather", "spine_03"))
-    ps += cloak("wool", None, .55, top=(.20, -.19), wide=.30, back=-.30, tear=.11)
+    ps += cloak("wool", None, .78, hem=None, top=(.20, -.19), wide=.30, back=-.30, tear=.11)
     ps += quiver((-.10, 1.30, -.27), (-.45, 1, 0)) + quiver((-.22, .86, -.02), (-.15, 1, -.45), "pelvis")
     return ps + [weapon(S.bow(), "l")]
 
@@ -367,7 +377,7 @@ def u04():
     ps += visor_slits(.012, .1255, .148, .014) + M.arch("dark", .121, .139, .052, .022, 0, 2 * np.pi - 1e-3, n=18)
     ps += [K.tube([HEAD + (0, .155, -.02), HEAD + (0, .12, .09), HEAD + (0, .045, .148)], .008, "dark", 5, w="Head")]
     m = facing((0, 1, -.05), (0, 0, -1))
-    board = K.plate([(-.30, -.55), (.30, -.55), (.30, .34), (.20, .50), (0, .66), (-.20, .50), (-.30, .34)], "wool", .03, .025, curve=.9, emblem="sun_w", rim="gold", back="leather")
+    board = K.plate([(-.30, -.55), (.30, -.55), (.30, .34), (.20, .50), (0, .66), (-.20, .50), (-.30, .34)], "wool", .03, .025, curve=.9, emblem="sun_w", rim="band_sun", back="leather")
     ps.append(keep(move(board, m, (0, 1.20, -.27), bone="spine_03")))
     for x, y in ((-.30, 1.56), (.30, 1.56), (0, 1.86)):
         ps.append(keep(K.tube([(x, y - .05, -.27), (x, y + .03, -.27), (x, y + .11, -.27)], [.02, .03, .002], "gold", K.n(6, 4, 3))))
@@ -380,6 +390,9 @@ def blade(length=.85, width=.052, guard=.2, handle=.17, gilt="steel"):
     h = handle / 2
     stations = ((h + .02, 1), (h + .02 + length * .8, .82), (h + .02 + length * .93, .55), (h + .02 + length, .03))
     rows = [[(.010 * min(k * 2, 1), y, 0), (.005, y, width * k * .55), (0, y, width * k), (-.005, y, width * k * .55), (-.010 * min(k * 2, 1), y, 0), (-.005, y, -width * k * .55), (0, y, -width * k), (.005, y, -width * k * .55)] for y, k in stations]
+    if K.lod == 2:
+        flat = [[(.012, y, 0), (0, y, width * k), (-.012, y, 0), (0, y, -width * k)] for y, k in (stations[0], stations[-1])]
+        return weapon(merge([K.grid(flat, "steel", w="hand_r", smooth=20), K.tube([(0, h, -guard / 2), (0, h, guard / 2)], .018, gilt, 3, w="hand_r", up=(0, 1, 0), caps=(False, False))]))
     ps = [K.grid(rows, "steel", w="hand_r", smooth=20)]
     for q in (-1, 1):
         ps.append(K.grid([[(q * .0108, y, -.009), (q * .0108, y, .009)] for y in (h + .05, h + length * .62)], "dark", closed=False, w="hand_r", out=(q, 0, 0)))
@@ -400,6 +413,8 @@ def ribbon(path, width, mat, w="Head"):
 def lion_crest(c):
     """A golden lion's head before a small sun."""
     o = c + (0, .085, 0)
+    if K.lod == 2:
+        return [free(K.ball(o, .085, .085, .05, "gold", 6, 4, w="Head"), .5)]
     ps = [move(K.plate(round_outline(.075, K.n(14, 9, 6)), "gold", .02, .012, w="Head"), at=o - (0, 0, .04))]
     m = K.n(12, 8, 5)
     for i in range(m):
@@ -430,7 +445,7 @@ def u05():
     ps.append(ribbon([HEAD + (0, .14, -.05), HEAD + (.11, .08, -.13), HEAD + (.19, -.05, -.17), HEAD + (.24, -.02, -.25)], .035, "wool"))
     ps += cloak("wool", "linen", .12, x=(.02, 1), top=(.21, -.20), wide=.40, back=-.36, curl=.35)
     ps += cloak("linen", "wool", .10, x=(-1, .02), top=(.21, -.20), wide=.40, back=-.36, curl=.35, seed=4)
-    sh = K.plate(pointed(.25, .28, -.42, .05), "wool", .02, .02, curve=.7, emblem="lion_w", rim="gold", back="leather", w="lowerarm_l")
+    sh = K.plate(pointed(.25, .28, -.42, .05), "wool", .02, .02, curve=.7, emblem="lion_w", rim="band_vine", back="leather", w="lowerarm_l")
     return ps + [arm_shield(sh, -.04), longsword()]
 
 
@@ -451,17 +466,20 @@ def u06():
         for x in (-.075, -.052, .052, .075):
             for y in (-.045, -.07, -.095):
                 ps.append(K.ball(HEAD + (x, y, .136 - x * x * 4), .006, .006, .006, "black", 5, 3, w="Head"))
-    # the pelt: head on the right shoulder, broad tufts of mane, the fur over both shoulders and down the back
-    at = np.array((-.29, 1.575, .075))
-    turn = facing((0, 1, -.05), (-.35, 0, .94))
-    ps += [move(p, turn, at, bone="spine_03") for p in lion_head(K, .165, "leather", "lionfur", locks=False)]
-    for ring, (rr, L, mat) in enumerate(((.105, .13, "leather"), (.135, .17, "lionfur"))[:K.n(2, 2, 1)]):
-        m = K.n(13, 8, 5)
+    # the pelt: the head on the right shoulder, jaws forward; the mane sweeps back over the shoulder in broad tufts
+    at = np.array((-.31, 1.61, .07))
+    turn = facing((0, 1, -.05), (-.22, 0, .97))
+    for p in lion_head(K, .20, "leather", "lionfur", locks=False):
+        v = p["v"].copy()
+        v[:, 2] = np.where(v[:, 2] > .06, .06 + (v[:, 2] - .06) * 1.6, v[:, 2])  # a long snout
+        ps.append(free(move({**p, "v": v}, turn, at, bone="spine_03"), .35))
+    back = turn @ np.array((0, 0, 1.0))
+    for ring, (rr, L, z, mat) in enumerate(((.12, .20, .03, "lionfur"), (.14, .25, -.05, "leather"), (.12, .28, -.12, "lionfur"))[:K.n(3, 2, 1)]):
+        m = K.n(10, 7, 4)
         for i in range(m):
-            b = 2 * np.pi * (i + .5 * ring) / m
+            b = -2.5 + 5.0 * (i + .5 * (ring % 2)) / m  # over the top and the sides, open under the chin
             d = turn @ np.array((np.sin(b), np.cos(b), 0))
-            back = turn @ np.array((0, 0, 1.0))
-            ps.append(free(feather(K, at + d * rr * .8 - back * (.01 + .05 * ring), d - back * .35, back + d * .3, L, .12 if K.lod == 0 else .18, mat), .4))
+            ps.append(free(feather(K, at + d * rr + back * z, -back + d * .35 - UP * .25, d + back * .4, L, .11 if K.lod == 0 else .17, mat), .45))
     ps += cloak("lionfur", "leather", .40, hem=None, x=(-1, 1), top=(.29, -.20), wide=.33, back=-.32, tear=.11, folds=.03, curl=.5, y1=1.53)
     ps += [K.tube([(-.25, 1.57, -.08), (-.02, 1.57, -.16), (.19, 1.58, -.09), (.245, 1.46, .09), (.21, 1.29, .18), (.19, 1.14, .19)], [.085, .09, .085, .065, .045, .02], "lionfur", K.n(10, 6, 4), flat=.55, up=(0, 0, 1))]
     for i in range(K.n(16, 8, 0)):  # tufts along the fur
@@ -547,7 +565,7 @@ def white_helm():
     rz, o = 1.12, HEAD + (0, .004, -.004)
     open_ = lambda y: np.interp(y, (-.16, -.11, -.02, .06, .095, .158), (.90, .72, .86, .80, .55, .02))  # half the width of the face opening, as an angle
     rows = [K.ring(o, r, r * rz, n, y, open_(y), 2 * np.pi - open_(y)) for r, y in (prof if K.lod < 2 else prof[::2] + prof[-1:])]
-    ps = [K.grid(rows, "linen", closed=False, w="Head", out=("axis", np.array([o + (0, row[0][1] - o[1], 0) for row in rows])), smooth=45)]
+    ps = [K.grid(rows, "white", closed=False, w="Head", out=("axis", np.array([o + (0, row[0][1] - o[1], 0) for row in rows])), smooth=45)]
     for e in (0, -1):  # gold round the opening
         ps.append(K.tube([row[e] for row in rows], .009, "gold", K.n(6, 4, 3), w="Head", caps=(False, False)))
     ps.append(K.tube([rows[-1][i] for i in range(n)], .010, "gold", K.n(6, 4, 3), w="Head", caps=(False, False)))
@@ -577,11 +595,11 @@ def u07():
     """Sun paladin: golden mask, halo, wings, white tabard, glowing hammer."""
     ps = []
     for s, q in SIDES:
-        ps += M.legging(s, "linen", .12, .99, .008) + M.legging(s, "linen", .57, .92, .022, ridge=.010) + M.sabaton(s, "linen", .51, .024) + M.cop(s, "knee", "gold", .064)
-        ps += M.legging(s, "gold", .47, .50, .034)
-        ps += M.sleeve(s, "linen", .15, .70, .012) + M.sleeve(s, "linen", .50, .69, .030) + M.sleeve(s, "gold", .50, .53, .040) + M.cop(s, "elbow", "gold", .056)
-        ps += M.hands(s, "linen") + M.cuff(s, "gold", .024, .63) + M.pauldron(s, "linen", 1.10, 3, "gold")
-    ps += breastplate("linen", .030) + M.belt(1.03, .050, "gold", .05) + M.patch("ramp_g", -.07, .07, 1.22, 1.38, .052, 1)
+        ps += M.legging(s, "white", .12, .99, .008) + M.legging(s, "white", .57, .92, .022, ridge=.010) + M.sabaton(s, "white", .51, .024) + M.cop(s, "knee", "gold", .064)
+        ps += leg_rims(s, "gold")
+        ps += M.sleeve(s, "white", .15, .70, .012) + M.sleeve(s, "white", .50, .69, .030) + M.sleeve(s, "gold", .50, .53, .040) + M.cop(s, "elbow", "gold", .056)
+        ps += M.hands(s, "white") + M.cuff(s, "gold", .024, .63) + M.pauldron(s, "white", 1.10, 3, "gold")
+    ps += breastplate("white", .030) + M.belt(1.03, .050, "gold", .05) + M.patch("ramp_g", -.07, .07, 1.22, 1.38, .052, 1)
     ps += M.strap(1, .052, "wool", .08) + skirt(.62, "linen", r1=(.21, .175), arc=.6)
     ps += hang([(1.02, 1.0, .19), (.75, 1.2, .215), (.48, 1.35, .225), (.22, 1.45, .23)], -.085, .085, 0, "linen", 1, 5, most=.85)
     ps += hang([(1.0, 1.0, .196), (.75, 1.2, .221), (.48, 1.35, .231), (.215, 1.45, .236)], -.022, .022, 0, "gold", 1, 3, most=.85, folds=0)
@@ -624,15 +642,12 @@ def maker(fn):
 
 
 if __name__ == "__main__":
-    meta = __import__("json").load(open(U.OUT + "/meta.json"))
-    rig = human2.RIG
-    units = {}
-    for uid, name, fn in UNITS_:
-        old = meta["units"][uid]
-        states = [s.split("_", 1)[1] for s in old["states"][:6]]  # the same movements as before
-        cell = [k for k, *_ in UNITS_].index(uid)
-        units[uid] = dict(name=name, make=maker(fn), pack=lambda ps, lod, i=cell: bake.pack(ps, lod, U.OUT + "/kit_shade.png", i), states=states, budget=(9000, 2000, 440), extra={"kit": True},
-                          source="Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini")
-    if len(sys.argv) <= sys.argv.index("--") + 2:
-        sys.argv += list(units)  # only these: every other unit, weapon and clip stays
-    write(U.OUT, "Human", rig, None, None, units, {}, None)
+    with open(U.OUT + "/meta.json") as f:
+        OLD = __import__("json").load(f)["units"]
+
+    def entry(uid):
+        name, fn = next((n, f) for i, n, f in UNITS_ if i == uid)
+        states = [s.split("_", 1)[1] for s in OLD[uid]["states"][:6]]  # the same movements as before
+        return dict(name=name, make=maker(fn), states=states, budget=(9000, 2000, 440), extra={"kit": True},
+                    source="Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini")
+    build.run("Human", human2.RIG, [i for i, *_ in UNITS_], entry)
