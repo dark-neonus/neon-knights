@@ -1931,9 +1931,9 @@
    "name": "Legionary",
    "race": "Human",
    "tris": [
-    8563,
-    1974,
-    419
+    8736,
+    1979,
+    426
    ],
    "clips": [
     "u02_spear_idle",
@@ -1978,8 +1978,8 @@
    "name": "Archer",
    "race": "Human",
    "tris": [
-    8852,
-    1979,
+    8788,
+    1978,
     428
    ],
    "clips": [
@@ -2117,9 +2117,9 @@
    "name": "Heavy Knight",
    "race": "Human",
    "tris": [
-    8755,
-    1961,
-    421
+    8880,
+    1951,
+    431
    ],
    "clips": [
     "u06_great_idle",
@@ -2558,9 +2558,9 @@
    "name": "Captain",
    "race": "Human",
    "tris": [
-    5321,
-    1860,
-    620
+    7123,
+    1857,
+    621
    ],
    "clips": [
     "u13_sword_idle",
@@ -2605,9 +2605,9 @@
    "name": "Captain on his horse",
    "race": "Human",
    "tris": [
-    7495,
-    2694,
-    887
+    8913,
+    2680,
+    872
    ],
    "clips": [
     "ride_idle",

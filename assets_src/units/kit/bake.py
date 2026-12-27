@@ -40,7 +40,10 @@ def pack(pieces, lod, cache, cell, count=9):
         corner_lift = np.concatenate([_lift(p, low)[p["f"].reshape(-1)] for p in ps])
         lift = np.zeros(len(d["pos"]))
         np.maximum.at(lift, d["idx"], corner_lift)
-        return d | {"lift": lift}
+        hood = np.zeros(len(d["pos"]), bool)  # a face deep in a hood: dark down to the nose
+        hood[d["idx"][np.concatenate([np.full(p["f"].size, bool(p.get("hood"))) for p in ps])]] = True
+        dim = np.where(hood, np.interp(d["pos"][:, 1], (1.705, 1.742), (1.0, .32)), 1.0)
+        return d | {"lift": lift, "dim": dim}
     body = [p for p in pieces if not p.get("free")]
     a, b = packed(body, .15 if lod == 0 else .35), packed([p for p in pieces if p.get("free")], .62)
     if lod == 0:  # baked again only when the finest shape of the unit has changed
@@ -60,5 +63,5 @@ def pack(pieces, lod, cache, cell, count=9):
             b["near"] = np.zeros((len(b["pos"]), 2))
     out = {k: np.concatenate([x[k] for x in parts]) for k in parts[0] if k != "idx"}
     out["idx"] = np.concatenate([parts[0]["idx"]] + [x["idx"] + len(parts[0]["pos"]) for x in parts[1:]])
-    out["tone"] = np.interp(out["pos"][:, 1], (0, .5, 1.1, 1.6), (.80, .88, .97, 1.0))
+    out["tone"] = np.interp(out["pos"][:, 1], (0, .5, 1.1, 1.6), (.80, .88, .97, 1.0)) * out.pop("dim")
     return out

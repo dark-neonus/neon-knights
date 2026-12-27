@@ -141,9 +141,9 @@
    "name": "Elven Archer",
    "race": "Elf",
    "tris": [
-    8406,
-    1919,
-    440
+    8569,
+    1922,
+    416
    ],
    "clips": [
     "u03_bow_idle",
@@ -187,8 +187,8 @@
    "name": "Ranger",
    "race": "Elf",
    "tris": [
-    8356,
-    1842,
+    8283,
+    1961,
     418
    ],
    "clips": [
@@ -233,9 +233,9 @@
    "name": "Golden Knight",
    "race": "Elf",
    "tris": [
-    8849,
-    1919,
-    415
+    8889,
+    1915,
+    419
    ],
    "clips": [
     "u05_block",
@@ -326,9 +326,9 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8947,
-    1947,
-    431
+    8622,
+    1981,
+    439
    ],
    "clips": [
     "u07_great_idle",
@@ -372,9 +372,9 @@
    "name": "Unicorn Knight",
    "race": "Elf",
    "tris": [
-    5850,
-    1735,
-    417
+    6337,
+    1995,
+    476
    ],
    "clips": [
     "ride_idle",
@@ -407,16 +407,17 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Generated unicorn, clothes and sword; rider's body and hair Quaternius (CC0)",
-   "own_rig": true
+   "source": "Horse by Lyndon (CC0), adapted; Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "E-U09": {
    "name": "Sun Druid",
    "race": "Elf",
    "tris": [
-    3929,
-    1162,
-    278
+    8470,
+    1866,
+    412
    ],
    "clips": [
     "u09_staff_idle",
@@ -454,15 +455,16 @@
     "u09_death_thrown",
     "u09_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U10": {
    "name": "Dryad",
    "race": "Elf",
    "tris": [
-    3907,
-    1101,
-    288
+    8286,
+    1931,
+    422
    ],
    "clips": [
     "u10_staff_idle",
@@ -500,7 +502,8 @@
     "u10_death_thrown",
     "u10_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U11": {
    "name": "Gigantic Bear",
@@ -664,9 +667,9 @@
    "name": "Elf Queen",
    "race": "Elf",
    "tris": [
-    9960,
-    2547,
-    768
+    9998,
+    2502,
+    758
    ],
    "clips": [
     "u12_staff_idle",
@@ -704,15 +707,16 @@
     "u12_death_thrown",
     "u12_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U13": {
    "name": "Warden",
    "race": "Elf",
    "tris": [
-    4526,
-    1828,
-    604
+    8552,
+    1931,
+    609
    ],
    "clips": [
     "u13_sword_idle",
@@ -750,15 +754,16 @@
     "u13_death_thrown",
     "u13_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U13r": {
    "name": "Warden on a white horse",
    "race": "Elf",
    "tris": [
-    7283,
-    2583,
-    844
+    7873,
+    2637,
+    873
    ],
    "clips": [
     "ride_idle",
@@ -791,16 +796,17 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated",
-   "own_rig": true
+   "source": "Horse by Lyndon (CC0), adapted; Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "E-U14": {
    "name": "Eagle Rider",
    "race": "Elf",
    "tris": [
-    7357,
-    2376,
-    687
+    7344,
+    2366,
+    679
    ],
    "clips": [
     "fly_idle",
@@ -830,16 +836,17 @@
     "fly_death_a",
     "fly_death_b"
    ],
-   "source": "Generated eagle, clothes and spear; rider's body and hair Quaternius (CC0)",
-   "own_rig": true
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "E-U15": {
    "name": "Elf",
    "race": "Elf",
    "tris": [
-    3962,
-    1182,
-    297
+    6997,
+    1744,
+    381
    ],
    "clips": [
     "u15_idle",
@@ -887,7 +894,8 @@
     "u15_death_thrown",
     "u15_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair, clothes and animations; sash and wreath generated",
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true,
    "work": {
     "walk": "u15_walk",
     "carry": "u15_carry",
@@ -906,9 +914,9 @@
    "name": "Elf Woman",
    "race": "Elf",
    "tris": [
-    3291,
-    1191,
-    296
+    5974,
+    1746,
+    398
    ],
    "clips": [
     "u16_idle",
@@ -956,7 +964,8 @@
     "u16_death_thrown",
     "u16_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; dress generated",
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true,
    "work": {
     "walk": "u16_walk",
     "carry": "u16_carry",
@@ -975,9 +984,9 @@
    "name": "Glaive Guard",
    "race": "Elf",
    "tris": [
-    4302,
-    1273,
-    319
+    8698,
+    1963,
+    416
    ],
    "clips": [
     "u17_pike_idle",
@@ -1015,7 +1024,8 @@
     "u17_death_thrown",
     "u17_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, shield and pike generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   }
  },
  "weapons": {
@@ -1598,155 +1608,155 @@
    "frames": 24,
    "loop": true
   },
-  "pike_idle": {
-   "start": 4387,
-   "frames": 75,
-   "loop": true
-  },
-  "pike_run": {
-   "start": 4462,
-   "frames": 24,
-   "loop": true
-  },
   "ride_idle": {
-   "start": 4486,
+   "start": 4387,
    "frames": 72,
    "loop": true
   },
   "ride_run": {
-   "start": 4558,
+   "start": 4459,
    "frames": 16,
    "loop": true
   },
   "ride_slash_right": {
-   "start": 4574,
+   "start": 4475,
    "frames": 33,
    "loop": false
   },
   "ride_slash_left": {
-   "start": 4607,
+   "start": 4508,
    "frames": 33,
    "loop": false
   },
   "ride_thrust": {
-   "start": 4640,
+   "start": 4541,
    "frames": 33,
    "loop": false
   },
   "ride_rear_strike": {
-   "start": 4673,
+   "start": 4574,
    "frames": 39,
    "loop": false
   },
   "ride_hit_a": {
-   "start": 4712,
+   "start": 4613,
    "frames": 20,
    "loop": false
   },
   "ride_hit_b": {
-   "start": 4732,
+   "start": 4633,
    "frames": 20,
    "loop": false
   },
   "ride_rear_back": {
-   "start": 4752,
+   "start": 4653,
    "frames": 60,
    "loop": false
   },
   "ride_death_left": {
-   "start": 4812,
+   "start": 4713,
    "frames": 56,
    "loop": false
   },
   "ride_death_right": {
-   "start": 4868,
+   "start": 4769,
    "frames": 56,
    "loop": false
   },
   "giant_idle": {
-   "start": 4924,
+   "start": 4825,
    "frames": 120,
    "loop": true
   },
   "giant_walk": {
-   "start": 5044,
+   "start": 4945,
    "frames": 80,
    "loop": true
   },
   "giant_swing_left": {
-   "start": 5124,
+   "start": 5025,
    "frames": 72,
    "loop": false
   },
   "giant_swing_right": {
-   "start": 5196,
+   "start": 5097,
    "frames": 72,
    "loop": false
   },
   "giant_toss": {
-   "start": 5268,
+   "start": 5169,
    "frames": 72,
    "loop": false
   },
   "giant_stomp": {
-   "start": 5340,
+   "start": 5241,
    "frames": 72,
    "loop": false
   },
   "giant_flinch": {
-   "start": 5412,
+   "start": 5313,
    "frames": 26,
    "loop": false
   },
   "giant_stumble": {
-   "start": 5438,
+   "start": 5339,
    "frames": 80,
    "loop": false
   },
   "giant_death": {
-   "start": 5518,
+   "start": 5419,
    "frames": 100,
    "loop": false
   },
   "fly_idle": {
-   "start": 5618,
+   "start": 5519,
    "frames": 34,
    "loop": true
   },
   "fly_run": {
-   "start": 5652,
+   "start": 5553,
    "frames": 30,
    "loop": true
   },
   "fly_dash": {
-   "start": 5682,
+   "start": 5583,
    "frames": 33,
    "loop": false
   },
   "fly_hit_a": {
-   "start": 5715,
+   "start": 5616,
    "frames": 24,
    "loop": false
   },
   "fly_hit_b": {
-   "start": 5739,
+   "start": 5640,
    "frames": 24,
    "loop": false
   },
   "fly_tumble": {
-   "start": 5763,
+   "start": 5664,
    "frames": 60,
    "loop": false
   },
   "fly_death_a": {
-   "start": 5823,
+   "start": 5724,
    "frames": 60,
    "loop": false
   },
   "fly_death_b": {
-   "start": 5883,
+   "start": 5784,
    "frames": 60,
    "loop": false
+  },
+  "pike_idle": {
+   "start": 5844,
+   "frames": 75,
+   "loop": true
+  },
+  "pike_run": {
+   "start": 5919,
+   "frames": 24,
+   "loop": true
   },
   "u01_sword_idle": {
    "start": 5943,
