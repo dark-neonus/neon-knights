@@ -64,7 +64,7 @@ void fragment() {
 		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 	}
 	if (mapped) {
-		ROUGHNESS = own.a;
+		ROUGHNESS = max(own.a, 0.66); METALLIC *= 0.4; // shell and armour dull: rough relief in the sun glitters like gold
 		// the relief, on a frame made from how the picture's UV runs over the face (no tangents needed, follows the skin)
 		vec2 px = 1.0 / vec2(textureSize(maps, 0));
 		float hu = (texture(maps, own_uv + vec2(px.x, 0.0)).g - texture(maps, own_uv - vec2(px.x, 0.0)).g) * relief / (2.0 * px.x);
