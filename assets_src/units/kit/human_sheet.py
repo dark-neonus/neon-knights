@@ -3,6 +3,7 @@ tools/voice/env/bin/python -m kit.human_sheet (from assets_src/units)"""
 import json, os, sys
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 from .layout import CELL, STRIP_H, STRIP_W, head_faces
 from .human_names import CELLS, LAYOUT, KHEAD
 from . import sheet as S
@@ -20,12 +21,17 @@ def main(out):
     sw = lambda i: mats[i // 3 * t:(i // 3 + 1) * t, i % 3 * t:(i % 3 + 1) * t]
     steel, dark, mail, gold, leather, linen, wool, fur, quilt = map(sw, range(9))
     m = lambda s, **k: S.material(s, CELL, **k)
+    def pelt(tint):  # short soft fur without long streaks
+        rng = np.random.default_rng(5)
+        noise = lambda sy, sx: (lambda a: a / a.std())(gaussian_filter(rng.standard_normal((CELL, CELL)), (sy, sx), mode="wrap"))
+        shade = 1 + .055 * noise(5, 2) + .045 * noise(2, 1) + .04 * noise(22, 22)
+        return np.clip(shade[..., None] * np.array(tint) / 255, 0, 1)
     p = {"steel": m(steel, keep=.12, contrast=.8, gain=.56) * (1.0, .95, .87), "dark": m(dark, keep=.2, contrast=.7, gain=1.1),
          "mail": m(mail, repeat=4, keep=.0, contrast=.65, gain=.90), "gold": m(gold, keep=.15, contrast=.75, gain=.66),
          "leather": m(leather, keep=.2, contrast=.7, gain=.60), "linen": m(linen, repeat=2, contrast=.75, tint=(150, 136, 112)),
          "wool": (m(wool, repeat=2, contrast=.85, gain=.76), .2), "fur": m(fur, keep=.5),
-         "quilt": m(quilt, repeat=3, keep=.1, contrast=.8, tint=(152, 136, 108)), "lionfur": m(fur, keep=.5, tint=(124, 94, 56)),
-         "feather": m(fur, keep=.3, tint=(62, 62, 74))}
+         "quilt": m(quilt, repeat=3, keep=.1, contrast=.8, tint=(152, 136, 108)), "lionfur": pelt((138, 102, 60)),
+         "feather": m(fur, keep=.3, tint=(40, 40, 52))}
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
     p["skin"] = np.clip(flat((188, 138, 110)) * (.96 + .08 * m(linen, repeat=2)[..., :1] / .8), 0, 1)
     black = flat((14, 12, 14))
