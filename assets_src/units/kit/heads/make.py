@@ -338,8 +338,6 @@ def owl_paint(p, n):
 
 
 # --- raven hood ------------------------------------------------------------------------------------------------------------------
-BEAK = ([(0, .146, .060), (0, .152, .148), (0, .122, .226), (0, .066, .256)], (.050, .032, .018, .002))
-PLUMES = []  # feathers beside the hood looked like fingers: the kit hangs thin flat ones there itself
 FOLD = [(.052, .212, .030), (.102, .160, -.085), (.085, .060, -.165)]
 
 
@@ -349,29 +347,110 @@ def raven_opening(p):
     return np.maximum((k - 1) * .094, .020 - z)
 
 
-def beak_field(p):
-    narrow = p * (1.35, 1, 1)
-    return chain(narrow, *BEAK)
-
-
 def raven(p):
     q = mirrored(p)
     d = join(.045, ell(q, (0, .045, -.028), (.138, .166, .148)), cap(q, (0, .095, -.110), (0, .045, -.188), .062, .014))  # round crown, the slack of the hood behind
     cowl = chain(p, [(0, -.060, -.030), (0, -.140, -.030)], [.118, .150])
     d = join(.030, d, np.maximum(cowl, -(p[..., 1] + .170)))
-    d = join(.022, d, ell(q, (0, .140, .058), (.062, .046, .066)), beak_field(p))  # the raven's skull and beak, one form with the cloth
-    for pts, radii in PLUMES:
-        d = join(.005, d, chain(p, pts, radii))
+    d = join(.030, d, ell(q, (0, .130, .050), (.072, .060, .068)))  # the peak over the brow
     d = carve(.016, d, chain(q, FOLD, [.007, .012, .006]))  # soft fold of the cloth
     # the man: his head with ears and hair, the neck, and the opening in front of his face
     d = carve(.004, d, join(.02, ell(q, (0, .000, -.008), (.112, .132, .128)), cap(q, (0, -.070, -.028), (0, -.240, -.030), .092, .136)))
     return carve(.005, d, raven_opening(p))
 
 
+BONE, BONE_D, HOLLOW = rgb(152, 141, 118), rgb(108, 98, 80), rgb(30, 24, 19)
+QUILL, QUILL_W, QUILL_D = rgb(196, 192, 180), rgb(232, 228, 216), rgb(70, 70, 76)
+
+
+def raven_extras(lod):
+    """The raven's skull along the crown and three feathers at the temple, plane by plane: [(corners (3, 3), colour)]."""
+    out = []
+
+    def face(pts, col, away):
+        for i in range(1, len(pts) - 1):
+            t = np.array((pts[0], pts[i], pts[i + 1]), float)
+            if np.cross(t[1] - t[0], t[2] - t[0]) @ (t.mean(0) - away) < 0:
+                t = t[::-1]
+            out.append((t, col))
+
+    def outer(start, way):  # the cloth met from outside (the hood is hollow)
+        s = V(*start) + np.arange(0, .4, .001)[:, None] * V(*way)
+        return s[np.argmax(raven(s) < 0)]
+    top = lambda z: outer((0, .34, z), (0, -1, 0))[1]  # the cloth's height along the crown
+    front = top(.085)
+    # along the skull: z, lower edge, height, half width. Behind, it rests in the cloth; the beak runs on, straight
+    rows = [(-.040, top(-.040) - .010, .024, .016), (-.002, top(-.002) - .012, .052, .043), (.030, top(.030) - .012, .056, .045),
+            (.072, top(.072) - .010, .048, .038), (.102, front - .006, .040, .022), (.190, front - .032, .032, .016), (.252, front - .056, .024, .011), (.278, front - .074, .018, .007)]
+    if lod == 2:
+        rows = [rows[0], rows[2], rows[4], rows[7]]
+    rows = [(z, b, h * 1.10, w * 1.15) for z, b, h, w in rows]
+    rings = [[np.array(v, float) for v in ((0, b + h, z), (w * .72, b + h * .76, z), (w, b + h * .24, z), (0, b, z), (-w, b + h * .24, z), (-w * .72, b + h * .76, z))] for z, b, h, w in rows]
+    for k, (a, b) in enumerate(zip(rings, rings[1:])):
+        axis = (np.mean(a, 0) + np.mean(b, 0)) / 2
+        beak = rows[k][0] >= .100
+        for i in range(6):
+            quad = [a[i], a[(i + 1) % 6], b[(i + 1) % 6], b[i]]
+            col = BONE_D if i in (2, 3) else BONE
+            if lod < 2 and k == 2 and i in (1, 4):  # the eye: one hollow in each side
+                mid = sum(quad) / 4
+                deep = mid + (axis - mid) * .55
+                rim = [mid + (q - mid) * .80 for q in quad]
+                for j in range(4):
+                    face([quad[j], quad[(j + 1) % 4], rim[(j + 1) % 4], rim[j]], BONE, axis)
+                    face([rim[j], rim[(j + 1) % 4], deep], HOLLOW, axis)
+                continue
+            face(quad, BONE_D * .9 if beak and i in (2, 3) else col, axis)
+    tip = np.array((0, front - .100, .288))
+    for i in range(6):
+        face([rings[-1][i], rings[-1][(i + 1) % 6], tip], BONE_D * .8, np.mean(rings[-1], 0))
+    for y, way, long, col in ((.092, (-.26, .60, -.76), .200, QUILL), (.066, (-.30, .28, -.91), .235, QUILL_W), (.040, (-.28, -.04, -.96), .180, QUILL))[: 0 if lod == 2 else 3]:
+        skin = outer((-.30, y, .004), (1, 0, 0))
+        root = skin + (.012, 0, 0)  # inside the cloth
+        d = V(*way) / np.linalg.norm(way)
+        side = np.cross(d, (1, 0, 0)); side /= np.linalg.norm(side)
+
+        def lie(t, off):  # along the hood, a little proud of it
+            q = skin + d * long * t
+            a = outer((-.30, q[1], q[2]), (1, 0, 0))
+            return np.array((a[0] - off if a[0] < -.02 else skin[0] * .78, q[1], q[2]))
+        mid, end = lie(.50, .010), lie(1.0, .018)
+        a, b = mid - side * .034, mid + side * .034
+        ridge = mid + (-.009, 0, 0)
+        for dx, away in ((0, (-1, 0, 0)), (.004, (1, 0, 0))):  # seen from both sides
+            o, k = ridge + np.array(away) * .05, np.array((dx, 0, 0))
+            face([root + k, a + k, ridge + k], col, o), face([root + k, ridge + k, b + k], col, o)
+            a2, b2 = a + (end - a) * .55 + k, b + (end - b) * .55 + k
+            r2 = ridge + (end - ridge) * .55 + k
+            face([a + k, a2, r2, ridge + k], col, o), face([ridge + k, r2, b2, b + k], col, o)
+            face([a2, end + k, r2], QUILL_D, o), face([r2, end + k, b2], QUILL_D, o)
+    return out
+
+
+EXTRAS = [raven_extras(k) for k in range(3)]
+
+
+def on_planes(p, faces):
+    """For each point the face it lies on (-1: none)."""
+    best, which = np.full(len(p), .0012), np.full(len(p), -1)
+    for i, (t, _) in enumerate(faces):
+        a, b, c = t
+        n = np.cross(b - a, c - a); n /= np.linalg.norm(n)
+        h = (p - a) @ n
+        q = p - h[:, None] * n
+        inside = np.ones(len(p), bool)
+        for u, v in ((a, b), (b, c), (c, a)):
+            e = np.cross(n, v - u); e /= np.linalg.norm(e)
+            inside &= (q - u) @ e > -.0015
+        sel = inside & (np.abs(h) < best)
+        best[sel], which[sel] = np.abs(h[sel]), i
+    return which
+
+
 def raven_paint(p, n):
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     q = mirrored(p)
-    cloth, deep, bone, goldc = rgb(128, 134, 150), rgb(92, 96, 110), rgb(166, 156, 132), rgb(166, 130, 66)  # cloth: the shader dyes it
+    cloth, deep, goldc = rgb(128, 134, 150), rgb(92, 96, 110), rgb(166, 130, 66)  # cloth: the shader dyes it
     fold = noise(p * (1, .35, 1), 30, 2) - .5
     c = np.tile(cloth, (len(p), 1)) * (1 + .10 * fold)[:, None]
     c = mix(c, deep, soft(y + .09, .06) * .6)
@@ -382,33 +461,19 @@ def raven_paint(p, n):
     inner = soft(ell(p, (0, .000, -.008), (.119, .139, .135)), .004) * soft(-(z + .2), .01)
     inner = np.maximum(inner, soft(cap(p, (0, -.07, -.028), (0, -.24, -.03), .099, .144), .004))
     c = mix(c, rgb(12, 14, 22), inner)
-    # gold trim round the opening and at the lower edge
+    # gold trim round the opening
     open_k = np.sqrt((x / .094) ** 2 + ((y + .030) / .130) ** 2)
     ring = np.abs(open_k - 1.090) * .094
-    front = soft(-(z - .045), .006) * (1 - inner)
-    edge = soft(ring - .0095, .0015) * front
-    trim = soft(ring - .0062, .0015) * front
+    face = soft(-(z - .045), .006) * (1 - inner)
+    edge = soft(ring - .0095, .0015) * face
+    trim = soft(ring - .0062, .0015) * face
     c = mix(c, rgb(34, 28, 22), edge)
     c = mix(c, goldc, trim)
     dye *= (1 - edge) * (1 - inner)
-    # beak of old bone, darker towards the tip, with its mouth line and nostrils
-    b = soft(np.minimum(beak_field(p), ell(q, (0, .140, .058), (.062, .046, .066))) - .004, .003) * soft(-(z - .040), .01) * (1 - inner)
-    bc = mix(np.tile(bone, (len(p), 1)), rgb(70, 62, 52), np.clip((z - .150) / .075, 0, 1))
-    bc = mix(bc, rgb(52, 44, 36), soft(chain(q, [(.046, .124, .095), (.024, .130, .160), (.013, .102, .226), (0, .078, .253)], [.003, .003, .0025, .002]) - .001, .003))
-    bc = mix(bc, rgb(30, 24, 20), soft(np.linalg.norm(q - (.017, .158, .163), axis=1) - .008, .002))
-    c = mix(c, bc, b)
-    dye *= 1 - b
-    e = np.linalg.norm(q - (.055, .150, .092), axis=1)  # the eyes of the skull, painted only
-    c = mix(c, rgb(64, 56, 46), soft(e - .018, .003))
-    c = mix(c, rgb(12, 12, 16), soft(e - .012, .002))
-    c = mix(c, rgb(210, 216, 228), soft(np.linalg.norm(q - (.056, .155, .098), axis=1) - .0035, .002))
-    dye *= 1 - soft(e - .018, .003)
-    for i, (pts, radii) in enumerate(PLUMES):
-        on = soft(chain(p, pts, radii) - .003, .004)
-        t = np.clip((-z + .02) / .25, 0, 1)
-        col = mix(np.tile(rgb(214, 210, 198) * (1.0, .9, 1.0)[i], (len(p), 1)), rgb(62, 64, 72), np.clip((t - .66) * 9, 0, 1))
-        c = mix(c, col, on)
-        dye *= 1 - on
+    which = on_planes(p, EXTRAS[0])
+    for i, (_, col) in enumerate(EXTRAS[0]):
+        sel = which == i
+        c[sel], dye[sel] = col, 0
     return c, dye
 
 
@@ -498,7 +563,7 @@ def bear_paint(p, n):
 HEADS = {
     "lion": (lion, lion_paint, (-.27, -.30, -.22), (.27, .24, .22), .0046, (1100, 300, 70), FANGS),
     "owl": (owl, owl_paint, (-.22, -.27, -.20), (.22, .27, .21), .0036, (600, 220, 70), lambda lod: [f[1:3] for f in ROWS[lod]] + [owl_beak()]),
-    "raven": (raven, raven_paint, (-.23, -.20, -.23), (.18, .24, .28), .0036, (1100, 260, 70), []),
+    "raven": (raven, raven_paint, (-.23, -.20, -.23), (.18, .24, .28), .0036, (940, 220, 60), lambda lod: [(t, np.array(((0, 1, 2),))) for t, _ in EXTRAS[lod]]),
     "bear": (bear, bear_paint, (-.21, -.21, -.18), (.21, .28, .30), .0040, (1100, 250, 60), []),
 }
 
