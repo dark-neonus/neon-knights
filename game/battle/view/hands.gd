@@ -107,7 +107,7 @@ func _ready() -> void:
 	var grain := NoiseTexture2D.new(); grain.width = 256; grain.height = 256; grain.seamless = true; grain.generate_mipmaps = true; grain.noise = f
 	for r: Array in UnitLibrary.RACES.values():
 		var m := ShaderMaterial.new(); m.shader = shader; m.set_shader_parameter("grain", grain)
-		m.set_shader_parameter("atlas", load("res://assets/%s/units/atlas.png" % r[0])); m.set_shader_parameter("beasts", load("res://assets/%s/units/beasts.png" % r[0])); m.set_shader_parameter("team", Army.TEAMS[0])
+		m.set_shader_parameter("atlas", load("res://assets/%s/units/atlas.png" % r[0])); m.set_shader_parameter("beasts", load("res://assets/%s/units/beasts.png" % r[0])); m.set_shader_parameter("team", Color(.050, .092, .200))
 		_mats[r[0]] = m
 		var dir := "res://assets/%s/units/" % r[0]
 		if ResourceLoader.exists(dir + "kit.png"):

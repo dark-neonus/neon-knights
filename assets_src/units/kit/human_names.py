@@ -10,4 +10,4 @@ KHEAD = {"face": (0, 0, 512, 384), "locks": (0, 384, 384, 128), "flesh": (384, 3
 LAYOUT = Layout(CELLS, STRIPS, BLOCKS)
 # The king's own cloth, dark red and not dyed by the side: in the free half beside the horse.
 _x, _y = 1024, LAYOUT.rect["horse"][1]
-LAYOUT.rect.update({"red": (_x, _y, 512, 512), "red_lion": (_x + 512, _y, 512, 512), "red_sun": (_x, _y + 512, 512, 512)})
+LAYOUT.rect.update({"red": (_x, _y, 512, 512), "red_lion": (_x + 512, _y, 512, 512), "red_sun": (_x, _y + 512, 512, 512), "red_cape": (_x + 512, _y + 512, 512, 512)})

@@ -10,8 +10,8 @@ uniform bool own_picture = false; // units built from the kit of their people: i
 uniform float kit_row = 0.25; // height of a row of four cells on a kit picture
 uniform vec2 surface[40]; // roughness and metalness of each of its cells
 uniform sampler2D shade : filter_linear_mipmap, hint_default_white; // baked shade of the hero from close by, CUSTOM1 is the place on it
-uniform vec3 team_a : source_color = vec3(0.030, 0.140, 0.38);
-uniform vec3 team_b : source_color = vec3(0.38, 0.024, 0.020);
+uniform vec3 team_a : source_color = vec3(0.050, 0.092, 0.200); // dark navy
+uniform vec3 team_b : source_color = vec3(0.250, 0.050, 0.042); // wine red
 varying flat vec3 team;
 varying vec2 near;
 varying flat float flash;
@@ -60,6 +60,7 @@ void fragment() {
 	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 dyed = team * (0.30 + 1.9 * l); // deep dye: folds and wear of the cloth stay, light places fade a little
 	dyed = mix(dyed, vec3(dot(dyed, vec3(0.3, 0.59, 0.11))) * vec3(1.15, 1.08, 0.95), 0.18 + 0.25 * smoothstep(0.35, 0.8, l));
+	dyed *= mix(1.0, COLOR.a * COLOR.a, 0.8); // the hems of the cloth are dirty
 	vec3 c = mix(t.rgb, dyed, k);
 	c = mix(c, chill * (0.45 + 1.1 * dot(c, vec3(0.33))), cold * 0.8);
 	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;

@@ -118,7 +118,7 @@ def skirt(y0, mat, y1=1.02, r0=(.165, .13), r1=(.22, .19), folds=.07, tear=0.0, 
     return [draped(q, y0, 1.03, most) for q in ps]
 
 
-def cloak(mat, lining, y0, hem="band_zig", x=(-1, 1), top=(.19, -.20), wide=.36, back=-.34, tear=0.0, seed=2, folds=.035, curl=.55, y1=1.47):
+def cloak(mat, lining, y0, hem="band_zig", x=(-1, 1), top=(.19, -.20), wide=.36, back=-.34, tear=0.0, seed=2, folds=.035, curl=.55, y1=1.47, fit=False, gap=.006):
     """A cloak from the shoulders with deep folds and a curved or torn hem. x: the part of its width."""
     rng = np.random.default_rng(seed)
     ny, nx = K.n(9, 5, 3), max(3, int(round(K.n(17, 9, 5) * (x[1] - x[0]) / 2)))
@@ -134,7 +134,7 @@ def cloak(mat, lining, y0, hem="band_zig", x=(-1, 1), top=(.19, -.20), wide=.36,
             fold = folds * (.25 + t) * np.sin(a * 11.0 + 1.3)
             row.append((a * hw, y, z + curl * hw * a * a * (1 - .4 * t) + fold))
         rows.append(row[::-1])
-    p = K.cloth(rows, mat, lining, out=(0, 0, -1))
+    p = K.cloth(rows, mat, lining, out=(0, 0, -1), fit=fit, gap=gap)
     w = draped(p, y0, .98, .5)["w"]
     high = np.clip((p["v"][:, 1] - 1.2) / .12, 0, 1)[:, None]
     w = w * (1 - high)
@@ -308,11 +308,11 @@ def u02():
         for i in range(K.n(5, 3, 0)):
             x = q * (.028 + i * K.n(.043, .07, .07))
             ps.append(draped(K.cloth([[(x - .018, y, z), (x + .018, y, z)] for y, z in ((1.0, .15 - x * x), (.86, .175 - x * x), (.74, .19 - x * x))], "leather", out=(0, 0, 1)), .7, 1.02, .8))
-    ps += M.helm([(.001, .128), (.06, .118), (.096, .085), (.114, .035), (.116, .005)], "steel", 1.14)
-    ps += M.helm([(.118, .03), (.120, -.04), (.135, -.115), (.150, -.125)], "steel", 1.12, arc=(1.15, 2 * np.pi - 1.15), caps=(False, False))
+    ps += M.helm([(.001, .128), (.06, .118), (.096, .092), (.114, .062), (.117, .046)], "steel", 1.14)
+    ps += M.helm([(.118, .05), (.120, -.04), (.135, -.115), (.150, -.125)], "steel", 1.12, arc=(1.15, 2 * np.pi - 1.15), caps=(False, False))
     ps += M.arch("gold", .122, .142, .045, .032, -1.35, 1.35)
-    ps += M.helm([(.096, .02), (.092, -.07), (.070, -.12), (.035, -.135)], "gold", 1.12, (0, 0, .006), caps=(False, True))
-    ps += [move(p, at=HEAD + (0, -.03, .075), k=1.0, bone="Head") for p in mask_face(.098)]
+    ps += M.helm([(.090, .045), (.086, -.07), (.062, -.12), (.035, -.135)], "dark", 1.10, caps=(False, True))
+    ps += mask_face()
     ps += crest_arc(HEAD + (0, .02, -.01), .125, .34, -.95, 2.1, "wool")
     ps += [move(p, facing((0, 1, 0), (.75, 0, .66)), (.27, 1.545, .0), bone="upperarm_l") for p in lion_head(K, .11, "gold", "gold")]
     sh = U.on_forearm  # scutum: a tall curved plate with the lion on blue
@@ -321,10 +321,34 @@ def u02():
     return ps + [weapon(S.spear(1.8, .36))]
 
 
-def mask_face(r):
-    """A lion's face as a mask: muzzle, brow, eyes, fangs, a short ruff."""
-    ps = lion_head(K, r, "gold", "gold", "Head")
-    return [{**p, "v": p["v"] * (1.0, 1.0, .75)} for p in ps]
+def mask_face():
+    """A golden mask of a calm man's face: brow, straight nose, closed mouth, open eye holes."""
+    n, m = K.n(15, 9, 5), K.n(17, 9, 5)
+    ys = np.linspace(.050, -.122, m)
+    half = np.interp(ys, (-.122, -.098, -.060, -.020, .010, .050), (.030, .058, .078, .090, .096, .092))
+    bump = lambda x, y, x0, y0, sx, sy: np.exp(-((x - x0) / sx) ** 2 - ((y - y0) / sy) ** 2)
+
+    def depth(x, y, w):
+        z = .100 + .040 * np.sqrt(np.clip(1 - (x / (w * 1.25)) ** 2, 0, 1))
+        z -= .020 * np.clip((-.07 - y) / .05, 0, 1)  # back towards the chin
+        z += .026 * np.exp(-(x / .013) ** 2) * np.clip((.022 - y) / .06, 0, 1) * np.clip((y + .050) / .008, 0, 1)  # nose
+        z += .010 * np.exp(-((y - .023) / .009) ** 2) * np.clip(1 - (np.abs(x) - .06) / .03, 0, 1)  # brow
+        z += .007 * bump(x, y, 0, -.066, .024, .007) + .006 * bump(x, y, 0, -.082, .020, .006) + .008 * bump(x, y, 0, -.106, .022, .012)  # lips and chin
+        for q in (-1, 1):
+            z -= .009 * bump(x, y, q * .036, .004, .022, .012)  # eye sockets
+            z += .005 * bump(x, y, q * .052, -.028, .024, .016)  # cheek bones
+        return z
+    rows = [[HEAD + (u * w, y, depth(u * w, y, w)) for u in np.linspace(-1, 1, n)] for y, w in zip(ys, half)]
+    ps = [K.grid(rows, "gold", closed=False, w="Head", out=(0, 0, 1), smooth=50)]
+    on = lambda x, y, lift: HEAD + (x, y, depth(x, y, np.interp(y, ys[::-1], half[::-1])) + lift)
+    if K.lod < 2:
+        for q in (-1, 1):
+            hole = [(-.020, .000), (-.008, .008), (.006, .008), (.020, .001), (.007, -.006), (-.008, -.006)]
+            ring = [on(q * (.036 + x), .004 + y, .0035) for x, y in [(x * 1.2, y * 1.3) for x, y in hole]]
+            ps.append(K.grid([ring, [on(q * .036, .004, .0035)] * len(ring)], "black", closed=True, w="Head", out=(0, 0, 1)))
+            ps.append(K.tube(ring + ring[:1], .0035, "gold", 4, w="Head", caps=(False, False)))
+        ps.append(K.tube([on(x, -.074 - .002 * (x / .026) ** 2, .002) for x in np.linspace(-.026, .026, 5)], [.001, .0028, .003, .0028, .001], "black", 4, w="Head"))
+    return [keep(merge(ps))]
 
 
 def u03():
@@ -336,20 +360,28 @@ def u03():
     ps += hang([(1.02, 1.0, .155), (.86, 1.15, .18), (.70, 1.25, .19), (.55, 1.3, .20)], -.13, .13, 0, "wool", 1, 7, tear=.07, hem=None)
     ps += hang([(1.02, 1.0, .15), (.82, 1.2, .18), (.55, 1.35, .20)], -.16, .16, 0, "wool", -1, 7, tear=.08, seed=9, hem=None)
     ps += collar("wool", 1.39, 1.56)
-    o = HEAD + (0, .005, -.012)
-    hood = [(HEAD[1] + .150, .020, .030, -.06), (HEAD[1] + .128, .085, .100, -.02), (HEAD[1] + .075, .125, .140, -.015), (HEAD[1] - .02, .128, .140, -.022), (HEAD[1] - .10, .115, .120, -.03), (HEAD[1] - .17, .155, .140, -.035)]
-    n = K.n(17, 10, 6)
+    # one deep hood: each row runs from the edge of the opening round the back to the other edge
+    hood = ((.168, .022, .030, -.045, .006, .050), (.150, .092, .108, -.018, .054, .150), (.094, .132, .140, -.016, .096, .156), (.000, .134, .142, -.024, .102, .132),
+            (-.090, .120, .122, -.030, .088, .100), (-.172, .160, .145, -.035, .040, .132))
+    n = K.n(15, 9, 5)
     rows = []
-    for y, rx, rz, z in hood:
-        a = np.linspace(.95 if y < HEAD[1] + .1 else .55, 2 * np.pi - (.95 if y < HEAD[1] + .1 else .55), n)
-        rows.append(np.stack([np.sin(a) * rx, np.full(n, y), np.cos(a) * rz + z], 1))
-    ps.append(K.cloth(rows, "wool", out=None, w="Head", gap=.008))
-    ps.append(free(keep(K.tube([HEAD + (0, .132, .055), HEAD + (0, .148, .15), HEAD + (0, .135, .23), HEAD + (0, .095, .285), HEAD + (0, .035, .29)], [.050, .040, .029, .018, .002], "dark", K.n(8, 6, 4), w="Head", up=(0, 1, 0))), .55))
+    for y, rx, rz, z, wx, zf in hood:
+        a0 = max(np.arcsin(min(wx / rx, 1)), .55)
+        a = np.linspace(a0, 2 * np.pi - a0, n)
+        ring = np.stack([np.sin(a) * rx, np.full(n, HEAD[1] + y), np.cos(a) * rz + z], 1)
+        rows.append(np.vstack([(wx, HEAD[1] + y, zf), ring, (-wx, HEAD[1] + y, zf)]))
+    ps.append(K.cloth(rows, "wool", "black", out=None, w="Head", gap=.008))
+    if K.lod < 2:
+        for side in (0, -1):
+            ps.append(free(keep(K.tube([r[side] for r in rows], .007, "gold", 4, w="Head", caps=(False, False))), .55))
+    # the raven's skull is the peak: dome, a hooked beak of bone, two eye holes
+    ps.append(free(keep(K.ball(HEAD + (0, .150, .085), .050, .034, .060, "dark", K.n(10, 7, 5), K.n(6, 4, 3), w="Head")), .55))
+    ps.append(free(keep(K.tube([HEAD + (0, .158, .105), HEAD + (0, .153, .165), HEAD + (0, .134, .212), HEAD + (0, .098, .228)], [.040, .027, .015, .001], "white", K.n(8, 6, 4), w="Head", flat=.8, up=(0, 1, 0))), .7))
     if K.lod < 2:
         for q in (-1, 1):
-            ps.append(K.ball(HEAD + (q * .058, .148, .115), .019, .019, .019, "gold", 7, 4, w="Head"))
-    for q, L in ((-1, .26), (-1.4, .20), (1, .17))[:K.n(3, 2, 0)]:
-        ps.append(feather(K, HEAD + (q * .085, .10, -.04), (q * .3, .85, -.45), (q, .1, .5), L, .06, "linen", "Head"))
+            ps.append(free(keep(K.ball(HEAD + (q * .044, .162, .128), .012, .012, .012, "black", 7, 4, w="Head")), .55))
+    for i, L in enumerate((.27, .22, .17)[:K.n(3, 2, 1)]):
+        ps.append(feather(K, HEAD + (-.115, .075 - .025 * i, -.01 - .02 * i), (-.30 - .22 * i, .85 - .18 * i, -.40), (-1, .2, .6), L, .040, "feather" if i == 1 else "linen", "Head"))
     for tier, (y, rx, rz, L) in enumerate(((1.54, .17, .15, .18), (1.51, .26, .185, .22), (1.45, .30, .21, .27))):
         m = K.n(17, 9, 5)
         for i in range(m):
@@ -383,10 +415,21 @@ def u04():
     ps += visor_slits(.012, .1255, .148, .014) + M.arch("dark", .121, .139, .052, .022, 0, 2 * np.pi - 1e-3, n=18)
     ps += [K.tube([HEAD + (0, .155, -.02), HEAD + (0, .12, .09), HEAD + (0, .045, .148)], .008, "dark", 5, w="Head")]
     m = facing((0, 1, -.05), (0, 0, -1))
-    board = K.plate([(-.30, -.55), (.30, -.55), (.30, .34), (.20, .50), (0, .66), (-.20, .50), (-.30, .34)], "wool", .03, .025, curve=.9, emblem="sun_w", rim="band_sun", back="leather")
-    ps.append(keep(move(board, m, (0, 1.20, -.27), bone="spine_03")))
-    for x, y in ((-.30, 1.56), (.30, 1.56), (0, 1.86)):
-        ps.append(keep(K.tube([(x, y - .05, -.27), (x, y + .03, -.27), (x, y + .11, -.27)], [.02, .03, .002], "gold", K.n(6, 4, 3))))
+    centre = (.04, 1.20, -.27)
+    on = lambda p: move(p, m, centre, bone="spine_03")
+    outline = [(-.25, -.60), (.25, -.60), (.25, .22), (.228, .36), (.170, .48), (.090, .575), (0, .66), (-.090, .575), (-.170, .48), (-.228, .36), (-.25, .22)]
+    face_z = lambda x, lift: .02 - .9 * x * x + lift
+    ps.append(keep(on(K.plate(outline, "wool", .03, .02, curve=.9, back="leather", rim="gold"))))
+    line = lambda pts, r, sides: ps.append(keep(on(K.tube([(x, y, face_z(x, .004)) for x, y in pts], r, "gold", sides, caps=(False, False)))))
+    line(outline + outline[:1], .022, K.n(6, 4, 3))  # the gilded frame and its tracery
+    if K.lod < 2:
+        line([(x * .80, y * .84 + .012) for x, y in outline[1:] + outline[:2]], .011, 4)
+        line([(x, .085) for x in np.linspace(-.20, .20, 7)], .012, 4)
+    for mat, y, h in (("sun_w", .31, .155), ("lion_w", -.22, .175))[:K.n(2, 2, 1)]:  # sun above, lion below
+        rows = [[(x, yy, face_z(x, .012)) for x in np.linspace(-h, h, K.n(7, 5, 3))] for yy in np.linspace(y + h, y - h, K.n(4, 3, 2))]
+        ps.append(keep(on(K.grid(rows, mat, closed=False, out=(0, 0, 1), fit=True))))
+    for x, y, L in ((-.25, .22, .24), (.25, .22, .24), (0, .66, .18)):  # pinnacles
+        ps.append(keep(on(K.tube([(x, y - .05, face_z(x, -.015)), (x, y + L * .45, face_z(x, -.015)), (x, y + L * .55, face_z(x, -.015)), (x, y + L, face_z(x, -.015))], [.022, .020, .030, .002], "gold", K.n(6, 4, 3)))))
     ps += quiver((-.20, .88, .0), (-.1, 1, -.5), "pelvis")
     return ps + [weapon(crossbow(K.lod))]
 
@@ -481,35 +524,45 @@ def pelt():
 
 
 def lion_pelt_head():
-    """The lion's head lying on the right shoulder: one solid shape, open jaws, the mane flat along the hide behind it."""
-    c = np.array((-.265, 1.665, .075))
+    """The lion's head lying on the right shoulder: broad skull, short wide muzzle, open jaws with fangs, three layers of mane."""
+    c = np.array((-.272, 1.668, .075))
     turn = facing((0, 1, -.05), (-.18, 0, .98))
-    at = lambda x, y, z: c + turn @ (x, y, z)
-    n, m = K.n(12, 8, 5), K.n(8, 6, 4)
+    size = 1.14
+    at = lambda x, y, z: c + turn @ (np.array((x, y, z)) * size)
+    n, m, low = K.n(12, 8, 5), K.n(8, 6, 4), K.lod == 2
 
-    def solid(points, radii, mat, flat=1.0):
-        return K.tube([at(*q) for q in points], radii, mat, m, w="spine_03", flat=flat, up=turn @ (0, 1, 0), smooth=70)
-    ps = [K.ball(c, .112, .105, .11, "lionfur", n, K.n(8, 5, 3), w="spine_03"),  # skull and muzzle
-          solid([(0, .0, .04), (0, -.012, .12), (0, -.022, .19), (0, -.028, .215)], [.085, .062, .048, .02], "lionfur", .8)]
-    if K.lod < 2:
-        ps += [solid([(0, -.07, .02), (0, -.115, .11), (0, -.125, .175), (0, -.122, .19)], [.06, .043, .032, .012], "lionfur", .55),  # open lower jaw
-               solid([(0, -.05, .03), (0, -.085, .10), (0, -.09, .15)], [.05, .036, .012], "black", .5),
-               solid([(0, .012, .195), (0, .0, .222), (0, -.012, .228)], [.028, .024, .006], "black", .7)]
+    def solid(points, radii, mat, flat=1.0, sides=None):
+        return K.tube([at(*q) for q in points], np.array(radii) * size, mat, sides or m, w="spine_03", flat=flat, up=turn @ (0, 1, 0), smooth=70)
+
+    def lump(x, y, z, rx, ry, rz, mat, k=None):
+        return K.ball(at(x, y, z), rx * size, ry * size, rz * size, mat, k or m, K.n(6, 5, 3), w="spine_03")
+    ps = [lump(0, 0, 0, .108, .096, .095, "lionfur", n),
+          solid([(0, -.018, .045), (0, -.028, .12), (0, -.03, .158)], [.070, .058, .040], "lionfur", .72),  # short wide muzzle
+          solid([(0, .030, .065), (0, .012, .11), (0, -.004, .152)], [.034, .028, .022], "lionfur", .8)]  # bridge of the nose
+    if not low:
+        ps += [solid([(0, -.062, .01), (0, -.112, .075), (0, -.130, .135)], [.056, .044, .028], "lionfur", .6),  # the jaw, wide open
+               lump(0, -.072, .062, .046, .036, .052, "black"),
+               solid([(0, -.092, .05), (0, -.108, .10), (0, -.110, .135)], [.024, .020, .008], "red", .4),  # tongue
+               lump(0, -.008, .165, .026, .015, .012, "black")]
         for q in (-1, 1):
-            ps.append(solid([(q * .01, .055, .095), (q * .048, .058, .097), (q * .085, .035, .07)], [.022, .028, .012], "lionfur", .7))  # brow
-            ps.append(K.ball(at(q * .044, .027, .108), .015, .011, .010, "black", 7, 4, w="spine_03"))
-            ps.append(K.ball(at(q * .085, .095, -.015), .033, .033, .018, "lionfur", m, 5, w="spine_03"))  # round ears
-            ps.append(solid([(q * .03, -.048, .175), (q * .03, -.085, .18)], [.011, .001], "wax"))
-            ps.append(solid([(q * .026, -.102, .165), (q * .026, -.072, .17)], [.009, .001], "wax"))
-    for row, (back, r, mat) in enumerate(((.0, .098, "leather"), (.085, .10, "leather"))):
-        count = K.n(9, 6, 4)
+            ps += [lump(q * .030, -.040, .135, .034, .030, .030, "lionfur"),  # whisker pads
+                   lump(q * .064, -.028, .058, .046, .046, .046, "lionfur"),  # cheeks
+                   solid([(q * .006, .040, .082), (q * .046, .054, .086), (q * .086, .030, .060)], [.018, .026, .012], "lionfur", .65),  # brow ridge
+                   lump(q * .042, .024, .090, .017, .011, .010, "gold"),
+                   lump(q * .040, .023, .099, .006, .008, .004, "black"),
+                   lump(q * .080, .098, -.012, .034, .038, .018, "lionfur"),  # ears
+                   lump(q * .078, .096, .004, .019, .023, .008, "leather"),
+                   solid([(q * .033, -.052, .150), (q * .031, -.078, .158), (q * .027, -.098, .152)], [.012, .008, .001], "wax", sides=4),  # fangs
+                   solid([(q * .028, -.120, .128), (q * .029, -.100, .138), (q * .027, -.084, .136)], [.010, .006, .001], "wax", sides=4)]
+    for row, (z0, r0, L, mat, count) in enumerate(((.012, .092, .085, "lionfur", K.n(13, 8, 5)), (-.038, .104, .125, "leather", K.n(13, 8, 0)), (-.092, .100, .165, "lionfur", K.n(11, 7, 4)))):
         for i in range(count):
-            a = -2.25 + 4.5 * (i + .25 + .5 * row) / count
+            a = 2 * np.pi * (i + .37 * row) / count
             d = np.array((np.sin(a), np.cos(a), 0))
-            q = [d * r * .75 + (0, 0, -back + .02), d * r * 1.12 + (0, 0, -back - .07), d * r * .80 + (0, 0, -back - .19)]
+            long = 1.0 + .35 * max(-d[1], 0) + .12 * (i % 2)  # longer under the chin
+            q = [d * r0 * .72 + (0, 0, z0 + .022), d * (r0 + L * .30 * long) + (0, -.006, z0 - .048), d * (r0 + L * .52 * long) + (0, -L * .45 * long, z0 - .125)]
             q = [at(*v) for v in q]
-            q = [np.array((v[0], max(v[1], 1.575), v[2])) for v in q]  # the lower ones lie down on the hide
-            ps.append(K.tube(q, [.035, .058, .012], mat, m, w="spine_03", flat=.42, up=turn @ d, smooth=70))
+            q = [np.array((v[0], max(v[1], 1.52), v[2])) for v in q]  # the lower ones lie down on the hide
+            ps.append(K.tube(q, [.034, .046, .003], mat, K.n(5, 4, 3), w="spine_03", flat=.42, up=turn @ d, smooth=70, caps=(False, False)))
     return [free(merge(ps), .45)]
 
 
@@ -723,37 +776,27 @@ def king_head(lod):
     x0, y0, cw, ch = LAYOUT.rect["khead"]
     W, H = LAYOUT.size
     out = []
-    for x in heroes.king_head(lod) + heroes.neck(lod, .068):
+    gilt = {"bright": "gold", "gem1": "red"}  # the crown's tiles are not in "khead": its gold and rubies are cells of the kit
+    for x in heroes.king_head(lod) + heroes.neck(lod, .068) + heroes.crown_royal(lod):
         p, t = x if isinstance(x, tuple) else (x, None)
         p = dict(p)
         uv = np.array(p["uv"], float)
         px = uv * atlas.SIZE
         mid = px.mean(1)
-        for name, (kx, ky, kw, kh) in KHEAD.items():
+        places = {n: (x0 + r[0], y0 + r[1], r[2], r[3]) for n, r in KHEAD.items()} | {n: LAYOUT.rect[c] for n, c in gilt.items()}
+        for name, (kx, ky, kw, kh) in places.items():
             rx, ry, rw, rh = atlas.PARTS[name]
             sel = (mid[:, 0] >= rx) & (mid[:, 0] <= rx + rw) & (mid[:, 1] >= ry) & (mid[:, 1] <= ry + rh)
             st = np.clip((px[sel] - (rx, ry)) / (rw, rh), 0, 1)
-            q = st * (kw - 2, kh - 2) + (x0 + kx + 1, y0 + ky + 1)
+            q = st * (kw - 2, kh - 2) + (kx + 1, ky + 1)
             uv[sel] = q / (W, H) * (1, 2) + (0, 1)
         p["uv"] = uv
-        p.pop("keep", None)
-        out.append({**p, "part": "head", "lift": .75, "free": True} if K.lod == 0 else {**p, "part": "head"})
+        p["tint"] = np.zeros(len(p["f"]))  # the hero's shine marks would read as dye here: rubies turned blue
+        skin = ((px[..., 1] < atlas.PARTS["face"][1] + atlas.PARTS["face"][3] + 1) & (px[..., 1] >= atlas.PARTS["face"][1])).any()
+        if not skin:  # the face stays whole and clean: collapsed or shaded vertex by vertex it goes blotchy
+            p.pop("keep", None)
+        out.append({**p, "part": "head", "lift": .92 if skin else .75, "free": True} if K.lod == 0 else {**p, "part": "head"})
     return out
-
-
-def crown(c=None):
-    c = HEAD + (0, .092, -.004) if c is None else c
-    ps = [K.revolve([(.112, .034), (.114, -.012)], c, "gold", K.n(20, 12, 8), rz=1.16, w="Head", caps=(False, False))]
-    ps.append(K.revolve([(.106, -.012), (.104, .034)], c, "gold", K.n(20, 12, 8), rz=1.16, w="Head", caps=(False, False)))
-    n = K.n(8, 8, 4)
-    for i in range(n):
-        a = 2 * np.pi * i / n
-        d = np.array((np.sin(a) * .112, 0, np.cos(a) * .13))
-        h = .085 if i % 2 == 0 else .055
-        ps.append(K.tube([c + d + (0, .02, 0), c + d * 1.03 + (0, h * .62, 0), c + d * 1.07 + (0, h, 0)], [.022, .011, .001], "gold", 4, w="Head", flat=.4, up=unit(d)))
-        if K.lod == 0:
-            ps.append(K.ball(c + d * 1.05 + (0, .008, 0), .011, .011, .008, "wax" if i % 2 else "black", 6, 3, w="Head"))
-    return [keep(merge(ps))]
 
 
 def lion_mask(c, R, look, mat="gold", w="spine_03"):
@@ -818,15 +861,8 @@ def u12():
         for mat, y0, y1 in (("red_sun", .82, .98), ("red_lion", .56, .80)):
             rows = [[(x, y, .257) for x in np.linspace(-.085, .085, 5)] for y in np.linspace(y1, y0, 4)]
             ps.append(draped(K.grid(rows, mat, closed=False, out=(0, 0, 1), fit=True), .46, 1.02, .8))
-    ps += cloak("red", "red", .16, x=(-1, 1), top=(.24, -.21), wide=.46, back=-.40, tear=.17, curl=.30, y1=1.49)
-    for y0, y1, wide in ((.80, 1.34, .24), (.34, .62, .30)):  # a great sun on the cloak, another at its hem
-        rows = []
-        for y in np.linspace(y1, y0, K.n(6, 4, 3)):
-            t = (1.49 - y) / (1.49 - .14)
-            z = -.21 - .19 * t ** .8 - .045
-            rows.append([(x, y, z + .30 * (.24 + .22 * t) * (x / (.24 + .22 * t)) ** 2 * (1 - .4 * t) - .035 * (.25 + t)) for x in np.linspace(wide, -wide, K.n(7, 5, 3))])
-        ps.append(free(draped(K.grid(rows, "red_sun", closed=False, out=(0, 0, -1), fit=True), .14, .98, .5), .7))
-    return ps + king_head(K.lod) + crown() + sun_sword()
+    ps += cloak("red_cape", "red", .16, x=(-1, 1), top=(.24, -.275), wide=.46, back=-.43, tear=.17, curl=.30, y1=1.49, fit=True, gap=.012)  # one sun, painted into the cape
+    return ps + king_head(K.lod) + sun_sword()
 
 
 def shoulder_lion():
@@ -878,7 +914,7 @@ def captain(cape_to=.46):
     ps += M.pauldron("l", "steel", 1.20, 3, "gold", smooth=75) + M.pauldron("r", "steel", 1.14, 3, "gold", smooth=75) + shoulder_lion()
     ps += collar("wool", 1.48, 1.60)
     ps += hang([(.99, .9, .19), (.80, 1.0, .23), (.54, 1.1, .235)], .02, .14, .18, "wool", tear=.03, curve=.3)
-    ps += cloak("wool", "linen", cape_to, x=(-1, 1), top=(.20, -.21), wide=.36, back=-.38, tear=.04, curl=.12)
+    ps += cloak("wool", "linen", cape_to, x=(-1, 1), top=(.20, -.21), wide=.36, back=-.38, tear=.04, curl=.12, gap=.016)
     if K.lod < 2:
         d = K.plate(round_outline(.055, K.n(12, 8)), "gold", .012, .02, w="spine_03")
         ps.append(move(d, at=(.12, 1.41, .17), bone="spine_03"))
