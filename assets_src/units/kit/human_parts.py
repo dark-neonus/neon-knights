@@ -3,8 +3,10 @@ Every function takes the Kit (with its level of detail) and returns a list of pi
 import numpy as np
 from common import IDX, BONES, U, keep
 from .core import merge, move, facing, draped, unit
+from .eyes import eyes
 
 SIDES = (("r", -1), ("l", 1))
+
 HEAD = np.array((0, 1.705, -.008))  # middle of the skull
 
 
@@ -187,12 +189,7 @@ class Man:
         k = self.k
         v, f, uv, w = self.head_mesh[min(k.lod, 2)]
         p = {"v": v, "f": f, "uv": k.fit_uv("face", uv), "w": w, "tint": np.zeros(len(f)), "smooth": 60, "part": "head"}
-        out = [p]
-        if k.lod == 0:
-            for q, mat in self.hair_mesh:
-                st = np.full((len(q[1]), 3, 2), (.5, .75))
-                out.append(k.piece(q[0], q[1], "black", st=st, w="Head"))
-        return out
+        return [p] + eyes(k, v, f)
 
     def helm(self, profile, mat, rz=1.14, c=(0, 0, 0), **kw):
         k = self.k
