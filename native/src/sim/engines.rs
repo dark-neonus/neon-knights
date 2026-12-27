@@ -22,9 +22,9 @@ pub struct Make {
 }
 
 pub const MAKES: [Make; 3] = [
-    Make { hp: 400.0, damage: 400.0, radius: 5.0, reload: 8.0, range: 250.0, body: [1.5, 2.8], delay: 0.22, mouth: [3.6, 0.6] },
-    Make { hp: 700.0, damage: 1200.0, radius: 7.0, reload: 18.0, range: 400.0, body: [2.4, 4.2], delay: 0.8, mouth: [10.5, 1.0] },
-    Make { hp: 900.0, damage: 250.0, radius: 2.5, reload: 3.0, range: 5.5, body: [1.9, 4.0], delay: 0.35, mouth: [1.6, 4.4] },
+    Make { hp: 750.0, damage: 400.0, radius: 5.0, reload: 5.5, range: 250.0, body: [1.5, 2.8], delay: 0.22, mouth: [3.6, 0.6] },
+    Make { hp: 1300.0, damage: 1200.0, radius: 7.0, reload: 12.0, range: 400.0, body: [2.4, 4.2], delay: 0.8, mouth: [10.5, 1.0] },
+    Make { hp: 1700.0, damage: 250.0, radius: 2.5, reload: 2.2, range: 5.5, body: [1.9, 4.0], delay: 0.35, mouth: [1.6, 4.4] },
 ];
 /// Speed of the ram with a full crew.
 const ROLL: f32 = 1.5;

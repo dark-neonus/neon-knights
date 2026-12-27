@@ -6,6 +6,8 @@ use std::sync::OnceLock;
 
 /// Men that one thread takes at a time.
 const SHARE: usize = 96;
+/// How much further than on level ground a bow reaches from a height.
+const HIGH: f32 = 1.35;
 
 /// What a man does outside himself.
 pub(super) enum Act {
@@ -176,12 +178,15 @@ impl Sim {
             settle(&mut u, terrain);
             return u;
         }
-        if u.kind == BEAST {
+        if u.kind == BEAST || self.champion(i) {
             return u; // had his turn already
         }
         if !wear(&mut u) {
             out.acts.push((i as u32, Act::Burnt));
             return u;
+        }
+        if u.kind == FLYER {
+            return self.flutter(i, u, terrain, out);
         }
         let mut dice = Dice::new(self.rng, self.tick, i);
         let mut acts = vec![];
@@ -202,7 +207,8 @@ impl Sim {
         let leads = squad.is_some_and(|s| s.lead == i as u32 + 1);
         let waver = squad.is_some_and(|s| s.waver > self.tick);
         let skill = self.skill(u.team);
-        let mut reach = if def.ranged { def.range * skill.reach } else { def.range };
+        // Mages come close and burn.
+        let mut reach = if def.ranged { def.range * if matches!(u.kind, FIRE_MAGE | ICE_MAGE) { skill.reach.max(0.9) } else { skill.reach } } else { def.range };
         // Where to go on the walls: his shooting place, or after an enemy up there.
         let mut up = None;
         if !self.owners.is_empty() {
@@ -256,7 +262,7 @@ impl Sim {
             let sight = if group.is_none() && !waver && squad.is_some_and(|s| s.fire > self.tick) && sight >= skill.sight { sight * 1.6 } else { sight };
             let wing = u.kind == RIDER || group.is_none() && !def.ranged && u.squad != NONE && u.squad % 3 != 0;
             let seen = u.target;
-            let far = if !settled { 10.0 } else if def.ranged { reach } else { self.notice(sight) };
+            let far = if !settled { 10.0 } else if def.ranged { reach * HIGH } else { self.notice(sight) };
             let wary = squad.is_some_and(|s| s.fire > self.tick);
             u.target = self.find_target(&u, far, !def.ranged, wing, wary, None);
             let mut open = u.target == NONE || self.sees(terrain, &u, &self.units[u.target as usize], &def, u.kind);
@@ -300,13 +306,13 @@ impl Sim {
             let far = (dx * dx + dz * dz).sqrt().max(0.01);
             // Between the bodies, whatever their size.
             let dist = if def.ranged { far } else { (gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) - (def.wide - 0.45)).max(0.01) };
-            in_range = dist <= if u.kind == RIDER { reach + CONTACT * u.vel[0].hypot(u.vel[1]) } else { reach };
+            in_range = dist <= if def.ranged { reach * (1.0 + ((u.pos[1] - t.pos[1]) * 0.015).clamp(0.0, HIGH - 1.0)) } else if u.kind == RIDER { reach + CONTACT * u.vel[0].hypot(u.vel[1]) } else { reach };
             if u.kind == RIDER {
                 want = [dx / far, dz / far]; // never stops among them
             } else if in_range {
                 u.yaw = turn(u.yaw, dx.atan2(dz), 8.0 * DT);
                 // Bowmen give way to blades while they reload.
-                if def.ranged && u.post == NONE && dist < 8.0 && u.cooldown > 0.4 && u.strike < 0.0 && !DEFS[t.kind as usize].ranged {
+                if def.ranged && !matches!(u.kind, FIRE_MAGE | ICE_MAGE) && u.post == NONE && dist < 8.0 && u.cooldown > 0.4 && u.strike < 0.0 && !DEFS[t.kind as usize].ranged {
                     want = [-dx / far * 0.85, -dz / far * 0.85];
                 }
             } else {
@@ -581,6 +587,14 @@ impl Sim {
                 return None;
             }
             let near = !touch || o.up == (u.deck != NONE) || level_at(u.pos[1], u.kind, o.y, o.kind);
+            // From above he shoots further.
+            if !touch && d > (range / HIGH * (1.0 + ((u.pos[1] - o.y) * 0.015).clamp(0.0, HIGH - 1.0))).powi(2) {
+                return None;
+            }
+            // Nobody on the ground runs after one who is up in the air.
+            if touch && o.y > u.pos[1] + 3.0 && !o.up && o.y > self.terrain.height(o.x, o.z) + 3.0 {
+                return None;
+            }
             (near && !self.veiled(u, o.id as usize)).then_some(if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d })
         })
     }

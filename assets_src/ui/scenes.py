@@ -98,11 +98,12 @@ def shot(name, w, h):
 
 
 CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3),
-        "U04": ("xbow_run", .3), "U06": ("great_idle", .3), "U07": ("great_idle", .3), "U08": ("ride_idle", .1), "U09": ("staff_idle", .3), "U10": ("staff_idle", .3), "U11": ("giant_idle", .1)}
+        "U04": ("xbow_run", .3), "U06": ("great_idle", .3), "U07": ("great_idle", .3), "U08": ("ride_idle", .1), "U09": ("staff_idle", .3), "U10": ("staff_idle", .3), "U11": ("giant_idle", .1),
+        "U14": ("fly_idle", .2), "U15": ("idle", .3), "U16": ("idle", .3)}
 if RACE == "elf": CLIP["U06"] = ("fist_idle", .3)
 if RACE == "necropolis": CLIP["U10"], CLIP["U12"] = ("ghost_scream", .4), ("count_idle", .3)
 # Riders and giants: size, point to look at (ahead, above the ground), turn.
-BIG = {"U08": (.46, .45, 2.25, 38), "U11": {"human": (.083, 3.15, 8.0, 40), "elf": (.083, 3.15, 8.0, 40), "necropolis": (.074, 1.05, 6.0, 38)}[RACE]}
+BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"human": (.083, 3.15, 8.0, 40), "elf": (.083, 3.15, 8.0, 40), "necropolis": (.074, 1.05, 6.0, 38)}[RACE]}
 reset(); setup(96); world(strength=.35)
 bpy.context.scene.render.film_transparent = False
 m = soldier_mat()

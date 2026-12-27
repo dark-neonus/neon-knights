@@ -12,7 +12,28 @@ static func add(data: PackedByteArray, clips: Dictionary) -> PackedByteArray:
 	_mix(f, clips, "guard_run", "u05_shield_run", "u05_block", func(b: int) -> bool: return b >= 2 and b <= 14, false)
 	_mix(f, clips, "guard_run_spear", "u02_spear_run", "block", func(b: int) -> bool: return b >= 2 and b <= 14, false)
 	_mix(f, clips, "spear_rest", "u02_spear_idle", "u01_sword_idle", func(b: int) -> bool: return b >= 7 and b <= 10, true)
+	_seat(f, clips, "hero_seat", "u12_sword_idle" if clips.has("u12_sword_idle") else "u12_count_idle")
 	return f.to_byte_array()
+
+
+## The hero on his ghost horse: he sits as high as its saddle, his legs around it.
+static func _seat(f: PackedFloat32Array, clips: Dictionary, name: String, from: String) -> void:
+	if not clips.has(from): return
+	var a: Dictionary = clips[from]; var start := f.size() / (BONES * 12); var lift := Transform3D(Basis(), Vector3(0, .66, 0))
+	for i in int(a.frames):
+		var pose: Array[Transform3D] = []
+		for b in BONES: pose.append(lift * _at(f, int(a.start) + i, b))
+		for s in 2:
+			var side := 1. if s == 0 else -1.; var first := 15 + s * 4 # thigh, calf, foot, toes
+			var at := pose[1] * Vector3(.10 * side, .93, 0); var rest := [Vector3(.10 * side, .93, 0), Vector3(.11 * side, .50, 0), Vector3(.12 * side, .09, -.02)]
+			for k in 3:
+				var turn := Basis(Vector3.UP, [.62, .30, .30][k] * side) * Basis(Vector3.RIGHT, [-1.10, .16, -.10][k])
+				pose[first + k] = Transform3D(turn, at - turn * rest[k])
+				if k < 2: at = pose[first + k] * rest[k + 1]
+			pose[first + 3] = pose[first + 2]
+		for m in pose:
+			for r in 3: f.append_array([m.basis.x[r], m.basis.y[r], m.basis.z[r], m.origin[r]])
+	clips[name] = {"start": start, "frames": a.frames, "loop": true}
 
 
 ## The frames of `low` with some bones of `top`, which follow the hip or, for an arm alone, the shoulders.

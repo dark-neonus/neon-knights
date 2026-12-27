@@ -10,7 +10,7 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"]]
@@ -19,14 +19,15 @@ const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of batt
 const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
 	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
-	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King"],
-	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Lord"],
-	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Dracula"],
+	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King", "Captain", "Angel Knight", "Peasant", "Peasant Woman"],
+	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Lord", "Warden", "Eagle Rider", "Elf", "Elf Woman"],
+	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Dracula", "Captain of the Dead", "Vampire", "Poor Skeleton", "Ghost of the Town"],
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
 	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U04": "Flat bolts that pierce armour. Slow to load.", "U05": "Heavy armour, hard blows, slow feet.",
 	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Fast, and twice as deadly at full gallop.",
-	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball."}
+	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball.",
+	"U14": "Jump to fly. A blow in the air is a dash through their ranks that nothing stops.", "U15": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.", "U16": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet."}
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
@@ -196,8 +197,8 @@ func _setup_page() -> void:
 	_head("You fight as", Vector2(1080, 330))
 	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
 	var units := []
-	for i in 12: units.push_back(["U%02d" % (i + 1), UNITS[race][i]])
-	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1080 + (i % 6) * 136, 350 + (i / 6) * 172, 128, 160), "portrait", 20, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	for i in 16: if i != 12: units.push_back(["U%02d" % (i + 1), UNITS[race][i]]) # the captain is not for the player
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1080 + (i % 8) * 102, 350 + (i / 8) * 172, 98, 160), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
 			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:

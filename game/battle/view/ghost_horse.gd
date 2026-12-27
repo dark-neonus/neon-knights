@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode blend_mix, depth_prepass_alpha, cull_back, unshaded, shadows_disabled;
 uniform vec3 colour;
 uniform float shown = 0.0;
+uniform float dense = 0.0; // seen from outside, under another rider
 uniform float gallop = 0.0;
 varying vec3 at;
 void vertex() {
@@ -21,7 +22,7 @@ void fragment() {
 	float light = (0.13 + 0.10 * mist) * (0.25 + 0.75 * COLOR.r) + 0.85 * rim + hair * (0.30 + 0.55 * COLOR.b) + 2.0 * eye;
 	ALBEDO = mix(colour * colour, vec3(1.0), clamp(rim * 0.40 + eye + 0.25 * hair * COLOR.b, 0.0, 1.0)) * light;
 	float low = smoothstep(0.0, 1.0, at.y); // the legs melt into the air
-	ALPHA = clamp((0.40 + 0.50 * rim + 0.10 * mist - 0.45 * hair * COLOR.b + eye) * mix(0.35, 1.0, low) * shown, 0.0, 1.0);
+	ALPHA = clamp((0.40 + 0.50 * rim + 0.10 * mist - 0.45 * hair * COLOR.b + eye + dense) * mix(0.35 + 0.5 * dense, 1.0, low) * shown, 0.0, 1.0);
 }
 """
 var _mat := ShaderMaterial.new()

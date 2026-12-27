@@ -334,7 +334,7 @@ def make(path):
             extra = [wrap(-.085, .085, .0195, turns=9)]
         elif uid[-1] == "2":
             extra = [wrap(-.13, .13, .021, turns=14, oval=1.0)]
-        elif uid[-1] == "3":  # the string is drawn by the game, because it bends
+        elif uid.endswith("03"):  # the string is drawn by the game, because it bends
             s = [p for p in ps if p["tile"] == "white"][0]
             v = s["v"][np.unique(s["f"])]
             ps = [p for p in ps if p is not s and p["tile"] != "leather"]

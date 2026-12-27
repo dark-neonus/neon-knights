@@ -1,5 +1,5 @@
 //! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
-use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIMS, BEAST, DEFS, DT, KINDS, NONE, Sim, Unit, angle_delta, crew};
+use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIMS, BEAST, DEFS, DT, FLYER, HERO, KINDS, ON_HORSE, WITH_WINGS, NONE, Sim, Unit, angle_delta, crew};
 use crate::sim::groups::CAPTAIN;
 use godot::classes::MultiMesh;
 use godot::prelude::*;
@@ -13,7 +13,7 @@ const SHADE: usize = 4;
 /// Shadows end here.
 const SHADE_DIST: f32 = 115.0;
 /// Beasts have bones of their own up to this distance.
-pub const BEAST_DIST: f32 = 90.0;
+pub const BEAST_DIST: f32 = 150.0;
 const STRIDE: usize = 16;
 /// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
 const RUN_PACE: f32 = 1.5;
@@ -63,7 +63,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let (sin, cos) = eye.half_angle.min(1.5).sin_cos();
     let along = to.dot(eye.forward);
     let off = (dist * dist - along * along).max(0.0).sqrt() * cos - along * sin; // metres outside the cone of view
-    let seen = dist < 6.0 || off < 3.0;
+    let seen = dist < 6.0 || off < if u.kind == BEAST { 20.0 } else { 3.0 };
     let shade = dist < SHADE_DIST && (dist < 30.0 || off < 9.0);
     if !seen && !shade {
         return;
@@ -73,10 +73,12 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
     // Below 0: how frozen he is.
     let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
-    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else { u.kind as usize });
+    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else if u.look == WITH_WINGS { FLYER as usize } else { u.kind as usize });
     let raised = &clips[team][kind][(ANIM_GUARD + u.anim.min(ANIM_RUN)) as usize];
-    let c = if u.guard > 0.0 && u.anim <= ANIM_RUN && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
-    let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
+    let sits = u.look == ON_HORSE && u.anim < ANIM_DEATH; // the hero has no shield; his clip for it is the seat on a horse
+    let raised = if sits { &clips[team][kind][ANIM_GUARD as usize] } else { raised };
+    let c = if (sits || u.guard > 0.0 && u.anim <= ANIM_RUN && u.kind != HERO) && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
+    let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { if u.kind == BEAST { 0.42 } else { RUN_PACE } } else { 1.0 };
     let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
     let row = [
         cy, 0.0, sy, p[0], //
@@ -84,7 +86,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
         -sy, 0.0, cy, p[2], //
         c.start + frame.floor(), u.team as f32, u.flash, dead,
     ];
-    let size = if u.kind == BEAST { dist / 3.0 } else { dist }; // so much larger in the picture
+    let size = if u.kind == BEAST { dist / 6.0 } else { dist }; // so much larger in the picture
     if seen {
         out[slot(team, kind, LOD_DIST.iter().filter(|d| size > **d).count())].extend_from_slice(&row);
     }

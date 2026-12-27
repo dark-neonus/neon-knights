@@ -14,6 +14,8 @@ use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
 
 mod beasts;
+pub mod champion;
+mod flyers;
 pub mod probe;
 mod combat;
 pub mod groups;
@@ -94,6 +96,8 @@ const MAN: f32 = 1.8;
 pub const RIDER: u8 = 7;
 const FIRE_MAGE: u8 = 8;
 const ICE_MAGE: u8 = 9;
+/// The models of the beasts are seven men tall; on the field they are fifteen.
+pub const GREAT: f32 = 15.0 / 7.0;
 /// Elephant, great bear, giant spider.
 pub const BEAST: u8 = 10;
 /// Beasts: how long the swing of the head takes to land and in all, and how far it throws a man.
@@ -103,7 +107,7 @@ const TROT: f32 = 1.7;
 const REINS: f32 = 2.0;
 const THROW: f32 = 11.0;
 /// Fire of a mage: radius, seconds, harm per second.
-const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 5.0];
+const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 4.5];
 /// Breath of ice, vines or fear: freezes up to the first distance, slows up to the second; seconds of both.
 const CHILL: [f32; 4] = [12.0, 20.0, 3.0, 5.0];
 /// The widest blast of a common soldier.
@@ -113,7 +117,7 @@ const QUAKE: f32 = 3.0;
 
 /// Speed of what he shoots.
 fn missile(kind: u8) -> f32 {
-    match kind { 3 => 60.0, FIRE_MAGE => 30.0, _ => 38.0 }
+    match kind { 3 => 66.0, FIRE_MAGE => 44.0, _ => 44.0 }
 }
 
 /// The hero (U12): the player, or one bot of the enemy.
@@ -123,7 +127,7 @@ const WAVE: f32 = 6.5;
 const BLAST: f32 = 9.0;
 /// Fire clings to whoever a fireball hits: seconds, and strength lost per second.
 const BURN: f32 = 6.0;
-const BURN_HARM: f32 = 14.0;
+const BURN_HARM: f32 = 8.4;
 /// The player's arrows: harm against those of the soldiers, and what a hit on the head multiplies it by.
 const PLAYER_ARROW: f32 = 1.5;
 const HEADSHOT: f32 = 5.0;
@@ -132,6 +136,16 @@ const HEADSHOT: f32 = 5.0;
 pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
     let (damage, interval, range, ranged) = [(50.0, 0.9, 2.5, false), (42.0, 1.0, 100.0, true), (110.0, 1.5, 2.2, false), (255.0, 2.0, 60.0, true)][item as usize % 4];
     UnitDef { damage, interval, range, ranged, ..def }
+}
+
+pub const FLYER: u8 = 13;
+pub const PEASANT: u8 = 14;
+pub const WOMAN: u8 = 15;
+
+/// What the player as a peasant does: 0 quick fists, 1 the hoe.
+pub fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
+    let (damage, interval, range) = if item == 1 { (24.0, 1.5, 2.6) } else { (11.0, 0.55, 1.6) };
+    UnitDef { damage, interval, range, ..def }
 }
 
 /// Number of kinds. After the hero: general, flyer, peasant man and woman, and the general while he rides.
@@ -147,9 +161,9 @@ pub const DEFS: [UnitDef; KINDS] = [
     d(260.0, 0.50, 4.2, 65.0, 1.8, 2.6, false, 0.1, 1.5),
     d(380.0, 0.60, 3.6, 90.0, 2.6, 2.8, false, 0.1, 2.5),
     body(d(200.0, 0.25, 13.5, 35.0, 1.1, 2.5, false, 0.1, 1.0), 2.7, 0.6, 0.9),
-    d(60.0, 0.0, 5.4, 70.0, 3.5, 60.0, true, 0.0, 1.5),
-    d(60.0, 0.0, 5.4, 20.0, 5.0, 20.0, true, 0.0, 1.5),
-    body(d(2500.0, 0.30, 3.9, 80.0, 5.0, 4.0, false, 0.0, 1.0), 12.6, 2.8, 4.2),
+    d(45.0, 0.0, 5.8, 100.0, 2.3, 72.0, true, 0.0, 1.5),
+    d(45.0, 0.0, 5.8, 26.0, 3.4, 20.0, true, 0.0, 1.5),
+    body(d(15000.0, 0.30, 3.5, 110.0, 5.0, 4.0 * GREAT, false, 0.0, GREAT), 12.6 * GREAT, 2.8 * GREAT, 4.2 * GREAT),
     d(220.0, 0.30, 6.6, 50.0, 0.9, 2.5, false, 0.0, 1.5),
     d(200.0, 0.35, 6.3, 45.0, 1.0, 2.4, false, 0.2, 1.3),
     d(140.0, 0.15, 6.9, 35.0, 1.2, 2.4, false, 0.0, 1.2),
@@ -276,7 +290,11 @@ pub struct Unit {
     balk: f32,
     mark: u32,
     spell: f32,
+    /// How the enemy's hero is drawn: 0 on foot, `ON_HORSE`, `WITH_WINGS`.
+    pub look: u8,
 }
+pub const WITH_WINGS: u8 = 1;
+pub const ON_HORSE: u8 = 2;
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -295,6 +313,8 @@ pub struct Arrow {
     pierce: bool,
     /// Whom it has already gone through, from 1, with the relic of piercing.
     through: u32,
+    /// Height it was shot from.
+    from: f32,
 }
 
 /// Something that can be heard or shown. Meaning of `a` and `b` depends on the kind.
@@ -331,6 +351,7 @@ pub enum What {
     Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
     Place,      // a place of places.rs changes hands; a: its number, b: new owner
+    Champion,   // the enemy's hero; a: 0 appears, 1 falls, 2 returns, b: team
 }
 
 #[derive(Clone, Copy)]
@@ -749,6 +770,12 @@ impl Sim {
     /// Spawns one unit near a point, on walkable ground.
     pub fn spawn(&mut self, team: u8, kind: u8, x: f32, z: f32, spread: f32) -> u32 {
         let (mut px, mut pz) = (x, z);
+        let (x, z) = match self.terrain.works.castles.iter().find(|c| kind == BEAST && (c.centre.0 - x).abs().max((c.centre.1 - z).abs()) < c.half + 12.0) {
+            // No gate is wide enough for a beast: it waits before the castle.
+            Some(c) => (c.centre.0 + c.turn.0 * (c.half + 48.0), c.centre.1 + c.turn.1 * (c.half + 48.0)),
+            None => (x, z),
+        };
+        let spread = if kind == BEAST { spread.max(2.0) * 2.0 } else { spread };
         for _ in 0..20 {
             px = x + (self.rand() - 0.5) * spread * 2.0;
             pz = z + (self.rand() - 0.5) * spread * 2.0;
@@ -918,19 +945,34 @@ impl Sim {
     }
 
     // --- player --------------------------------------------------------------------------------------------------
-    /// Push from bodies that stand too close.
+    /// Push from bodies that stand too close. The lighter one gives way, and a horse is as long as it is.
     fn crowd(&self, i: usize, u: &Unit, r: f32) -> [f32; 2] {
         let mut push = [0.0f32; 2];
-        self.fine.each_body(u.pos[0], u.pos[2], r + 1.0, |o| {
+        let (long, sin, cos) = (DEFS[u.kind as usize].long, u.yaw.sin(), u.yaw.cos());
+        self.fine.each_body(u.pos[0], u.pos[2], if r > 0.6 { r + 1.7 } else { r + 1.0 }, |o| {
             if o.id as usize == i || o.kind == BEAST || (o.y - u.pos[1]).abs() > LEVEL {
                 return; // men walk between the legs of a beast
             }
-            let (dx, dz) = (u.pos[0] - o.x, u.pos[2] - o.z);
-            let min = r + DEFS[o.kind as usize].wide * 1.1;
+            let (mut dx, mut dz) = (u.pos[0] - o.x, u.pos[2] - o.z);
+            let other = &DEFS[o.kind as usize];
+            if long + other.long > 0.0 && dx * dx + dz * dz < 12.0 {
+                // From the nearest points of their backs.
+                let mut near = |s: f32, c: f32, l: f32| {
+                    let k = (dx * s + dz * c).clamp(-l, l);
+                    (dx, dz) = (dx - s * k, dz - c * k);
+                };
+                near(sin, cos, long);
+                if other.long > 0.0 {
+                    let (s, c) = self.units[o.id as usize].yaw.sin_cos();
+                    near(s, c, other.long);
+                }
+            }
+            let min = r + other.wide * 1.1;
             let d2 = dx * dx + dz * dz;
             if d2 < min * min {
                 let l = d2.sqrt().max(0.05);
-                let f = (min - l) / min / l;
+                let (a, b) = (r * r, other.wide * other.wide * 1.21);
+                let f = (min - l) / min / l * (min * min).max(1.0) * if a == b { 1.0 } else { 2.0 * b / (a + b) };
                 push[0] += dx * f;
                 push[1] += dz * f;
             }
@@ -952,7 +994,7 @@ impl Sim {
         self.fine.each_body(x, z, r + 0.8, |b| if b.kind != BEAST { f(b.id as usize) });
         for &j in &self.beasts {
             let o = &self.units[j as usize];
-            if o.alive && (o.pos[0] - x).hypot(o.pos[2] - z) < r + 12.0 {
+            if o.alive && (o.pos[0] - x).hypot(o.pos[2] - z) < r + 12.0 * GREAT {
                 f(j as usize);
             }
         }
@@ -1015,6 +1057,7 @@ impl Sim {
         self.probe.lap(probe::MATCH);
         self.step_ladders();
         self.step_engines();
+        self.step_champion();
         self.step_magic();
         if self.tick % 60 == 1 {
             self.man_beasts();

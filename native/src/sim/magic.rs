@@ -3,52 +3,54 @@
 use super::*;
 
 pub const SKILL_COUNT: usize = 29;
-const STEEL: usize = 0;
-const THIRST: usize = 1;
-const EXECUTE: usize = 2;
-const LEAP: usize = 3;
-const SPLIT: usize = 4;
-const GIANT: usize = 5;
-const BANNER: usize = 6;
-const EMBER: usize = 7;
-const BRAND: usize = 8;
-const PHOENIX: usize = 9;
-const BOLT: usize = 10;
-const NOVA: usize = 11;
-const RAIN: usize = 12;
-const TORNADO: usize = 13;
-const VOICE: usize = 14;
-const WELL: usize = 15;
-const ARCHERS: usize = 16;
-const MIRE: usize = 17;
-const THORNS: usize = 18;
-const CHARGE: usize = 19;
-const GUARDIAN: usize = 20;
-const EVADE: usize = 21;
-const STAB: usize = 22;
-const BLINK: usize = 23;
-const DRAIN: usize = 24;
-const MIRROR: usize = 25;
-const FOG: usize = 26;
-const RAISE: usize = 27;
+pub const STEEL: usize = 0;
+pub const THIRST: usize = 1;
+pub const EXECUTE: usize = 2;
+pub const LEAP: usize = 3;
+pub const SPLIT: usize = 4;
+pub const GIANT: usize = 5;
+pub const BANNER: usize = 6;
+pub const EMBER: usize = 7;
+pub const BRAND: usize = 8;
+pub const PHOENIX: usize = 9;
+pub const BOLT: usize = 10;
+pub const NOVA: usize = 11;
+pub const RAIN: usize = 12;
+pub const TORNADO: usize = 13;
+pub const VOICE: usize = 14;
+pub const WELL: usize = 15;
+pub const ARCHERS: usize = 16;
+pub const MIRE: usize = 17;
+pub const THORNS: usize = 18;
+pub const CHARGE: usize = 19;
+pub const GUARDIAN: usize = 20;
+pub const EVADE: usize = 21;
+pub const STAB: usize = 22;
+pub const BLINK: usize = 23;
+pub const DRAIN: usize = 24;
+pub const MIRROR: usize = 25;
+pub const FOG: usize = 26;
+pub const RAISE: usize = 27;
 /// Every hero has it from the start.
-const WINGS: usize = 28;
+pub const WINGS: usize = 28;
 pub const ACTIVES: usize = 19;
 /// Skills that are used: seconds until the same one can be used again, and mana.
 pub const ACTIVE: [(usize, f32, f32); ACTIVES] = [(LEAP, 3.0, 15.0), (SPLIT, 4.0, 25.0), (GIANT, 30.0, 45.0), (BANNER, 20.0, 40.0), (BOLT, 2.0, 20.0), (NOVA, 6.0, 30.0), (RAIN, 8.0, 50.0),
     (TORNADO, 6.0, 40.0), (ARCHERS, 10.0, 35.0), (MIRE, 5.0, 25.0), (THORNS, 4.0, 20.0), (CHARGE, 8.0, 45.0), (GUARDIAN, 20.0, 60.0), (BLINK, 1.0, 12.0), (DRAIN, 3.0, 25.0), (MIRROR, 12.0, 30.0),
-    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (WINGS, 1.5, 20.0)];
-/// Mana: at most, per second, per enemy slain, what kills can give per second in the long run, and what flying takes per second.
+    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (WINGS, 1.5, 0.0)];
+/// Mana: at most, per second, per enemy slain, and what kills can give per second in the long run.
 const MANA: f32 = 100.0;
 const RETURN: f32 = 1.0;
 const SPOILS: f32 = 2.0;
 const FEAST: [f32; 2] = [3.0, 12.0];
-const FLIGHT: f32 = 2.5;
 /// A team has no more summoned men than this; the oldest go first.
-const MOST: usize = 40;
+pub const MOST: usize = 40;
 /// The dash of the winged hero: seconds, speed, harm, seconds until the next.
-const DASH: [f32; 4] = [0.55, 32.0, 90.0, 2.5];
-const HIGHEST: f32 = 60.0;
+pub const DASH: [f32; 4] = [0.55, 34.0, 90.0, 1.1];
+const HIGHEST: f32 = 75.0;
+/// Harm the hero does and takes while he flies.
+const AIR_HARM: f32 = 0.5;
+const AIR_WARD: f32 = 0.75;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -69,22 +71,24 @@ pub struct Hero {
     /// Seconds left of the dash; until the next one.
     pub dash: f32,
     pub dash_wait: f32,
-    rise: f32,
-    dashed: Vec<u32>,
+    pub(super) rise: f32,
+    /// A bot orders the dash.
+    pub strike: bool,
+    pub(super) dashed: Vec<u32>,
     /// He has just lost his wings and lands softly.
-    soft: bool,
+    pub(super) soft: bool,
     /// Seconds in the air of a leap.
-    leap: f32,
+    pub leap: f32,
     pub reborn: bool,
-    flames: bool,
-    fed: f32,
+    pub(super) flames: bool,
+    pub(super) fed: f32,
 }
 
 impl Default for Hero {
     fn default() -> Self {
         let mut ranks = [0; SKILL_COUNT];
         ranks[WINGS] = 1;
-        Self { id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
+        Self { id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
     }
 }
 
@@ -150,6 +154,7 @@ pub struct Magic {
     pub heroes: [Hero; 2],
     pub zones: Vec<Zone>,
     pub guards: Vec<Guard>,
+    pub champion: champion::Champion,
     /// Somebody may be out of sight by magic.
     veil: bool,
 }
@@ -176,8 +181,8 @@ impl Sim {
     }
 
     /// The hero's weapon with everything he has learned.
-    pub(super) fn skilled(&self, mut def: UnitDef, item: u8) -> UnitDef {
-        let h = &self.magic.heroes[0];
+    pub(super) fn skilled(&self, h: usize, mut def: UnitDef, item: u8) -> UnitDef {
+        let h = &self.magic.heroes[h];
         def.damage *= if item == 3 { 1.0 + 0.12 * h.ranks[EMBER] as f32 } else { 1.0 + 0.10 * h.ranks[STEEL] as f32 };
         if h.giant > 0.0 {
             def.damage *= 1.8;
@@ -194,10 +199,13 @@ impl Sim {
 
     /// Part of the harm that reaches a unit. `aimed`: it came from someone.
     pub(super) fn ward(&mut self, i: usize, aimed: bool) -> f32 {
+        if self.dashing(i) || i as u32 == self.player.id && self.magic.heroes[0].soft && !aimed {
+            return 0.0;
+        }
         let Some(k) = self.hero_of(i as u32) else { return 1.0 };
         let dodge = aimed && self.rand() < 0.12 * self.magic.heroes[k].ranks[EVADE] as f32;
         let h = &self.magic.heroes[k];
-        if h.cheat || h.dash > 0.0 || dodge || h.soft && !aimed { 0.0 } else if h.giant > 0.0 { 0.5 } else { 1.0 }
+        if h.cheat || h.dash > 0.0 || dodge || h.soft && !aimed { 0.0 } else if h.giant > 0.0 { 0.5 } else if h.winged { AIR_WARD } else { 1.0 }
     }
 
     /// More harm to the weak and from behind, and fire on the blade.
@@ -289,7 +297,7 @@ impl Sim {
         [p[0], self.terrain.floor(p[0], p[2], p[1] + 0.8), p[2]]
     }
 
-    fn foes(&self, team: u8, at: [f32; 3], r: f32) -> Vec<(f32, usize)> {
+    pub(super) fn foes(&self, team: u8, at: [f32; 3], r: f32) -> Vec<(f32, usize)> {
         let mut v = vec![];
         self.bodies(at[0], at[2], r, |j| {
             let o = &self.units[j];
@@ -304,7 +312,9 @@ impl Sim {
 
     /// Before all soldiers move: what the heroes do and what magic does to the field.
     pub(super) fn step_magic(&mut self) {
-        self.magic.heroes[0].id = self.player.id;
+        if self.magic.heroes[0].id != self.player.id {
+            (self.magic.heroes[0].id, self.magic.heroes[0].winged) = (self.player.id, false);
+        }
         self.magic.heroes[0].aim = [self.player.input.yaw, self.player.input.pitch];
         self.step_guards();
         for h in 0..2 {
@@ -318,6 +328,9 @@ impl Sim {
         let hero = &mut self.magic.heroes[h];
         let cast = std::mem::take(&mut hero.cast) as usize;
         let id = hero.id;
+        if h == 0 && self.units.get(id as usize).is_some_and(|u| u.alive && u.kind == FLYER) {
+            return self.step_flyer();
+        }
         if self.hero_of(id).is_none() || !self.units[id as usize].alive {
             return;
         }
@@ -327,14 +340,14 @@ impl Sim {
         for w in &mut hero.wait {
             *w = (*w - DT).max(0.0);
         }
-        hero.mana = (hero.mana + if hero.winged { -FLIGHT } else { RETURN } * DT).clamp(0.0, hero.most());
+        hero.mana = (hero.mana + RETURN * DT).clamp(0.0, hero.most());
         hero.fed = (hero.fed + FEAST[0] * DT).min(FEAST[1]);
         (hero.giant, hero.unseen, hero.dash_wait) = (hero.giant - DT, hero.unseen - DT, hero.dash_wait - DT);
         if hero.cheat {
             hero.mana = hero.most();
         }
-        let spent = hero.winged && (hero.mana <= 0.0 || u.chill > 0.0);
-        if hero.soft && !hero.winged && self.player.air <= 0.0 && hero.wait[ACTIVES - 1] < 1.2 {
+        let spent = hero.winged && u.chill > 0.0;
+        if hero.soft && !hero.winged && (!mine || self.player.air <= 0.0) && hero.wait[ACTIVES - 1] < 1.2 {
             hero.soft = false;
         }
         if spent {
@@ -371,7 +384,7 @@ impl Sim {
                 self.burst(u.pos, r, 320.0 * self.force(h), u.team, id, None);
             }
         }
-        if mine && self.magic.heroes[h].winged {
+        if self.magic.heroes[h].winged {
             self.step_wings(h);
         }
     }
@@ -523,10 +536,12 @@ impl Sim {
                 self.fold(h);
                 return true;
             }
-            WINGS if mine => {
+            WINGS => {
                 let hero = &mut self.magic.heroes[h];
-                (hero.winged, hero.rise, hero.dash, hero.dash_wait) = (true, 7.0, 0.0, 0.3);
-                (self.player.horse, self.player.fall) = (false, 0.0);
+                (hero.winged, hero.rise, hero.dash, hero.dash_wait) = (true, 9.0, 0.0, 0.3);
+                if mine {
+                    (self.player.horse, self.player.fall) = (false, 0.0);
+                }
             }
             _ => return false,
         }
@@ -539,7 +554,9 @@ impl Sim {
         let hero = &mut self.magic.heroes[h];
         (hero.winged, hero.soft, hero.dash) = (false, true, 0.0);
         hero.wait[ACTIVES - 1] = ACTIVE[ACTIVES - 1].1;
-        self.player.fall = -0.1;
+        if h == 0 {
+            self.player.fall = -0.1;
+        }
         let at = self.units[self.magic.heroes[h].id as usize].pos;
         self.tell(What::Skill, at, WINGS as f32, 1.0);
     }
@@ -557,9 +574,13 @@ impl Sim {
     fn step_wings(&mut self, h: usize) {
         let id = self.magic.heroes[h].id;
         let u = self.units[id as usize];
-        let input = &mut self.player.input;
-        let strike = std::mem::take(&mut input.attack) > 0.0;
-        (input.horse, input.ladder, input.reins, input.block) = (false, false, false, false);
+        let mut strike = std::mem::take(&mut self.magic.heroes[h].strike);
+        if h == 0 {
+            let input = &mut self.player.input;
+            strike |= std::mem::take(&mut input.attack) > 0.0;
+            (input.horse, input.ladder, input.reins, input.block) = (false, false, false, false);
+        }
+        let harm = DASH[2] * if u.kind == HERO { AIR_HARM * self.force(h) } else { 1.0 };
         let hero = &mut self.magic.heroes[h];
         if strike && hero.dash_wait <= 0.0 {
             (hero.dash, hero.dash_wait) = (DASH[0], if hero.cheat { 0.8 } else { DASH[3] });
@@ -571,25 +592,57 @@ impl Sim {
             for (_, j) in self.foes(u.team, u.pos, 2.8) {
                 if (self.units[j].pos[1] - u.pos[1]).abs() < 3.0 && !self.magic.heroes[h].dashed.contains(&(j as u32)) {
                     self.magic.heroes[h].dashed.push(j as u32);
-                    self.hurt(j, DASH[2] * self.force(h), Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
+                    self.hurt(j, harm, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
                 }
             }
         }
     }
 
-    /// Moves the player through the air. False if he has no wings.
-    pub(super) fn soar(&mut self, u: &mut Unit, input: &Input, speed: f32) -> bool {
-        let Some(h) = self.hero_of(self.player.id).filter(|h| self.magic.heroes[*h].winged) else { return false };
+    /// The player as a flyer: a jump takes him up, wings cost him nothing.
+    fn step_flyer(&mut self) {
+        let u = self.units[self.player.id as usize];
+        let hero = &mut self.magic.heroes[0];
+        hero.dash_wait -= DT;
+        hero.wait[ACTIVES - 1] -= DT;
+        if hero.soft && !hero.winged && self.player.air <= 0.0 && hero.wait[ACTIVES - 1] < 1.2 {
+            hero.soft = false;
+        }
+        if hero.winged && u.chill > 0.0 {
+            self.fold(0);
+        } else if !hero.winged && self.player.input.jump && u.chill <= 0.0 && u.mount == 0 && u.ladder == 0 && self.player.engine == 0 {
+            (hero.winged, hero.rise, hero.dash, hero.dash_wait) = (true, 9.0, 0.0, 0.2);
+            (self.player.horse, self.player.fall) = (false, 0.0);
+            self.tell(What::Skill, u.pos, WINGS as f32, 0.0);
+        }
+        if self.magic.heroes[0].winged {
+            self.step_wings(0);
+        }
+    }
+
+    /// Moves a hero or the player through the air: where he looks, there he flies; jump lifts him, crouch lets him sink fast. Near the ground he lands by himself. False if he has no wings.
+    pub(super) fn soar(&mut self, h: usize, u: &mut Unit, input: &Input, speed: f32) -> bool {
+        if !self.magic.heroes[h].winged {
+            return false;
+        }
         let real = !self.solid.is_empty();
+        let under = |s: &Self, p: &[f32; 3]| if real { s.solid.floor(&s.terrain, p[0], p[2], p[1] + STEP) } else { s.terrain.floor(p[0], p[2], p[1]) }.max(s.terrain.height(p[0], p[2]));
+        let low = u.pos[1] - under(self, &u.pos);
         let hero = &mut self.magic.heroes[h];
         let [yaw, pitch] = hero.aim;
         let (want, up) = if hero.dash > 0.0 {
             ([yaw.sin() * pitch.cos() * DASH[1], yaw.cos() * pitch.cos() * DASH[1]], pitch.sin() * DASH[1])
         } else {
-            let v = speed * if input.run { 2.6 } else { 1.9 };
-            (input.walk.map(|w| w * v), (input.jump as u8 as f32 - input.crouch as u8 as f32) * 7.0)
+            let v = speed * if input.run { 3.2 } else { 2.0 };
+            let (sin, cos) = yaw.sin_cos();
+            let ahead = input.walk[0] * sin + input.walk[1] * cos;
+            let less = ahead * (1.0 - pitch.cos());
+            // Looking level he keeps his height, although nobody holds his head quite still.
+            let steep = if pitch.abs() < 0.10 { 0.0 } else { pitch.sin() };
+            let up = steep * ahead * v + if input.jump { 11.0 } else { 0.0 } - if input.crouch { 20.0 } else { 0.0 };
+            ([(input.walk[0] - sin * less) * v, (input.walk[1] - cos * less) * v], up.max(-1.5 - 2.6 * low.max(0.0)))
         };
-        let k = if hero.dash > 0.0 { 1.0 } else { 5.0 * DT };
+        let k = if hero.dash > 0.0 { 1.0 } else { 6.0 * DT };
+        let land = hero.dash <= 0.0 && !input.jump && hero.rise < 0.5 && low < 1.1 && (up < -0.5 || input.walk == [0.0; 2]);
         for a in 0..2 {
             u.vel[a] += (want[a] - u.vel[a]) * k;
         }
@@ -606,9 +659,12 @@ impl Sim {
             u.pos[a] += v[a];
         }
         (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
-        let floor = if real { self.solid.floor(&self.terrain, u.pos[0], u.pos[2], u.pos[1] + STEP) } else { self.terrain.floor(u.pos[0], u.pos[2], u.pos[1]) }.max(self.terrain.height(u.pos[0], u.pos[2]));
+        let floor = under(self, &u.pos);
         u.pos[1] = u.pos[1].max(floor + 0.4).min(self.terrain.height(u.pos[0], u.pos[2]) + HIGHEST);
         (u.shove, u.deck) = ([0.0; 2], NONE);
+        if land {
+            self.fold(h);
+        }
         true
     }
 
@@ -813,7 +869,7 @@ impl Sim {
                 RAIN => if self.tick % 8 == 0 {
                     let (a, l) = (self.rand() * 6.283, 12.0 * self.rand().sqrt());
                     let pos = [z.at[0] + a.sin() * l - 14.0, z.at[1] + 48.0, z.at[2] + a.cos() * l];
-                    self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, through: 0 });
+                    self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, from: pos[1], through: 0 });
                 },
                 _ => {}
             }
@@ -941,7 +997,7 @@ mod tests {
         let mut s = hero([0; SKILL_COUNT]);
         let id = s.player.id as usize;
         s.magic.heroes[0].cast = number(WINGS);
-        for _ in 0..60 {
+        for _ in 0..32 {
             s.player.input.jump = true;
             s.step();
         }
@@ -960,7 +1016,7 @@ mod tests {
         for _ in 0..30 {
             s.step();
         }
-        assert!(s.units[foe].hp < 40.0, "the dash harms");
+        assert!(s.units[foe].hp < 70.0, "the dash harms");
         for _ in 0..60 {
             s.player.input.jump = true;
             s.step();
@@ -968,7 +1024,9 @@ mod tests {
         s.units[foe].hp = 0.1;
         s.hurt(foe, 99.0, None, NONE);
         let hp = s.units[id].hp;
-        s.magic.heroes[0].cast = number(WINGS);
+        if s.magic.heroes[0].winged { // or he has already landed by himself
+            s.magic.heroes[0].cast = number(WINGS);
+        }
         for _ in 0..200 {
             s.step();
         }

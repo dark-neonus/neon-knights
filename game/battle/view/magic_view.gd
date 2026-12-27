@@ -11,6 +11,7 @@ void fragment() {
 	float k = smoothstep(0.42, 0.72, n) * smoothstep(0.0, 0.12, UV.y) * smoothstep(1.0, 0.86, UV.y);
 	ALBEDO = mix(vec3(0.16, 0.15, 0.15), vec3(0.62, 0.60, 0.58), smoothstep(0.45, 0.8, n)); ALPHA = k * 0.62 * power;
 }"""
+const HERO_SIZE := 1.5 # as in sim/mod.rs
 const BOLT := HEAD + "void fragment() { float k = 1.0 - abs(UV.y * 2.0 - 1.0); ALBEDO = (colour * pw(k, 2.2) * 1.6 + vec3(1.0) * pw(k, 9.0) * 3.0) * power * (0.7 + 0.3 * sin(TIME * 90.0)); }"
 ## Swamp that lies on the ground.
 const MIRE := """shader_type spatial;
@@ -38,6 +39,7 @@ const LIFE := Color(1, .08, .16)
 const HUE := {"human": Color(.55, .8, 1), "elf": Color(.75, 1, .45), "necropolis": Color(.3, 1, .55)}
 var battle: Battle
 var wings := preload("res://battle/view/wings.gd").new()
+var _horse: GhostHorse # of the enemy's hero
 var _bats := MultiMeshInstance3D.new()
 var _dark: ColorRect
 var _from := Vector3.ZERO
@@ -74,7 +76,16 @@ func _thing(mesh: Mesh, m: Material, at := Vector3.ZERO, shadow := false) -> Mes
 func _shake(at: Vector3, k: float) -> void: battle.player._shake += k * clampf(1 - at.distance_to(battle.player.cam.position) / 45., 0, 1)
 
 
+## The horse under the enemy's hero.
+func _champion(dt: float, part: float) -> void:
+	var h := battle.sim.enemy_hero(part)
+	if h.is_empty(): return
+	if not _horse: _horse = GhostHorse.new(battle.options.enemy_race); add_child(_horse); _horse.scale = Vector3.ONE * HERO_SIZE; _horse._mat.set_shader_parameter("dense", .5)
+	_horse.ride(dt, h[0] > 0 and h[6] == 2, Vector3(h[1], h[2] + GhostHorse.EYES.y * HERO_SIZE, h[3]), h[7] + PI, h[8])
+
+
 func draw(dt: float, part: float) -> void:
+	_champion(dt, part)
 	_clock += dt; var beat := int(_clock * 20); var fresh := beat != _beat; _beat = beat
 	var s: PackedFloat32Array = battle.sim.magic_state(); var p := battle.player; var alive: bool = p.state.get("alive", false); var fx := battle.effects; var S := fx.Specks
 	var was := wings.on; wings.on = alive and s[4] > 0; wings.dash = s[5]

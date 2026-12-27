@@ -166,8 +166,14 @@ impl BattleSim {
     fn magic_state(&self) -> PackedFloat32Array {
         self.sim.iter().flat_map(|s| {
             let h = &s.magic.heroes[0];
-            [h.mana, h.most(), h.giant, h.unseen, h.winged as u8 as f32, h.dash, (h.dash_wait / 2.5).clamp(0.0, 1.0)]
+            [h.mana, h.most(), h.giant, h.unseen, h.winged as u8 as f32, h.dash, (h.dash_wait / sim::magic::DASH[3]).clamp(0.0, 1.0)]
         }).collect()
+    }
+
+    /// The enemy's hero between two ticks: 1 if he is on the field, x, y, z, share of his health, seconds until he returns, 1 with wings or 2 on his horse, yaw, speed. Empty without one.
+    #[func]
+    fn enemy_hero(&self, f: f32) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.enemy_hero(f)).flatten().collect()
     }
 
     /// The summoned between two ticks, seven numbers each: x, y, z, yaw, height, team, 1 for a spirit.
@@ -253,7 +259,7 @@ impl BattleSim {
     /// Place for riders on a team's beasts: half width, height, half length, middle.
     #[func]
     fn set_deck(&mut self, team: u32, deck: Vector4) {
-        self.sim.as_mut().expect("setup first").decks[team as usize] = [deck.x, deck.y, deck.z, deck.w];
+        self.sim.as_mut().expect("setup first").decks[team as usize] = [deck.x, deck.y, deck.z, deck.w].map(|v| v * sim::GREAT);
     }
 
     /// Height of the ground, stairs or wall top under a point.
@@ -420,7 +426,7 @@ impl BattleSim {
         let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
         let def = &s.player_def(u);
         // Share of the waiting time left for each of the hero's arms.
-        let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / sim::hero_arms(*def, k).interval).clamp(0.0, 1.0)).collect();
+        let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / if matches!(u.kind, sim::PEASANT | sim::WOMAN) { sim::folk_arms(*def, k) } else { sim::hero_arms(*def, k) }.interval).clamp(0.0, 1.0)).collect();
         vdict! {
             "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,

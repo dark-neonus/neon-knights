@@ -54,6 +54,14 @@ impl Sim {
             for (kind, count) in counts[team as usize].iter().enumerate().take(KINDS) {
                 let count = if kind == HERO as usize { (*count).min(1) } else { *count } as usize;
                 let led = if kind == groups::CAPTAIN as usize { count } else { led[kind].min(count) };
+                if kind == HERO as usize && team == 1 {
+                    // He belongs to no squad, see champion.rs.
+                    if count > 0 {
+                        let id = self.spawn(team, HERO, base.0, base.1, 12.0);
+                        self.crown(id);
+                    }
+                    continue;
+                }
                 for i in 0..led {
                     let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;
                     self.units[id].squad = (first + if led == caps && kind == groups::CAPTAIN as usize { i } else { next % caps }) as u32;

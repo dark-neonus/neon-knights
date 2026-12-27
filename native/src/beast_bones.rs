@@ -70,6 +70,9 @@ struct BeastBones {
     abdomen: Option<usize>,
     tail: Option<usize>,
     body: usize,
+    /// How much larger than its model it is drawn.
+    #[var]
+    size: f32,
     height: f32,
     stride: f32,
     duty: f32,
@@ -162,7 +165,10 @@ impl BeastBones {
     #[func]
     fn live(&mut self, sim: Gd<BattleSim>, at: Vector3, yaw: f32, state: i32, t: f32, vel: Vector3, dt: f32) {
         let sim = sim.bind();
-        let ground = |p: Vector3| Vector3::new(p.x, sim.height(p.x, p.z), p.z);
+        let size = if self.size > 0.0 { self.size } else { 1.0 };
+        // The bones reckon in metres of the model, which is drawn larger: the field seems smaller to them.
+        let ground = |p: Vector3| Vector3::new(p.x, sim.height(p.x * size, p.z * size) / size, p.z);
+        let (at, vel) = (at / size, vel / size);
         self.t += dt;
         let dead = state >= DEATH;
         let deed = Deed { state, t, dead, hit: (ATTACK..HIT).contains(&state) && t < SWEEP, death: if dead { (t / 1.7).clamp(0.0, 1.0) } else { 0.0 } };
@@ -208,7 +214,8 @@ impl BeastBones {
             }
         }
         if let Some(root) = &mut self.root {
-            root.set_transform(Transform3D::new(Basis::from_quaternion(turn), self.pos));
+            let size = if self.size > 0.0 { self.size } else { 1.0 };
+            root.set_transform(Transform3D::new(Basis::from_quaternion(turn).scaled(Vector3::ONE * size), self.pos * size));
         }
     }
 
