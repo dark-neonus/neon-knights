@@ -90,8 +90,17 @@ def main(out):
     team = (p["cloth_t"][0], .2)  # a tall shield shows only the middle third of its square
     p["shield_sk"] = lay(lay(lay(team, cross, .17, .5, .17), skull, .28, .5, .46), bat, .30, .5, .73)
     p["banner_sk"] = lay(team, skull, .60, .5, .47)
+    p["pale"] = calm(m(flesh, keep=.05, contrast=.35, tint=(134, 128, 130)), 4)
+    p["pale_d"] = calm(m(flesh, keep=.1, contrast=.6, tint=(84, 78, 84)), 3)
+    p["gore"] = dirty(calm(m(flesh, keep=.3, contrast=.9, tint=(92, 34, 32)), 2), .4)
+    p["linen"] = dirty(m(cloth, repeat=2, contrast=.55, tint=(132, 112, 82)), .45)
+    p["straw"] = dirty(m(wood, keep=.3, contrast=1.1, tint=(82, 67, 46)), .5)
+    p["straw_d"] = dirty(m(wood, keep=.3, contrast=1.0, tint=(58, 48, 34)), .5)
+    p["ash"] = calm(m(leather, keep=.2, contrast=.5, tint=(52, 44, 48)), 2)
+    p["membrane"] = dirty(m(leather, keep=.25, contrast=.8, tint=(80, 20, 28)), .5)
+    p["membrane_d"] = dirty(m(leather, keep=.25, contrast=.8, tint=(46, 12, 20)), .5)
     S.save(LAYOUT, p, out)
-    like = {"iron": (.55, .35), "plate": (.46, .35), "bronze": (.42, .45), "silver": (.44, .40), "face_h": (.75, 0), "hair_h": (.6, 0), "skull_i": (.46, .35),
+    like = {"iron": (.55, .35), "plate": (.46, .35), "bronze": (.42, .45), "silver": (.44, .40), "pale": (.72, 0), "straw": (.85, 0), "face_h": (.75, 0), "hair_h": (.6, 0), "skull_i": (.46, .35),
             "glass": (.30, .10), "mail": (.55, .30), "leather": (.66, 0), "bone": (.7, 0), "bone_d": (.75, 0), "wax": (.6, 0)}
     surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:
