@@ -29,6 +29,9 @@ const FACE: f32 = 4.3;
 const RIM: f32 = 1.7;
 /// Metres of climbing that the step over the battlements counts for.
 const OVER: f32 = 1.8;
+/// Places of the besiegers, and metres they keep beyond the reach of the walls.
+const CAMPS: usize = 6;
+const CAMP_ROOM: f32 = 18.0;
 
 /// Place where a ladder can stand.
 #[derive(Clone, Copy, Debug)]
@@ -107,6 +110,53 @@ impl Sim {
                 self.spots.push(Spot { foot, rim: [p.pos[0] + nx * FACE, y + RIM, p.pos[2] + nz * FACE], top: [p.pos[0] + nx * 0.3, y, p.pos[2] + nz * 0.3], deck, castle: p.castle });
             }
         }
+    }
+
+    /// Where the side without a castle waits: several places around the enemy's one, a short walk from it
+    /// and out of bow shot of its walls. None: both sides have a castle, or neither.
+    pub(super) fn pitch_camps(&self) -> Option<(u8, Vec<(f32, f32)>)> {
+        let team = (0..2u8).find(|t| !self.owners.contains(t))?;
+        let t = &self.terrain;
+        let c = t.works.castles.first().filter(|_| !self.owners.is_empty())?;
+        // The longest bow of the garrison, and room for a squad.
+        let clear = race(c.race)[3].range + CAMP_ROOM;
+        let off = |q: (f32, f32)| c.posts.iter().map(|p| (p.at.0 - q.0).hypot(p.at.1 - q.1)).fold(f32::MAX, f32::min);
+        let open = |q: (f32, f32)| {
+            let edge = 16.0..t.size - 16.0;
+            edge.contains(&q.0) && edge.contains(&q.1) && [(0.0, 0.0), (6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)].iter()
+                .all(|d| !t.is_blocked(q.0 + d.0, q.1 + d.1) && t.height(q.0 + d.0, q.1 + d.1) > crate::land::world::WATER && self.flow[team as usize].ground[t.cell(q.0 + d.0, q.1 + d.1)] != 0)
+        };
+        // Is it a short walk from there into the castle, without long ways around rocks and water?
+        let near = |q: (f32, f32)| {
+            let mut p = [q.0, t.height(q.0, q.1), q.1];
+            let far = (q.0 - c.centre.0).hypot(q.1 - c.centre.1);
+            for _ in 0..(far * 0.8) as usize + 40 {
+                if (p[0] - c.centre.0).abs().max((p[2] - c.centre.1).abs()) < c.half {
+                    return true;
+                }
+                let v = t.follow(&self.flow[team as usize], &p);
+                (p[0], p[2]) = (p[0] + v[0] * 2.0, p[2] + v[1] * 2.0);
+                p[1] = t.height(p[0], p[2]);
+            }
+            false
+        };
+        let all: Vec<(f32, f32)> = (0..32).filter_map(|k| {
+            let (sin, cos) = (k as f32 * std::f32::consts::TAU / 32.0).sin_cos();
+            (0..60).map(|n| (c.half + clear * 0.5 + n as f32 * 4.0, ())).map(|(r, _)| (c.centre.0 + sin * r, c.centre.1 + cos * r))
+                .take_while(|q| (q.0 - c.centre.0).hypot(q.1 - c.centre.1) < c.half + clear + 70.0).find(|q| off(*q) >= clear && open(*q) && near(*q))
+        }).collect();
+        // First the side of the old base, then always the one farthest from those already taken.
+        let base = self.base[team as usize];
+        let far = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+        let mut v: Vec<(f32, f32)> = all.iter().copied().min_by(|a, b| far(*a, base).total_cmp(&far(*b, base))).into_iter().collect();
+        while v.len() < CAMPS {
+            let room = |p: &(f32, f32)| v.iter().map(|q| far(*p, *q)).fold(f32::MAX, f32::min);
+            match all.iter().copied().max_by(|a, b| room(a).total_cmp(&room(b))).filter(|p| room(p) > 40.0) {
+                Some(p) => v.push(p),
+                None => break,
+            }
+        }
+        (!v.is_empty()).then_some((team, v))
     }
 
     // --- walls -----------------------------------------------------------------------------------------------------
@@ -583,6 +633,35 @@ mod tests {
         s.mode = 5;
         s.start(&m.flags, [60, 0], &[1.0], [0, 60], 500.0);
         s
+    }
+
+    #[test]
+    fn besiegers_wait_around_the_castle_and_garrison_inside() {
+        for (id, race, seed) in [("L03", 0, 7), ("L03", 1, 3), ("L03", 2, 11), ("L03D", 0, 5)] {
+            let m = Map::of(id, seed, [race; 2]);
+            let mut s = Sim::new(m.terrain, m.bases);
+            s.set_sides([race; 2], 1.0);
+            s.hold(&m.owners);
+            s.mode = if id == "L03" { 5 } else { 4 };
+            s.start(&m.flags, [120, 120], &[1.0], [60, 60], 500.0);
+            let own = m.owners[0] as usize;
+            let c = s.terrain.works.castles[0].clone();
+            let (team, camps) = s.camps.clone().expect("a siege");
+            assert!(camps.len() >= 4, "{id} {race}: {} places", camps.len());
+            assert_eq!(team as usize, 1 - own);
+            let reach = crate::sim::race(race)[3].range;
+            let off = |x: f32, z: f32| c.posts.iter().map(|p| (p.at.0 - x).hypot(p.at.1 - z)).fold(f32::MAX, f32::min);
+            for u in s.units.iter().filter(|u| u.alive && u.team == team) {
+                assert!(off(u.pos[0], u.pos[2]) > reach, "{id} {race}: {:?} within bow shot", u.pos);
+                assert!((u.pos[0] - c.centre.0).hypot(u.pos[2] - c.centre.1) < c.half + reach + 110.0, "{id} {race}: {:?} far", u.pos);
+            }
+            for _ in 0..12 {
+                let p = s.safe_home(team).unwrap();
+                assert!(camps.contains(&p));
+            }
+            let homes = s.homes(own as u8);
+            assert!(homes.len() >= 4 && homes.iter().all(|p| (p.0 - c.centre.0).abs().max((p.1 - c.centre.1).abs()) < c.half + 20.0), "{id} {race}: {homes:?}");
+        }
     }
 
     #[test]

@@ -15,6 +15,9 @@ impl Sim {
             return self.enter_beast(point);
         }
         let mut p = self.base[0];
+        if point == 0 && self.camps.as_ref().is_some_and(|c| c.0 == 0) && self.game.as_ref().is_some_and(|m| m.pool[0] > 0) {
+            p = self.safe_home(0).unwrap_or(p);
+        }
         if let Some(m) = &mut self.game {
             if m.pool[0] <= 0 {
                 // No fresh men: he goes on as one of those who still stand.

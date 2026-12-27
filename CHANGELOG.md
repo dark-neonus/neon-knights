@@ -11,6 +11,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Different marks, sounds and hand stops for weak, good, perfect, stopped, head, kill and parry.
 - The camera shakes when you hit and are hit; "Camera shake" slider in the settings.
 - The hero commands captains within 60 m: 6 follow me, 7 hold the line here, 8 charge, 9 volley.
+- Sieges start a short walk from the castle: besiegers wait in several places around it, out of bow shot of the walls, and return there; the garrison is split over several places inside.
 
 ## 0.7.0 (2026-12-27)
 

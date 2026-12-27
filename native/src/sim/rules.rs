@@ -65,7 +65,9 @@ impl Sim {
         for team in 0..2u8 {
             // They wait in many places, squad by squad.
             let homes = self.homes(team);
-            let home = |k: usize| homes[k * 7 % homes.len()];
+            // Around and inside a castle one squad after the other takes the next place.
+            let step = if self.owners.is_empty() { 7 } else { 1 };
+            let home = |k: usize| homes[k * step % homes.len()];
             // Every captain has a group of all kinds; the others stand in squads of one kind.
             let led = groups::with_captains(&counts[team as usize]);
             let (first, caps) = (squads.len(), counts[team as usize].get(groups::CAPTAIN as usize).map_or(0, |n| *n as usize));
@@ -80,7 +82,8 @@ impl Sim {
                 if kind == HERO as usize && team == 1 {
                     // He belongs to no squad, see champion.rs.
                     if count > 0 {
-                        let id = self.spawn(team, HERO, base[1].0, base[1].1, 12.0);
+                        let p = self.camps.as_ref().filter(|c| c.0 == team).map_or(base[1], |c| c.1[0]);
+                        let id = self.spawn(team, HERO, p.0, p.1, 12.0);
                         self.crown(id);
                     }
                     continue;
@@ -183,14 +186,7 @@ impl Sim {
             }
             m.pool[team as usize] -= 1;
             let goal = m.flags[m.squads[squad as usize].goal].pos;
-            let mut p = self.gather(&m, team, goal);
-            if p == self.base[team as usize] || self.owners.iter().zip(&self.terrain.works.castles).any(|(o, c)| *o == team && c.flag == p) {
-                // From all over the castle or the camp, but not into the arms of the enemy.
-                let safe: Vec<_> = self.homes(team).into_iter().filter(|p| self.around(p.0, p.1, 45.0)[1 - team as usize] == 0).collect();
-                if !safe.is_empty() {
-                    p = safe[(self.rand() * safe.len() as f32) as usize % safe.len()];
-                }
-            }
+            let p = self.arrive(&m, team, goal);
             let id = self.spawn(team, kind, p.0, p.1, 12.0) as usize;
             self.units[id].squad = squad;
         }
@@ -237,6 +233,26 @@ impl Sim {
                 self.gates[k].open = n[team] > 0 && n[1 - team] == 0;
             }
         }
+    }
+
+    /// The place of one fresh man: from all over the castle or the camp, but not into the arms of the enemy.
+    pub(super) fn arrive(&mut self, m: &Match, team: u8, goal: (f32, f32)) -> (f32, f32) {
+        let p = self.gather(m, team, goal);
+        if p != self.base[team as usize] && !self.owners.iter().zip(&self.terrain.works.castles).any(|(o, c)| *o == team && c.flag == p) {
+            return p;
+        }
+        self.safe_home(team).unwrap_or(p)
+    }
+
+    /// One of the places of a side without enemies near it; besiegers take the quietest if there is none.
+    pub(super) fn safe_home(&mut self, team: u8) -> Option<(f32, f32)> {
+        let homes = self.homes(team);
+        let foes = |p: &(f32, f32)| self.around(p.0, p.1, 45.0)[1 - team as usize];
+        let safe: Vec<_> = homes.iter().copied().filter(|p| foes(p) == 0).collect();
+        if safe.is_empty() {
+            return self.camps.as_ref().filter(|c| c.0 == team).and_then(|c| c.1.iter().copied().min_by_key(|p| foes(p)));
+        }
+        Some(safe[(self.rand() * safe.len() as f32) as usize % safe.len()])
     }
 
     /// Where reinforcements for a goal appear: the base, or a safe flag that is closer.
