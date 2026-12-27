@@ -558,7 +558,7 @@ def old_clips(out, meta):
 
 
 def lift_face(a, at, uv, f):
-    """Hair and beard shade a face in dirty spots: on the hero's face and skin only a quarter of the baked shade stays."""
+    """Hair and beard shade a face in dirty spots: on the hero's face and skin only an eighth of the baked shade stays."""
     lo, hi = atlas.remap(np.array([[0.0, 0.0], [1.0, 1.0]]), "face")
     skin = ((uv >= lo - .001) & (uv <= hi + .001)).all(1)
     n = len(a)
@@ -571,7 +571,7 @@ def lift_face(a, at, uv, f):
         e = [((p[j, 0] - p[i, 0]) * (Y - p[i, 1]) - (p[j, 1] - p[i, 1]) * (X - p[i, 0])) / max(np.hypot(*(p[j] - p[i])), 1e-6) for i, j in ((0, 1), (1, 2), (2, 0))]
         hit[y0:y1, x0:x1] |= (np.min(e, 0) > -3) | (np.max(e, 0) < 3)
     print("shade lifted on", int(skin[f].all(1).sum()), "faces of skin")
-    a[hit] = 1 - (1 - a[hit]) * .25
+    a[hit] = 1 - (1 - a[hit]) * .12
 
 
 def bake_shade(d, path, size=2048, samples=56, reach=.22):

@@ -63,7 +63,7 @@ def lock(path, r, lod, w=drift, mat="locks", flat=.45, segs=(4, 4, 3)):
     return sweep(path, r, pick(lod, *segs), mat, w, flat=flat, smooth=85, caps=False) | ({"keep": True} if lod == 0 else {})
 
 
-def mane(lod, length, count, layers=2, front=.62, wide=1.0, wave=.012, r=.024, seed=4, broad=1.06):
+def mane(lod, length, count, layers=2, front=.62, wide=1.0, wave=.012, r=.024, seed=4, broad=1.04):
     """Hair combed from the crown to the sides and the back. front: angle beside the face where it begins."""
     rng, ps = np.random.default_rng(seed), []
     for t in range(pick(lod, layers, 1, 1)):
@@ -153,6 +153,16 @@ def coat(lod, mat, y0, gap, r=(.158, .132), flare=.17, y1=1.03, folds=.03, edge=
     if lod < 2 and edge:
         ps.append(on(sweep(np.vstack([s[::-1, 0], s[0, 1:-1], s[:, -1]]), .0075, 3, edge, "pelvis")))
     return ps
+
+
+def upon(f, path, lift=.0012):
+    """Points (x, y) laid on the front of the head."""
+    z = np.linspace(.16, 0, 321)
+    out = []
+    for x, y in path:
+        d = f(np.stack([np.full(321, x), np.full(321, y), z], -1)[None])[0]
+        out.append((x, y, z[np.argmax(d < 0)] + lift))
+    return out
 
 
 def neck(lod, r):
@@ -257,6 +267,7 @@ def king_head(lod):
     ps += mane(lod, .155, 19, 1, front=1.30, wide=.94, wave=.024, r=.031, seed=6)
     if lod < 2:
         for s in (-1, 1):
+            ps.append(sweep(upon(f, [(s * .001, 1.6560), (s * .018, 1.6545), (s * .032, 1.6455), (s * .042, 1.6310)]), [.0038, .0052, .0046, .001], pick(lod, 6, 4), "locks", "Head", flat=.75))  # moustache
             for i in range(pick(lod, 4, 2)):  # waves beside the face, swept away from it
                 path = smooth_path([(s * (.020 + .016 * i), 1.815, .080 - .012 * i), (s * (.060 + .008 * i), 1.818, .050 - .012 * i), (s * (.102 + .003 * i), 1.765, .006 - .006 * i), (s * (.109 + .005 * (i % 2)), 1.700, -.012 + .006 * i), (s * (.103 + .004 * i), 1.640, -.004 + .012 * i), (s * (.112 + .005 * i), 1.585, .024 + .013 * i), (s * (.136 + .004 * i), 1.545 + .012 * (i % 2), .030 + .014 * i)], 10)
                 path[3:, 0] += .009 * np.sin(np.arange(7) * 1.7 + i * 1.4)
@@ -392,8 +403,7 @@ def human_king(lod):
 
 # --- Elf Queen ---------------------------------------------------------------------------------------------------------------
 def queen_head(lod, on):
-    head = hero_face.skull("E")
-    f = lambda p: join(.012, head(p), cap(mirrored(p), (0, 1.61, -.015), (0, 1.47, -.030), .040, .046))
+    f = hero_face.skull("E")
     p = visage(f, lambda x, y, z: ((y > 1.822 - .55 * x) & (z > -.02) & (x < .09)) | ((z < -.012) & (y > 1.62) & (x < .086)), lod)
     ps = [{**p, "w": between("neck_01", "Head", 1.53, 1.59)(p["v"])}]
     ps += mane(lod, .74, 20, 1, front=1.38, wide=.97, wave=.004, r=.031, seed=11)
@@ -533,7 +543,7 @@ def queen_sword(blade, lod):
 # --- Dracula -----------------------------------------------------------------------------------------------------------------
 def count_head(lod):
     f = hero_face.skull("N")
-    ps = [visage(f, lambda x, y, z: ((y > 1.822 - .55 * x) & (z > -.02) & (x < .09)) | ((z < -.010) & (y > 1.60) & (x < .090)), lod)]
+    ps = [visage(f, lambda x, y, z: ((y > 1.822 - .55 * x) & (z > -.02) & (x < .09)) | ((z < -.010) & (y > 1.60) & (x < .090)) | ((x > .064) & (y > 1.70) & (z < .045)), lod)]
     ps += mane(lod, .26, 21, 1, front=1.40, wide=.93, wave=.028, r=.032, seed=21)
     if lod < 2:
         for s in (-1, 1):
@@ -545,8 +555,13 @@ def count_head(lod):
                 ps.append(lock(path, np.array([.15, .8, 1, 1, 1, 1, 1, 1, .95, .85, .55, .06]) * .0195, lod))
     # a widow's peak: the hair comes down to a point over the brow
     ps.append(keep(lock(smooth_path([(0, 1.838, .058), (0, 1.820, .080), (0, 1.803, .089), (0, 1.786, .0925)], pick(lod, 7, 5, 3)), np.array([.020, .016, .009, .0008])[[0, 1, 2, 3]] if lod == 2 else np.linspace(.021, .0007, pick(lod, 7, 5)), lod, HEAD_ONLY, flat=.22)))
-    point = [(0, 1.612, .090), (0, 1.596, .094), (0, 1.578, .092), (0, 1.562, .088)]  # the point of his beard
-    ps.append(keep(lock(point, [.0085, .0085, .0050, .0006], lod, HEAD_ONLY, flat=.55)))
+    for x, l in ((0, .060), (-.008, .046), (.008, .046))[: pick(lod, 3, 1)]:  # his pointed beard
+        a, b = upon(f, [(x, 1.6240), (x * 1.3, 1.607)], .002)
+        ps.append(keep(lock([a, b, (x * .8, 1.607 - l * .45, b[2] + .003), (x * .1, 1.612 - l, b[2] + .004)], [.0050, .0100, .0078, .0007], lod, HEAD_ONLY, flat=.8)))
+    if lod < 2:
+        for s in (-1, 1):  # thin curled moustache
+            curl = [(s * .001, 1.6555), (s * .016, 1.6545), (s * .030, 1.6485), (s * .041, 1.6485), (s * .048, 1.6575), (s * .044, 1.6635)]
+            ps.append(keep(sweep(smooth_path(upon(f, curl, .0016), 9), [.0026, .0034, .0036, .0032, .0027, .0022, .0017, .0012, .0005], pick(lod, 6, 4), "locks", "Head", flat=.8)))
     return ps
 
 
