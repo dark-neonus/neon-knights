@@ -1,5 +1,6 @@
 """The three heroes: King of Men, Elf Queen, Dracula. Their cloth, plate and faces lie on a painted sheet (hero_paint.py), see atlas.PARTS."""
 from more import *
+import hero_face
 
 HERO = (10000, 2600, 800)
 V3 = lambda *a: np.array(a, float)
@@ -7,7 +8,7 @@ L = lambda b, s: B[f"{b}_{s}"]
 HEAD_ONLY = lambda v: np.eye(len(BONES))[[IDX["Head"]] * len(v)]
 
 
-# --- heads: the face is painted from the front and lies on x -.11 to .11, y 1.585 to 1.805 ------------------------------------
+# --- heads: the face is painted from the front, see hero_face.py ------------------------------------------------------------
 def true(p, fn):
     """Collapsed corners go back onto the sculpted surface and take its own normals, so that few triangles look smooth."""
     def slope(v, e=.0022):
@@ -19,17 +20,18 @@ def true(p, fn):
     return {**p, "v": v, "nor": slope(v, .0035)}
 
 
-def visage(fn, hair, lod, tris=(1750, 460, 90)):
+def visage(fn, hair, lod, tris=(2500, 460, 90), under=1.586):
     """Sculpted head: fn = distance function, hair(x, y, z) -> where the scalp is."""
     def names(c, n):
         return np.where(hair(np.abs(c[:, 0]), c[:, 1], c[:, 2]), "locks", "face")
-    p = sculpt(fn, (-.19, 1.47, -.17), (.19, 1.88, .15), pick(lod, .0050, .0065, .0075), pick(lod, *tris), names, "Head", smooth=70)
+    p = sculpt(fn, (-.19, 1.47, -.17), (.19, 1.88, .15), pick(lod, .0038, .0065, .0075), pick(lod, *tris), names, "Head", smooth=70)
     p = true(p, fn)
     t = p["v"][p["f"]]
     on = names(t.mean(1), None) == "face"
-    uv = np.stack([(t[..., 0] + .11) / .22, (1.805 - t[..., 1]) / .22], -1)
+    x0, wide, top, tall = hero_face.BOX
+    uv = np.stack([(t[..., 0] - x0) / wide, (top - t[..., 1]) / tall], -1)
     p["uv"][on] = atlas.remap(np.clip(uv, .004, .996), "face")[on]
-    low = on & (t[..., 1].mean(1) < 1.592)
+    low = on & (t[..., 1].mean(1) < under)
     p["uv"][low] = atlas.remap(np.clip(np.stack([t[..., 0] * 3 + .5, (1.60 - t[..., 1]) * 6], -1), .02, .98), "flesh")[low]
     return keep(p) if lod == 0 else {k: q for k, q in p.items() if k != "nor"}  # the others are collapsed once more
 
@@ -61,7 +63,7 @@ def lock(path, r, lod, w=drift, mat="locks", flat=.45, segs=(4, 4, 3)):
     return sweep(path, r, pick(lod, *segs), mat, w, flat=flat, smooth=85, caps=False) | ({"keep": True} if lod == 0 else {})
 
 
-def mane(lod, length, count, layers=2, front=.62, wide=1.0, wave=.012, r=.024, seed=4):
+def mane(lod, length, count, layers=2, front=.62, wide=1.0, wave=.012, r=.024, seed=4, broad=1.04):
     """Hair combed from the crown to the sides and the back. front: angle beside the face where it begins."""
     rng, ps = np.random.default_rng(seed), []
     for t in range(pick(lod, layers, 1, 1)):
@@ -70,12 +72,12 @@ def mane(lod, length, count, layers=2, front=.62, wide=1.0, wave=.012, r=.024, s
             a = front + (2 * np.pi - 2 * front) * (i + .5 * (t % 2)) / max(n - 1 + (t % 2), 1)
             d, l = V3(np.sin(a), 0, np.cos(a)), length * rng.uniform(.82, 1.08) * (1 - .22 * t)
             back, o = .5 - .5 * np.cos(a), 1 + .05 * (layers - 1 - t)
-            c = lambda rx, rz, y: V3(d[0] * rx * o, y, d[2] * rz * o - .020)
+            c = lambda rx, rz, y: V3(d[0] * rx * o * broad, y, d[2] * rz * o - .020)
             path = [c(.030, .030, 1.842), c(.070, .085, 1.808), c(.093, .112, 1.735), c(.098, .120, 1.640)]
             for q in (.35, .7, 1):
                 y = 1.640 - l * q
                 rest = wide * (.100 + .055 * min(1, (1.640 - y) / .16))  # shoulders push it out
-                path.append(V3(d[0] * rest * 1.12 + wave * np.sin(q * 6 + i * 1.7), y, d[2] * rest * (1.0 + .28 * back) - .022 + wave * np.cos(q * 5 + i)))
+                path.append(V3(d[0] * rest * 1.12 * broad + wave * np.sin(q * 6 + i * 1.7), y, d[2] * rest * (1.0 + .28 * back) - .022 + wave * np.cos(q * 5 + i)))
             ps.append(lock(path, np.array([.6, 1, 1.1, 1.1, 1, .75, .08]) * r * pick(lod, 1, 1.3, 2.2), lod))
     return ps
 
@@ -151,6 +153,16 @@ def coat(lod, mat, y0, gap, r=(.158, .132), flare=.17, y1=1.03, folds=.03, edge=
     if lod < 2 and edge:
         ps.append(on(sweep(np.vstack([s[::-1, 0], s[0, 1:-1], s[:, -1]]), .0075, 3, edge, "pelvis")))
     return ps
+
+
+def upon(f, path, lift=.0012):
+    """Points (x, y) laid on the front of the head."""
+    z = np.linspace(.16, 0, 321)
+    out = []
+    for x, y in path:
+        d = f(np.stack([np.full(321, x), np.full(321, y), z], -1)[None])[0]
+        out.append((x, y, z[np.argmax(d < 0)] + lift))
+    return out
 
 
 def neck(lod, r):
@@ -248,40 +260,16 @@ def leaves(lod, at, count, size, mats, bone="Head", seed=1, open_=.7):
     return ps
 
 
-def curls(lod, count, y, length, r, mat="locks", inner=1.0):
-    """Short beard: small tufts that lie along the jaw."""
-    ps = []
-    for t in range(pick(lod, 2, 2, 1)):
-        n = pick(lod, count, count * 2 // 3, 4) - t
-        for i in range(n):
-            a = (2 * i / (n - 1) - 1) * 1.42
-            k = max(np.cos(a), 0) ** 1.2
-            o = V3(np.sin(a) * (.071 - .003 * t), y - .030 * k - .015 * t + .024 * (1 - k), -.006 + .083 * np.cos(a) - .004 * t)
-            e = o + V3(-np.sin(a) * .016, -length * (.75 + .5 * k), .003 * np.cos(a) - .004)
-            ps.append(lock([o, (o + e) / 2 + V3(np.sin(a), 0, np.cos(a)) * .007, e], [r, r * .95, .0015], lod, HEAD_ONLY, flat=.5) | ({"keep": True} if lod == 0 else {}))
-    return ps
-
-
 # --- King of Men -------------------------------------------------------------------------------------------------------------
 def king_head(lod):
-    def f(p):
-        q = mirrored(p)
-        d = join(.030, ell(q, (0, 1.745, -.020), (.081, .098, .104)), ell(q, (0, 1.655, .020), (.066, .076, .068)))
-        d = join(.016, d, cap(q, (.046, 1.690, .060), (.070, 1.695, .010), .015), cap(q, (0, 1.600, .070), (.026, 1.606, .056), .020))
-        d = join(.010, d, cap(q, (.012, 1.7385, .080), (.056, 1.741, .058), .0115))
-        d = carve(.010, d, ell(q, (.0315, 1.7155, .104), (.019, .0105, .024)))
-        d = join(.004, d, ell(q, (.0315, 1.7155, .0665), (.0155, .0135, .0145)))
-        d = join(.007, d, cap(q, (0, 1.732, .084), (0, 1.688, .109), .0090, .0112), ell(q, (.0110, 1.6815, .097), (.0092, .0076, .0105)))
-        d = join(.006, d, cap(q, (0, 1.6455, .086), (.018, 1.6425, .077), .0065), cap(q, (0, 1.6355, .085), (.014, 1.6360, .077), .0075))
-        return join(.008, d, ell(q, (.083, 1.695, -.012), (.010, .028, .016)))
-    ps = [visage(f, lambda x, y, z: ((y > 1.796 - .5 * x) & (z > -.02)) | ((z < -.005) & (y > 1.60) & (x < .088)), lod)]
-    ps += mane(lod, .155, 19, 1, front=1.05, wide=.90, wave=.028, r=.031, seed=6)
-    ps += curls(lod, 13, 1.650, .034, .0125)
+    f = hero_face.skull("H")
+    ps = [visage(f, lambda x, y, z: ((y > 1.820 - .5 * x) & (z > -.02)) | ((z < -.012) & (y > 1.60) & (x < .092)), lod, under=hero_face.FACES["H"]["under"])]
+    ps += mane(lod, .155, 19, 1, front=1.30, wide=.94, wave=.024, r=.031, seed=6)
     if lod < 2:
         for s in (-1, 1):
-            ps.append(sweep([(s * .001, 1.6590, .1010), (s * .018, 1.6570, .0970), (s * .033, 1.6470, .0850), (s * .043, 1.6300, .0745)], [.0045, .0062, .0055, .001], pick(lod, 6, 4), "locks", "Head", flat=.75))
+            ps.append(sweep(upon(f, [(s * .001, 1.6560), (s * .018, 1.6545), (s * .032, 1.6455), (s * .042, 1.6310)]), [.0038, .0052, .0046, .001], pick(lod, 6, 4), "locks", "Head", flat=.75))  # moustache
             for i in range(pick(lod, 4, 2)):  # waves beside the face, swept away from it
-                path = smooth_path([(s * (.020 + .016 * i), 1.815, .080 - .012 * i), (s * (.060 + .008 * i), 1.818, .050 - .012 * i), (s * (.094 + .003 * i), 1.765, .020 - .004 * i), (s * (.098 + .005 * (i % 2)), 1.700, .012 + .010 * i), (s * (.092 + .004 * i), 1.640, .020 + .012 * i), (s * (.112 + .005 * i), 1.585, .024 + .013 * i), (s * (.136 + .004 * i), 1.545 + .012 * (i % 2), .030 + .014 * i)], 10)
+                path = smooth_path([(s * (.020 + .016 * i), 1.815, .080 - .012 * i), (s * (.060 + .008 * i), 1.818, .050 - .012 * i), (s * (.102 + .003 * i), 1.765, .006 - .006 * i), (s * (.109 + .005 * (i % 2)), 1.700, -.012 + .006 * i), (s * (.103 + .004 * i), 1.640, -.004 + .012 * i), (s * (.112 + .005 * i), 1.585, .024 + .013 * i), (s * (.136 + .004 * i), 1.545 + .012 * (i % 2), .030 + .014 * i)], 10)
                 path[3:, 0] += .009 * np.sin(np.arange(7) * 1.7 + i * 1.4)
                 ps.append(lock(path, np.array([.35, .9, 1, 1, 1, 1, .9, .8, .5, .06]) * .0185, lod))
     return ps
@@ -374,7 +362,7 @@ def boot(s, lod, limb_, mat, top=.10, trim="bright", fat=.018):
 def human_king(lod):
     """King Arthur: open crown, white fur, red cloak with the golden beast, steel breastplate, dark red tunic."""
     limb_, torso_, on = U.limb, firm(U.torso, lod), front_of(U.fit)
-    ps = king_head(lod) + crown_royal(lod) + neck(lod, .060) + mantle(lod)
+    ps = king_head(lod) + crown_royal(lod) + neck(lod, .068) + mantle(lod)
     ps.append(S.rigid(S.lathe([(.125, 1.462), (.092, 1.490), (.074, 1.530), (.076, 1.548)], pick(lod, 14, 9, 5), "damask", center=(0, 0, -.022), smooth=60), "neck_01"))  # collar of the tunic
     ps += [torso_([(-.02, .034), (.18, .036), (.42, .042), (.66, .046), (.86, .036), (.98, .020)], pick(lod, 13, 8, 4), "engraved", arc=(-1.55, 1.55), smooth=60),
            torso_([(-.02, .034), (.45, .036), (.86, .034), (.98, .018)], pick(lod, 9, 6, 3), "steel", arc=(1.55, 2 * np.pi - 1.55), smooth=60)]
@@ -415,24 +403,14 @@ def human_king(lod):
 
 # --- Elf Queen ---------------------------------------------------------------------------------------------------------------
 def queen_head(lod, on):
-    def f(p):
-        q = mirrored(p)
-        d = join(.028, ell(q, (0, 1.745, -.020), (.076, .097, .100)), ell(q, (0, 1.670, .020), (.055, .070, .062)))
-        d = join(.024, d, ell(q, (.036, 1.682, .044), (.025, .026, .025)), cap(q, (0, 1.613, .064), (.006, 1.615, .060), .0145))
-        d = join(.010, d, cap(q, (.012, 1.7420, .072), (.052, 1.748, .052), .0070))
-        d = carve(.010, d, ell(q, (.0315, 1.7155, .101), (.021, .0120, .020)))
-        d = join(.004, d, ell(q, (.0315, 1.7155, .0630), (.0165, .0145, .0145)))
-        d = join(.010, d, cap(q, (0, 1.728, .077), (0, 1.6905, .0935), .0050, .0062), ell(q, (.0055, 1.6860, .086), (.0052, .0045, .0070)))
-        d = join(.005, d, cap(q, (0, 1.6455, .0825), (.013, 1.6430, .0745), .0060), cap(q, (0, 1.6360, .0820), (.010, 1.6365, .0750), .0070))
-        d = join(.012, d, cap(q, (0, 1.61, -.015), (0, 1.47, -.030), .040, .046))
-        return join(.006, d, cap(q, (.074, 1.690, -.012), (.176, 1.765, -.070), .0165, .0025))
-    p = visage(f, lambda x, y, z: ((y > 1.800 - .55 * x) & (z > -.02) & (x < .09)) | ((z < -.012) & (y > 1.62) & (x < .078)), lod)
+    f = hero_face.skull("E")
+    p = visage(f, lambda x, y, z: ((y > 1.822 - .55 * x) & (z > -.02) & (x < .09)) | ((z < -.012) & (y > 1.62) & (x < .086)), lod)
     ps = [{**p, "w": between("neck_01", "Head", 1.53, 1.59)(p["v"])}]
-    ps += mane(lod, .74, 20, 1, front=1.15, wide=.95, wave=.004, r=.031, seed=11)
+    ps += mane(lod, .74, 20, 1, front=1.38, wide=.97, wave=.004, r=.031, seed=11)
     for s in (-1, 1):  # long straight strands before the shoulders, parted in the middle
         for i in range(pick(lod, 4, 2, 1)):
             x = .078 + .017 * i
-            path = [(s * .004, 1.842 - .008 * i, .020 + .020 * i), (s * .042, 1.826 - .006 * i, .060 + .010 * i), (s * .083, 1.775, .040 + .006 * i), (s * .092, 1.690, .018 + .010 * i), (s * .088, 1.600, .030 + .010 * i)] + [on(s * (x + e), y, .062 + .006 * (i % 2)) for y, e in ((1.46, .0), (1.34, .008), (1.20, .0), (1.08, -.008), (.98 + .05 * (i % 2), -.012))]
+            path = [(s * .004, 1.842 - .008 * i, .020 + .020 * i), (s * .042, 1.826 - .006 * i, .060 + .010 * i), (s * .090, 1.775, .026 + .006 * i), (s * .102, 1.690, -.006 + .008 * i), (s * .097, 1.600, .012 + .010 * i)] + [on(s * (x + e), y, .062 + .006 * (i % 2)) for y, e in ((1.46, .0), (1.34, .008), (1.20, .0), (1.08, -.008), (.98 + .05 * (i % 2), -.012))]
             ps.append(lock(smooth_path(path, 13), np.array([.4, .8, 1, 1, 1, 1, 1, 1, 1, .95, .8, .55, .05]) * .0165, lod, flat=.42) | ({"keep": True} if lod == 0 else {}))
     return ps
 
@@ -446,12 +424,14 @@ def wreath(lod):
     if lod == 2:
         return ps
     spots = [(at(s * a, .094), out(s * a) + V3(0, .2, 0)) for a in (.62, .85, 1.08, 1.30, 1.55) for s in (-1, 1)]
-    ps += leaves(lod, spots, pick(lod, 40, 12), .062, ("plain", "plain", "plain", "leaf", "plain"), seed=5)
-    ps += leaves(lod, [(at(s * a, .096), out(s * a)) for a in (.20, .38, .55) for s in (-1, 1)], pick(lod, 12, 6), .036, ("bright", "plain"), seed=8, open_=.35)
-    for s in (-1, 1):  # horns of leaf that rise from the temples
-        for k, (h, b) in enumerate(((.150, .10), (.105, .05), (.085, .16))[: pick(lod, 3, 1)]):
-            o = at(s * (1.05 + .25 * k), .094)
-            ps.append(sweep([o, o + V3(s * b * .45, h * .45, -.010 * k), o + V3(s * b * .55, h, -.030 * k + .01)], [.013, .010, .001], pick(lod, 5, 3), "plain", "Head", flat=.6))
+    ps += leaves(lod, spots, pick(lod, 30, 10), .046, ("plain", "plain", "plain", "leaf", "plain"), seed=5)
+    ps += leaves(lod, [(at(s * a, .096), out(s * a)) for a in (.20, .38, .55) for s in (-1, 1)], pick(lod, 12, 6), .030, ("bright", "plain"), seed=8, open_=.35)
+    for s in (-1, 1):  # small antlers of gold that rise from the temples
+        o = at(s * .85, .094)
+        mid, tip = o + V3(s * .030, .052, -.006), o + V3(s * .028, .108, -.016)
+        ps.append(sweep([o, mid, tip], [.0068, .0052, .0008], pick(lod, 5, 3), "bright", "Head"))
+        for a, d, r in ((o * .45 + mid * .55, (.040, .030, .0), .0042), (mid, (-.014, .042, .004), .0040), (mid * .5 + tip * .5, (.026, .024, -.004), .0032))[: pick(lod, 3, 1)]:
+            ps.append(sweep([a, a + V3(s * d[0], d[1], d[2])], [r, .0007], pick(lod, 4, 3), "bright", "Head"))
         ps.append(sweep([at(s * .16, .096), at(s * .09, .098, -.012), at(0, .099, -.024)], .0028, 4, "bright", "Head"))
     ps += [gem(at(0, .097, .006), .0125, lod, "gem2", shine=.8), gem(at(0, .098, -.026), .0065, lod, "gem2", shine=.8)] + [gem(at(s * .24, .096), .0065, lod, "gem1", shine=.6) for s in (-1, 1)]
     ps += [S.rigid(strip(S.place(leaf(.040, .020, "bright", bend=.2, n=2), aim(at(s * .05, .097, .010), (s * .55, 1, .1), (0, 0, 1)))), "Head") for s in (-1, 0, 1)]
@@ -562,32 +542,26 @@ def queen_sword(blade, lod):
 
 # --- Dracula -----------------------------------------------------------------------------------------------------------------
 def count_head(lod):
-    def f(p):
-        q = mirrored(p)
-        d = join(.030, ell(q, (0, 1.745, -.020), (.079, .100, .103)), ell(q, (0, 1.660, .024), (.056, .080, .062)))
-        d = join(.014, d, cap(q, (.046, 1.690, .062), (.068, 1.697, .014), .0140), cap(q, (0, 1.598, .072), (.017, 1.605, .061), .0165))
-        d = join(.009, d, cap(q, (.010, 1.7385, .080), (.056, 1.7450, .057), .0110))
-        d = carve(.010, d, ell(q, (.0315, 1.7155, .102), (.0200, .0100, .024)))
-        d = join(.004, d, ell(q, (.0315, 1.7155, .0645), (.0155, .0135, .0145)))
-        d = carve(.016, d, ell(q, (.072, 1.646, .052), (.010, .028, .026)))
-        d = join(.007, d, cap(q, (0, 1.734, .083), (0, 1.688, .109), .0080, .0096), ell(q, (.0095, 1.6825, .097), (.0078, .0068, .0105)))
-        d = join(.005, d, cap(q, (0, 1.6460, .0850), (.017, 1.6430, .0765), .0058), cap(q, (0, 1.6355, .0835), (.013, 1.6365, .0765), .0064))
-        return join(.006, d, cap(q, (.078, 1.688, -.012), (.106, 1.745, -.040), .0140, .0030))
-    ps = [visage(f, lambda x, y, z: ((y > 1.798 - .55 * x) & (z > -.02) & (x < .086)) | ((z < -.010) & (y > 1.60) & (x < .084)), lod)]
-    ps += mane(lod, .26, 21, 1, front=1.15, wide=.90, wave=.028, r=.032, seed=21)
+    f = hero_face.skull("N")
+    ps = [visage(f, lambda x, y, z: ((y > 1.822 - .55 * x) & (z > -.02) & (x < .09)) | ((z < -.010) & (y > 1.60) & (x < .090)) | ((x > .064) & (y > 1.70) & (z < .045)), lod)]
+    ps += mane(lod, .26, 21, 1, front=1.40, wide=.93, wave=.028, r=.032, seed=21)
     if lod < 2:
         for s in (-1, 1):
             for i in range(pick(lod, 4, 3)):  # combed back from the brow, then in waves beside the face to the shoulders
                 x = .010 + .021 * i
-                path = smooth_path([(s * x, 1.790 - .010 * i, .070 - .008 * i), (s * (x + .008), 1.832 - .009 * i, .062 - .007 * i), (s * (x + .034), 1.846 - .012 * i, .020), (s * .096, 1.786 - .006 * i, -.012 + .008 * i), (s * (.107 + .004 * (i % 2)), 1.715, -.004 + .010 * i), (s * .098, 1.645, .006 + .012 * i), (s * (.116 + .004 * i), 1.580, .016 + .014 * i), (s * (.104 + .008 * i), 1.515, .036 + .016 * i), (s * (.128 + .006 * i), 1.450 + .016 * (i % 3), .050 + .018 * i)], 12)
+                path = smooth_path([(s * x, 1.790 - .010 * i, .070 - .008 * i), (s * (x + .008), 1.832 - .009 * i, .062 - .007 * i), (s * (x + .034), 1.846 - .012 * i, .020), (s * .101, 1.786 - .006 * i, -.022 + .007 * i), (s * (.113 + .004 * (i % 2)), 1.715, -.022 + .008 * i), (s * .106, 1.645, -.008 + .011 * i), (s * (.116 + .004 * i), 1.580, .016 + .014 * i), (s * (.104 + .008 * i), 1.515, .036 + .016 * i), (s * (.128 + .006 * i), 1.450 + .016 * (i % 3), .050 + .018 * i)], 12)
                 path[4:, 0] += .011 * np.sin(np.arange(8) * 1.7 + i * 1.3)
                 path[4:, 2] += .008 * np.cos(np.arange(8) * 1.7 + i * 1.3)
                 ps.append(lock(path, np.array([.15, .8, 1, 1, 1, 1, 1, 1, .95, .85, .55, .06]) * .0195, lod))
-            ps.append(sweep([(s * .010, 1.7375, .0930), (s * .032, 1.7470, .0865), (s * .058, 1.7490, .0625)], [.0036, .0044, .0008], pick(lod, 5, 3), "locks", "Head", flat=.7))
-            ps.append(keep(sweep(smooth_path([(s * .001, 1.6585, .1010), (s * .016, 1.6565, .0980), (s * .031, 1.6500, .0870), (s * .043, 1.6500, .0790), (s * .050, 1.6590, .0755), (s * .046, 1.6650, .0790)], 9), [.0030, .0042, .0044, .0038, .0032, .0026, .0020, .0014, .0006], pick(lod, 6, 4), "locks", "Head", flat=.8)))
-        ps.append(lock(smooth_path([(.014, 1.840, .050), (.002, 1.832, .084), (-.012, 1.800, .102), (-.004, 1.775, .103), (.010, 1.760, .100), (.006, 1.745, .100)], 9), np.array([.7, 1, 1, .9, .8, .65, .5, .3, .05]) * .0085, lod, HEAD_ONLY, flat=.7))
-    for x, l in ((0, .072), (-.009, .056), (.009, .056))[: pick(lod, 3, 1)]:
-        ps.append(keep(lock([(x, 1.6260, .0820), (x * 1.3, 1.604, .0930), (x * .8, 1.604 - l * .45, .0960), (x * .1, 1.612 - l, .0980)], [.0060, .0125, .0095, .0008], lod, HEAD_ONLY, flat=.8)))
+    # a widow's peak: the hair comes down to a point over the brow
+    ps.append(keep(lock(smooth_path([(0, 1.838, .058), (0, 1.820, .080), (0, 1.803, .089), (0, 1.786, .0925)], pick(lod, 7, 5, 3)), np.array([.020, .016, .009, .0008])[[0, 1, 2, 3]] if lod == 2 else np.linspace(.021, .0007, pick(lod, 7, 5)), lod, HEAD_ONLY, flat=.22)))
+    for x, l in ((0, .060), (-.008, .046), (.008, .046))[: pick(lod, 3, 1)]:  # his pointed beard
+        a, b = upon(f, [(x, 1.6240), (x * 1.3, 1.607)], .002)
+        ps.append(keep(lock([a, b, (x * .8, 1.607 - l * .45, b[2] + .003), (x * .1, 1.612 - l, b[2] + .004)], [.0050, .0100, .0078, .0007], lod, HEAD_ONLY, flat=.8)))
+    if lod < 2:
+        for s in (-1, 1):  # thin curled moustache
+            curl = [(s * .001, 1.6555), (s * .016, 1.6545), (s * .030, 1.6485), (s * .041, 1.6485), (s * .048, 1.6575), (s * .044, 1.6635)]
+            ps.append(keep(sweep(smooth_path(upon(f, curl, .0016), 9), [.0026, .0034, .0036, .0032, .0027, .0022, .0017, .0012, .0005], pick(lod, 6, 4), "locks", "Head", flat=.8)))
     return ps
 
 
