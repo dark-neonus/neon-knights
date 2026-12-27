@@ -1,5 +1,5 @@
 """Creatures with a picture of their own: base meshes from animals/, painting on their UVs, the file beasts.png."""
-import os, subprocess
+import os, subprocess, tempfile
 import numpy as np
 import atlas
 HERE = os.path.dirname(os.path.abspath(__file__)) + "/animals/"
@@ -55,9 +55,13 @@ def bleed(rgb, seen, steps=12):
     return rgb
 
 
-def write_pictures(path, pictures):
-    """pictures: up to six arrays (1024, 1024, 3 or 4), fourth channel = colour of the side."""
-    a = np.zeros((3072, 2048, 4))
+def write_pictures(path, pictures, hero):
+    """pictures: up to six arrays (1024, 1024, 3 or 4), fourth channel = colour of the side. hero: letter of the people whose hero gets the last row."""
+    a = np.zeros((4096, 2048, 4))
+    with tempfile.TemporaryDirectory() as d:  # the painter needs PIL, which Blender lacks
+        subprocess.run(["python3", HERE + "../hero_paint.py", hero, d + "/hero.png"], check=True)
+        sheet = atlas.load(d + "/hero.png", 2048)
+    a[3072:, :, :3], a[3072:, :, 3] = sheet[:1024, :, :3], sheet[1024:, :, 0]
     for i, p in enumerate(pictures):
         if p is not None:
             x, y = (i % 2) * 1024, (i // 2) * 1024

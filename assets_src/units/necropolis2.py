@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from necropolis import *
 from giants import *
 from folk import *
+import heroes
 from more_clips import More
 from giant_bodies import Abomination
 
@@ -439,7 +440,7 @@ RIG.beast_clips = {**HORSE.baked(), **GIANT_.baked(), **VAMPIRE.baked()}
 UNITS |= {"N-U04": soldier("Bone Crossbowman", n_u04, XBOW, SRC_BONES), "N-U06": soldier("Dread Guard", n_u06, GREAT, SRC_BONES), "N-U07": soldier("Abomination", n_u07, MAUL, "Generated; animations Quaternius (CC0), adapted"),
           "N-U08": dict(name="Black Knight", beast=HORSE, make=n_u08, arms=n_rider, states=HORSE_STATES, source="Generated horse, rider and armour"),
           "N-U09": soldier("Lich", n_u09, CAST, SRC_BONES), "N-U10": soldier("Ghost", n_u10, GHOST, "Generated; animations Quaternius (CC0), adapted") | {"extra": SEE}}
-UNITS["N-U12"] = dict(name="Dracula", make=n_dracula, states=COUNT, clips=[], source="Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted")
+UNITS["N-U12"] = dict(name="Dracula", make=lambda lod: heroes.dracula(lod, pale_hands(lod), count_sword(lod)), budget=heroes.HERO, states=COUNT, clips=[], source="Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted")
 UNITS["N-U11"] = giant("Black Widow", GIANT_, widow, lambda lod: n_u01(lod)[:-1], "Generated")
 UNITS["N-U07"]["budget"] = GIANTS
 UNITS |= {"N-G01": spirit_unit(HORSE, "Spirit horse of the dead", mane="glow", wild=True), "N-U13": soldier("Captain of the Dead", dead_captain, UNITS["N-U01"]["states"], SRC_BONES), "N-U13r": dict(name="Captain of the Dead on his horse", beast=HORSE, make=captain_rides, states=HORSE_STATES, source=SRC_BONES),

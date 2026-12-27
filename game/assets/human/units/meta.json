@@ -2398,9 +2398,9 @@
    "name": "King",
    "race": "Human",
    "tris": [
-    3616,
-    1135,
-    298
+    9897,
+    2560,
+    782
    ],
    "clips": [
     "u12_sword_idle",
@@ -2438,7 +2438,7 @@
     "u12_death_thrown",
     "u12_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, outfit and animations; armour and weapons generated"
+   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
   },
   "H-U13": {
    "name": "Captain",

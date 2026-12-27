@@ -1,7 +1,7 @@
 shader_type spatial;
 // A beast with real bones (beast_view.gd). Same atlas and vertex colours as soldier.gdshader.
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
-uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // creatures with a picture of their own: their UVs lie below the atlas, y from 1 to 2.5
+uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // creatures with a picture of their own: their UVs lie below the atlas, y from 1 to 3; the last row is the hero's
 uniform bool near = false; // the beast alone, from close by: its skin in full size with folds and fur
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
@@ -15,7 +15,7 @@ void fragment() {
 		vec2 at = (UV - vec2(0.5, 1.0)) * 2.0;
 		t = vec4(texture(skin, at).rgb, 1.0);
 		NORMAL_MAP = texture(bumps, at).rgb; NORMAL_MAP_DEPTH = 1.0;
-	} else t = UV.y > 1.0 ? textureGrad(beasts, vec2(UV.x, (UV.y - 1.0) / 1.5), dFdx(UV) * vec2(1.0, 0.667), dFdy(UV) * vec2(1.0, 0.667)) : textureGrad(atlas, UV, dFdx(UV), dFdy(UV));
+	} else t = UV.y > 1.0 ? textureGrad(beasts, vec2(UV.x, (UV.y - 1.0) / 2.0), dFdx(UV) * vec2(1.0, 0.5), dFdy(UV) * vec2(1.0, 0.5)) : textureGrad(atlas, UV, dFdx(UV), dFdy(UV));
 	float k = max(UV2.x, (1.0 - t.a) / 0.8);
 	vec3 c = mix(t.rgb, team * (0.35 + 1.5 * dot(t.rgb, vec3(0.3, 0.59, 0.11))), k);
 	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;

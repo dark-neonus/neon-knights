@@ -362,7 +362,7 @@ def _forms():
         "E-U07": F(hips=(1.16, 1, 1.18), belly=(1.18, 1.06, 1.22), chest=(1.22, 1.08, 1.20), shoulder=1.10, arm=(1.08, 1.18), leg=(.74, 1.20), foot=1.12, head=1.08, neck_=1.1, hunch=.24, stance=.07, speed=1.08, slow=1.15, sway=.18, bob=.025, breath=.030, heft=1.5, two=True),
         "E-U09": F(belly=(.92, 1.04, .92), chest=(.92, 1.05, .92), leg=(1.10, .90), arm=(1.06, .90), hunch=.10, speed=2.69, swing=.65, sway=.03, breath=.014),
         "E-U10": F(hips=(1.06, 1, 1.02), belly=(.86, 1.04, .86), chest=(.90, 1.03, .92), leg=(1.12, .90), arm=(1.10, .86), head=.96, speed=2.69, swing=.9, sway=.09, breath=.020),
-        "E-U12": F(belly=(.96, 1.03, .96), chest=(1.06, 1.04, 1.02), shoulder=1.05, leg=(1.10, .98), arm=(1.06, .98), head=.96, speed=3.29, sway=.03, breath=.014, heft=.4),
+        "E-U12": F(hips=(.97, 1, .97), belly=(.90, 1.03, .90), chest=(.94, 1.03, .94), shoulder=1.0, leg=(1.14, .94), arm=(1.05, .90), head=.96, speed=3.29, sway=.03, breath=.014, heft=.4),
         # Necropolis: crooked, long-armed, limping; lich, ghost and vampire have no legs to walk on.
         "N-U01": F(chest=(1.02, .98, 1.05), arm=(1.10, 1), leg=(.98, 1), head=1.06, hunch=.20, neck=.9, stance=.02, speed=3.52, sway=.10, limp=.012, breath=.02),
         "N-U01b": F(arm=(1.14, 1), leg=(.94, 1), hunch=.42, neck=.8, stance=.03, speed=3.52, sway=.22, limp=.03, breath=.03),

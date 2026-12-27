@@ -33,7 +33,7 @@ void vertex() {
 }
 float noise(vec3 s) { vec3 w = side * side; return dot(vec3(texture(grain, at.zy * s.zy).r, texture(grain, at.xz * s.xz).r, texture(grain, at.xy * s.xy).r), w / (w.x + w.y + w.z)); }
 void fragment() {
-	vec4 t = UV.y > 1.0 ? textureLod(beasts, vec2(UV.x, (UV.y - 1.0) / 1.5), 0.0) : texture(atlas, UV);
+	vec4 t = UV.y > 1.0 ? textureLod(beasts, vec2(UV.x, (UV.y - 1.0) / 2.0), 0.0) : texture(atlas, UV);
 	vec2 p = UV * 8.0 - 4.0; // tiles of 256 pixels in the lower right quarter
 	int id = p.y < 0.0 ? 4 : p.x < 0.0 ? 16 : int(p.y) * 4 + int(p.x);
 	bool metal = id == 0 || id == 1 || id == 7 || id == 11;

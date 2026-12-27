@@ -507,7 +507,7 @@ def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
         build_atlas(out + "/atlas.png", looks, recolour)
     if pictures and (not only or "pictures" in only):
         import animals
-        animals.write_pictures(out + "/beasts.png", pictures())
+        animals.write_pictures(out + "/beasts.png", pictures(), race[0])
         for part in ("skin", "bumps"):  # the great beast from close by
             shutil.copy(f"{animals.HERE}{ {'Human': 'elephant', 'Elf': 'bear', 'Necropolis': 'widow'}[race] }_{part}.png", f"{out}/beast_{part}.png")
     for uid, u in units.items():

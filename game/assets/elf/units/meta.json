@@ -184,12 +184,12 @@
    "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
   },
   "E-U12": {
-   "name": "Elf Lord",
+   "name": "Elf Queen",
    "race": "Elf",
    "tris": [
-    3940,
-    1155,
-    280
+    9807,
+    2543,
+    759
    ],
    "clips": [
     "u12_sword_idle",
