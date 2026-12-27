@@ -12,8 +12,6 @@ The beasts' parts (kit/heads/make2.py). Their origin is where they sit in the mo
     #   of the old body keep then only the legs and feet (faces below y = .92); wings and tail stay
     ps.append(heads.piece(K, "deerskull", mat="deerskull"))     # on the dryad's staff, inside its weapon() merge
     ps.append(heads.piece(K, "woodowl", mat="woodowl"))         # the elf woman's right shoulder, instead of shoulder_owl()
-    ps.append(heads.piece(K, "lionmask", mat="lionmask", w=b.w("head")))    # the elephant (model of elephant.py)
-    ps.append(heads.piece(K, "mossbear", mat="mossbear", w=b.w("head")))    # the giant bear: covers its head, replaces the root antlers
 
 For a beast that is not built with a kit, heads.arrays(name, lod) gives its corners, faces, normals and uv.
 
@@ -29,10 +27,10 @@ HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "heads")
 # inside them; bear: root of the neck, for the bear man
 PLACE = {"lion": ((-.272, 1.668, .075), "spine_03"), "owl": ((0, 1.705, -.008), "Head"), "raven": ((0, 1.705, -.008), "Head"), "bear": ((0, 1.61, .015), "Head"),
          "eaglehead": ((0, 2.055, 1.18), None), "eaglebody": ((0, 0, 0), None), "deerskull": ((0, .70, .01), "hand_r"),
-         "woodowl": ((-.225, 1.52, -.04), "clavicle_r"), "lionmask": ((0, 1.34, .86), None), "mossbear": ((0, 1.22, .98), None)}
+         "woodowl": ((-.225, 1.52, -.04), "clavicle_r")}
 
 
-SMOOTH = {"owl": 42, "lion": 42, "eaglehead": 42, "eaglebody": 42, "mossbear": 42, "lionmask": 20}  # clear planes
+SMOOTH = {"owl": 42, "lion": 42, "eaglehead": 42, "eaglebody": 42}  # clear planes
 
 
 def cell(name, size=512):

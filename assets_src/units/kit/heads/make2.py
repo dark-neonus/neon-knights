@@ -1,5 +1,5 @@
 """The beasts' parts, made as in make.py: tools/blender/blender -b -t 4 --python-exit-code 1 -P assets_src/units/kit/heads/make2.py -- [names]
-eaglehead eaglebody deerskull woodowl lionmask mossbear. Each is sculpted where it sits on its beast or staff (model
+eaglehead eaglebody deerskull woodowl. Each is sculpted where it sits on its beast or staff (model
 coordinates) and saved about its origin, ORIGIN below."""
 import os, sys
 import numpy as np
@@ -9,9 +9,8 @@ from make import V, rgb, mix, soft, noise, strokes, chain, scales, onto, lay, on
 from common import ell, cap, join, carve, mirrored
 from body import barrel, hose
 from eagle import EagleBody
-from bear import BearBody
 
-ORIGIN = {"eaglehead": (0, 2.055, 1.18), "eaglebody": (0, 0, 0), "deerskull": (0, .70, .01), "woodowl": (-.225, 1.52, -.04), "lionmask": (0, 1.34, .86), "mossbear": (0, 1.22, .98)}
+ORIGIN = {"eaglehead": (0, 2.055, 1.18), "eaglebody": (0, 0, 0), "deerskull": (0, .70, .01), "woodowl": (-.225, 1.52, -.04)}
 
 
 def along(p, paths):
@@ -314,89 +313,6 @@ def wood_owl_paint(p, n):
 
 
 register("woodowl", wood_owl, wood_owl_paint, tuple(OO + (-.11, -.08, -.12)), tuple(OO + (.11, .32, .11)), .0042, (400, 130, 60))
-
-
-# --- the golden lion mask of the elephant ----------------------------------------------------------------------------------------
-def elephant_front(q):
-    """The front of the elephant's head, as in elephant.py."""
-    d = join(.055, ell(q, (0, 1.33, .73), (.170, .20, .185)), ell(q, (.065, 1.475, .70), (.085, .085, .11)), ell(q, (.075, 1.20, .80), (.105, .15, .13)), ell(q, (0, 1.04, .80), (.085, .085, .13)))
-    return join(.03, d, cap(q, (.075, 1.22, .87), (.108, 1.06, .945), .066, .056), cap(q, (.10, 1.335, .86), (.125, 1.30, .80), .034))
-
-
-# the golden lion mask lies on it: mask.py
-
-
-# --- the mossy bear's head with antlers ------------------------------------------------------------------------------------------
-def stag_paths():
-    out = []
-    for s in (-1, 1):
-        P = lambda x, y, z: (s * x, y, z)
-        out += [([P(.080, 1.350, .920), P(.200, 1.500, .860), P(.340, 1.620, .860), P(.420, 1.780, .900), P(.395, 1.960, .960)], (.042, .034, .029, .022, .004)),
-                ([P(.150, 1.440, .890), P(.170, 1.570, 1.000), P(.150, 1.690, 1.040)], (.026, .018, .002)),
-                ([P(.340, 1.620, .860), P(.490, 1.650, .860), P(.590, 1.780, .880)], (.026, .018, .002)),
-                ([P(.420, 1.780, .900), P(.520, 1.860, .860), P(.540, 1.980, .860)], (.020, .014, .002)),
-                ([P(.350, 1.640, .860), P(.300, 1.780, .800), P(.230, 1.860, .800)], (.022, .015, .002))]
-    return out
-
-
-STAGS = stag_paths()
-VINES = [([(-.42, 1.76, .90), (-.30, 1.62, .94), (-.17, 1.55, .92), (-.08, 1.40, .97)], (.008, .008, .008, .006)),
-         ([(.34, 1.62, .88), (.24, 1.53, .93), (.16, 1.40, .93), (.15, 1.22, .99)], (.008, .008, .007, .003)),
-         ([(.49, 1.65, .87), (.50, 1.50, .88), (.47, 1.38, .88)], (.006, .006, .003))]
-MOSS = [([(np.sin(a) * (r + .03), y + .01, z), (np.sin(a) * (r + .095), y - .06, z - .02), (np.sin(a) * (r + .095), y - .18, z - .035)], (.060, .048, .004))
-        for y, z, r, count, start in ((1.36, .84, .100, 4, -1.5), (1.26, .80, .165, 6, 1.0), (1.15, .80, .155, 6, 1.3))
-        for a in np.linspace(start, -start if start < 0 else 2 * np.pi - start, count)]
-
-
-def moss_bear(p):
-    q = mirrored(p)
-    skull = BearBody.head(q) - .010  # over the body's own head
-    jaw, nose, eye, fangs = BearBody.mouth(q)
-    d = join(.012, skull, jaw - .006)
-    d = join(.008, d, nose - .004)
-    d = join(.05, d, chain(q, [(0, 1.20, .62), (0, 1.19, .84)], [.215, .165]))  # the neck sinks into the shoulders
-    d = join(.015, d, chain(q, [(.020, 1.300, 1.050), (.080, 1.292, 1.055), (.140, 1.262, .990)], [.026, .030, .018]))  # brow
-    for pts, radii in MOSS:
-        d = join(.014, d, chain(p, pts, radii))
-    d = carve(.008, d, ell(q, (.078, 1.236, 1.098), (.028, .020, .030)))
-    d = join(.003, d, ell(q, (.076, 1.233, 1.064), (.023, .019, .022)))
-    d = carve(.004, d, chain(q, [(0, 1.085, 1.275), (.040, 1.078, 1.230), (.070, 1.092, 1.150)], [.008, .008, .005]))
-    return np.minimum(d, fangs - .002)
-
-
-def moss_bear_paint(p, n):
-    """Brown, tan muzzle, two greens of moss, horn: calm flat areas."""
-    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    q = mirrored(p)
-    brown, dark, muzzle = rgb(100, 68, 44), rgb(68, 46, 30), rgb(150, 112, 74)
-    green, greend = rgb(88, 106, 48), rgb(58, 74, 34)
-    c = np.tile(brown, (len(p), 1))
-    c = mix(c, dark, soft(y - 1.09, .08))
-    c = mix(c, muzzle, soft(cap(p, (0, 1.135, 1.12), (0, 1.11, 1.29), .105, .085), .014))
-    c = mix(c, green, soft(1.345 - y + .25 * np.abs(x - .06) + .2 * (z - .9), .006) * soft(z - 1.04, .01))  # the cap of moss
-    for i, (pts, radii) in enumerate(MOSS):
-        on = soft(chain(p, pts, radii) - .006, .004)
-        t = np.clip((pts[0][1] - y) / .17, 0, 1)
-        c = mix(c, np.tile((green, greend, brown * .86)[i % 3], (len(p), 1)) * (1.10 - .28 * t)[:, None], on)
-    ear = soft(ell(q, (.135, 1.392, .885), (.040, .046, .032)), .004)
-    c = mix(c, dark * .9, ear)
-    c = mix(c, rgb(28, 19, 14), soft(ell(q, (0, 1.150, 1.305), (.052, .040, .036)), .004))
-    c = mix(c, rgb(36, 18, 12), soft(chain(q, [(0, 1.118, 1.318), (0, 1.085, 1.285), (.040, 1.076, 1.232), (.070, 1.092, 1.150)], [.006, .010, .010, .006]) - .002, .003))
-    c = mix(c, rgb(214, 204, 176), soft(BearBody.mouth(q)[3] - .004, .002))
-    front = soft(-(z - 1.050), .010)
-    e = np.hypot((x - .076) / 1.3, y - 1.233)
-    c = mix(c, rgb(34, 20, 10), soft(e - .0200, .002) * front)
-    c = mix(c, rgb(255, 172, 36), soft(e - .0125, .002) * front)
-    c = mix(c, rgb(255, 232, 150), soft(e - .0060, .003) * front)
-    c = mix(c, rgb(30, 18, 10), soft(-(y - 1.241 - (x - .076) * .35), .002) * soft(e - .020, .002) * front)
-    horn = soft(along(p, STAGS) - .006, .004)
-    hc = mix(np.tile(rgb(128, 98, 64), (len(p), 1)), rgb(198, 178, 140), np.clip((y - 1.68) * 4, 0, 1))
-    c = mix(c, hc, horn)
-    return mix(c, greend, soft(along(p, VINES) - .004, .003))
-
-
-register("mossbear", moss_bear, moss_bear_paint, (-.30, .90, .50), (.30, 1.52, 1.36), .0095, (1400, 500, 160),
-         lambda lod: [tube(pts, r, (6, 4, 3)[lod]) for i, (pts, r) in enumerate(STAGS) if lod < 2 or i % 5 in (0, 2)] + ([tube(pts, r, 3) for pts, r in VINES] if lod < 1 else []))
 
 
 if __name__ == "__main__":
