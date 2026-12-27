@@ -21,6 +21,25 @@ def chain(p, pts, radii):
     return np.minimum.reduce(d)
 
 
+def tube(pts, radii, n=5):
+    """A beak, a horn or a vine: rings along the points, closed at the far end."""
+    pts = np.array(pts, float)
+    ring, out, faces = np.arange(n) * 2 * np.pi / n, [], []
+    for i, p in enumerate(pts[:-1]):
+        d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+        d /= np.linalg.norm(d)
+        e = np.cross(d, (1, 0, 0) if abs(d[0]) < .9 else (0, 1, 0)); e /= np.linalg.norm(e)
+        out.append(p + radii[i] * (np.cos(ring)[:, None] * e + np.sin(ring)[:, None] * np.cross(d, e)))
+    v = np.vstack(out + [pts[-1:]])
+    for i in range(len(pts) - 2):
+        for j in range(n):
+            a, b = i * n + j, i * n + (j + 1) % n
+            faces += [[a, b, b + n], [a, b + n, a + n]]
+    k = (len(pts) - 2) * n
+    faces += [[k + j, k + (j + 1) % n, len(v) - 1] for j in range(n)]
+    return v, np.array(faces)
+
+
 def cone(a, b, r, n=5):
     """A tooth or claw of its own: base at a, tip at b."""
     a, b = V(*a), V(*b)
@@ -70,17 +89,18 @@ def strokes(c, p, centre, freq, amount, seed=3):
 
 # --- lion ----------------------------------------------------------------------------------------------------------------------
 def lion_locks():
+    """Two rings of a few broad locks."""
     out = []
-    for j, (z, r0, length, count, thick) in enumerate(((.030, .100, .085, 12, .030), (-.030, .128, .100, 13, .034), (-.085, .112, .120, 10, .036))):
+    for j, (z, r0, length, count, thick) in enumerate(((.020, .104, .095, 10, .040), (-.055, .120, .130, 11, .046))):
         for i in range(count):
             a = 2 * np.pi * (i + .5 * (j % 2) + .25) / count  # 0 = top
             d = V(np.sin(a), np.cos(a), 0)
             if j == 0 and d[1] < -.80:
                 continue  # the open mouth stays free
-            turn = V(np.cos(a), -np.sin(a), 0) * .018 * np.sign(d[0])  # the locks sweep down at both sides
-            long = length * (1 + .45 * max(-d[1], 0) + .15 * (i % 2)) * (.6 if j == 0 and abs(abs(np.arctan2(d[0], d[1])) - .72) < .35 else 1)
-            pts = [d * r0 * .70 + (0, -.01, z + .015), d * (r0 + long * .38) + turn + (0, -long * .12, z - .030), d * (r0 + long * .55) + turn * 2.2 + (0, -long * .55, z - .075)]
-            out.append((pts, (thick, thick * .75, .006)))
+            turn = V(np.cos(a), -np.sin(a), 0) * .020 * np.sign(d[0])  # the locks sweep down at both sides
+            long = length * (1 + .45 * max(-d[1], 0))
+            pts = [d * r0 * .68 + (0, -.01, z + .015), d * (r0 + long * .36) + turn + (0, -long * .12, z - .028), d * (r0 + long * .56) + turn * 2.2 + (0, -long * .52, z - .070)]
+            out.append((pts, (thick, thick * .74, .004), j))
     return out
 
 
@@ -114,66 +134,103 @@ def lion(p):
     d = carve(.008, d, ell(q, (.043, .030, .106), (.021, .013, .018)))
     d = join(.003, d, ell(q, (.041, .029, .089), (.015, .012, .013)))
     d = join(.030, d, ell(p, (0, -.020, -.070), (.140, .158, .095)), chain(p, [(0, -.11, -.02), (0, -.19, -.05)], [.070, .022]))
-    ear = carve(.006, ell(q, (.112, .098, .010), (.032, .034, .019)), ell(q, (.112, .098, .032), (.019, .021, .015)))
-    for pts, radii in LOCKS:
-        d = join(.011, d, chain(p, pts, radii))
+    ear = carve(.004, chain(q, [(.096, .080, .030), (.112, .112, .026), (.122, .136, .022)], [.028, .024, .006]), ell(q, (.110, .108, .050), (.017, .024, .016)))
+    for pts, radii, _ in LOCKS:
+        d = join(.005, d, lock(p, pts, radii))
     return join(.008, d, ear)
 
 
+def lock(p, pts, radii):
+    """A flattened lock: a clear plane to the front."""
+    z0 = pts[1][2]
+    flat = np.stack([p[..., 0], p[..., 1], z0 + (p[..., 2] - z0) * 1.45], -1)
+    return chain(flat, [(x, y, z0 + (z - z0) * 1.45) for x, y, z in pts], radii)
+
+
 def lion_paint(p, n):
+    """A few flat calm colours; the shape does the rest."""
     p = lion_short(p)
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     q = mirrored(p)
-    tan, cream, dark, mid = rgb(184, 146, 99), rgb(218, 198, 160), rgb(80, 54, 34), rgb(146, 108, 68)
-    # mane: golden beside the face, dark brown outside and behind
-    r = np.hypot(x, y + .01)
-    k = np.clip((r - .115) / .075 + np.clip((-z - .02) / .10, 0, 1) * .5, 0, 1)
-    c = mix(np.tile(mid * 1.12, (len(p), 1)), dark, k)
-    c = strokes(c, p, (0, 0, -.02), 16, .55)
-    for i, (pts, radii) in enumerate(LOCKS):  # every lock its own tone
-        on = soft(chain(p, pts, radii) - .004, .006)
-        t = np.clip(np.linalg.norm(p - pts[0], axis=1) / np.linalg.norm(np.asarray(pts[2]) - pts[0]), 0, 1)
-        c = mix(c, c * (.80 if i % 3 == 0 else 1.22 if i % 3 == 1 else 1.0), on * .7)
-        c = c * (1 - on * (.42 * (1 - t) ** 1.5 - .14 * t))[:, None]  # dark at the root, sandy at the tip
-    face = soft(ell(p, (0, -.022, .085), (.100, .112, .100)), .030) * soft(-(z - .030), .02)
-    f = strokes(np.tile(tan, (len(p), 1)), p, (0, 0, .05), 26, .20, 9)
-    f = mix(f, mid, soft(cap(p, (0, .085, .080), (0, .012, .172), .026, .014), .016))  # darker stripe down the nose
-    f = mix(f, cream, soft(ell(q, (.030, -.040, .160), (.040, .030, .045)), .012))  # whisker pads
-    f = mix(f, cream, soft(ell(p, (0, -.130, .120), (.050, .030, .060)), .010))  # chin
-    f = mix(f, cream * 1.03, soft(ell(q, (.042, .012, .104), (.022, .008, .022)), .006) * .8)  # under the eyes
-    c = mix(c, f, face)
-    for k, wy in enumerate((.050, .036, .022)):
-        c = mix(c, dark, soft(chain(q, [(0, wy - .006, .150 + .006 * k), (.030, wy + .004, .128)], [.0030, .0015]) - .002, .003) * .75)
-    ear = soft(ell(q, (.112, .098, .010), (.036, .038, .023)), .006)
-    c = mix(c, tan * .9, ear)
-    c = mix(c, rgb(80, 45, 32), soft(ell(q, (.112, .098, .028), (.020, .022, .019)), .006))
-    # nose, lips, mouth, whisker dots
-    c = mix(c, rgb(48, 26, 20), soft(ell(q, (0, .006, .184), (.027, .016, .020)), .003))
-    c = mix(c, rgb(48, 26, 20), soft(cap(q, (0, -.004, .192), (0, -.034, .186), .0035, .0035), .002))
+    tan, cream, mane, deep, dark = rgb(170, 132, 88), rgb(202, 182, 144), rgb(128, 92, 58), rgb(90, 64, 42), rgb(44, 28, 20)
+    c = np.tile(deep, (len(p), 1))
+    best = np.full(len(p), 9.0)
+    for i, (pts, radii, ring) in enumerate(LOCKS):
+        d = lock(p, pts, radii)
+        sel = (d < .006) & (d < best)
+        best[sel] = d[sel]
+        t = np.clip(np.linalg.norm(p[sel] - pts[0], axis=1) / np.linalg.norm(np.asarray(pts[2]) - pts[0]), 0, 1)
+        c[sel] = (mane if ring == 0 else deep * 1.12) * ((.80 if i % 2 else .92) + .30 * t)[:, None]
+    face = soft(ell(p, (0, -.022, .085), (.100, .112, .100)), .012) * soft(-(z - .030), .006)
+    c = mix(c, tan, face)
+    c = mix(c, tan * .82, soft(cap(p, (0, .085, .080), (0, .012, .172), .024, .013), .006) * face)  # the bridge of the nose
+    c = mix(c, cream, soft(ell(q, (.030, -.040, .160), (.040, .030, .045)), .005))  # whisker pads
+    c = mix(c, cream, soft(ell(p, (0, -.130, .120), (.050, .030, .060)), .005))  # chin
+    c = mix(c, tan * .92, soft(chain(q, [(.096, .080, .030), (.112, .112, .026), (.122, .136, .022)], [.031, .027, .009]), .004))
+    c = mix(c, dark * 1.8, soft(ell(q, (.110, .108, .046), (.014, .021, .018)), .003))
+    c = mix(c, dark, soft(ell(q, (0, .006, .184), (.029, .018, .022)), .003))
+    c = mix(c, dark, soft(cap(q, (0, -.004, .192), (0, -.034, .186), .0035, .0035), .002))
     m = lion_mouth(q)
-    c = mix(c, rgb(38, 20, 16), soft(m - .013, .003))  # lips
-    c = mix(c, rgb(104, 28, 24), soft(m - .006, .002))
-    c = mix(c, rgb(40, 8, 8), soft(m + .012, .010) * soft(z - .12, .03))  # throat
-    c = mix(c, rgb(150, 76, 70), soft(ell(p, (0, -.108, .110), (.024, .014, .048)), .004) * soft(m - .010, .003))  # tongue
-    for sx in (.020, .032, .043):
-        for sy in (-.026, -.038):
-            c = mix(c, rgb(90, 58, 36), soft(np.linalg.norm(q - (sx, sy, .183 - (sx - .02) * .5), axis=1) - .003, .002))
-    # eyes: dark rim, amber, black pupil, seen from the front
+    c = mix(c, dark, soft(m - .012, .002))
+    c = mix(c, rgb(108, 38, 32), soft(m - .005, .002))
+    c = mix(c, rgb(42, 12, 10), soft(m + .012, .008) * soft(z - .12, .02))
+    c = mix(c, rgb(150, 82, 74), soft(ell(p, (0, -.108, .110), (.024, .014, .048)), .003) * soft(m - .010, .003))
     ex, ey = np.abs(x) - .041, y - .029 - (np.abs(x) - .041) * .28
-    front = soft(ell(q, (.042, .029, .095), (.028, .024, .030)), .004)
+    front = soft(ell(q, (.042, .029, .095), (.028, .024, .030)), .003)
     e = np.hypot(ex / 1.55, ey)
-    c = mix(c, rgb(34, 16, 10), soft(e - .0145, .0015) * front)
-    c = mix(c, rgb(214, 170, 72), soft(e - .0105, .0012) * front)
-    c = mix(c, rgb(16, 8, 6), soft(np.hypot(ex, ey) - .0046, .001) * front)
-    c = mix(c, rgb(255, 244, 214), soft(np.hypot(ex + .003, ey - .003) - .0016, .001) * front)
-    c = mix(c, dark, soft(chain(q, [(.014, .040, .112), (.040, .050, .108), (.070, .044, .088)], [.004, .008, .003]) - .002, .006) * .75)  # frowning brow
+    c = mix(c, dark, soft(e - .0145, .0012) * front)
+    c = mix(c, rgb(196, 148, 56), soft(e - .0095, .0012) * front)
+    c = mix(c, rgb(14, 8, 6), soft(np.hypot(ex, ey) - .0048, .001) * front)
+    c = mix(c, dark, soft(chain(q, [(.014, .042, .112), (.040, .052, .108), (.070, .045, .088)], [.004, .009, .003]) - .002, .003) * .85)  # frowning brow
     for a, b, w in FANGS:
         a, b = lion_short(V(*a)), lion_short(V(*b))
-        c = mix(c, rgb(232, 222, 194), soft(cap(p, a, b, w, .0005) - .0015, .0015))
+        c = mix(c, rgb(222, 212, 184), soft(cap(p, a, b, w, .0005) - .0015, .0015))
     return c
 
 
-# --- owl: a mask-head over the man's own head ----------------------------------------------------------------------------------
+# --- thin flat feathers that lie close on a form -----------------------------------------------------------------------------
+def push(fn, q, off):
+    """A point brought to the height off over the form, and the way out there."""
+    fl = lambda a: fn(a[None, None])[0, 0]
+    q = np.array(q, float)
+    for _ in range(6):
+        d = fl(q)
+        g = np.array([fl(q + e) - fl(q - e) for e in np.eye(3) * .003])
+        g /= max(np.linalg.norm(g), 1e-9)
+        q = q - g * (d - off)
+    return q, g
+
+
+def lay(fn, base, way, length, width, lift=.010):
+    """One broad pointed feather from base towards way: (corners, faces, base, tip, width)."""
+    b, n = push(fn, base, .003)
+    way = V(*way) - n * (V(*way) @ n)
+    way /= max(np.linalg.norm(way), 1e-9)
+    side = np.cross(n, way)
+    c, _ = push(fn, b + way * length * .55, .008 + lift * .5)
+    tip, _ = push(fn, b + way * length, .005 + lift)
+    pts = [b - side * width * .40, b + side * width * .40, push(fn, c - side * width * .52, .004 + lift * .4)[0], c, push(fn, c + side * width * .52, .004 + lift * .4)[0], tip]
+    faces = np.array([[0, 3, 2], [0, 1, 3], [1, 4, 3], [2, 3, 5], [3, 4, 5]])
+    v = np.array(pts)
+    t = v[faces]
+    if (np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) @ n).sum() < 0:
+        faces = faces[:, [0, 2, 1]]
+    return v, faces, b, tip, width
+
+
+def on_feathers(p, feathers):
+    """For each point: the laid feather it lies on (-1: none), and how far along it."""
+    best, which, along_ = np.full(len(p), 9.0), np.full(len(p), -1), np.zeros(len(p))
+    for i, (_, _, a, b, w) in enumerate(feathers):
+        ab = b - a
+        t = np.clip((p - a) @ ab / (ab @ ab), 0, 1)
+        d = np.linalg.norm(p - a - t[:, None] * ab, axis=1)
+        sel = (d < w * .5 * np.clip(1.6 - 1.4 * t, .15, 1) * 1.25) & (d < best)
+        best[sel], which[sel], along_[sel] = d[sel], i, t[sel]
+    return which, along_
+
+
+# --- owl: a mask-head over the man's own head; a few big clear shapes, flat calm colours ----------------------------------------
 def onto(fn, origin, d, far=.35):
     """Where a ray from inside leaves the form."""
     a, b = 0.0, far
@@ -183,56 +240,58 @@ def onto(fn, origin, d, far=.35):
     return V(*origin) + V(*d) * a
 
 
-def owl_base(p):
-    """The head without feathers: flat face in front, round crown, a nape that widens onto neck and shoulders."""
+def owl_skull(p):
+    """Round full back that widens onto the neck, a face of two planes that meet in a ridge."""
     q = mirrored(p)
-    d = join(.035, ell(q, (0, .012, -.008), (.122, .142, .122)), ell(q, (0, .048, -.012), (.128, .108, .120)))
-    nape = chain((p - (0, 0, -.035)) * (1, 1, 1.22) + (0, 0, -.035), [(0, .000, -.035), (0, -.095, -.038), (0, -.180, -.045)], [.116, .134, .172])
-    d = join(.040, d, np.maximum(nape, -(p[..., 1] + .196)))
-    d = carve(.014, d, .112 - p[..., 2])  # the face is a flat disc
-    return carve(.010, d, ell(q, (.052, .000, .150), (.060, .068, .048)))  # two shallow dishes with a ridge about them
+    d = join(.05, ell(q, (0, .028, -.006), (.132, .142, .136)), np.maximum(chain(p, [(0, .000, -.030), (0, -.100, -.030), (0, -.205, -.028)], [.122, .100, .074]), -(p[..., 1] + .235)))
+    d = carve(.010, d, .140 - .34 * np.abs(p[..., 0]) - p[..., 2])
+    return join(.02, d, ell(p, (0, -.008, .004), (.108, .146, .128)))  # the man's head stays inside
 
 
-def owl_feathers():
-    """A few big feathers that hang over one another: nape, back and breast."""
-    out = []
-    for j, (y, step, length, r, open_) in enumerate(((.075, 26, .085, .017, 1.45), (.000, 24, .095, .019, 1.30), (-.075, 30, .095, .020, 1.10), (-.135, 30, .095, .022, .80))):
-        a = np.radians(np.arange(step * (j % 2) / 2, 360, step))
-        for t in a[np.cos(a) < np.cos(open_) + 1e-6] if open_ else a:
-            d = V(np.sin(t), 0, np.cos(t))
-            top = onto(owl_base, (0, y, -.020), d)
-            low = onto(owl_base, (0, max(y - length * .65, -.180), -.020), d)  # never from below the form
-            out.append(([top - d * .012, low + d * .006, low + d * .014 + (0, -length * .40, 0)], (r * .7, r * .8, .003)))
-    return out
+def owl_disc(p):
+    """Outline of the pale face, seen from the front: two rounds that run together."""
+    r = np.hypot(np.abs(p[..., 0]) - .050, (p[..., 1] + .002) / 1.05)
+    return np.maximum(r - .070, .060 - p[..., 2])
 
 
-FEATHERS = owl_feathers()
-# ear tufts grow out of the brow line
-BROW = [(.004, .034, .108), (.050, .074, .110), (.102, .098, .082)]
-TUFTS = [([(.078, .076, .080), (.128, .142, .044), (.162, .226, .010)], (.036, .024, .002))]
-EYE = (.050, .010)
-BEAK_O = ([(0, .016, .100), (0, .000, .140), (0, -.030, .158), (0, -.062, .136)], (.020, .024, .017, .002))
-NARES = ((.012, .008, .136), (.008, -.012, .160), .009, .006)
+EYE = (.049, .012)
+BROW = [(0, .036, .140), (.050, .076, .126), (.100, .104, .086)]
+TUFT = [(.080, .092, .086), (.130, .146, .052), (.164, .226, .020)]
 
 
-def owl_beak(p):
-    return chain(p * (1.3, 1, 1), *BEAK_O)
+def owl_brow(q):
+    flat = np.stack([q[..., 0], q[..., 1], .052 + (q[..., 2] - .052) * 1.6], -1)
+    tuft = [(x, y, .052 + (z - .052) * 1.6) for x, y, z in TUFT]
+    return np.minimum(chain(q, BROW, [.012, .021, .022]), chain(flat, tuft, [.034, .026, .003]))
 
 
 def owl(p):
-    core = ell(p, (0, -.008, .008), (.108, .146, .128))
-    p = p - (0, 0, .020)
     q = mirrored(p)
-    d = owl_base(p)
-    for pts, radii in FEATHERS:
-        d = join(.006, d, chain(p, pts, radii))
-    d = join(.012, d, chain(q, BROW, [.008, .014, .015]))
-    for pts, radii in TUFTS:
-        d = join(.010, d, chain(q, pts, radii))
-    d = carve(.006, d, ell(q, (EYE[0], EYE[1], .112), (.033, .032, .020)))  # sockets
-    d = join(.002, d, ell(q, (EYE[0], EYE[1], .090), (.029, .029, .014)))  # round balls that look forward
-    d = join(.006, d, owl_beak(p), cap(q, *NARES))  # beak and the ridge of its nostrils
-    return join(.02, d, core)
+    d = owl_skull(p)
+    d = np.minimum(d, np.maximum(d - .008, owl_disc(p)))
+    d = join(.006, d, owl_brow(q))
+    d = carve(.006, d, ell(q, (EYE[0], EYE[1], .128), (.028, .027, .026)))  # deep sockets
+    return join(.002, d, ell(q, (EYE[0], EYE[1], .100), (.027, .027, .012)))
+
+
+def owl_beak():
+    v, f = tube([(0, .022, .126), (0, -.002, .154), (0, -.030, .160), (0, -.060, .140)], (.023, .019, .012, .001), 5)
+    return v * (.8, 1, 1), f
+
+
+def owl_rows(lod):
+    """Three rows of large flat feather tips about the neck."""
+    out = []
+    step = (1, 2, 0)[lod]
+    for j, (y, count) in enumerate(((-.012, 9), (-.058, 9))):
+        for i in range(count)[::step] if step else ():
+            a = 1.35 + (2 * np.pi - 2.7) * (i + .5) / count
+            top = onto(owl_skull, (0, y, -.020), (np.sin(a), 0, np.cos(a)))
+            out.append((j,) + lay(owl_skull, top, (0, -1, 0), .068, .058 * (1 + .6 * lod), .002))
+    return out
+
+
+ROWS = [owl_rows(k) for k in range(3)]
 
 
 def scales(p, w, h, seed):
@@ -248,66 +307,34 @@ def scales(p, w, h, seed):
 
 
 def owl_paint(p, n):
-    p = p - (0, 0, .020)
-    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     q = mirrored(p)
-    brown, dark, gold, cream, white = rgb(122, 86, 52), rgb(66, 43, 26), rgb(178, 134, 76), rgb(212, 194, 156), rgb(232, 222, 194)
-    small = np.clip((y - .0) / .08, 0, 1)
-    tone, edge, shaft = scales(p, .027, .024, 3)
-    c = np.tile(brown, (len(p), 1)) * (1 + .55 * np.round(tone * 4) / 4)[:, None]
-    c = mix(c, gold * 1.1, edge * .7)
-    c = mix(c, dark, shaft * .8)
-    c = mix(c, white, np.clip((noise(p, 90, 5) - .70) * 9, 0, 1) * soft(-(y - .06), .03) * .8)  # pale flecks of the crown
-    breast = soft(y + .060, .03) * soft(-(z - .03), .04) * soft(np.abs(x) - .10, .06)
-    t2, e2, s2 = scales(p * (1, 1, .2), .030, .030, 9)
-    c = mix(c, mix(np.tile(cream, (len(p), 1)) * (1 + .08 * np.round(t2 * 4) / 4)[:, None], gold, np.maximum(s2 * .6, e2 * .7)), breast)
-    for i, (pts, radii) in enumerate(FEATHERS):  # each big feather: light tip, dark quill
-        on = soft(chain(p, pts, radii) - .0025, .004)
-        a, b = pts[1], pts[2]
-        t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)) + .5, 0, 1.5)
-        col = mix(c * (.80 if i % 2 else 1.14), gold * 1.15, np.clip((t - .85) * 2.2, 0, 1))
-        col = mix(col, dark, soft(chain(p, pts, (.004, .004, .001)) - np.array(radii[1]) + .001, .004) * .6)
-        c = c + (col - c) * on[:, None]
-    # face: two discs of fine rays that meet in a heart, a speckled rim, small feathers in rings round the eyes
-    r = np.hypot((np.abs(x) - .052) / 1.02, (y + .002) / 1.08)
-    front = soft(-(z - .072), .012)
-    ang = np.arctan2(y - EYE[1], np.abs(x) - EYE[0])
-    rays = noise(np.c_[ang * 13, r * 26, np.zeros(len(p))], 1.0, 4) - .5
-    disc = mix(np.tile(white * 1.05, (len(p), 1)), rgb(196, 166, 120), np.clip((r - .040) / .040, 0, 1)) * (1 + .40 * np.round(rays * 4) / 4)[:, None]
-    re = np.hypot(np.abs(x) - EYE[0], y - EYE[1])
-    for k, rr in enumerate((.037, .049, .062)):
-        sc = np.abs(np.sin(ang * (8 + 2 * k) + k * 1.7 + 2.5 * noise(p, 55, 12)))
-        disc = mix(disc, rgb(150, 112, 74), soft(np.abs(re - rr - .006 * sc) - .0022, .003) * (.55 - .12 * k))
-    wobble = .002 * (noise(p, 75, 14) - .5) * 2
-    inside = soft(r + wobble - .072, .006) * front * soft(-(y + .082), .02)
-    c = mix(c, disc * .86, inside)
-    rim = soft(np.abs(r + wobble - .079) - .0085, .004) * front * soft(-(y + .090), .02)
-    c = mix(c, dark * (1 + .5 * np.clip((noise(p, 130, 15) - .6) * 6, 0, 1))[:, None], rim)
-    c = mix(c, brown, soft(np.abs(x) - .007 - np.clip(y - .01, 0, 1) * .25, .006) * soft(-(y - .012), .006) * front)  # dark wedge from the crown to the beak
-    c = mix(c, white * 1.04, soft(chain(q, [(.012, .046, .120), (.052, .078, .118), (.104, .104, .088)], [.004, .008, .004]) - .001, .005))  # pale brows
-    c = mix(c, dark, soft(chain(q, [(.008, .032, .122), (.046, .058, .122), (.096, .082, .100)], [.003, .005, .002]) - .001, .004))  # their dark underside
-    for i, (pts, radii) in enumerate(TUFTS):
-        on = soft(chain(q, pts, radii) - .003, .005) * soft(-(y - .092), .02)
-        t = np.clip((y - .09) / .13, 0, 1)
-        c = mix(c, mix(np.tile(dark, (len(p), 1)), gold, np.clip((noise(p * (1, .25, 1), 190, 21 + i) - .52) * 6, 0, 1)), on)
-        c = mix(c, cream, on * soft(chain(q, [np.asarray(v) + (-.009, -.003, .014) for v in pts], (.010, .008, .001)) - .002, .004) * (1 - t * .5))
-    # stern amber eyes: a soft dark surround, the lid's shadow slanting over the top of the iris
-    e = np.hypot(np.abs(x) - EYE[0], y - EYE[1])
-    eye = soft(-(z - .080), .006)
-    c = mix(c, rgb(46, 29, 17), soft(e - .0240, .011) * eye * .85)
-    c = mix(c, rgb(34, 21, 12), soft(e - .0196, .002) * eye)
-    c = mix(c, rgb(168, 96, 16), soft(e - .0176, .0012) * eye)
-    c = mix(c, rgb(198, 128, 26), soft(e - .0134, .003) * eye)
-    c = mix(c, rgb(12, 8, 6), soft(e - .0084, .0012) * eye)
-    c = mix(c, rgb(236, 216, 176), soft(np.hypot(x - np.sign(x) * EYE[0] + .0045, y - EYE[1] - .0005) - .0023, .0012) * eye)
-    lid = y - (EYE[1] + .0062 + (np.abs(x) - EYE[0]) * .42)  # down to the middle
-    c = mix(c, rgb(40, 25, 15), soft(-lid, .0035) * soft(e - .0225, .006) * eye)
-    c = mix(c, rgb(22, 13, 8), soft(np.abs(lid) - .0018, .0012) * soft(e - .0205, .003) * eye)
-    beak = soft(np.minimum(owl_beak(p), cap(q, *NARES)) - .0025, .003)
-    c = mix(c, mix(np.tile(rgb(128, 112, 88), (len(p), 1)), rgb(40, 33, 28), np.clip((-y - .004) / .058, 0, 1)), beak)
-    c = mix(c, rgb(34, 26, 20), soft(np.linalg.norm(q - (.0115, -.002, .160), axis=1) - .0042, .0015))
-    c = mix(c, rgb(176, 158, 124), soft(cap(p, (0, .004, .154), (0, -.044, .172), .002, .0015) - .001, .002))
-    return c
+    cream, brown, dark, amber, black = rgb(186, 170, 136), rgb(102, 76, 50), rgb(62, 44, 30), rgb(188, 124, 30), rgb(30, 22, 16)
+    c = np.tile(brown, (len(p), 1))
+    breast = soft(y + .070 - .3 * x, .012) * soft(.055 + .5 * (x - .05) - z, .020)
+    c = mix(c, rgb(138, 114, 82), breast)
+    which, t = on_feathers(p, [f[1:] for f in ROWS[0]])
+    for j, col in enumerate((brown * .92, brown * .72)):
+        sel = np.isin(which, [i for i, f in enumerate(ROWS[0]) if f[0] == j])
+        c[sel] = col * (.84 + .34 * t[sel])[:, None]
+    d = owl_disc(p)
+    face = soft(z - 9, 1) * soft(d - .002, .003)
+    c = mix(c, dark, soft(d - .012, .004) * (1 - face))  # a calm dark surround of the face
+    c = mix(c, cream, face)
+    c = mix(c, cream * .82, soft(np.hypot(x - EYE[0], y - EYE[1]) - .040, .016) * face)  # the dish about each eye
+    c = mix(c, dark, soft(owl_brow(q) - .004, .003))
+    c = mix(c, brown, soft(chain(q, TUFT, [.015, .012, .002]) - .006, .006) * soft(-(y - .120), .02) * soft(-(z - .040), .01))
+    e = np.hypot(x - EYE[0], y - EYE[1])
+    eye = soft(-(z - .085), .006)
+    c = mix(c, black, soft(e - .0265, .0015) * eye)
+    c = mix(c, amber, soft(e - .0215, .0012) * eye)
+    c = mix(c, black, soft(e - .0100, .0012) * eye)
+    c = mix(c, rgb(236, 220, 186), soft(np.hypot(p[:, 0] - np.sign(p[:, 0]) * EYE[0] + .006, y - EYE[1] - .003) - .0032, .001) * eye)
+    lid = y - (EYE[1] + .010 + (x - EYE[0]) * .40)
+    c = mix(c, c * .42, soft(-lid, .002) * soft(e - .0265, .002) * eye)
+    v, f = owl_beak()
+    beak = soft(chain(p * (1.25, 1, 1), [(0, .022, .126), (0, -.002, .154), (0, -.030, .160), (0, -.060, .140)], [.023, .019, .012, .001]) - .003, .002)
+    return mix(c, mix(np.tile(rgb(92, 82, 66), (len(p), 1)), black * 1.4, np.clip((-y - .012) / .040, 0, 1)), beak)
 
 
 # --- raven hood ------------------------------------------------------------------------------------------------------------------
@@ -472,8 +499,8 @@ def bear_paint(p, n):
 
 # name: field, paint, box, cell of the grid, triangles of the three levels, loose teeth
 HEADS = {
-    "lion": (lion, lion_paint, (-.27, -.30, -.22), (.27, .24, .22), .0042, (1750, 300, 70), FANGS),
-    "owl": (owl, owl_paint, (-.22, -.24, -.20), (.22, .27, .21), .0036, (1500, 300, 60), []),
+    "lion": (lion, lion_paint, (-.27, -.30, -.22), (.27, .24, .22), .0046, (1100, 300, 70), FANGS),
+    "owl": (owl, owl_paint, (-.22, -.27, -.20), (.22, .27, .21), .0036, (600, 220, 70), lambda lod: [f[1:3] for f in ROWS[lod]] + [owl_beak()]),
     "raven": (raven, raven_paint, (-.23, -.20, -.23), (.18, .24, .28), .0036, (1100, 260, 70), []),
     "bear": (bear, bear_paint, (-.21, -.21, -.18), (.21, .28, .30), .0040, (1100, 250, 60), []),
 }
@@ -543,6 +570,14 @@ def raster(v, nor, f, uv):
     return pos, nn, hit > -1e8
 
 
+def attach(v, f, nor, extra):
+    """Parts of their own beside the sculpted form."""
+    for cv, cf in extra:
+        f = np.vstack([f, cf + len(v)])
+        v, nor = np.vstack([v, cv]), np.vstack([nor, smooth_normals(cv, cf)])
+    return v, f, nor
+
+
 def make(name):
     fn, paint, lo, hi, cell, tris, teeth = HEADS[name]
     meshes = []
@@ -554,10 +589,7 @@ def make(name):
             p = sculpt(fn, lo, hi, cell, target, "leaf", "Head", smooth=80)
             v, nor = surface(p["v"], fn)
             f = p["f"]
-            for a, b, r in teeth:
-                cv, cf = cone(a, b, r)
-                f = np.vstack([f, cf + len(v)])
-                v, nor = np.vstack([v, cv]), np.vstack([nor, smooth_normals(cv, cf)])
+            v, f, nor = attach(v, f, nor, teeth(0) if callable(teeth) else [cone(*t) for t in teeth])
             fo, uv = unwrap(v, f, 72, .003)
             f = fo
             uv = np.stack([uv[..., 0], 1 - uv[..., 1]], -1)
@@ -569,6 +601,8 @@ def make(name):
             else:
                 v, f = far(meshes[1][0], meshes[1][3], int(target * 1.6))
             nor = smooth_normals(v, f)
+            if callable(teeth):  # horns and the like stay at every level
+                v, f, nor = attach(v, f, nor, teeth(lod))
             uv = carry(fine, {"v": v, "f": f})
             uv = np.stack([uv[..., 0], 1 - uv[..., 1]], -1)
         meshes.append((v, nor, uv, f))
@@ -594,6 +628,7 @@ def make(name):
     print(name, [len(m[3]) for m in meshes], flush=True)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else HEADS) or HEADS:
-    make(name)
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else HEADS) or HEADS:
+        make(name)
