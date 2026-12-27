@@ -145,6 +145,12 @@ impl Sides {
         self.teams.iter().for_each(|g| g.each(x, z, r, &mut f));
     }
 
+    /// Metres to the nearest man of a team, to the size of a cell.
+    pub fn near(&self, team: usize, x: f32, z: f32) -> f32 {
+        let g = &self.teams[team];
+        self.far[team][g.at(z) * g.n + g.at(x)] as f32 * g.cell
+    }
+
     /// Living men of each team near a point.
     pub fn around(&self, x: f32, z: f32, r: f32) -> [u32; 2] {
         [0, 1].map(|t| {

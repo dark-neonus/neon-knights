@@ -1,7 +1,21 @@
 //! The match: armies, flags, points, reinforcements, end.
 use super::*;
 
+// Balance of castle battles (modes 4 and 5). The lives themselves, N against 3 N, are in `_ready` of battle.gd.
+/// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
+pub(super) const SIEGE_WAIT: u32 = 900;
+/// Share of all harm that reaches the castle's own men while they are in it.
+const HOME: f32 = 0.35;
+
 impl Sim {
+    /// Defence and assault of a castle: its men know every corner of it and are harder to hurt at home, for the attackers have three times the lives.
+    pub(super) fn shelter(&self, i: usize) -> f32 {
+        let (Some(c), Some(m)) = (self.terrain.works.castles.first(), &self.game) else { return 1.0 };
+        let u = &self.units[i];
+        let inside = matches!(m.mode, 4 | 5) && self.owners[0] == u.team && (c.centre.0 - u.pos[0]).abs().max((c.centre.1 - u.pos[2]).abs()) < c.half + 12.0;
+        if inside { HOME } else { 1.0 }
+    }
+
     /// Starts a Conquest match. `mix` is the share of each unit kind, `army` the soldiers per team, `pool` the reinforcements per team.
     pub fn start(&mut self, flags: &[(f32, f32)], army: [u32; 2], mix: &[f32], pool: [i32; 2], limit: f32) {
         let total: f32 = mix.iter().sum();
@@ -55,7 +69,8 @@ impl Sim {
                 }
             }
         }
-        self.game = Some(Match { flags, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        let most = counts.iter().map(|c| c.iter().sum::<u32>() as i32).max().unwrap_or(0);
+        self.game = Some(Match { flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
     }
@@ -71,8 +86,6 @@ impl Sim {
             5 if keep(1) == Some(0) => Some(0),
             6 if keep(1) == Some(0) => Some(0),
             6 if keep(0) == Some(1) => Some(1),
-            4 if over => Some(0),
-            5 if over => Some(1),
             _ => None,
         };
         if let Some(w) = won {
@@ -87,6 +100,7 @@ impl Sim {
             self.lead(&mut m);
             self.plan(&mut m);
         }
+        self.step_places(&mut m);
         if self.tick % 6 == 0 {
             for (k, f) in m.flags.iter_mut().enumerate() {
                 let (units, mut n) = (&self.units, [0u32; 2]);

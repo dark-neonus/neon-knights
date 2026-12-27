@@ -208,7 +208,7 @@ impl Sim {
             return Some([0.0; 2]);
         }
         let t = self.units.get(s.foe as usize).filter(|t| t.alive && dist2(&t.pos, &u.pos) < sight * sight)?;
-        if !clear(&self.terrain, &u.pos, &t.pos, &DEFS[CAPTAIN as usize], CAPTAIN, &self.shut[u.team as usize]) {
+        if !clear(&self.terrain, &u.pos, &t.pos, &DEFS[CAPTAIN as usize], CAPTAIN, &self.shut[u.team as usize], false) {
             return None;
         }
         self.straight(u, (t.pos[0], t.pos[2]), sight)
@@ -222,8 +222,8 @@ impl Sim {
 
     /// Whom a captain shoots at from afar.
     pub(super) fn far_foe(&self, u: &Unit) -> u32 {
-        let id = self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], 65.0, 1.0, |o, d| (d < 100.0 || !self.terrain.hides(o.x, o.z)).then_some(d));
-        if self.units.get(id as usize).is_some_and(|t| clear(&self.terrain, &u.pos, &t.pos, &DEFS[2], 2, &self.shut[u.team as usize])) { id } else { NONE }
+        let id = self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], self.aim_range(65.0), 1.0, |o, d| (d < 100.0 || !self.terrain.hides(o.x, o.z)).then_some(d));
+        if self.units.get(id as usize).is_some_and(|t| self.sees(&self.terrain, u, t, &DEFS[2], 2)) { id } else { NONE }
     }
 
     /// Do many enemies stand close together there?

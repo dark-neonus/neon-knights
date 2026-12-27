@@ -10,7 +10,7 @@ const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005] # shares 
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER } # order of `What` in sim/mod.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE } # order of `What` in sim/mod.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false}
 var sim := BattleSim.new()
 var magic := MagicView.new()
@@ -22,6 +22,9 @@ var sounds := Sounds.new()
 var effects := Effects.new()
 var flames := Flames.new() # on men who burn
 var engines := EnginesView.new()
+var sites := SitesView.new()
+var _sites: Array = [] # places.rs, ten times a second
+var _hero := 0 # the enemy's: 0 not seen yet, 1 lives, 2 fallen
 var bot: Object # plays by itself in tests
 var hud: Node
 var respawn: Node
@@ -50,6 +53,12 @@ func _ready() -> void:
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
 	var mode := int(str(options.get("mode", "M01")).right(1)); sim.set_rules(Settings.difficulty, mode)
 	if mode == 2: pools = Vector2i.ZERO
+	if mode in [4, 5]: # lives instead of a clock: half of the defender's fight at the start, as many of the attacker, who has three times the lives
+		var lives := maxi(int(options.get("lives", 2 * maxi(sides.x, sides.y))), 20); var keeper := 0 if mode == 4 else 1
+		for t in 2:
+			counts[t] = shrink(counts[t], lives / 2)
+			pools[t] = lives * (1 if t == keeper else 3) - _sum(counts[t])
+		sides = Vector2i(_sum(counts[0]), _sum(counts[1]))
 	var saved: Dictionary = options.get("saved", {}); options.erase("saved")
 	if saved and not sim.load_battle(saved.sim): push_warning("save does not fit"); saved = {}
 	if not saved: sim.start_counts(counts[0], counts[1], pools, options.limit if mode < 2 else maxi(sides.x + pools.x, sides.y + pools.y))
@@ -58,7 +67,7 @@ func _ready() -> void:
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sites.build(sim); add_child(sites); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -98,6 +107,17 @@ static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 			for k in 16: all[n][k] = int(all[n][k] * float(MOST) / total)
 	if o.heroes[1]: all[1][HERO] = 1
 	return all
+
+## The same mix of soldiers with `n` men in all; of every kind that takes part at least one stays.
+static func shrink(all: PackedInt32Array, n: int) -> PackedInt32Array:
+	var out := all.duplicate(); var hero := all[HERO]; var men := _sum(all) - hero
+	if men <= 0: return out
+	for k in out.size():
+		if k != HERO and all[k] > 0: out[k] = maxi(int(all[k] * float(n - hero) / men), 1)
+	var most := 0
+	for k in out.size(): if k != HERO and out[k] > out[most]: most = k
+	out[most] = maxi(out[most] + n - _sum(out), 1)
+	return out
 
 static func _sum(a: PackedInt32Array) -> int:
 	var n := 0
@@ -196,6 +216,8 @@ func _look() -> void:
 	army.show_flags(_match.flags)
 	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces()})
 	hud.survey(sim.soldiers(0), sim.soldiers(1))
+	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
+	hud.chart.sites = _sites
 	var p := player.cam.position
 	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
 	if _match.winner >= 0 and not _ended:
@@ -203,10 +225,37 @@ func _look() -> void:
 		sounds.own("flag", -3.0); hud.announce(["Victory", "Defeat", "A draw"][_match.winner], _match.winner)
 		var s := player.state
 		await get_tree().create_timer(3.0).timeout
-		var why: String = ["Score reached", "", "Time is up", "The keep is lost" if _match.winner == 1 else "The keep has held", "The keep is taken" if _match.winner == 0 else "The castle has held", "The enemy's castle is taken" if _match.winner == 0 else "Our castle is lost"][_match.mode - 1] if _match.by_score else "No soldiers left"
+		var why: String = ["Score reached", "", "Time is up", "The keep is lost", "The keep is taken", "The enemy's castle is taken" if _match.winner == 0 else "Our castle is lost"][_match.mode - 1] if _match.by_score else "No soldiers left"
 		if _match.by_score and _match.mode == 6 and _match.time >= _match.length: why = "Time is up"
 		var won: int = 0 if bot else Skills.gain(_match.winner == 0, s.get("kills", 0))
 		over.emit({"xp": won, "won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
+
+## The hero of the enemy is announced when he comes, falls and returns, and has a mark of his own on the map.
+func _look_for_hero() -> void:
+	var h := sim.hero_at(1); var lives := h.w > 0.0
+	hud.chart.hero = Vector2(h.x, h.z) if lives else Vector2.INF; hud.chart.hero_race = options.enemy_race
+	if lives and _hero != 1:
+		hud.announce("The enemy's hero has returned" if _hero == 2 else "The enemy's hero takes the field", 1); sounds.own("horn", -6.0); _hero = 1
+	elif not lives and _hero == 1:
+		hud.announce("The enemy's hero has fallen", 0); sounds.own("flag", -4.0); _hero = 2
+
+## How far soldiers see: by weather, and less in the night.
+func _weather_sight() -> void:
+	var share: float = WeatherPresets.WEATHER.get(options.weather, {}).get("sight", 1.0)
+	if world is WorldView and world.day_cycle:
+		if options.weather in WeatherPresets.BY_DAY: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY[options.weather]].get("sight", 1.0)
+		share *= lerpf(.5, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
+	sim.set_sight(share)
+
+const PLACES := ["camp", "shrine", "watchtower", "relic"]
+const WORTH := ["fresh men will join us", "our blades strike harder", "we see all around it", ""]
+const LOSS := ["fresh men will join them", "their blades strike harder", "they see all around it", ""]
+const BOONS := ["A relic! More health for the rest of the battle", "A relic! Mana flows faster for the rest of the battle", "A relic! You run faster for the rest of the battle", "A relic! You strike harder for the rest of the battle", "A relic! Your arrows pierce men and armour from now on"]
+func _taken(i: int, team: int) -> void:
+	var p: Dictionary = sim.sites()[i]
+	if p.kind == 3: hud.announce(BOONS[p.boon], 0); sounds.own("flag", -4.0); return
+	hud.order(("The %s is ours: %s" if team == 0 else "The enemy holds a %s: %s") % [PLACES[p.kind], (WORTH if team == 0 else LOSS)[p.kind]], team)
+	sounds.own("flag" if team == 0 else "horn", -10.0)
 
 func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
@@ -290,6 +339,7 @@ func _events(e: PackedFloat32Array) -> void:
 				continue
 			SKILL: magic.show_skill(int(a), pos, b); continue
 			BOLT: magic.bolt(pos, a == 0, b > 0); continue
+			PLACE: _taken(int(a), int(b)); continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
 				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)

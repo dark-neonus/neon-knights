@@ -14,6 +14,9 @@ var own := PackedVector3Array()
 var foes := PackedVector3Array()
 var bases: Array = []
 var castles: Array = []
+var sites: Array = []         # places.rs: camps, shrines, watchtowers, relics
+var hero := Vector2.INF       # the enemy's, if he lives
+var hero_race := "human"
 var last := false              # few enemies are left: their dots grow
 var mode := 1                 # 0 off, 1 small, 2 large
 var _ground: ImageTexture
@@ -153,6 +156,14 @@ func _draw_marks() -> void:
 		_marks.draw_circle(at, 12. * k, Color(.05, .04, .04, .72))
 		Kit.icon(_marks, Kit.ICONS.castle, at, 18. * k, Kit.TEAM[c.owner].lightened(.2), false)
 		if mode == 2: Kit.text(_marks, Kit.bold, at + Vector2(0, 42), c.name, 24, Kit.PAPER, Kit.CENTER, 7)
+	for p: Dictionary in sites:
+		if p.kind == 3 and p.owner == 0: continue # fetched
+		var at := _on(Vector2(p.pos.x, p.pos.z))
+		if not r.has_point(at): continue # only flags wait at the rim
+		var tone: Color = Color("ffd98a") if p.kind == 3 else Kit.NEUTRAL.lightened(.25) if p.owner < 0 else Kit.TEAM[p.owner].lightened(.3)
+		_marks.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -10) * k, at + Vector2(10, 0) * k, at + Vector2(0, 10) * k, at + Vector2(-10, 0) * k]), Color(.05, .04, .04, .8))
+		if absf(p.progress) > .02 and absf(p.progress) < .98: _marks.draw_arc(at, 10. * k, -PI / 2, -PI / 2 + TAU * absf(p.progress), 24, Kit.TEAM[0 if p.progress > 0. else 1].lightened(.2), 2. * k, true)
+		Kit.icon(_marks, Kit.ICONS[["tent", "shrine", "tower", "gem"][p.kind]], at, 13. * k, tone, false)
 	for f: Dictionary in state.flags:
 		var at := _on(f.pos)
 		var out := not r.has_point(at)
@@ -162,6 +173,14 @@ func _draw_marks() -> void:
 		_marks.draw_circle(at, 7.8 * k, tone.darkened(.45 if f.owner >= 0 else .5), true, -1, true)
 		_marks.draw_arc(at, 8.4 * k, 0, TAU, 24, tone if not out else Color(tone, .5), 1.6 * k, true)
 		_marks.draw_string(Kit.title, at + Vector2(-Kit.title.get_string_size(f.name, Kit.LEFT, -1, int(12 * k)).x * .5, 4.4 * k), f.name, Kit.LEFT, -1, int(12 * k), Color.WHITE)
+	if hero != Vector2.INF: # the crest of his people on a dark disc with a red rim, also from the edge
+		var at := _on(hero); var out := not r.has_point(at)
+		at = at.clamp(r.position, r.end)
+		var s := 15. * k * (1. + .06 * sin(Time.get_ticks_msec() * .006))
+		_marks.draw_circle(at, s, Color(.07, .02, .02, .95), true, -1, true)
+		_marks.draw_arc(at, s, 0, TAU, 32, Color(1., .28, .16, .6 if out else 1.), 2.2 * k, true)
+		var crest: Texture2D = Kit.pic(hero_race, "crest"); var t := crest.get_size(); t *= 1.5 * s / t.y
+		_marks.draw_texture_rect(crest, Rect2(at - t * .5, t), false)
 	# Directions and what M does.
 	Kit.text(_marks, Kit.title, Vector2(size.x * .5, _inner().position.y + 17. * k), "N", int(16 * k), Kit.skin(race).accent, Kit.CENTER, 5)
 	Kit.text(_marks, Kit.bold, _inner().end - Vector2(7, 7), "M", int(17 * minf(k, 1.4)), Kit.PAPER, Kit.RIGHT, 5)

@@ -228,8 +228,10 @@ impl Sim {
     }
 
     fn heal(&mut self, id: u32, hp: f32) {
+        let u = self.units[id as usize];
+        let most = if id == self.player.id { self.player_def(&u).hp } else { self.defs[u.team as usize][u.kind as usize].hp };
         let u = &mut self.units[id as usize];
-        u.hp = (u.hp + hp).min(self.defs[u.team as usize][u.kind as usize].hp);
+        u.hp = (u.hp + hp).min(most);
     }
 
     /// Once in every life he rises from the flames instead of dying.
@@ -811,7 +813,7 @@ impl Sim {
                 RAIN => if self.tick % 8 == 0 {
                     let (a, l) = (self.rand() * 6.283, 12.0 * self.rand().sqrt());
                     let pos = [z.at[0] + a.sin() * l - 14.0, z.at[1] + 48.0, z.at[2] + a.cos() * l];
-                    self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false });
+                    self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, through: 0 });
                 },
                 _ => {}
             }

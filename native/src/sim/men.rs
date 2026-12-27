@@ -228,6 +228,9 @@ impl Sim {
                 }
             }
         }
+        if def.ranged {
+            reach = self.aim_range(reach);
+        }
         if u.ladder != 0 {
             self.step_rung(&mut u, 1.0);
             if u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME {
@@ -253,8 +256,18 @@ impl Sim {
             let sight = if group.is_none() && !waver && squad.is_some_and(|s| s.fire > self.tick) && sight >= skill.sight { sight * 1.6 } else { sight };
             let wing = u.kind == RIDER || group.is_none() && !def.ranged && u.squad != NONE && u.squad % 3 != 0;
             let seen = u.target;
-            u.target = self.find_target(&u, if !settled { 10.0 } else if def.ranged { reach } else { sight }, !def.ranged, wing);
-            if u.target != NONE && !clear(terrain, &u.pos, &self.units[u.target as usize].pos, &def, u.kind, &self.shut[u.team as usize]) {
+            let far = if !settled { 10.0 } else if def.ranged { reach } else { self.notice(sight) };
+            let wary = squad.is_some_and(|s| s.fire > self.tick);
+            u.target = self.find_target(&u, far, !def.ranged, wing, wary, None);
+            let mut open = u.target == NONE || self.sees(terrain, &u, &self.units[u.target as usize], &def, u.kind);
+            if !open && def.ranged && !self.solid.is_empty() {
+                // The nearest is hidden: perhaps one who stands elsewhere is not.
+                let other = self.find_target(&u, far, false, wing, wary, Some(self.units[u.target as usize].pos));
+                if other != NONE && self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
+                    (u.target, open) = (other, true);
+                }
+            }
+            if !open {
                 let p = self.units[u.target as usize].pos;
                 let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
                 let l = dx.hypot(dz).max(0.1);
@@ -557,11 +570,14 @@ impl Sim {
     }
 
     /// `touch`: only men he could walk up to without changing between ground and wall.
-    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool) -> u32 {
+    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: Option<[f32; 3]>) -> u32 {
         // Men on the wings go for the bows.
         self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], range, if wing { 0.4 } else { 1.0 }, |o, d| {
             // Who stands in high grass is seen only from close by.
             if d > 100.0 && self.terrain.hides(o.x, o.z) {
+                return None;
+            }
+            if !wary && self.overlooks(u, o.x, o.z, d, range) || but.is_some_and(|p| (o.x - p[0]).hypot(o.z - p[2]) < 8.0) {
                 return None;
             }
             let near = !touch || o.up == (u.deck != NONE) || level_at(u.pos[1], u.kind, o.y, o.kind);

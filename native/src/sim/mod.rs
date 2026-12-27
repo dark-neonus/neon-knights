@@ -22,8 +22,10 @@ use grid::{Grid, Sides};
 mod men;
 pub use men::crew;
 mod player;
+pub mod places;
 mod rules;
 mod save;
+mod sight;
 #[cfg(test)]
 mod tests;
 
@@ -291,6 +293,8 @@ pub struct Arrow {
     blast: f32,
     /// Goes through half of the armour.
     pierce: bool,
+    /// Whom it has already gone through, from 1, with the relic of piercing.
+    through: u32,
 }
 
 /// Something that can be heard or shown. Meaning of `a` and `b` depends on the kind.
@@ -326,6 +330,7 @@ pub enum What {
     Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it, 2 for the dash
     Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
+    Place,      // a place of places.rs changes hands; a: its number, b: new owner
 }
 
 #[derive(Clone, Copy)]
@@ -421,6 +426,8 @@ pub struct Match {
     pub limit: f32,
     pub pool: [i32; 2],
     pub winner: i8, // -1 while fighting
+    /// Soldiers of the larger side at the beginning.
+    pub start: i32,
     pub by_score: bool,
     squads: Vec<Squad>,
     schemes: Vec<Scheme>,
@@ -533,8 +540,8 @@ fn settle(u: &mut Unit, terrain: &Terrain) {
     u.pos[1] = if y < u.pos[1] - 1.0 { u.pos[1] - 0.35 } else { y };
 }
 
-/// Can he shoot over, or walk straight to, that place?
-fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8, shut: &[bool]) -> bool {
+/// Can he shoot over, or walk straight to, that place? `real`: only the land counts, the buildings are looked at more closely elsewhere.
+fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8, shut: &[bool], real: bool) -> bool {
     let (dx, dz) = (b[0] - a[0], b[2] - a[2]);
     let dist = dx.hypot(dz);
     if dist <= def.range && !def.ranged {
@@ -558,7 +565,7 @@ fn clear(terrain: &Terrain, a: &[f32; 3], b: &[f32; 3], def: &UnitDef, kind: u8,
         let (x, z) = (a[0] + dx * s, a[2] + dz * s);
         if def.ranged {
             // A hand's breadth to spare, or he shoots into the bank before his enemy for ever.
-            terrain.cover(x, z) + 0.35 < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
+            (if real { terrain.height(x, z) } else { terrain.cover(x, z) }) + 0.35 < a[1] + 1.4 + (b[1] - a[1] - 0.4) * s + 0.5 * GRAVITY * if kind == FIRE_MAGE { FLOAT } else { 1.0 } * flight * flight * s * (1.0 - s)
         } else {
             !terrain.shut_for(kind, x, z)
         }
@@ -650,6 +657,9 @@ pub struct Sim {
     rng: u32,
     pub events: Vec<Event>,
     pub game: Option<Match>,
+    pub places: Vec<places::Place>,
+    /// Share of clear sight, see sight.rs.
+    sight: f32,
     pub player: Player,
     /// Where the time of a tick goes, only while a benchmark asks for it.
     pub probe: probe::Probe,
@@ -701,6 +711,8 @@ impl Sim {
             rng: 0x1234_5678,
             events: vec![],
             game: None,
+            places: vec![],
+            sight: 1.0,
             defs: [DEFS; 2],
             solid: Default::default(),
             level: 3,
