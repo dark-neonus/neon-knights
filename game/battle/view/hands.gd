@@ -15,7 +15,7 @@ const POSES := {
 }
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
 # The pikeman's shield is as tall as a man: low at the side on the march, up only to block.
-const TALL := {"idle": [Vector3(-.74, -.92, -.66), Vector3(-4, 46, 8)], "block": [Vector3(-.24, -.52, -.66), Vector3(0, 8, 0)], "run": [Vector3(-.82, -1.02, -.56), Vector3(12, 56, 16)]}
+const TALL := {"idle": [Vector3(-.82, -1.14, -.66), Vector3(-4, 50, 10)], "block": [Vector3(-.30, -.74, -.68), Vector3(0, 10, 0)], "run": [Vector3(-.90, -1.22, -.56), Vector3(12, 60, 18)]}
 const GEAR := {17: ["W15", "W16"], 0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""], 13: ["W05", ""], 14: ["", ""], 24: ["W13", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
 const STAND_IN := {"W04": "W03", "W08": "W05", "W09": "W14", "W10": "W05", "W11": "", "W12": ""} # while a weapon has no model of its own
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
@@ -116,12 +116,12 @@ func equip(k: int) -> void:
 	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k in Player.FOLK else k].duplicate()
 	_spear = k in [1, 17] or k == 13 and race == "elf"; if _spear and k == 13: gear[0] = "W02"
 	_fists = k in Player.FOLK and item == 0
-	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists("U%02d-arms" % (k + 1)) else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
+	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists(UnitGroups.id(k) + "-arms") else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
 	_level = gear[0] == "W04"; var bow := _is_bow()
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
 	var l := Node3D.new(); l.rotation.y = PI; left.add_child(l)
-	var arms: Node3D = _model("U%02d-arms" % (k + 1) if k != 13 and _exists("U%02d-arms" % (k + 1)) else ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U13", "U13", "U15", "U16"][k] + "-arms")
+	var arms: Node3D = _model(UnitGroups.id(k) + "-arms" if k != 13 and _exists(UnitGroups.id(k) + "-arms") else ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U13", "U13", "U15", "U16"][k] + "-arms")
 	for part in ["hand_r", "arm_r", "hand_l", "arm_l"]:
 		var n: Node3D = arms.find_child(part, true, false)
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
