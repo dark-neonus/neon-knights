@@ -186,9 +186,9 @@
    "name": "Skeleton Archer",
    "race": "Necropolis",
    "tris": [
-    8378,
-    1997,
-    472
+    8544,
+    1998,
+    491
    ],
    "clips": [
     "u03_bow_idle",
@@ -278,9 +278,9 @@
    "name": "Grave Knight",
    "race": "Necropolis",
    "tris": [
-    8732,
+    8552,
     1933,
-    491
+    483
    ],
    "clips": [
     "u05_block",
@@ -325,9 +325,9 @@
    "name": "Dread Guard",
    "race": "Necropolis",
    "tris": [
-    8673,
-    1887,
-    450
+    8699,
+    1908,
+    466
    ],
    "clips": [
     "u06_great_idle",
@@ -372,9 +372,9 @@
    "name": "Abomination",
    "race": "Necropolis",
    "tris": [
-    8937,
-    2170,
-    687
+    8828,
+    2126,
+    696
    ],
    "clips": [
     "u07_great_idle",
