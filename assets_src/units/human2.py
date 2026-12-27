@@ -273,6 +273,9 @@ UNITS |= {"H-G01": spirit_unit(HORSE, "Spirit horse"), "H-U13": kind("Captain", 
 UNITS["H-U12"] = kind("King", heroes.human_king, SWORDS) | {"states": ["count_idle", *SWORDS[1:]], "budget": heroes.HERO}
 UNITS["H-U13"]["budget"], UNITS["H-U13r"]["budget"] = GENERAL, GENERAL_RIDES
 WEAPONS = {"H-W13": ("Hoe", hoe()), "H-W14": ("Mallet", mallet()), "H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
+import pikemen
+UNITS["H-U17"] = pikemen.unit("Pikeman", pikemen.h_u17, RIG, "Quaternius (CC0) body, clothes and animations; armour, shield and pike generated")
+WEAPONS |= {"H-W15": ("Pike", pikemen.weapon(pikemen.pike_of_men())), "H-W16": ("Pikeman's shield", pikemen.shield_piece(pikemen.arms_of_men()))}
 if __name__ == "__main__":
     U.atlas.build(U.OUT + "/atlas.png")
     write(U.OUT, "Human", RIG, None, None, UNITS, WEAPONS, PICTURES)

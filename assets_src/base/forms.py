@@ -370,6 +370,7 @@ def _forms():
         # Humans: drilled soldiers; the great ones broad, the wizards tall and stout.
         "H-U01": F(sway=.03, speed=4.0),
         "H-U02": F(hips=(1.05, 1, 1.05), belly=(1.06, .98, 1.06), chest=(1.08, .98, 1.08), leg=(.95, 1.10), arm=(1, 1.08), stance=.03, speed=3.4, sway=.02),
+        "H-U17": F(hips=(1.08, 1, 1.08), belly=(1.09, .98, 1.09), chest=(1.12, .99, 1.10), shoulder=1.04, leg=(.95, 1.13), arm=(1.02, 1.12), stance=.035, speed=3.4, sway=.02),
         "H-U03": F(belly=(.92, 1.02, .92), chest=(.94, 1.02, .92), leg=(1.05, .92), arm=(1.03, .92), head=.97, speed=4.0, lean=.05),
         "H-U04": F(hips=(1.10, .98, 1.12), belly=(1.12, .96, 1.20), chest=(1.06, .96, 1.10), leg=(.88, 1.10), arm=(.96, 1.08), head=1.04, stance=.03, speed=3.4, sway=.05, hunch=.08),
         "H-U05": F(chest=(1.10, 1.02, 1.08), belly=(1.04, 1, 1.04), arm=(1.02, 1.08), leg=(1.0, 1.08), head=.95, stance=.03, speed=2.67, sway=.05, heft=.5),
@@ -381,6 +382,7 @@ def _forms():
         # Elves: long legs, narrow waists; the giants are a squat tree on roots and an upright bear.
         "E-U01": F(hips=(.96, 1, .96), belly=(.90, 1.02, .90), chest=(.92, 1.02, .92), leg=(1.09, .92), arm=(1.05, .90), head=.97, speed=4.48, lean=.06, sway=.03),
         "E-U02": F(belly=(.96, 1.02, .96), chest=(1.0, 1.02, .98), leg=(1.06, .98), arm=(1.04, .96), stance=.03, speed=3.8, sway=.02),
+        "E-U17": F(belly=(.96, 1.02, .96), chest=(1.02, 1.02, .99), leg=(1.06, 1.0), arm=(1.04, .98), stance=.03, speed=3.6, sway=.02),
         "E-U03": F(hips=(.93, 1, .93), belly=(.88, 1.03, .88), chest=(.90, 1.03, .90), leg=(1.12, .88), arm=(1.07, .88), head=.96, speed=4.48, lean=.08),
         "E-U04": F(belly=(.93, 1, .93), chest=(.95, 1, .95), leg=(1.04, .94), arm=(1.03, .94), hunch=.10, stance=.05, speed=3.8, lean=.10, sway=.03),
         "E-U05": F(hips=(1.06, 1, 1.06), belly=(1.04, 1.04, 1.04), chest=(1.18, 1.05, 1.12), shoulder=1.10, arm=(1.06, 1.12), leg=(1.02, 1.10), head=.95, stance=.04, speed=2.99, sway=.06, heft=.6),
@@ -393,6 +395,7 @@ def _forms():
         "N-U01": F(chest=(1.02, .98, 1.05), arm=(1.10, 1), leg=(.98, 1), head=1.06, hunch=.20, neck=.9, stance=.02, speed=3.52, sway=.10, limp=.012, breath=.02),
         "N-U01b": F(arm=(1.14, 1), leg=(.94, 1), hunch=.42, neck=.8, stance=.03, speed=3.52, sway=.22, limp=.03, breath=.03),
         "N-U02": F(chest=(1.08, 1, 1.08), arm=(1.06, 1.05), leg=(.94, 1.08), hunch=.14, stance=.04, speed=2.99, sway=.08, limp=.015),
+        "N-U17": F(chest=(1.10, 1, 1.10), arm=(1.06, 1.08), leg=(.94, 1.10), hunch=.10, stance=.04, speed=2.9, sway=.07, limp=.012),
         "N-U03": F(belly=(.92, 1.04, .95), chest=(.95, 1.04, .98), arm=(1.12, .95), leg=(1.06, .95), head=1.03, hunch=.10, speed=3.52, sway=.07, limp=.01),
         "N-U04": F(belly=(1.02, .92, 1.05), chest=(1.05, .94, 1.08), arm=(1.08, 1), leg=(.84, 1.02), head=1.12, hunch=.24, stance=.05, speed=2.99, sway=.10, limp=.012),
         "N-U05": F(hips=(1.06, 1, 1.06), belly=(1.06, 1.02, 1.06), chest=(1.18, 1.05, 1.14), shoulder=1.10, arm=(1.08, 1.10), leg=(1.0, 1.10), head=.95, hunch=.10, stance=.04, speed=2.35, sway=.08, heft=.6),

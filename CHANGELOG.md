@@ -4,6 +4,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 
 ## Unreleased (0.8.0)
 
+### Added
 - Sword and other blades hit the man at the crosshair first.
 - A click a little before you are ready is kept. Quick blows in rhythm chain, the third is much stronger and sweeps; hurried clicking does less.
 - A held blow or shot let go just as it is full does a quarter more harm; a glint and a sound mark the moment.
@@ -11,6 +12,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Different marks, sounds and hand stops for weak, good, perfect, stopped, head, kill and parry.
 - The camera shakes when you hit and are hit; "Camera shake" slider in the settings.
 - The hero commands captains within 60 m: 6 follow me, 7 hold the line here, 8 charge, 9 volley.
+- Models of pikemen for all three peoples: heavy armour, a shield as tall as a man and a pike of 4 metres.
 
 ## 0.7.0 (2026-12-27)
 

@@ -106,7 +106,7 @@ def shot(name, w, h):
 
 CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3),
         "U04": ("xbow_run", .3), "U06": ("great_idle", .3), "U07": ("great_idle", .3), "U08": ("ride_idle", .1), "U09": ("staff_idle", .3), "U10": ("staff_idle", .3), "U11": ("giant_idle", .1),
-        "U14": ("fly_idle", .2), "U15": ("idle", .3), "U16": ("idle", .3)}
+        "U14": ("fly_idle", .2), "U15": ("idle", .3), "U16": ("idle", .3), "U17": ("pike_idle", .3)}
 if RACE == "elf": CLIP["U06"] = ("fist_idle", .3)
 if RACE == "necropolis": CLIP["U10"], CLIP["U12"] = ("ghost_scream", .4), ("count_idle", .3)
 # Riders and giants: size, point to look at (ahead, above the ground), turn.
@@ -124,7 +124,7 @@ for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.it
         a, top = math.radians(turn), 1.85
         place(me, -k * ahead * math.sin(a), k * ahead * math.cos(a), top - .33 - k * up, a, k)
     else:
-        place(me, 0, 0, 0, math.radians((24 if RACE == "necropolis" else 14) if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
+        place(me, 0, 0, 0, math.radians(58 if u == "U17" else (24 if RACE == "necropolis" else 14) if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
         top = max(v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3)
         if u in ("U04", "U06", "U07", "U09", "U10"):
             top = min(top, 1.95)  # tall hats and plumes may leave the picture
@@ -140,6 +140,8 @@ for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.it
     area((-1.6, -2.0, top + 1.1), look, .8, 95, (1, .9, .78))
     area((1.7, 1.4, top + .6), look, .6, 130, SUN)
     area((1.5, -2, top - .8), look, 2, 14, (.55, .7, 1))
+    if u == "U17":
+        look = (.06, 0, top - .33)  # the edge of the tall shield belongs to him
     camera((-.25, -3.4, top - .12), look, 122)
     shot(f"unit_{u}", 400, 490)
 
