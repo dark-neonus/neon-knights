@@ -17,12 +17,16 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Sieges start a short walk from the castle: besiegers wait in several places around it, out of bow shot of the walls, and return there; the garrison is split over several places inside.
 - Besiegers whose storm is beaten back think again instead of feeding the walls for ever, and the last men of a battle no longer stand waiting on a flank or at an empty meeting place.
 - Castle defenders get less protection than before, now that sieges start close to the walls.
+- Castles are a little easier to take: fallen besiegers return after 40 seconds instead of 60, and in Castle Defence the attackers no longer stop to hold their flags once they are outnumbered.
 - Soldiers are offered in groups with headings (people, foot, bows, mages, riders and flyers, giants, hero), the weakest first.
 - A fallen player looks down on the place from above, not from inside the bodies, walls or ground.
 - Compass: a castle and the flag of its keep are one mark; crowded marks close up, the nearest on top.
 - Fewer short freezes: the models of beasts and fireballs are made before the battle, and drawing a small army no longer waits for other threads.
 - New weather, sandstorm: warm brown light, drifting sand, short sight.
 - Rain turns the ground to mud within three minutes; riders lose up to a quarter of their speed in it, beasts a fifth, men on foot a tenth. Paved streets, wall walks and bridges stay firm.
+
+### Fixed
+- Fewer freezes in big battles: blows and voices start at once (they are unpacked when the battle begins), the page of the fallen and the dust of a falling wall are prepared before the fight, and a cracking wall or a new ladder no longer reads its model from disk. `NK_SPIKES=40` in the environment prints where the time of every slower frame went.
 
 ## 0.7.0 (2026-12-27)
 

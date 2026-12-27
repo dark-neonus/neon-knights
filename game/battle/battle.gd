@@ -39,6 +39,7 @@ var _ended := false
 var _foes := 0.0 # most enemies there were
 var _view: Image # what the player saw before the pause, for the list of saves
 var _size := 512.0
+var _spikes: RefCounted # spikes.gd, off unless asked for
 var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame: player, simulation, events, drawing, sound and interface
 
 func _ready() -> void:
@@ -81,6 +82,7 @@ func _ready() -> void:
 	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
 	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	if respawn.has_signal("chosen"): respawn.connect("chosen", _enter)
+	_build_page()
 	if pause.has_signal("resume"): pause.connect("resume", _resume); pause.connect("menu", func(): save(_view, true); _resume(); left.emit())
 	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
 	Settings.load(); Skills.load(); _apply()
@@ -93,6 +95,7 @@ func _ready() -> void:
 		return
 	for i in int(options.get("skip", 0)) * 30: sim.step() # tests: start in the middle of the fight
 	sim.take_events()
+	if preload("res://battle/spikes.gd").wanted(): _spikes = preload("res://battle/spikes.gd").new(self)
 	if options.unit == "U12" and not options.heroes[0]: options.unit = "U01"
 	if not sim.enter(KINDS[options.unit], int(options.get("point", 0))): sim.enter(KINDS[options.unit], 0)
 	player.spawned(); _capture(true)
@@ -188,13 +191,16 @@ func _enter(unit: String, point: int) -> void:
 
 func _process(dt: float) -> void:
 	_acc = minf(_acc + dt, TICK * 4)
+	if _spikes: _spikes.frame(Time.get_ticks_msec() / 1000.0)
 	var t := [Time.get_ticks_usec()]
 	if bot: bot.play(self, dt)
 	else: player.update(dt, _acc / TICK)
 	t.append(Time.get_ticks_usec())
 	while _acc >= TICK: _acc -= TICK; sim.step()
 	t.append(Time.get_ticks_usec())
-	_events(sim.take_events_near(player.cam.global_position))
+	var heard := sim.take_events_near(player.cam.global_position)
+	if _spikes: _spikes.events(heard)
+	_events(heard)
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
@@ -268,10 +274,20 @@ func _taken(i: int, team: int) -> void:
 	hud.order(("The %s is ours: %s" if team == 0 else "The enemy holds a %s: %s") % [PLACES[p.kind], (WORTH if team == 0 else LOSS)[p.kind]], team)
 	sounds.own("flag" if team == 0 else "horn", -10.0)
 
+## The page of the fallen is built and drawn once, unseen: its first opening in the fight held up a frame for a third of a second.
+func _build_page() -> void:
+	respawn.modulate.a = .001; _points([])
+	for i in 2: await get_tree().process_frame
+	if _down <= 1.6: respawn.hide()
+	respawn.modulate.a = 1.0
+
 func _ask() -> void:
-	var points := [{"name": "Base", "owner": 0}]
-	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
+	_points(_match.flags)
+
+func _points(flags: Array) -> void:
+	var points := [{"name": "Base", "owner": 0}]
+	for f in flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	var units := {}
 	for id: String in KINDS: if id != "U12" or options.heroes[0]: units[KINDS[id]] = {"id": id, "name": libs[0].name_of(KINDS[id])}
 	respawn.unit = options.unit

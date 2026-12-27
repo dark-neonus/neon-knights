@@ -19,7 +19,7 @@ func _run() -> void:
 	await create_timer(5.).timeout
 	var few: bool = b._match.alive.y + b._match.pool.y < 10
 	_check("last enemies are marked only when few are left", b.hud.few == few)
-	_check("castles stand on the compass", b.hud.marks.filter(func(m: Dictionary) -> bool: return m.has("castle")).size() == b.sim.castles().size())
+	_check("castles stand on the compass", b.hud.marks.filter(func(m: Dictionary) -> bool: return m.has("castle") or m.has("keep")).size() == b.sim.castles().size())
 	b.hud.order("Take flag B and hold it", 0)
 	await create_timer(.5).timeout
 	if "close" in args: # behind the own man who is nearest to an enemy, looking his way
