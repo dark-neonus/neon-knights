@@ -524,7 +524,7 @@ impl Sim {
 
     /// The beast of his side that a man can step onto.
     pub(super) fn mount_near(&self, u: &Unit) -> Option<u32> {
-        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < 4.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < 5.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
     }
 
     /// Bowmen on the ground close to a beast with free places climb up.

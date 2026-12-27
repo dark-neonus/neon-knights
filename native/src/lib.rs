@@ -237,7 +237,7 @@ impl BattleSim {
     /// Place for riders on a team's beasts: half width, height, half length, middle.
     #[func]
     fn set_deck(&mut self, team: u32, deck: Vector4) {
-        self.sim.as_mut().expect("setup first").decks[team as usize] = [deck.x, deck.y, deck.z, deck.w];
+        self.sim.as_mut().expect("setup first").decks[team as usize] = [deck.x, deck.y, deck.z, deck.w].map(|v| v * sim::GREAT);
     }
 
     /// Height of the ground, stairs or wall top under a point.

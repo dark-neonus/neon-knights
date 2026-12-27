@@ -2,7 +2,8 @@ class_name BeastView extends Node3D
 ## Draws the beasts with real bones. Their feet stand on the ground and step when the body leaves them behind; back, head, trunk and tail follow.
 ## What a beast does comes from the simulation: `sim.beasts`, ten numbers each. The bones are described by `rig` in the meta.json of each people and moved by native/src/beast_bones.rs.
 enum { IDLE, WALK, ATTACK, HIT = 6, DOWN = 11, DEATH = 12 } # states of sim/mod.rs
-const FAR := 130.0 # beyond this only every fourth picture moves them
+const GREAT := 15.0 / 7.0 # as in sim/mod.rs: the models are seven men tall, on the field they are fifteen
+const FAR := 220.0 # beyond this only every fourth picture moves them
 const TEAMS := [Color(.02, .10, .63), Color(.52, .02, .02)]
 var _all := {} # number of the unit -> Beast
 var _frame := 0
@@ -14,11 +15,11 @@ func draw(sim: BattleSim, libs: Array[UnitLibrary], cam: Camera3D, f: float) -> 
 		var id := int(d[i]); var team := int(d[i + 1])
 		if not _all.has(id) or _all[id].team != team:
 			if _all.has(id): _all[id].root.queue_free()
-			var fresh := Beast.new(); fresh.start(libs[team], team, sim); add_child(fresh.root); _all[id] = fresh
+			var fresh := Beast.new(); fresh.start(libs[team], team, sim, GREAT); add_child(fresh.root); _all[id] = fresh
 		var b: Beast = _all[id]; b.seen = true; b.wait += dt
 		var at := Vector3(d[i + 2], d[i + 3], d[i + 4])
-		var far := at.distance_to(cam.global_position); var hidden := far > 25.0 and not cam.is_position_in_frustum(at + Vector3(0, 5, 0)) and (at - cam.global_position).normalized().dot(-cam.global_basis.z) < .3
-		if (_frame + id) % (8 if hidden else 4 if far > FAR else 2 if far > 60.0 else 1): b.root.position = at; continue
+		var far := at.distance_to(cam.global_position); var hidden := far > 50.0 and not cam.is_position_in_frustum(at + Vector3(0, 12, 0)) and (at - cam.global_position).normalized().dot(-cam.global_basis.z) < .3
+		if (_frame + id) % (8 if hidden else 4 if far > FAR else 2 if far > 110.0 else 1): b.root.position = at; continue
 		b.live(at, d[i + 5], int(d[i + 6]), d[i + 7], Vector3(d[i + 8], 0, d[i + 9]), b.wait); b.wait = 0.0
 	for id: int in _all.keys():
 		if not _all[id].seen: _all[id].root.queue_free(); _all.erase(id)
@@ -29,11 +30,11 @@ class Beast:
 	var team := 0; var seen := true; var wait := 0.0
 	var _moves := BeastBones.new(); var _rig: Dictionary; var _ready := false
 
-	func start(lib: UnitLibrary, side: int, s: BattleSim) -> void:
-		sim = s; team = side; _rig = lib.meta.units[lib.letter + "-U11"].rig
+	func start(lib: UnitLibrary, side: int, s: BattleSim, size := 1.0) -> void:
+		sim = s; _moves.size = size; team = side; _rig = lib.meta.units[lib.letter + "-U11"].rig
 		root = (load("%s%s-U11-rig.glb" % [lib.dir, lib.letter]) as PackedScene).instantiate()
 		var m := look(lib); m.set_shader_parameter("team", TEAMS[team])
-		for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false): n.material_override = m; n.extra_cull_margin = 8.0
+		for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false): n.material_override = m; n.extra_cull_margin = 16.0
 
 	## Seen from close by: skin in full size, folds and fur, shine.
 	static func look(lib: UnitLibrary) -> ShaderMaterial:

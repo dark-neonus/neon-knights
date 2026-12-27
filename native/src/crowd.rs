@@ -13,7 +13,7 @@ const SHADE: usize = 4;
 /// Shadows end here.
 const SHADE_DIST: f32 = 115.0;
 /// Beasts have bones of their own up to this distance.
-pub const BEAST_DIST: f32 = 90.0;
+pub const BEAST_DIST: f32 = 150.0;
 const STRIDE: usize = 16;
 /// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
 const RUN_PACE: f32 = 1.5;
@@ -63,7 +63,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let (sin, cos) = eye.half_angle.min(1.5).sin_cos();
     let along = to.dot(eye.forward);
     let off = (dist * dist - along * along).max(0.0).sqrt() * cos - along * sin; // metres outside the cone of view
-    let seen = dist < 6.0 || off < 3.0;
+    let seen = dist < 6.0 || off < if u.kind == BEAST { 20.0 } else { 3.0 };
     let shade = dist < SHADE_DIST && (dist < 30.0 || off < 9.0);
     if !seen && !shade {
         return;
@@ -86,7 +86,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
         -sy, 0.0, cy, p[2], //
         c.start + frame.floor(), u.team as f32, u.flash, dead,
     ];
-    let size = if u.kind == BEAST { dist / 3.0 } else { dist }; // so much larger in the picture
+    let size = if u.kind == BEAST { dist / 6.0 } else { dist }; // so much larger in the picture
     if seen {
         out[slot(team, kind, LOD_DIST.iter().filter(|d| size > **d).count())].extend_from_slice(&row);
     }
