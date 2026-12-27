@@ -3,29 +3,34 @@ import hashlib, os, subprocess
 import numpy as np
 from common import U, bake_shade
 
-SIZE, CELL = 2048, 682  # three units in a row
-HEIGHT = SIZE  # nine units; a people with more sets more rows (its units are then all built anew)
+SIZE, CELL = 2048, 682  # nine units on one picture
 GREY = ["-f", "rawvideo", "-pix_fmt", "gray"]
 
 
-def join(path, cells):
+def high(count):
+    """Height of the shade picture: three cells in a row, at least three rows."""
+    return SIZE if count <= 9 else -(-count // 3) * CELL // 4 * 4
+
+
+def join(path, cells, count=9):
     """Puts the cells (number -> CELL x CELL bytes) on the shared picture; the others stay."""
-    full = np.full((HEIGHT, SIZE), 255, "u1")
+    H = high(count)
+    full = np.full((H, SIZE), 255, "u1")
     if os.path.exists(path):
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, *GREY, "-"], capture_output=True, check=True).stdout
-        old = np.frombuffer(raw, "u1").reshape(-1, SIZE)[:HEIGHT]
-        full[:len(old)] = old
+        old = np.frombuffer(raw, "u1").reshape(-1, SIZE)
+        full[:len(old)] = old[:H]
     for index, cell in cells.items():
         x, y = index % 3 * CELL, index // 3 * CELL
         full[y:y + CELL, x:x + CELL] = cell
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *GREY, "-s", f"{SIZE}x{HEIGHT}", "-i", "-", path], input=full.tobytes(), check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *GREY, "-s", f"{SIZE}x{H}", "-i", "-", path], input=full.tobytes(), check=True)
 
 
 def _lift(p, v):
     return np.full(len(p["v"]), max(v, p.get("lift", 0)))
 
 
-def pack(pieces, lod, cache, cell):
+def pack(pieces, lod, cache, cell, count=9):
     """One level packed. Pieces marked "free" (weapons, shields, capes) move away from the man, so they neither cast nor take
     baked shade: they keep the vertex shade, lifted so that no side of them goes black."""
     def packed(ps, low):
@@ -50,7 +55,7 @@ def pack(pieces, lod, cache, cell):
         a = {k: v[got["v0"]] for k, v in a.items() if k != "idx"} | {"idx": got["idx"], "raw_near": got["near"]}
     parts = [x for x in (a, b) if x]
     if lod == 0:  # from the place within the cell to the place on the picture
-        a["near"] = (a.pop("raw_near") * CELL + (cell % 3 * CELL, cell // 3 * CELL)) / (SIZE, HEIGHT)
+        a["near"] = (a.pop("raw_near") * CELL + (cell % 3 * CELL, cell // 3 * CELL)) / (SIZE, high(count))
         if b:
             b["near"] = np.zeros((len(b["pos"]), 2))
     out = {k: np.concatenate([x[k] for x in parts]) for k in parts[0] if k != "idx"}

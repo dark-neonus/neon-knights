@@ -798,9 +798,15 @@
    "name": "Dracula",
    "race": "Necropolis",
    "tris": [
+<<<<<<< HEAD
     9882,
     2551,
     766
+=======
+    9995,
+    2599,
+    764
+>>>>>>> dev
    ],
    "clips": [
     "u12_count_idle",

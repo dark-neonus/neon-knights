@@ -141,7 +141,7 @@ class Man:
             ps.append({**move(wing, facing(a, (0, 1, 0)), c + (np.array((q * .062, 0, -.025)) if knee else np.array((0, -.04, -.01)))), "w": np.repeat(w[:1], len(wing["v"]), 0)})
         return ps
 
-    def pauldron(self, s, mat="steel", size=1.0, lames=3, trim=None, ridge=0.0):
+    def pauldron(self, s, mat="steel", size=1.0, lames=3, trim=None, ridge=0.0, smooth=40):
         """Shoulder guard: overlapping plates from the collar down the upper arm."""
         k, q = self.k, dict(SIDES)[s]
         n = k.n(11, 7, 4)
@@ -166,7 +166,7 @@ class Man:
             out[:, IDX["upperarm_" + s]] = t
             out[:, IDX["clavicle_" + s]] = 1 - t
             return out
-        ps = [k.cloth(rows, mat, out=(0, 1, 0), w=w, smooth=40, gap=.008)]
+        ps = [k.cloth(rows, mat, out=(0, 1, 0), w=w, smooth=smooth, gap=.008)]
         if k.lod == 0:
             ps.append(k.tube(rows[-2], .007, trim or "steel", 5, w=w, caps=(False, False)))
             for i in (2, len(rows) - 4):

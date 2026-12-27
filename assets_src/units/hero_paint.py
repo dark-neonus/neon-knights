@@ -1,15 +1,16 @@
 """Paints the sheet of a hero: python3 hero_paint.py <H|E|N> <out.png>. 2048 x 2048, upper half colour, lower half share of the side's colour.
-Cape 1024 x 1024 on the left; on the right face, tabard, damask, engraved plate and four strips: ornament, bright metal, hair, lining. See PARTS in heroes.py."""
+Cape 1024 x 1024 on the left; on the right face (hero_face.py), tabard, damask, engraved plate and four strips: ornament, bright metal, hair, lining. See PARTS in heroes.py."""
 import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+import hero_face
 
 WHO = sys.argv[1]
 rng = np.random.default_rng(12)
 LOOK = {
-    "H": dict(ground=(.66, .045, .05), gold=(.90, .66, .27), damask=(.30, .030, .045), metal=(.74, .73, .71), lining=(.36, .03, .04), gem1=(.80, .03, .05), plain=(.30, .19, .11), hair=(.56, .42, .25), skin=(.80, .57, .44), iris=(.24, .45, .66), lip=(.62, .32, .28), brow=(.36, .25, .14)),
-    "E": dict(ground=(.030, .27, .30), gold=(.86, .64, .30), damask=(.035, .29, .32), metal=(.10, .23, .15), lining=(.02, .13, .15), gem1=(1.0, .45, .08), plain=(.16, .36, .14), hair=(1.0, .965, .87), skin=(.92, .73, .62), iris=(.30, .70, .68), lip=(.78, .33, .34), brow=(.60, .52, .40)),
-    "N": dict(ground=(.060, .056, .064), gold=(.88, .64, .26), damask=(.060, .056, .066), metal=(.070, .064, .074), lining=(.60, .055, .045), gem1=(.85, .02, .03), plain=(.90, .89, .86), hair=(.065, .060, .072), skin=(.90, .81, .74), iris=(.42, .13, .08), lip=(.62, .32, .29), brow=(.05, .04, .05)),
+    "H": dict(ground=(.66, .045, .05), gold=(.90, .66, .27), damask=(.30, .030, .045), metal=(.74, .73, .71), lining=(.36, .03, .04), gem1=(.80, .03, .05), plain=(.30, .19, .11), hair=(.56, .42, .25),),
+    "E": dict(ground=(.030, .27, .30), gold=(.86, .64, .30), damask=(.035, .29, .32), metal=(.10, .23, .15), lining=(.02, .13, .15), gem1=(1.0, .45, .08), plain=(.16, .36, .14), hair=(.80, .82, .85),),
+    "N": dict(ground=(.060, .056, .064), gold=(.88, .64, .26), damask=(.060, .056, .066), metal=(.070, .064, .074), lining=(.60, .055, .045), gem1=(.85, .02, .03), plain=(.90, .89, .86), hair=(.065, .060, .072),),
 }[WHO]
 
 
@@ -237,65 +238,6 @@ def metal(w, h, colour, brush=.10):
     return np.array(colour)[None, None] * (k + .06 * (s > .80) - .08 * (s < .16))[..., None]
 
 
-def face():
-    """Seen from the front: x from -.11 to .11 m, y from 1.585 to 1.805 m."""
-    n = 1024; X, Y = np.meshgrid((np.arange(n) + .5) / n * .22 - .11, 1.805 - (np.arange(n) + .5) / n * .22)
-    ax = np.abs(X); c = np.ones((n, n, 3)) * np.array(LOOK["skin"])
-    g = lambda x, y, sx, sy: np.exp(-((ax - x) / sx) ** 2 - ((Y - y) / sy) ** 2)[..., None]
-    mix = lambda c, col, a: c * (1 - np.clip(a, 0, 1)) + np.array(col) * np.clip(a, 0, 1)
-    red = {"H": (.74, .40, .31), "E": (.93, .52, .46), "N": (.80, .58, .52)}[WHO]; dark = np.array(LOOK["skin"]) * {"H": (.55, .47, .45), "E": (.70, .55, .52), "N": (.60, .52, .56)}[WHO]
-    c = mix(c, red, (.26 if WHO == "E" else .45) * g(.048, 1.680, .022, .018) + .35 * g(0, 1.688, .014, .014))
-    c = mix(c, dark, {"N": .50, "H": .40, "E": .22}[WHO] * g(.030, 1.724, .024, .013) + .20 * g(.022, 1.716, .010, .012) * (WHO == "N") + (.20 if WHO == "E" else .45) * g(.0155, 1.708, .006, .022) + .35 * g(0, 1.627, .016, .005) + {"N": .34, "H": .28, "E": .06}[WHO] * g(.064, 1.655, .014, .030))
-    c = mix(c, np.minimum(np.array(LOOK["skin"]) * 1.22, 1), .55 * g(0, 1.705, .006, .028) + .45 * g(.050, 1.700, .016, .008) + .30 * g(0, 1.775, .040, .018) + .3 * g(0, 1.612, .012, .008))
-    c = c * (1 + .05 * (noise(n, n, 300) - .5) + .07 * (noise(n, n, 40) - .5))[..., None]
-    px = lambda x, y: ((x + .11) / .22 * n * 2, (1.805 - y) / .22 * n * 2)
-    def layer(fn, blur=0):
-        im = Image.new("L", (n * 2, n * 2)); fn(ImageDraw.Draw(im)); im = im.resize((n, n), Image.LANCZOS)
-        return np.asarray(im.filter(ImageFilter.GaussianBlur(blur)) if blur else im, "f4")[..., None] / 255
-    line = lambda d, pts, w: d.line([px(*p) for p in pts], fill=255, width=int(w / .22 * n * 2), joint="curve")
-    S2 = (-1, 1); t = np.linspace(0, 1, 24)
-    tilt = {"H": .000, "E": .0045, "N": .0035}[WHO]; tall = {"H": .0062, "E": .0092, "N": .0056}[WHO]; wide = {"H": .0150, "E": .0172, "N": .0155}[WHO]
-    ex, ey = .0315, 1.7155
-    top = lambda k: [(k * (ex - wide + 2 * wide * q), ey - .0015 + tilt * q + tall * np.sin(np.pi * q ** .85)) for q in t]
-    low = lambda k: [(k * (ex - wide + 2 * wide * q), ey - .0015 + tilt * q - tall * .62 * np.sin(np.pi * q ** 1.1)) for q in t]
-    eye = layer(lambda d: [d.polygon([px(*p) for p in top(k) + low(k)[::-1]], fill=255) for k in S2])
-    def ball(r, fx=0.0, fy=0.0):
-        return layer(lambda d: [d.ellipse([*px(k * ex + fx - r, ey + .001 + fy + r), *px(k * ex + fx + r, ey + .001 + fy - r)], fill=255) for k in S2])
-    white = np.ones((n, n, 3)) * ((.93, .91, .88) if WHO != "N" else (.86, .72, .70))
-    r = .0076 if WHO == "E" else .0060
-    iris = np.array(LOOK["iris"])
-    white = mix(white, iris * .25, ball(r * 1.06)); white = mix(white, iris * 1.05, ball(r * .84)); white = mix(white, np.minimum(iris * 1.7 + .1, 1), ball(r * .62, 0, -.0012) * .7); white = mix(white, (.02, .02, .02), ball(r * .42)); white = mix(white, (1, 1, 1), ball(r * .22, -.0019, .0021))
-    white = mix(white, (.18, .12, .12), layer(lambda d: [line(d, top(k), .0036) for k in S2], 5) * .8)  # shadow of the lid
-    c = mix(c, white, eye)
-    c = mix(c, (.07, .045, .04), layer(lambda d: [line(d, top(k), .0021) for k in S2], .7)); c = mix(c, dark * .7, layer(lambda d: [line(d, low(k), .0009) for k in S2], 1) * .8)
-    if WHO == "E":  # long lashes and a green shadow on the lids
-        c = mix(c, (.07, .045, .04), layer(lambda d: [line(d, [(k * (ex + wide * .9), ey + tilt), (k * (ex + wide * 1.22), ey + tilt + .0045)], .0016) for k in S2], .6)); c = mix(c, (.45, .55, .30), .35 * g(.034, 1.7275, .016, .0045))
-    c = mix(c, dark, layer(lambda d: [line(d, [(x, y + .0040) for x, y in top(k)], .0012) for k in S2], 1.5) * .75)
-    def brows(d):
-        q = np.random.default_rng(3)
-        arch = {"H": (.0010, .0100, .0050), "E": (.0110, .0040, .0018), "N": (.0085, .0100, .0040)}[WHO]  # rise, thickness, end
-        for k in S2:
-            for _ in range(170):
-                u = q.random(); x = .012 + .040 * u; y = 1.7365 + arch[0] * u + .004 * np.sin(np.pi * u) + (q.random() - .5) * (arch[1] * (1 - u) + arch[2] * u) * .8
-                line(d, [(k * x, y), (k * (x + .0055), y + .0022 - .0035 * u)], .0008)
-    c = mix(c, LOOK["brow"], layer(brows, .6) * .92)
-    m = 1.6410  # mouth
-    up = lambda q: m + .0008 + .0044 * np.sin(np.pi * q) * (1 - .30 * np.exp(-((q - .5) / .09) ** 2)); dn = lambda q: m - (.0066 if WHO == "E" else .0050) * np.sin(np.pi * q)
-    hw = .0185 if WHO == "E" else .0225
-    lips = layer(lambda d: d.polygon([px(-hw + 2 * hw * q, up(q)) for q in t] + [px(-hw + 2 * hw * q, dn(q)) for q in t[::-1]], fill=255), 1.5)
-    c = mix(c, LOOK["lip"], lips * .85); c = mix(c, np.minimum(np.array(LOOK["lip"]) * 1.5, 1), lips * .5 * g(.004, 1.6365, .010, .0018))
-    c = mix(c, np.array(LOOK["lip"]) * .30, layer(lambda d: line(d, [(-hw * 1.05 + 2.1 * hw * q, m + (.0016 if WHO == "E" else -.0004) * (2 * q - 1) ** 2) for q in t], .0012), .8))
-    c = mix(c, dark * .5, layer(lambda d: [d.ellipse([*px(k * .0062 - .0026, 1.6765), *px(k * .0062 + .0026, 1.6735)], fill=255) for k in S2], 2) * .8)
-    if WHO != "E":  # folds of age
-        c = mix(c, dark * .8, layer(lambda d: [line(d, [(k * (.015 + .017 * q ** .8), 1.678 - .036 * q) for q in t], .0014) for k in S2] + [line(d, [(k * .0045, 1.735), (k * .0060, 1.748)], .0012) for k in S2] + [line(d, [(x * .036, y + .002 * np.cos(x * 2.2)) for x in np.linspace(-1, 1, 14)], .0010) for y in (1.764, 1.774)] + [line(d, [(k * .050, 1.716 + a), (k * .060, 1.717 + 2.2 * a)], .0009) for k in S2 for a in (-.003, .001, .005)], 1.8) * .60)
-    if WHO == "H":  # beard on the skin under the tufts
-        b = np.clip((1.668 - Y) / .012, 0, 1) * np.clip((ax - .020 + np.clip(1.632 - Y, 0, 1) * 6) / .008, 0, 1) + np.exp(-((Y - 1.6535) / .0050) ** 2) * (ax < .030)
-        c = mix(c, np.array(LOOK["hair"]) * .8, (np.clip(b, 0, 1) * (.75 + .5 * (noise(n, n, 400) - .5)))[..., None] * (1 - lips))
-    if WHO == "N":
-        c = mix(c, LOOK["hair"], layer(lambda d: [line(d, [(k * .001, 1.6575), (k * .016, 1.6555), (k * .031, 1.6500)], .0052) for k in S2] + [d.polygon([px(-.013, 1.624), px(.013, 1.624), px(.007, 1.596), px(-.007, 1.596)], fill=255)], 2) * .95)
-    return c
-
-
 g = np.array(LOOK["gold"])
 
 
@@ -315,7 +257,7 @@ edge = (WHO != "E") * (((u > .463) & (u < .484) & (WHO == "H")) | ((v > .977) & 
 rgb = rgb * (1 - edge[..., None]) + .55 * edge[..., None]
 rgb, tint = embroider(rgb, edge, sheet(1024, 1448, cape), g)
 put(0, 0, 1024, 1024, rgb, tint)
-c = face(); put(1024, 0, 512, 512, c, np.zeros(c.shape[:2]))
+c = hero_face.paint(WHO, LOOK["hair"]); put(1024, 0, 512, 512, c, np.zeros(c.shape[:2]))
 rgb, tint = embroider(silk(512, 1536, (.84, .74, .44) if WHO == "E" else LOOK["damask"], 3, .22 if WHO == "E" else .06, .2 if WHO == "E" else 0), zero(512, 1536), sheet(512, 1536, tabard), g)
 put(1536, 0, 256, 512, rgb, tint)
 base = fabric(512, 1024, LOOK["damask"], .10)
@@ -330,7 +272,7 @@ rgb, tint = embroider(metal(1024, 256, g * .42), zero(1024, 256), sheet(1024, 25
 put(1536, 512, 512, 128, rgb, tint)
 put(1536, 640, 512, 128, metal(1024, 256, g * 1.02, .2), zero(1024, 256))
 hair = np.repeat(noise(256, 1024, 230)[:1], 256, 0) * .32 + np.repeat(noise(256, 1024, 120)[:1], 256, 0) * .36 + .12 * noise(256, 1024, 60)
-put(1536, 768, 384, 128, np.array(LOOK["hair"])[None, None] * ((.78 + .45 * hair) if WHO == "E" else .68 + .85 * hair)[..., None], zero(1024, 256))
+put(1536, 768, 384, 128, np.array(LOOK["hair"])[None, None] * ((.55 + .95 * hair) if WHO == "E" else .68 + .85 * hair)[..., None], zero(1024, 256))
 for x, y, c, k in ((1920, 768, LOOK["gem1"], 0), (1984, 768, {"H": (.05, .05, .05), "E": (.20, .66, .95), "N": (.03, .028, .032)}[WHO], 0), (1920, 832, (.5, .5, .5), 1), (1984, 832, LOOK["plain"], 0)):
     put(x, y, 64, 64, np.ones((64, 64, 3)) * np.array(c) * (.88 + .24 * noise(64, 64, 6))[..., None], np.full((64, 64), float(k)))
 swirl = lambda d, w, h: [curl(d, (i + .5 * (j % 2)) * w / 14, (j + .5) * h / 4, h * .13, 1 if (i + j) % 2 else -1, i * 1.3 + j, h * .028) for i in range(15) for j in range(4)]
