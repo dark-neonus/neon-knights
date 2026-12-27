@@ -1,7 +1,7 @@
 """Close-up versions of the arms, weapons and shields for the first-person view, made from the finished unit models:
 rounder shapes, closed wrists, new human swords, shield backs, baked shade (COLOR.r) and worn edges (COLOR.g).
 Run: scripts/first_person.sh [ids]"""
-import glob, json, os, shutil, sys
+import glob, json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "base"))
 import bmesh, bpy
@@ -303,12 +303,44 @@ def node(w, name, at, meshes, reach, flat=False):
 SWORDS = {"H-W01": (.85, .055, .2, .17, False), "H-W05": (.95, .06, .24, .19, True)}
 
 
+def closed(path, out, sides=12):
+    """A model with the open ends of its forearms closed: a dark disc at the wrist and at the far end of every "arm_" mesh."""
+    g, w = Gltf(path), GlbWriter()
+    for n in g.j["nodes"]:
+        if "mesh" not in n:
+            continue
+        pr = g.j["meshes"][n["mesh"]]["primitives"][0]
+        a = {k: g.acc(i).astype(float) for k, i in pr["attributes"].items()}
+        f = g.acc(pr["indices"]).ravel().astype(int)
+        if n["name"].startswith("arm"):
+            v = a["POSITION"]
+            for z, facing in ((v[:, 2].min(), -1), (v[:, 2].max(), 1)):
+                end = np.flatnonzero(np.abs(v[:, 2] - z) < .045)
+                c = (v[end].max(0) + v[end].min(0)) / 2
+                r = np.percentile(np.linalg.norm(v[end, :2] - c[:2], axis=1), 70)
+                q = np.arange(sides) * 2 * np.pi / sides
+                ring = np.c_[c[0] + np.cos(q) * r, c[1] + np.sin(q) * r, np.full(sides, z - facing * .012)]
+                new = {k: np.repeat(x[end[:1]], sides + 1, 0) for k, x in a.items()}
+                new["POSITION"] = np.vstack([ring, [c[0], c[1], z - facing * .012]])
+                new["NORMAL"] = np.tile((0.0, 0, facing), (sides + 1, 1))
+                new["COLOR_0"][:, 0] = .25
+                base = len(a["POSITION"])
+                tri = [(base + sides, base + i, base + (i + 1) % sides)[::facing] for i in range(sides)]
+                a = {k: np.concatenate([x, new[k]]) for k, x in a.items()}
+                f = np.concatenate([f, np.ravel(tri), np.ravel(tri)[::-1]])  # seen from either side
+        at = {k: w.acc(x, "VEC%d" % x.shape[1], minmax=k == "POSITION", target=34962) for k, x in a.items()}
+        mat = 0 if w.j.get("materials") else w.add("materials", {"name": "atlas"})
+        m = w.add("meshes", {"name": n["name"], "primitives": [{"attributes": at, "indices": w.acc(f, "SCALAR", "<u4", target=34963), "material": mat}]})
+        w.j["scenes"][0]["nodes"].append(w.node(name=n["name"], translation=[float(x) for x in n.get("translation", [0, 0, 0])], mesh=m))
+    w.save(out)
+
+
 def make(path):
     uid = os.path.basename(path)[:-4]
     meta = json.load(open(os.path.dirname(path) + "/meta.json"))["units"]
     if uid.endswith("arms") and meta.get(uid[:-5], {}).get("kit"):  # made from the kit: smooth already, and rounding would slide its picture
-        shutil.copy(path, place(uid, "glb", kind="arms"))
-        return print(uid, "copied", flush=True)
+        closed(path, place(uid, "glb", kind="arms"))
+        return print(uid, "copied, ends closed", flush=True)
     w, tris = GlbWriter(), []
     nodes = list(read(path))
     size = lambda ps: sum(len(p["f"]) for p in ps)

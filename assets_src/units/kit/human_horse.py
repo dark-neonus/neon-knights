@@ -15,9 +15,12 @@ def body(K, H):
     p["w"] = w(p["v"])
     top, lie = p["v"][:, 1] > 1.45, near(segs[:3], .06)
     p["w"][top] = lie(p["v"][top])
-    p = shrink(p, K.n(2300, 800, 190))
-    p["uv"] = K.fit_uv("horse", p["uv"])
-    ps = [p]
+    if K.lod < 2:
+        p = shrink(p, K.n(2300, 800))
+        p["uv"] = K.fit_uv("horse", p["uv"])
+        ps = [p]
+    else:
+        ps = far_body(K, H, p)
     if K.lod < 2:
         for sx in (-1, 1):
             ps.append(K.ball((sx * .098, 1.925, 1.215), .022, .019, .022, "black", 7, 4, w=H.w("head")))
@@ -33,6 +36,26 @@ def body(K, H):
         x, z, q = .05 * np.sin(i * 2.4), .045 * np.cos(i * 2.4), .10 * (i % 3)
         path = [(x * .3, 1.58, -.88), (x, 1.55 + z, -1.04), (x * 1.6, 1.27, -1.13 + z), (x * 2.0, .90, -1.12 + z), (x * 1.7, .48 + q, -1.08 + z * 1.5)]
         ps.append(K.tube(path, np.array([.025, .045, .05, .036, .002]) * K.n(1, 1.3, 1.9), "leather", K.n(5, 4, 3), w=H.w("tail")))
+    return ps
+
+
+def far_body(K, H, p):
+    """Far away: the barrel, neck and head reduced, the legs as four-sided posts down to the ground, which no reduction thins."""
+    mid = p["v"][p["f"]].mean(1)
+    top = mid[:, 1] > .92
+    used, f = np.unique(p["f"][top], return_inverse=True)
+    trunk = shrink({**p, "v": p["v"][used], "w": p["w"][used], "f": f.reshape(-1, 3), "uv": p["uv"][top], "tint": p["tint"][top]}, 170)
+    trunk["uv"] = K.fit_uv("horse", trunk["uv"])
+    ps, bones = [{**trunk, "keep": True}], H.weights()[1]
+    coat = p["uv"].mean(1)
+    for sx in (-1, 1):
+        for path, radii in (([(.21, 1.15, .55), (.275, .50, .465), (.28, .17, .455), (.28, 0, .50)], (.12, .065, .055, .085)),
+                            ([(.19, 1.20, -.55), (.225, .60, -.61), (.21, .20, -.55), (.21, 0, -.49)], (.14, .075, .055, .085))):
+            leg = K.tube([(sx * x, y, z) for x, y, z in path], radii, "black", 4, w=bones, caps=(False, True))
+            t = leg["v"][leg["f"]].mean(1)
+            near_ = ((t[:, None] - mid[None]) ** 2).sum(2).argmin(1)  # each face takes the colour of the coat beside it
+            leg["uv"] = K.fit_uv("horse", np.repeat(coat[near_][:, None], 3, 1))
+            ps.append({**leg, "keep": True})
     return ps
 
 
@@ -53,9 +76,11 @@ def barding(K, H, y0=.80, z0=-.86, z1=.40):
     zs = np.linspace(z0, z1, nz)
     ts = np.linspace(0, 1, nt)
     rows = [[side_point(H, z, abs(a), np.sign(a), y0 + .03 * np.sin(z * 17), flank(z) + .008 * np.sin(z * 23) * abs(a)) for a in np.concatenate([-ts[::-1], ts[1:]])] for z in zs]
+    if K.lod == 2:  # so few rows cut into the body: stand further off it
+        rows = [[q + np.array((np.sign(q[0]) * .06, .05 * (abs(q[0]) < .2), 0)) for q in r] for r in rows]
     ps = [K.cloth(rows, "wool", out=None, w=body_w)]
     if K.lod == 2:
-        return ps
+        return [{**ps[0], "keep": True}]
     for q in (0, -1):
         ps.append(K.tube([r[q] for r in rows], .018, "gold", 4, w=body_w, caps=(False, False)))
     for z in (z0, z1):

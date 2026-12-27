@@ -44,7 +44,9 @@ func _init(race := "human") -> void:
 	material.set_shader_parameter("beasts", load(dir + "beasts.png"))
 	if ResourceLoader.exists(dir + "hero_shade.png"): material.set_shader_parameter("shade", load(dir + "hero_shade.png"))
 	ghost = material.duplicate(); ghost.shader = load("res://shaders/ghost.gdshader")
-	if ResourceLoader.exists(dir + "kit.png"): kit = material.duplicate(); kit.set_shader_parameter("beasts", load(dir + "kit.png")); _dress(kit)
+	if ResourceLoader.exists(dir + "kit.png"):
+		kit = material.duplicate(); kit.set_shader_parameter("beasts", load(dir + "kit.png")); _dress(kit)
+		material.set_shader_parameter("lent", load(dir + "kit.png")); kit.set_shader_parameter("lent", load(dir + "beasts.png"))
 
 ## A kit material: its picture, the baked occlusion of its units and how rough and metal each cell of the picture is.
 func _dress(m: ShaderMaterial) -> void:
@@ -138,6 +140,7 @@ func with_bow(lod: int) -> ArrayMesh:
 	var man := mesh(id_of(12), lod).surface_get_arrays(0); var archer := mesh(id_of(2), lod).surface_get_arrays(0)
 	var sword := _held(man, 14); var bow := _held(archer, 10)
 	sword.merge(_held(man, SPINE, .9, 2.0)) # the bow on his back, but not the banner
+	_fit(archer, _is_kit(id_of(2)), man, _is_kit(id_of(12)))
 	var keep := PackedInt32Array()
 	for i in man[Mesh.ARRAY_INDEX]:
 		if not sword.has(i): keep.append(i)
@@ -148,7 +151,7 @@ func with_bow(lod: int) -> ArrayMesh:
 		if k != Mesh.ARRAY_INDEX and man[k] != null and archer[k] != null: man[k].append_array(archer[k])
 	man[Mesh.ARRAY_INDEX] = keep
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, _flags(man))
 	_cache[key] = m
 	return m
 
@@ -165,15 +168,36 @@ func with_tool(id: String, tool: String, lod: int) -> ArrayMesh:
 	var at: PackedVector3Array = t[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = t[Mesh.ARRAY_NORMAL]; var custom := PackedFloat32Array()
 	for i in at.size(): at[i] = FIST * at[i]; n[i] = FIST.basis * n[i]; custom.append_array([14, 14, 1, 0])
 	t[Mesh.ARRAY_VERTEX] = at; t[Mesh.ARRAY_NORMAL] = n
+	_fit(t, false, man, _is_kit(id))
 	var base: int = man[Mesh.ARRAY_VERTEX].size(); var index: PackedInt32Array = man[Mesh.ARRAY_INDEX]
 	for i: int in t[Mesh.ARRAY_INDEX]: index.append(base + i)
 	for k in Mesh.ARRAY_CUSTOM0:
 		if man[k] != null and t[k] != null: man[k].append_array(t[k])
 	man[Mesh.ARRAY_CUSTOM0].append_array(custom); man[Mesh.ARRAY_INDEX] = index
+	if man[Mesh.ARRAY_CUSTOM1] != null: man[Mesh.ARRAY_CUSTOM1].append_array(t[Mesh.ARRAY_CUSTOM1])
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, _flags(man))
 	_cache[key] = m
 	return m
+
+func _is_kit(id: String) -> bool: return meta.units[id].get("kit", false)
+
+static func _flags(a: Array) -> int:
+	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	return flags | Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT if a[Mesh.ARRAY_CUSTOM1] != null else flags
+
+## Makes the corners of another model fit the man who takes them over, before they are appended to his. A kit picture and
+## beasts.png share the same UVs: what comes from the other one is marked by 2 added to u (see soldier.gdshader, `lent`).
+## A man with a place on the baked shade needs one for every corner; nowhere (0, 0) leaves a corner its own vertex shade.
+static func _fit(taken: Array, taken_kit: bool, man: Array, man_kit: bool) -> void:
+	if taken_kit != man_kit:
+		var uv: PackedVector2Array = taken[Mesh.ARRAY_TEX_UV]
+		for i in uv.size():
+			if uv[i].y > 1.0: uv[i].x += 2.0
+		taken[Mesh.ARRAY_TEX_UV] = uv
+	if man[Mesh.ARRAY_CUSTOM1] == null: taken[Mesh.ARRAY_CUSTOM1] = null
+	elif not (taken_kit and man_kit and taken[Mesh.ARRAY_CUSTOM1] != null):
+		var none := PackedFloat32Array(); none.resize(taken[Mesh.ARRAY_VERTEX].size() * 2); taken[Mesh.ARRAY_CUSTOM1] = none
 
 ## Corners of the long things a hand holds: joined pieces that hang on that hand alone. Bones as in poses.gd.
 static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:

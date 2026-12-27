@@ -621,7 +621,7 @@ def bake_shade(d, path, size=2048, samples=56, reach=.22, margin=8):
     im.pixels.foreach_get(a)
     a = a.reshape(size, size, 4)[::-1, :, 0]
     a = np.clip(sum(np.roll(a, k, x) for k in (-1, 0, 1) for x in (0, 1)) / 6, 0, 1)
-    if "uv" in out:  # the kit bakes bare shapes; its heroes' faces take no baked shade at all
+    if "uv" in out:  # not the kit: its men have no atlas face
         lift_face(a, np.c_[near[:, 0], 1 - near[:, 1]], out["uv"], out["idx"].reshape(-1, 3))
     a = .55 + .45 * a ** .75  # never black
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{size}x{size}", "-i", "-", path], input=(a * 255).astype("u1").tobytes(), check=True)
