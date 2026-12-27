@@ -35,7 +35,7 @@ void fragment() {
 	float open = baked ? (hide ? COLOR.r : max(COLOR.r, 0.5)) : 1.0; // the deck has a floor one can see
 	if (baked) {
 		c = mix(c, c * 1.45 + 0.025, COLOR.g * 0.45);
-		c *= mix(vec3(0.20, 0.165, 0.19), vec3(1.0), smoothstep(0.12, 0.98, open));
+		c *= mix(vec3(0.46, 0.42, 0.46), vec3(1.0), smoothstep(0.12, 0.98, open)); // softer than on the men: their shadows are as wide as houses
 	}
 	// Wide faces have few corners to carry the baked shade: the form is drawn by where they look and how high they are.
 	float form = mix(1.0, 0.72, smoothstep(0.05, 0.85, rise.z)) * mix(0.94, 1.12, rise.y); // belly and undersides dark, back light
@@ -50,7 +50,8 @@ void fragment() {
 		float det = dot(sx, r1);
 		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 	}
-	AO = open * open * (1.6 - 0.6 * open); AO_LIGHT_AFFECT = 0.5; // also in the sun, so that the shape reads
+	AO = mix(0.45, 1.0, open * open * (1.6 - 0.6 * open)); AO_LIGHT_AFFECT = 0.5; // also in the sun, so that the shape reads
 	RIM = 0.35 * open; RIM_TINT = 0.6;
-	EMISSION = t.rgb * UV2.y * 1.6;
+	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	EMISSION = t.rgb * UV2.y * 1.6 + c * (0.035 + 0.05 * facing) * open; // light thrown back by the ground: the form reads on the side away from the sun
 }
