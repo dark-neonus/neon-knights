@@ -419,7 +419,7 @@ def on_skin(tris, spots, lift=.006):
     for y, a in spots:
         c, d = np.array((0, y, -.02)), np.array((np.sin(a), 0, np.cos(a)))
         r = K.radius(tris, c, d[None])[0]
-        out.append(c + d * ((r if r > 0 else .24) + lift))
+        out.append(c + d * (min(r if r > 0 else .24, .34) + lift))
     return np.array(out)
 
 
@@ -485,7 +485,7 @@ def zombie_head():
             return top + d * (t[np.argmax(shape(q) < 0)] + .004)
         ps += stitched([skin(*q) for q in ((-.9, .25, .5), (-.7, .7, .55), (-.2, .95, .45), (.25, 1, .15), (.6, .8, -.3), (.8, .4, -.55))], "Head", top, .034, .020)
         ps += stitched([skin(*q) for q in ((.55, .45, .75), (.75, .1, .72), (.78, -.25, .62))], "Head", top, .030, .017)
-    return P.part(ps)
+    return P.part([{**p, "v": c + (p["v"] - c) * 1.18 + (0, .02, .01)} for p in ps])
 
 
 def lantern(c, k=1.0):
@@ -535,9 +535,19 @@ def more_dead(skin):
                             ([(1.55, 2.3), (1.40, 2.8), (1.24, 3.1), (1.10, 3.5)], "spine_02"), ([(1.52, 3.9), (1.42, 3.5), (1.44, 3.0)], "spine_03")):
             path = on_skin(skin, spots)
             ps += stitched(path, bone, mid(path), .055, .030)
-        for y, a, long_ in ((1.52, -.55, .09), (1.24, -.95, .11), (1.33, .85, .08), (1.20, 2.55, .12), (1.45, 4.1, .10)):  # scars
-            path = on_skin(skin, [(y, a - long_), (y - .035, a), (y - .05, a + long_)], .004)
-            ps.append(K.tube(path, [.004, .011, .003], "seam", 4, w="spine_02", flat=.5))
+        v = skin.reshape(-1, 3)
+        for side in (-1, 1):  # sewn-on legs: a seam round each thigh, another down the shin, a chain under one knee
+            def leg(y, a):
+                near = v[(np.abs(v[:, 1] - y) < .06) & (v[:, 0] * side > .02)]
+                c = np.array(((near[:, 0].min() + near[:, 0].max()) / 2, y, (near[:, 2].min() + near[:, 2].max()) / 2))
+                d = np.array((np.sin(a), 0, np.cos(a)))
+                return c + d * (np.max((near - c) @ d) + .004), c
+            ring = [leg(.66 + side * .03 + .03 * np.cos(a), a) for a in np.linspace(-1.9, 1.9, 7)]
+            ps += stitched([p for p, _ in ring], "thigh_" + "lr"[side < 0], ring[3][1], .07, .030, "black")
+            shin = [leg(y, side * .5) for y in (.40, .31, .22)]
+            ps += stitched([p for p, _ in shin], "calf_" + "lr"[side < 0], shin[1][1], .06, .026)
+            knee = [leg(.34 if side < 0 else .16, a)[0] for a in np.linspace(0, 2 * np.pi, K.n(13, 9))]
+            ps += chain(knee, .020, "calf_" + "lr"[side < 0])
         for y, a, wide, tall in ((1.40, -.75, .30, .10), (1.15, .75, .26, .09), (1.33, 2.6, .34, .13)):  # patches of other skin, sewn on
             rows = np.array([on_skin(skin, [(y + tall * t, a + wide * u) for u in (-.5, 0, .5)], .007) for t in (.5, 0, -.5)])
             ps.append(K.cloth(rows, "leather", out=(np.sin(a), 0, np.cos(a)), w="spine_02", gap=.002))
@@ -558,18 +568,6 @@ def u07():
             x = np.array((sg * .60, 1.43, -.07))
             a = np.linspace(0, 2 * np.pi, K.n(15, 7))
             ps += chain(x + np.stack([.035 * sg * np.sin(a), np.cos(a) * .122, np.sin(a) * .122], 1), .028, "lowerarm_" + s)
-    if K.lod < 2:
-        seams = [[(-.20, 1.40, .14), (-.13, 1.30, .185), (-.10, 1.19, .262), (-.03, 1.08, .31)], [(.20, 1.55, .09), (.30, 1.47, .12), (.36, 1.40, .09)], [(.16, 1.42, .15), (.22, 1.30, .14), (.19, 1.16, .21)]]
-        for i, path in enumerate(seams):  # stitches
-            path, b = np.array(path), "clavicle_l" if i == 1 else "spine_02"
-            ps.append(K.tube(path, .016, "seam", K.n(6, 4), w=b, flat=.5))
-            m = K.n(8, 4) - 2 * (i == 1)
-            for t in np.linspace(.08, .92, m):
-                k = t * (len(path) - 1)
-                j = min(int(k), len(path) - 2)
-                o, d = path[j] + (path[j + 1] - path[j]) * (k - j), unit(path[j + 1] - path[j])
-                e = unit(np.cross(d, (0, .15, 1))) * (.015 if i == 1 else .032)
-                ps.append(K.tube([o - e, o + (0, 0, .024), o + e], .0065, "black", 3, w=b))
     # the open chest and the lantern hung in it
     ps += zombie_head()
     ps += more_dead(ps[0]["v"][ps[0]["f"]])

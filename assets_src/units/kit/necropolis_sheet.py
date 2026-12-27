@@ -54,7 +54,7 @@ def main(out):
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
     p = {"bone": dirty(m(bone, keep=.45, contrast=1.1, tint=(116, 102, 80)), .4), "bone_d": dirty(m(bone, keep=.3, tint=(72, 61, 47)), .4),
          "iron": calm(m(iron, keep=.05, contrast=.35, gain=.62), 3), "plate": calm(m(black, keep=.0, contrast=.3, tint=(40, 38, 40)), 5),
-         "bronze": m(bronze, keep=.3, contrast=.75, gain=.78), "corpse": calm(m(flesh, keep=.05, contrast=.4, tint=(94, 94, 80)), 4),
+         "bronze": m(bronze, keep=.3, contrast=.75, gain=.78), "corpse": dirty(calm(m(flesh, keep=.25, contrast=.8, tint=(92, 87, 78)), 2), .45),
          "wood": m(wood, keep=.3, contrast=.8, gain=.75), "leather": m(leather, keep=.2, contrast=.7, gain=.9),
          "stone": m(stone, keep=.75, contrast=1.15, gain=.55), "cloth_t": (dirty(m(cloth, repeat=2, contrast=.4, gain=.74), .5), .2), "cloth_d": (dirty(m(cloth, repeat=2, contrast=.4, gain=.33), .55), .45),
          "rag": m(cloth, repeat=2, contrast=.6, tint=(70, 65, 62)), "feather": m(leather, keep=.2, contrast=.5, tint=(30, 32, 42)), "feather2": m(leather, keep=.2, contrast=.5, tint=(40, 44, 58)),
