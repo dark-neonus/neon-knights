@@ -20,6 +20,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.8); float hair = UV2.y * step(0.01, COLOR.b); float eye = UV2.y * (1.0 - step(0.01, COLOR.b));
 	float mist = 0.5 + 0.5 * sin(at.z * 11.0 + sin(at.y * 9.0 + TIME * 1.7) * 2.0 - TIME * 2.3) * sin(at.x * 13.0 - TIME * 1.1 + at.y * 7.0);
 	float light = (0.13 + 0.10 * mist) * (0.25 + 0.75 * COLOR.r) + 0.85 * rim + hair * (0.30 + 0.55 * COLOR.b) + 2.0 * eye;
+	light += dense * (0.55 + 0.75 * clamp(NORMAL.y * 0.6 + 0.4, 0.0, 1.0)) * (0.4 + 0.6 * COLOR.r); // by day a dim ghost would be lost before grass and sky
 	ALBEDO = mix(colour * colour, vec3(1.0), clamp(rim * 0.40 + eye + 0.25 * hair * COLOR.b, 0.0, 1.0)) * light;
 	float low = smoothstep(0.0, 1.0, at.y); // the legs melt into the air
 	ALPHA = clamp((0.40 + 0.50 * rim + 0.10 * mist - 0.45 * hair * COLOR.b + eye + dense) * mix(0.35 + 0.5 * dense, 1.0, low) * shown, 0.0, 1.0);
