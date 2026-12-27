@@ -24,9 +24,24 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Blood can be switched off in the settings; the version number shows on the title page.
 - Frame limit in the settings: as many as the screen shows (default), 60 or none. Menus use 60, a game in the background 20, so the computer rests when it can.
 - F3 shows frames per second and the slowest 1%, in menus and in battle.
+- Castle Defence and Assault are fought with lives instead of a clock: the attacker has twice as many, and each side has at most half of the defender's lives in the field at once.
+- Armies plan with what their men see: they meet hordes on the way, carry attacks through and use several gates and breaches at once.
+- Camps, shrines, watchtowers and relics away from the road reward small parties.
+- The enemy hero fights with all his skills, rides, flies and hunts you; he has his crest on the map and a slider for his strength. He knows no more than his side sees.
+- Flyers and peasants can be played; people live and work in the castles.
+- Six dark weathers: night thunder, blood moon, night fog, ash fall, northern lights, dusk.
+- Fire burns in the closed fist; the hand opens and throws.
 
 ### Changed
 - Soldiers no longer get stuck in corners.
+- Heroes fly without limit, steer by looking, rise with jump and sink with crouch; in the air they deal half the damage and take three quarters.
+- Giant beasts are fifteen men tall, much tougher, slower and rarer; they break walls instead of using gates.
+- Soldiers no longer see or shoot through walls, floors and closed gates; weather and night shorten their sight.
+- Garrisons and starting troops are spread over the castle; shields close open gates; ladders only where no opening is near.
+- Two broad causeways lead down from the Necropolis; bridges and stairs meet their doors; every pit in open country has a way out.
+- Fireballs harm men less, buildings and machines more.
+- Day turns to night smoothly, with stars; crowns of the elven trees have dense leaves; no more long hitch on first entering the main tower.
+- The last men of a beaten army flee when nobody has fallen for two minutes.
 - Water slows to a quarter of the speed instead of blocking.
 - Ghosts are see-through; units have baked shading in folds and gaps; great beasts cost far less time to draw.
 - Music changes mood more calmly; night has its own music.
