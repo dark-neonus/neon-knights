@@ -117,7 +117,7 @@ impl Sim {
             }
             s.pace = if foe.is_some() && s.fire > self.tick { WALK } else { slowest.min(own) * (0.76 + 0.14 * luck(k as u32)) };
             let away = foe.map_or(f32::MAX, |p| p.0.hypot(p.1));
-            let front = m.fronts.get(s.team as usize * m.flags.len() + s.goal).map_or(MARCH, |q| q.stage);
+            let front = if s.to != 0 { None } else { m.fronts.get(s.team as usize * m.flags.len() + s.goal) }.map_or(MARCH, |q| q.stage);
             let holds = m.flags.get(s.goal).is_some_and(|f| f.owner == s.team as i8 && (f.pos.0 - c.pos[0]).hypot(f.pos.1 - c.pos[2]) < 14.0);
             let beast = self.beasts.iter().any(|b| self.units[*b as usize].team != s.team && dist2(&self.units[*b as usize].pos, &c.pos) < 45.0 * 45.0);
             s.form = if s.magic > self.tick || beast { WIDE } else if s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if away < 40.0 { OPEN } else { CROWD };

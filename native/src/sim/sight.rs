@@ -29,6 +29,11 @@ impl Sim {
         far * (0.4 + 0.6 * self.sight)
     }
 
+    /// How far the enemy's hero sees over land. It goes with his strength, but he never sees the whole land.
+    pub(super) fn eyesight(&self) -> f32 {
+        self.notice(eyes::VIEW * self.might.clamp(0.5, 2.0))
+    }
+
     /// Would he overlook somebody at this place, squared distance `d`, because it is behind him?
     pub(super) fn overlooks(&self, u: &Unit, x: f32, z: f32, d: f32, range: f32) -> bool {
         let (dx, dz) = (x - u.pos[0], z - u.pos[2]);

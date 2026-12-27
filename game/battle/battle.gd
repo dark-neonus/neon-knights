@@ -46,7 +46,7 @@ func _ready() -> void:
 	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle})
 	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
-	var races := UnitLibrary.RACES.keys(); sim.set_races(races.find(options.race), races.find(options.enemy_race))
+	var races := UnitLibrary.RACES.keys(); sim.set_sides(races.find(options.race), races.find(options.enemy_race), options.get("might", 100) / 100.0)
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men

@@ -43,6 +43,10 @@ An ID names its file: first letter the people (H, E, N, X shared), then the kind
 
 `BattleSim` (Rust, 30 Hz) owns terrain, soldiers, arrows, flags, score and the player's body. GDScript sends input, reads state, draws and plays sound. Distances are metres, Y is up, a unit with yaw 0 faces +Z. Team 0 is the player's side.
 
+## Commanders (Rust, `sim/mind.rs`, `sim/eyes.rs`)
+
+Every second each side looks through the eyes of its living men (`Eyes`: enemies seen by plots of 48 m, joined to hordes, forgotten after a while) and gives every squad one task that lasts until it is done or lost: attack, meet a horde, guard, garrison, scout, fetch a place, reserve. `Squad::to` is a way of its own (`Sim::way_to`, searched beside the battle and opened after a fixed number of ticks), `Squad::entry` the gate or breach it attacks or guards. Closed gates cost a detour (`Works::tolls`). The people of the castles (`sim/people.rs`) are `civil`: they count for no flag and no victory. To watch a battle as text: `MAP=L04 MODE=6 SECONDS=300 cargo test --profile quick march_log -- --ignored --nocapture`; `SHOT=<file>.ppm` draws its end.
+
 ## Map (Rust, `land/world.rs`)
 
 `Map::load(id, seed) -> Map { terrain, bases: [(x, z); 2], flags: Vec<(x, z)> }` for `L01` to `L04`. Same seed, same map. Bases (30 m radius) and flags (16 m) lie on flat, dry, walkable ground and are all connected. `Terrain::trunks` holds round obstacles `(x, z, radius)` that push units out.

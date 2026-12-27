@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 pub mod siege;
 pub mod engines;
 use engines::{Engine, Stone};
+pub mod eyes;
 pub mod mind;
 pub mod magic;
 use mind::{Hole, Scheme};
@@ -23,6 +24,8 @@ mod grid;
 use grid::{Grid, Sides};
 mod men;
 pub use men::crew;
+mod people;
+pub use people::civil;
 mod player;
 pub mod places;
 mod rules;
@@ -210,7 +213,9 @@ pub const ANIM_ATTACK: u8 = 2; // 4 variants
 pub const ANIM_HIT: u8 = 6; // front, head, left, right, back
 pub const ANIM_KNOCKDOWN: u8 = 11;
 pub const ANIM_DEATH: u8 = 12; // 4 variants
-pub const ANIMS: usize = 18;
+/// Work of the people by kind of the place: field, workshop, market, bench, tavern, well, chapel.
+pub const ANIM_WORK: u8 = 18;
+pub const ANIMS: usize = 25;
 /// Only drawn: standing and running with the shield raised.
 pub const ANIM_GUARD: u8 = 16;
 /// Attack clips are baked so that the blow lands at this moment.
@@ -390,6 +395,14 @@ struct Squad {
     goal: usize,
     /// Side of the flag it strikes from: 0 front, 1 left, 2 right.
     wing: u8,
+    /// Its task, see mind.rs, since which tick; a way of its own to go, from 1; the gate or breach it attacks or guards, from 1; more about the task.
+    job: u8,
+    since: u32,
+    to: u32,
+    entry: u32,
+    what: u32,
+    /// Has begun to storm a castle: nothing calls it back.
+    bold: bool,
     /// Out of the castle against the engines.
     sally: bool,
     /// Made for a captain: men of all kinds.
@@ -417,7 +430,7 @@ struct Squad {
     loose: bool,
 }
 
-/// How the squads of one side go about one flag: they march, form up out of reach, storm it together, and draw back if too few are left.
+/// How the squads of one side go about one flag: they march, form up out of reach and storm it together.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Front {
@@ -428,13 +441,12 @@ struct Front {
     at: (f32, f32),
     face: (f32, f32),
     men: u32,
-    /// Defenders: the hole they stand behind, from 1. Besiegers: how many they were when they stormed.
+    /// Besiegers: how many they were when they stormed.
     hold: u32,
 }
 const MARCH: u8 = 0;
 const FORM: u8 = 1;
 const STORM: u8 = 2;
-const DRAW_BACK: u8 = 3;
 /// Distance from the flag at which they form up.
 const MUSTER: f32 = 46.0;
 
@@ -452,6 +464,7 @@ pub struct Match {
     pub by_score: bool,
     squads: Vec<Squad>,
     schemes: Vec<Scheme>,
+    eyes: Vec<eyes::Eyes>,
     /// By team, then flag.
     fronts: Vec<Front>,
     /// Rules, see `Sim::mode`.
@@ -659,6 +672,12 @@ pub struct Sim {
     pub stones: Vec<Stone>,
     /// Gates and breaches with the ways to them.
     holes: Vec<Hole>,
+    /// Places all over each castle where its men wait.
+    yards: Vec<Vec<(f32, f32)>>,
+    /// Ways ordered by the commanders.
+    ways: Vec<eyes::Way>,
+    /// A gate has fallen, the ways must be weighed again.
+    turned: bool,
     /// What each squad consists of.
     squad_kind: Vec<u8>,
     /// Raised shields stop nothing, to compare.
@@ -681,6 +700,10 @@ pub struct Sim {
     pub places: Vec<places::Place>,
     /// Share of clear sight, see sight.rs.
     sight: f32,
+    /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
+    might: f32,
+    /// 0 Human, 1 Elf, 2 Necropolis.
+    races: [u32; 2],
     pub player: Player,
     /// Where the time of a tick goes, only while a benchmark asks for it.
     pub probe: probe::Probe,
@@ -718,6 +741,9 @@ impl Sim {
             engines: vec![],
             stones: vec![],
             holes: vec![],
+            yards: vec![],
+            ways: vec![],
+            turned: false,
             magic: Default::default(),
             squad_kind: vec![],
             #[cfg(test)]
@@ -734,6 +760,8 @@ impl Sim {
             game: None,
             places: vec![],
             sight: 1.0,
+            might: 1.0,
+            races: [0; 2],
             defs: [DEFS; 2],
             solid: Default::default(),
             level: 3,
@@ -745,6 +773,8 @@ impl Sim {
 
     /// Gives the castles to their teams and closes the gates.
     pub fn hold(&mut self, owners: &[u8]) {
+        self.gates = self.terrain.works.gates.iter().map(|g| Gate { hp: gate_hp(&self.terrain.works, g), team: owners[g.castle as usize], open: false }).collect();
+        self.weigh_gates();
         let w = &self.terrain.works;
         self.to_stairs = std::thread::scope(|s| {
             let t = &self.terrain;
@@ -753,10 +783,10 @@ impl Sim {
         });
         self.owners = owners.to_vec();
         self.posts = w.castles.iter().map(|c| vec![NONE; c.posts.len()]).collect();
-        self.gates = w.gates.iter().map(|g| Gate { hp: gate_hp(w, g), team: owners[g.castle as usize], open: false }).collect();
         self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t).collect());
         self.build_siege();
-        self.holes = mind::holes(&self.terrain, &[]);
+        self.holes = mind::holes(&self.terrain, &[], self.base);
+        self.yards = (0..owners.len()).map(|c| mind::yards(&self.terrain, c, 9)).collect();
         self.mark = self.land();
     }
 
@@ -804,6 +834,14 @@ impl Sim {
     }
 
     /// The own side always fights at the middle level.
+    /// Races of both teams, and the strength of the enemy's hero. Call before `start`.
+    pub fn set_sides(&mut self, races: [u32; 2], might: f32) {
+        (self.races, self.might) = (races, might.clamp(0.25, 4.0));
+        self.defs = races.map(race);
+        let d = &mut self.defs[1][HERO as usize];
+        (d.hp, d.speed) = (d.hp * self.might, d.speed * self.might);
+    }
+
     fn skill(&self, team: u8) -> &'static Skill {
         &SKILLS[if team == 1 { self.level.clamp(1, 5) as usize - 1 } else { 2 }]
     }
@@ -938,6 +976,7 @@ impl Sim {
             g.hp = (g.hp - damage).max(0.0);
             if g.hp == 0.0 {
                 self.shut.iter_mut().for_each(|s| s[k] = false);
+                self.turned = true;
             }
             let (pos, left) = (self.terrain.works.gates[k].pos, g.hp / gate_hp(&self.terrain.works, &self.terrain.works.gates[k]));
             self.tell(What::Gate, pos, k as f32, left);
@@ -1006,15 +1045,22 @@ impl Sim {
     }
 
     pub fn alive(&self) -> usize {
-        self.units.iter().filter(|u| u.alive).count()
+        self.units.iter().filter(|u| u.alive && !civil(u)).count()
     }
 
-    /// The way of a unit to a flag, or else to the base of the enemy.
-    fn path<'a>(&'a self, u: &Unit, m: Option<&'a Match>, goal: Option<usize>) -> &'a Flow {
-        let common = m.zip(goal).map_or(&*self.flow[u.team as usize], |(m, g)| &m.flags[g].flow);
+    /// A closed gate costs as much as a detour.
+    fn weigh_gates(&mut self) {
+        let tolls = self.gates.iter().map(|g| if g.hp > 0.0 { 300 } else { 0 }).collect();
+        Arc::make_mut(&mut self.terrain).works.tolls = tolls;
+    }
+
+    /// The way of a unit to where his orders lead him, or else to the base of the enemy.
+    fn path<'a>(&'a self, u: &Unit, aim: Option<((f32, f32), &'a Flow)>) -> &'a Flow {
+        let common = &*self.flow[u.team as usize];
         match Climber::of(u.kind) {
+            _ if aim.is_some() => aim.unwrap().1,
             Climber::Man => common,
-            class => self.kin[class as usize - 1].get(goal.map_or(u.team as usize, |g| g + 2)).unwrap_or(common),
+            class => self.kin[class as usize - 1].get(u.team as usize).unwrap_or(common),
         }
     }
 

@@ -25,6 +25,7 @@ struct Saved {
     /// Strength of the lone watchtowers.
     towers: Vec<i32>,
     places: Vec<places::Place>,
+    ways: Vec<eyes::Way>,
 }
 
 impl Sim {
@@ -43,10 +44,11 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(),
+            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), ways: std::mem::take(&mut self.ways),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
+        self.ways = saved.ways;
         text
     }
 
@@ -62,7 +64,9 @@ impl Sim {
             || !game.squads.iter().all(|q| q.goal < flags.len() && q.team < 2) {
             return false;
         }
-        if s.land == self.land() {
+        if s.land == self.land() && s.gates.len() == self.gates.len() {
+            self.gates = s.gates.clone();
+            self.weigh_gates();
             if s.places.len() == self.places.len() {
                 self.places = std::mem::take(&mut s.places);
             }
@@ -105,6 +109,8 @@ impl Sim {
         self.game = Some(game);
         self.shut = [0, 1].map(|t| self.gates.iter().map(|g| g.team != t && g.hp > 0.0).collect());
         self.break_again(walls);
+        self.ways = s.ways;
+        self.search_again();
         self.events.clear();
         true
     }

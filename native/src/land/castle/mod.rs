@@ -155,6 +155,8 @@ pub struct Works {
     pub ramps: Vec<Ramp>,
     blocks: Vec<Block>,
     pub gates: Vec<Gate>,
+    /// What it costs to go through each gate, in tenths of a cell: much while it is shut.
+    pub tolls: Vec<u32>,
     pub pieces: Vec<Piece>,
     pub castles: Vec<Castle>,
     pub places: Vec<Place>,
@@ -601,7 +603,9 @@ impl Terrain {
                     }
                 }
                 if *cost != SHUT {
-                    reach(o, d + *cost as u32, BACK[i]);
+                    let gate = |c: usize| works.site(c).map_or(NONE, |s| s.gate);
+                    let toll = if works.tolls.is_empty() || gate(o) == NONE || gate(c) != NONE { 0 } else { works.tolls[gate(o) as usize] };
+                    reach(o, d + *cost as u32 + toll, BACK[i]);
                 }
             }
             if let Ok(i) = entry.binary_search_by_key(&(c as u32), |e| e.0) {

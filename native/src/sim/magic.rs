@@ -476,7 +476,7 @@ impl Sim {
             GUARDIAN => {
                 told = ahead(4.0);
                 // A wandering tree where the people have one, else the largest of their men.
-                let tree = self.defs[team as usize][0].speed > DEFS[0].speed;
+                let tree = self.races[team as usize] == 1;
                 self.summon(h, if tree { 5 } else { 6 }, told, yaw, Task::Follow, 40.0, if tree { 2.3 } else { 1.6 }, if tree { 6.0 } else { 4.0 }, false);
             }
             BLINK => {

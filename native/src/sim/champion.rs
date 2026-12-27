@@ -44,7 +44,7 @@ pub struct Champion {
 impl Sim {
     /// The enemy's hero enters. Called once at the start of a battle.
     pub(super) fn crown(&mut self, id: u32) {
-        let people = if self.defs[1][0].speed > DEFS[0].speed { 1 } else if self.defs[1][0].hp > DEFS[0].hp { 2 } else { 0 };
+        let people = self.races[1] as usize % 3;
         let mut ranks = [0; SKILL_COUNT];
         for k in LORE[people].iter().take(LEVELS[self.level.clamp(1, 5) as usize - 1].2) {
             ranks[*k] = if matches!(*k, STEEL | EMBER | EVADE) { 2 } else { 1 };
@@ -67,13 +67,30 @@ impl Sim {
     /// Whom he goes for: the player's hero before everybody, any other body of the player if he is near, else the nearest.
     fn rival(&self, u: &Unit) -> u32 {
         let p = self.player.id;
-        if let Some(o) = self.units.get(p as usize).filter(|o| o.alive && !self.veiled(u, p as usize)) {
+        if let Some(o) = self.units.get(p as usize).filter(|o| o.alive && !self.veiled(u, p as usize) && self.aware(u, o)) {
             let l = dist2(&o.pos, &u.pos);
             if o.kind == HERO && self.magic.champion.truce <= 0.0 || l < if self.magic.champion.truce > 0.0 { 12.0f32 } else { 45.0 }.powi(2) {
                 return p;
             }
         }
-        self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| (o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
+        let told = self.told(1);
+        let near = self.eyesight().powi(2);
+        self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| ((d < near || told.as_ref().is_none_or(|t| t.contains(&self.plot(o.x, o.z)))) && o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
+    }
+
+    /// Does he see him, or does somebody of his side just now? He knows no more than that.
+    fn aware(&self, u: &Unit, o: &Unit) -> bool {
+        let d = dist2(&o.pos, &u.pos);
+        d < 900.0 || d < self.eyesight().powi(2) && self.overland(u.pos, (o.pos[0], o.pos[2])) || self.told(1).is_none_or(|t| t.contains(&self.plot(o.pos[0], o.pos[2])))
+    }
+
+    /// Where he looks for enemies when he knows of none: where they were last seen, else at a flag that is not his.
+    fn search(&self, u: &Unit) -> (f32, f32) {
+        let here = (u.pos[0], u.pos[2]);
+        let near = |a: &(f32, f32), b: &(f32, f32)| eyes::off(*a, here).total_cmp(&eyes::off(*b, here));
+        let Some(m) = &self.game else { return self.base[0] };
+        let last = m.eyes.get(1).and_then(|e| e.places().filter(|p| eyes::off(*p, here) > 25.0).min_by(near));
+        last.or_else(|| m.flags.iter().filter(|f| f.owner != 1).map(|f| f.pos).min_by(near)).unwrap_or(self.base[0])
     }
 
     /// Where he rests: his base or a flag of his side without enemies.
@@ -98,8 +115,7 @@ impl Sim {
         }
         let Some(m) = self.game.as_mut().filter(|m| self.tick >= self.magic.champion.back && m.winner < 0 && m.pool[1] > 0) else { return };
         m.pool[1] -= 1;
-        let near = self.units.get(self.player.id as usize).map_or(self.base[0], |p| (p.pos[0], p.pos[2]));
-        let p = self.gather(self.game.as_ref().unwrap(), 1, near);
+        let p = self.gather(self.game.as_ref().unwrap(), 1, self.base[0]);
         let id = self.spawn(1, HERO, p.0, p.1, 6.0);
         self.crown(id);
         let at = self.units[id as usize].pos;
@@ -155,7 +171,7 @@ impl Sim {
             let n = ACTIVE.iter().position(|a| a.0 == k).unwrap();
             if h.ranks[k] > 0 && h.wait[n] <= 0.0 && h.mana >= ACTIVE[n].2 { n as u8 + 1 } else { 0 }
         };
-        let spot = if c.flees { let p = self.refuge(&u); Some([p[0], terrain.height(p[0], p[1]), p[1]]) } else { foe.map(|t| t.pos) };
+        let spot = if c.flees { let p = self.refuge(&u); Some([p[0], terrain.height(p[0], p[1]), p[1]]) } else { Some(foe.map_or_else(|| { let p = self.search(&u); [p.0, terrain.height(p.0, p.1), p.1] }, |t| t.pos)) };
         let mut strike = false;
         let mut in_reach = false;
         if let Some(to) = spot {
@@ -165,7 +181,7 @@ impl Sim {
             let up = to[1] - u.pos[1];
             input.yaw = dx.atan2(dz);
             input.pitch = (up + 0.4).atan2(l);
-            let fighting = !c.flees;
+            let fighting = !c.flees && foe.is_some();
             let aloft = foe.is_some_and(|t| t.pos[1] > terrain.height(t.pos[0], t.pos[2]) + 4.0);
             if winged {
                 c.horse = false;
@@ -291,7 +307,7 @@ impl Sim {
             self.soar(1, &mut u, &input, def.speed);
         } else {
             let leaping = self.magic.heroes[1].leap > 0.0;
-            let pace = if c.horse { HORSE_SPEED * 1.2 } else { def.speed * if in_reach { 1.0 } else { 1.5 } } * if stunned { 0.0 } else if u.guard > 0.0 { 0.5 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
+            let pace = if c.horse { HORSE_SPEED * 1.2 * self.might } else { def.speed * if in_reach { 1.0 } else { 1.5 } } * if stunned { 0.0 } else if u.guard > 0.0 { 0.5 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
             let push = self.crowd(i, &u, 0.7);
             let way = if in_reach || leaping { input.walk } else { terrain.around(&u.pos, input.walk) };
             let grip = if c.horse { 4.0 } else { 10.0 };

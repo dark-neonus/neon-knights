@@ -292,6 +292,7 @@ impl BattleSim {
     fn start_counts(&mut self, own: PackedInt32Array, enemy: PackedInt32Array, pool: Vector2i, limit: f32) {
         let s = self.sim.as_mut().expect("setup first");
         s.start_counts(&self.flags, [own, enemy].map(|c| c.as_slice().iter().map(|n| (*n).max(0) as u32).collect()), [pool.x, pool.y], limit);
+        s.settle_people();
     }
 
     /// The whole battle, packed, for a file.
@@ -310,7 +311,13 @@ impl BattleSim {
     /// Races of both teams: 0 Human, 1 Elf, 2 Necropolis. Call before `start`.
     #[func]
     fn set_races(&mut self, own: u32, enemy: u32) {
-        self.sim.as_mut().expect("setup first").defs = [sim::race(own), sim::race(enemy)];
+        self.set_sides(own, enemy, 1.0);
+    }
+
+    /// The same with the strength of the enemy's hero: his health, speed, harm and sight times this.
+    #[func]
+    fn set_sides(&mut self, own: u32, enemy: u32, might: f32) {
+        self.sim.as_mut().expect("setup first").set_sides([own, enemy], might);
     }
 
     /// The player dies at once, to come back as someone else or somewhere else.
@@ -440,7 +447,7 @@ impl BattleSim {
         let s = self.sim.as_ref().expect("setup first");
         let Some(m) = &s.game else { return VarDictionary::new() };
         let mut alive = Vector2i::ZERO;
-        for u in s.units.iter().filter(|u| u.alive) {
+        for u in s.units.iter().filter(|u| u.alive && !sim::civil(u)) {
             if u.team == 0 { alive.x += 1 } else { alive.y += 1 }
         }
         let mut flags: Array<VarDictionary> = Array::new();
