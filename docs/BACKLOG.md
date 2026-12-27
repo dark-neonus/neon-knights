@@ -28,7 +28,7 @@ On the respawn page, in the armies and wherever units are chosen (`KINDS` in `ba
 - Marks of flags and castles lie over each other on the compass on maps with many flags.
 - The view of a fallen player ends up inside the bodies around him.
 - Pale smooth patches without texture beside cave mouths on L02.
-- Single frames of 75 to 140 ms in a field battle of 800 (three of four in the drawing of the army, `spent[3]` in `battle.gd`), single ticks of 100 ms at castles.
+- Slow frames left in big battles (measure with `NK_SPIKES=40`): the first two frames of a battle (up to 200 ms, pipelines), about 15 ms when a kind of beast is first seen and on a new kind for the player (up to 40 ms). A tick waits for the mending of a broken wall if the computer needs more than 2 s for it (about 0.7 s of work).
 - Small models: the elf captain's second bow, the skirt of the elf peasant woman when she sits, horses through their cloth; mages have no posts in castles.
 
 ## Decided for the next round (player, 2026-12-27)
