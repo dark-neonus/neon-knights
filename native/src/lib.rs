@@ -108,15 +108,27 @@ impl BattleSim {
 
     /// Places of the living soldiers of a team, without the player: for the minimap and to show the last enemies.
     /// Of a large army only one man in every 5 m, closer than the dots of the map can show.
+    /// Of the enemy only those near our men or our watchtowers, until few are left.
     #[func]
     fn soldiers(&self, team: u8) -> PackedVector3Array {
         let Some(s) = self.sim.as_ref() else { return PackedVector3Array::new() };
         let mut all: Vec<Vector3> = s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id).map(|(_, u)| Vector3::from_array(u.pos)).collect();
+        if team == 1 && all.len() > 12 {
+            all.retain(|p| s.spied(p.x, p.z));
+        }
         if all.len() > 300 {
             let mut taken = std::collections::HashSet::new();
             all.retain(|p| taken.insert(((p.x / 5.0) as u32, (p.z / 5.0) as u32)));
         }
         all.into()
+    }
+
+    /// Where the hero of a team is, the player excepted; w: 1 if he lives.
+    #[func]
+    fn hero_at(&self, team: u8) -> Vector4 {
+        let Some(s) = self.sim.as_ref() else { return Vector4::ZERO };
+        let copies: Vec<*const sim::Unit> = s.guards().map(|g| g.0 as *const _).collect();
+        s.units.iter().enumerate().find(|(i, u)| u.alive && u.team == team && u.kind == sim::HERO && *i as u32 != s.player.id && !copies.contains(&(*u as *const _))).map_or(Vector4::ZERO, |(_, u)| Vector4::new(u.pos[0], u.pos[1], u.pos[2], 1.0))
     }
 
     /// What the hero has learned, a rank for every skill of magic.rs.
@@ -322,6 +334,14 @@ impl BattleSim {
     fn set_rules(&mut self, level: u8, mode: u8) {
         if let Some(s) = self.sim.as_mut() {
             (s.level, s.mode) = (level, mode);
+        }
+    }
+
+    /// Share of clear sight that weather and hour leave: how far soldiers notice and shoot.
+    #[func]
+    fn set_sight(&mut self, share: f32) {
+        if let Some(s) = self.sim.as_mut() {
+            s.set_sight(share);
         }
     }
 

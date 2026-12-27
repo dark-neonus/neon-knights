@@ -41,7 +41,7 @@ impl Sim {
     /// What the player can do with what he holds.
     pub fn player_def(&self, u: &Unit) -> UnitDef {
         let def = self.defs[u.team as usize][u.kind as usize];
-        if u.kind == HERO { self.skilled(hero_arms(def, self.player.item), self.player.item) } else { def }
+        self.gifts(if u.kind == HERO { self.skilled(hero_arms(def, self.player.item), self.player.item) } else { def })
     }
 
     /// The hero takes another weapon. Each one keeps its own waiting time.
@@ -115,7 +115,7 @@ impl Sim {
                 let (p, v) = (self.player.power, if fire { 24.0 + 14.0 * self.player.power } else if bolt { 62.0 } else { 26.0 + 32.0 * self.player.power });
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
                 let from = [u.pos[0] + sy * 0.5, u.pos[1] + 0.86 * def.tall + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
-                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt });
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt, through: 0 });
                 self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
             } else {
                 u.strike = 0.16;

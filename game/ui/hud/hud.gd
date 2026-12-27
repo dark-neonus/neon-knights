@@ -633,13 +633,13 @@ func _draw_top_text() -> void:
 		var far := 1006. if team else 34.
 		var a := Kit.LEFT if team else Kit.RIGHT
 		var b := Kit.RIGHT if team else Kit.LEFT
-		Kit.carved(top_text, Kit.title, o + Vector2(near, 43), str(int(state.score[team])), 31, Color("fff6e0"), a)
+		Kit.carved(top_text, Kit.title, o + Vector2(near, 43), str(int(state.score[team])) if not state.mode in [4, 5] else str(state.alive[team] + state.pool[team]), 31, Color("fff6e0"), a)
 		Kit.carved(top_text, Kit.title, o + Vector2(far, 41), "Enemy" if team else "Allies", 20, Kit.TEAM[team].lightened(.35), b)
 		for k in 2: # living soldiers and those still to come
 			var at := o + Vector2((822. if team else 42.) + k * 66., 79)
 			Kit.icon(top_text, Kit.ICONS.banner if k else Kit.ICONS.helmet, at, 17, skin.accent)
 			Kit.carved(top_text, Kit.bold, at + Vector2(12, 7), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 20, skin.light)
-	Kit.carved(top_text, Kit.bold, o + Vector2(234, 86), "to %d" % state.limit if state.mode < 2 else "slain", 20, skin.light, Kit.RIGHT)
+	Kit.carved(top_text, Kit.bold, o + Vector2(234, 86), "to %d" % state.limit if state.mode < 2 else "lives left" if state.mode in [4, 5] else "slain", 20, skin.light, Kit.RIGHT)
 	Kit.carved(top_text, Kit.bold, o + Vector2(1004, 86), Kit.clock(state.left if state.left >= 0. else state.time), 20, skin.light, Kit.RIGHT)
 
 

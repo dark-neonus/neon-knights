@@ -21,6 +21,7 @@ const ICONS := {
 	"shield": preload("res://ui/kit/icons/shield.svg"), "pack": preload("res://ui/kit/icons/pack.svg"), "helmet": preload("res://ui/kit/icons/helmet.svg"),
 	"banner": preload("res://ui/kit/icons/banner.svg"), "skull": preload("res://ui/kit/icons/skull.svg"), "lock": preload("res://ui/kit/icons/lock.svg"),
 	"horse": preload("res://ui/kit/icons/horse.svg"), "castle": preload("res://ui/kit/icons/castle.svg"), "tent": preload("res://ui/kit/icons/tent.svg"),
+	"shrine": preload("res://ui/kit/icons/shrine.svg"), "tower": preload("res://ui/kit/icons/tower.svg"), "gem": preload("res://ui/kit/icons/gem.svg"),
 }
 # Words looked for in an item or unit name, first match wins.
 const WORDS := [["ghost horse", "horse"], ["reins", "horse"], ["beast", "horse"], ["step off", "horse"], ["operate", "hammer"], ["engine", "hammer"], ["ladder", "spear"], ["climb", "spear"], ["push over", "spear"], ["let go", "spear"], ["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],

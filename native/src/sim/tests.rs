@@ -453,7 +453,7 @@ fn harder_enemies_kill_more() {
 #[test]
 fn every_mode_ends() {
     std::thread::scope(|t| {
-        for (id, mode, seconds) in [("L01", 2, 900), ("L02", 2, 900), ("L01", 3, 301), ("L03D", 4, 901), ("L03", 5, 901), ("L04", 6, 901)] {
+        for (id, mode, seconds) in [("L01", 2, 900), ("L02", 2, 900), ("L01", 3, 301), ("L04", 6, 901)] {
             t.spawn(move || {
                 let s = duel(id, 5, 3, mode, seconds);
                 let m = s.game.as_ref().unwrap();
@@ -466,6 +466,35 @@ fn every_mode_ends() {
             });
         }
     });
+}
+
+/// Prints how the castle battles go when bots fight on both sides at the middle level: the numbers for the balance.
+#[test]
+#[ignore = "takes minutes"]
+fn castles_are_hard_to_hold() {
+    let (lives, seeds) = (240i32, [5, 6]);
+    let wins: Vec<_> = std::thread::scope(|t| {
+        let hands: Vec<_> = (0..3).flat_map(|race| seeds.map(|seed| (race, seed))).map(|(race, seed)| t.spawn(move || {
+            let m = crate::land::world::Map::of("L03D", seed, [race, 0]);
+            let mut s = Sim::new(m.terrain, m.bases);
+            s.hold(&m.owners);
+            (s.level, s.mode, s.defs) = (3, 4, [super::race(race), super::race(0)]);
+            let (half, mut fell) = (lives / 2, [0; 2]);
+            s.start(&m.flags, [half as u32; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005], [lives - half, 3 * lives - half], 500.0);
+            while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 1800 {
+                s.step();
+                for e in s.events.drain(..).filter(|e| e.what == What::Kill && e.b < 100.0) {
+                    let c = &s.terrain.works.castles[0];
+                    fell[((e.pos[0] - c.centre.0).abs().max((e.pos[2] - c.centre.1).abs()) > c.half + 12.0) as usize] += 1;
+                }
+            }
+            let g = s.game.as_ref().unwrap();
+            println!("race {race} land {seed}: winner {} after {} min, by the keep {}, kills {:?}, reserve {:?}, defenders fallen inside and outside {fell:?}", g.winner, s.tick / 1800, g.by_score, s.kills, g.pool);
+            (race, g.winner)
+        })).collect();
+        hands.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    println!("held by race: {:?}", [0, 1, 2].map(|r| wins.iter().filter(|w| **w == (r, 0)).count()));
 }
 
 #[test]

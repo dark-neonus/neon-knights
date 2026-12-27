@@ -129,6 +129,25 @@ impl Sim {
         self.places.iter().any(|p| p.kind == RELIC && p.owner == 0 && p.boon == boon)
     }
 
+    /// What the player's relics change about him.
+    pub(super) fn gifts(&self, mut def: UnitDef) -> UnitDef {
+        for p in self.places.iter().filter(|p| p.kind == RELIC && p.owner == 0) {
+            match p.boon {
+                HEALTH => def.hp *= 1.4,
+                SPEED => def.speed *= 1.2,
+                DAMAGE => def.damage *= 1.25,
+                _ => {}
+            }
+        }
+        def
+    }
+
+    /// The side that holds a shrine strikes harder.
+    pub(super) fn blessing(&self, i: usize, by: u32) -> f32 {
+        let Some(o) = self.units.get(by as usize) else { return 1.0 };
+        if o.team != self.units[i].team && self.holds(o.team, SHRINE) { BLESSING } else { 1.0 }
+    }
+
     pub(super) fn step_places(&mut self, m: &mut Match) {
         if self.tick % 6 != 0 || m.winner >= 0 {
             return;
@@ -163,8 +182,16 @@ impl Sim {
             if owner != p.owner {
                 p.owner = owner;
                 self.tell(What::Place, p.pos, k as f32, owner as f32);
+                if p.kind == RELIC && p.boon == HEALTH {
+                    let u = &mut self.units[self.player.id as usize];
+                    u.hp += 0.4 * self.defs[0][u.kind as usize].hp;
+                }
             }
             self.places[k] = p;
+        }
+        if self.gifted(MANA) {
+            let h = &mut self.magic.heroes[0];
+            h.mana = (h.mana + 4.0 * 6.0 * DT).min(h.most());
         }
         if self.tick % GIFT == 0 {
             for t in 0..2 {

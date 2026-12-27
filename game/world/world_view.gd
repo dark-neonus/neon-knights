@@ -81,6 +81,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 		var r := _mask_n / _size; var c := Vector2(k.centre.x, k.centre.z); var a: Vector2 = (c - Vector2.ONE * k.half) * r; var b: Vector2 = (c + Vector2.ONE * k.half) * r
 		for z in range(int(a.y), int(b.y)):
 			for x in range(int(a.x), int(b.x)): _mask[(z * _mask_n + x) * 4 + 2] = 225
+	for s: Dictionary in sim.sites(): _stamp(Vector2(s.pos.x, s.pos.z), s.radius + 1.0, 0, .6) # trodden ground without trees
 	for b: Vector3 in places.bases: _stamp(Vector2(b.x, b.z), 30, 2, .92)
 	for f: Vector3 in places.flags: _stamp(Vector2(f.x, f.z), 13, 2, .85)
 	_plants(places)

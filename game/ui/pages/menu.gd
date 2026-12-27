@@ -16,8 +16,8 @@ const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "S
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land
-const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep for fifteen minutes.",
-	"M05": "Take the enemy's keep within fifteen minutes.", "M06": "Two castles. Take theirs before they take yours."}
+const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
+	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
 	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King"],
 	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Lord"],
@@ -30,7 +30,7 @@ const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
-var options := {"map": "L01", "weather": "W01", "mode": "M01", "limit": 500, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
+var options := {"map": "L01", "weather": "W01", "mode": "M01", "limit": 500, "lives": 1000, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
 var page := "title"
 var preview: Preview
 var tune := preload("res://ui/pages/tune.gd").new()
@@ -43,7 +43,7 @@ func _start() -> void:
 	Skills.load()
 	muster = Muster.new()
 	muster.load(options, {"race": RACES.map(_first), "enemy_race": RACES.map(_first), "map": MAPS.map(_first), "weather": WEATHERS.map(_first),
-		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "unit": AVAILABLE.filter(func(id: String) -> bool: return id[0] == "U")})
+		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "lives": range(100, 5001, 100), "unit": AVAILABLE.filter(func(id: String) -> bool: return id[0] == "U")})
 	if PLACE.has(options.mode): options.map = PLACE[options.mode]
 	elif options.map in PLACE.values(): options.mode = PLACE.find_key(options.map)
 	add_child(tune)
@@ -61,7 +61,7 @@ func _to_battle() -> void:
 
 func _remember() -> void:
 	var choice := {}
-	for key: String in ["race", "enemy_race", "map", "weather", "mode", "limit", "unit"]: choice[key] = options[key]
+	for key: String in ["race", "enemy_race", "map", "weather", "mode", "limit", "lives", "unit"]: choice[key] = options[key]
 	muster.save(choice)
 
 
@@ -173,11 +173,19 @@ func _setup_page() -> void:
 	sheet.write("Kind of battle", Vector2(70, 644), 27, Kit.title)
 	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 296, 680 + (i / 3) * 54, 290, 50), "token", 22, sheet, Callable(), true)
 	sheet.write("Armies", Vector2(70, 796), 27, Kit.title)
-	_button("token", "%d against %d" % [muster.total(0), muster.total(1)], Rect2(290, 790, 330, 52), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
+	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 790, 330, 52), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
 	var cycle: Button = Tick.make(race, "Day and night", muster.day_cycle, 230)
 	_put(cycle, Vector2(690, 793), sheet)
 	cycle.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
 	if options.mode == "M01": _slider("limit", "Score to win", 872, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
+	elif options.mode in ["M04", "M05"]:
+		_slider("lives", "Lives", 846, 100, 5000, 100, sheet, func(v: float) -> String: return "%d" % v)
+		sheet.write(KIND[options.mode], Vector2(70, 894), 24, Kit.bold)
+		var l: Label = sheet.write("", Vector2(70, 924), 24, Kit.body)
+		refresh.push_back(func() -> void:
+			var ours: int = options.lives if options.mode == "M04" else options.lives * 3
+			l.text = "Up to %d men a side fight at once. The fallen return: we have %d lives, they %d." % [options.lives / 2, ours, options.lives * 4 - ours])
+		refresh[-1].call()
 	else: sheet.write(KIND[options.mode], Vector2(70, 878), 26, Kit.bold)
 
 	var crest := func(id: String) -> Texture2D: return Kit.pic(id, "crest")

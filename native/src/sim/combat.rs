@@ -1,6 +1,11 @@
 //! Harm: blows, arrows, blasts and frost.
 use super::*;
 
+/// Is this arrow the player's?
+fn own_shot(a: &Arrow, p: &Player) -> bool {
+    a.by == p.id && p.id != NONE && !a.fire
+}
+
 impl Sim {
     /// Hurts and throws back every enemy of `team` around a place, less at the rim.
     pub(super) fn burst(&mut self, at: [f32; 3], radius: f32, damage: f32, team: u8, by: u32, fire: Option<[f32; 2]>) {
@@ -60,7 +65,7 @@ impl Sim {
         if !self.units.get(i).is_some_and(|u| u.alive) {
             return;
         }
-        let damage = self.sharpen(i, damage, by, from.is_some());
+        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i);
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;
@@ -147,7 +152,10 @@ impl Sim {
                 self.player.deaths += 1;
             } else if let Some(m) = &mut self.game {
                 if squad != NONE {
-                    m.queue.push_back((tick + RESPAWN_TICKS, team, kind, squad));
+                    let late = if matches!(m.mode, 4 | 5) && self.owners.first().is_some_and(|o| *o != team) { rules::SIEGE_WAIT } else { RESPAWN_TICKS };
+                    // In order of time, for the sides may wait differently long.
+                    let at = m.queue.partition_point(|q| q.0 <= tick + late);
+                    m.queue.insert(at, (tick + late, team, kind, squad));
                 }
             }
         }
@@ -192,7 +200,7 @@ impl Sim {
         let spread = 0.02 * dist * skill.scatter;
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
-        let aim = [dx + gone[0] * time * skill.lead + ex, t.pos[1] + 0.6 * DEFS[t.kind as usize].tall - from[1], dz + gone[1] * time * skill.lead + ez];
+        let aim = [dx + gone[0] * time * skill.lead + ex, Self::aim_height(t) - from[1], dz + gone[1] * time * skill.lead + ez];
         self.arrows.push(Arrow {
             pos: from,
             prev: from,
@@ -204,6 +212,7 @@ impl Sim {
             fire,
             blast: MAGE_FIRE[0],
             pierce: u.kind == 3,
+            through: 0,
         });
     }
 
@@ -219,9 +228,10 @@ impl Sim {
                 for k in 0..3 {
                     a.pos[k] += a.vel[k] * DT / 3.0;
                 }
-                // The player's shots meet the buildings as they look, those of the soldiers only their outlines.
-                let own = a.by == self.player.id && !self.solid.is_empty();
-                let wall = if own { self.solid.crossing(old, a.pos) } else { None };
+                // Shots meet the buildings as they look; without their shapes only the outlines.
+                let real = !self.solid.is_empty();
+                let own = a.by == self.player.id && real;
+                let wall = if real { self.barrier(a, old, a.pos) } else { None };
                 if let Some(k) = wall {
                     a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * (k - 0.05).max(0.0));
                 }
@@ -231,11 +241,11 @@ impl Sim {
                     let o = &units[j];
                     let def = &DEFS[o.kind as usize];
                     let y = a.pos[1] - o.pos[1];
-                    if o.team != a.team && y > 0.0 && y < 1.08 * def.tall && gap(o, def, a.pos[0], a.pos[2]) < 0.45 {
+                    if o.team != a.team && a.through != j as u32 + 1 && y > 0.0 && y < 1.08 * def.tall && gap(o, def, a.pos[0], a.pos[2]) < 0.45 {
                         hit = j as u32;
                     }
                 });
-                if a.fire && (hit != NONE || wall.is_some() || a.pos[1] <= if own { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }) {
+                if a.fire && (hit != NONE || wall.is_some() || a.pos[1] <= if real { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }) {
                     a.pos[1] = a.pos[1].max(terrain.height(a.pos[0], a.pos[2]));
                     let mage = a.blast < BLAST;
                     self.tell(What::Blast, a.pos, a.blast, a.team as f32);
@@ -256,13 +266,17 @@ impl Sim {
                     let armour = self.defs[o.team as usize][o.kind as usize].armour;
                     let through = if a.pierce { (1.0 - armour * 0.5) / (1.0 - armour) } else { 1.0 };
                     self.hurt(hit as usize, a.damage * through * if head { HEADSHOT } else { 1.0 }, Some(a.prev), a.by);
+                    if own_shot(a, &self.player) && self.gifted(places::PIERCE) {
+                        (a.through, a.damage) = (hit + 1, a.damage * 0.8);
+                        continue;
+                    }
                     return false;
                 }
                 if wall.is_some() {
                     return false;
                 }
             }
-            a.life > 0.0 && a.pos[1] > if a.by == self.player.id && !self.solid.is_empty() { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }
+            a.life > 0.0 && a.pos[1] > if !self.solid.is_empty() { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }
         });
         self.arrows = arrows;
     }
