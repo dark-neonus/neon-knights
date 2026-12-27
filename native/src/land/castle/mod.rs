@@ -375,6 +375,14 @@ impl Works {
             && (s.block == NONE || !self.blocks[s.block as usize].covers(x, z))
     }
 
+    /// Both ends of every stretch of floor, its half width, whether a wall stands below, and its castle.
+    pub fn walks(&self) -> Vec<[f32; 9]> {
+        let mut all: Vec<[f32; 9]> = self.decks.iter().flat_map(|d| d.strips.iter().map(|s| [s.a.0, s.y.0, s.a.1, s.b.0, s.y.1, s.b.1, s.w, (s.thick > 0.0) as u8 as f32, d.castle as f32])).collect();
+        all.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        all.dedup();
+        all
+    }
+
     fn site(&self, c: usize) -> Option<&Site> {
         match self.cell.get(c) {
             None | Some(0) => None,

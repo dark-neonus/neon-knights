@@ -179,7 +179,7 @@ impl Solid {
         self.shapes.is_empty()
     }
 
-    fn each(&self, lo: (f32, f32), hi: (f32, f32), mut f: impl FnMut(&[V; 3])) {
+    fn each(&self, lo: (f32, f32), hi: (f32, f32), high: (f32, f32), mut f: impl FnMut(&[V; 3])) {
         if self.n == 0 {
             return;
         }
@@ -208,12 +208,17 @@ impl Solid {
                     if e[0] < 0.0 || e[1] < 0.0 || a[0] >= s.n[0] as f32 || a[1] >= s.n[1] as f32 {
                         continue;
                     }
+                    // Great towers have a hundred metres of stairs over one place: only those at this height count.
+                    let (y0, y1) = ((high.0 - b.pos[1]) / b.scale[1], (high.1 - b.pos[1]) / b.scale[1]);
                     let (u0, u1) = (a[0].max(0.0) as usize, (e[0] as usize).min(s.n[0] - 1));
                     for v in a[1].max(0.0) as usize..=(e[1] as usize).min(s.n[1] - 1) {
                         for u in u0..=u1 {
                             let k = v * s.n[0] + u;
                             for t in &s.list[s.head[k] as usize..s.head[k + 1] as usize] {
-                                f(&s.tris[*t as usize].map(|p| b.out(p)));
+                                let t = &s.tris[*t as usize];
+                                if t[0][1].min(t[1][1]).min(t[2][1]) <= y1 && t[0][1].max(t[1][1]).max(t[2][1]) >= y0 {
+                                    f(&t.map(|p| b.out(p)));
+                                }
                             }
                         }
                     }
@@ -226,7 +231,7 @@ impl Solid {
     pub fn floor(&self, land: &Terrain, x: f32, z: f32, top: f32) -> f32 {
         let mut best = land.ground_at(x, z, top);
         const R: f32 = 0.16;
-        self.each((x - R, z - R), (x + R, z + R), |t| {
+        self.each((x - R, z - R), (x + R, z + R), (best, top), |t| {
             for (dx, dz) in [(0.0, 0.0), (R, 0.0), (-R, 0.0), (0.0, R), (0.0, -R)] {
                 if let Some(y) = over(t, x + dx, z + dz).filter(|y| *y <= top) {
                     best = best.max(y);
@@ -239,7 +244,7 @@ impl Solid {
     /// Lowest surface over a place between two heights.
     pub fn ceiling(&self, x: f32, z: f32, from: f32, to: f32) -> Option<f32> {
         let mut best = f32::MAX;
-        self.each((x, z), (x, z), |t| {
+        self.each((x, z), (x, z), (from, to), |t| {
             if let Some(y) = over(t, x, z).filter(|y| *y > from && *y < to) {
                 best = best.min(y);
             }
@@ -251,7 +256,7 @@ impl Solid {
     pub fn crossing(&self, a: V, b: V) -> Option<f32> {
         let d = sub(b, a);
         let mut best = f32::MAX;
-        self.each((a[0].min(b[0]), a[2].min(b[2])), (a[0].max(b[0]), a[2].max(b[2])), |t| {
+        self.each((a[0].min(b[0]), a[2].min(b[2])), (a[0].max(b[0]), a[2].max(b[2])), (a[1].min(b[1]) - 0.01, a[1].max(b[1]) + 0.01), |t| {
             let (e, f) = (sub(t[1], t[0]), sub(t[2], t[0]));
             let p = cross(d, f);
             let det = dot(e, p);
@@ -275,7 +280,7 @@ impl Solid {
         let mut worst = (0.0f32, [0.0f32; 2]);
         let mut p = Vec::with_capacity(8);
         let (lo, hi) = (y + STEP, y + tall);
-        self.each((x - WIDE, z - WIDE), (x + WIDE, z + WIDE), |t| {
+        self.each((x - WIDE, z - WIDE), (x + WIDE, z + WIDE), (lo, hi), |t| {
             if t[0][1].max(t[1][1]).max(t[2][1]) <= lo || t[0][1].min(t[1][1]).min(t[2][1]) >= hi {
                 return;
             }

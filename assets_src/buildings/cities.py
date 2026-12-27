@@ -679,7 +679,7 @@ def n_castle():
     main, right = (-13, -17), (30.5, -9)
     ways, near, far, free = {}, [], [], []
     for name, at, r, y0, y1, h, ri, y, deg, stops, enter in (
-            ("Vampire's castle", main, 4.6, 36, 76, 46, 3.0, 31.3, 160, ((38, TW.side(main, (-28.8, -23)), 5.6), (57, TW.side(main, (5.4, -19.8)), 1), (64, 90, 1)), False),
+            ("Vampire's castle", main, 4.6, 36, 76, 46, 3.0, 31.3, 160, ((38, TW.side(main, (-31, -25)), 5.6), (57, TW.side(main, (7, -20)), 1), (64, 90, 1)), False),
             ("Tower of bats", (-32, -8), 3.4, D, 34, 32, 2.2, .3, 125, ((18, None, 0),), True), ("Tower of thorns", right, 3.8, D, 52, 45, 2.6, .3, 235, ((20, None, 0), (40, TW.side(right, (14.5, -13)), 1)), True),
             ("Tower of ravens", (14.5, -13), 2.5, 26, 55, 28, 1.65, 40, TW.side((14.5, -13), right), (), True), ("Tower of dust", (7, -20), 2.4, 28, 67, 30, 1.6, 57, TW.side((7, -20), main), (), True),
             ("Tower of whispers", (-31, -25), 3.0, D, 46, 28, 2.0, 38, TW.side((-31, -25), main), (), True)):
@@ -696,7 +696,7 @@ def n_castle():
     closed = list(ps)
     ps = [q for p in n_inside(ps) for q in (carve([p], free, "stone") if p.closed else [p])]
     done = len(ps)
-    ps += skywalk(-8.7, 4.9, 57, -17.6, -19.8) + skywalk(16.3, 27.4, 40, -12.6, -9.6) + skywalk(-28.8, -17.2, 38, -23, -18.5, .7)
+    ps += TW.between(main, 4.2, (7, -20), 2.1, 57) + TW.between((14.5, -13), 2.1, right, 3.3, 40) + TW.between((-31, -25), 2.6, main, 4.2, 38)
     ps += [p for x, y, z in ((-7.6, 17.2, -4.2), (7.6, 17.2, -4.2), (-29.6, 17.4, -4.8), (-20.4, 17.4, -4.8), (17.8, 14.6, -4.8), (26.2, 14.6, -4.8), (-12.5, 31.1, -9), (-4.4, 31.1, -9), (13.8, 31.1, -8.4)) for p in gargoyle(x, y, z, 0, 1.25)]
     for lo, hi in ((-19.6, -8.4), (8.4, 17.2)):  # blind arcade under the eaves
         ps += [p for x in np.arange(lo + .6, hi - .5, 1.2) for p in move(arch_ring(.42, 13.6, 14.9, 15.9, -.05, .2, .16, 4), x, 0, -6)] + [box(lo, hi, 13.35, 13.6, -6.05, -5.65, "trim", core="trim")]

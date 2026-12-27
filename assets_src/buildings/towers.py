@@ -230,3 +230,10 @@ def footbridge(a, b, y, w=1.0):
     """Stone bridge with parapets between two places (x, z)."""
     from cities import skywalk
     return skywalk(a[0], b[0], y, a[1], b[1], w)
+
+
+def between(a, r, b, q, y, w=.95):
+    """Footbridge from the door of one round tower to that of another, along the line between their middles. `r`, `q`: where their walls are."""
+    a, b = np.array(a, float), np.array(b, float)
+    e = (b - a) / np.hypot(*(b - a))
+    return footbridge(a + e * r, b - e * q, y, w)

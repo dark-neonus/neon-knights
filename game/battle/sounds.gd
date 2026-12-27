@@ -41,7 +41,7 @@ func _ready() -> void:
 	# The player hears the music of his own people.
 	var r: String = FOLDER[races[0]]
 	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12"], "sneak": [r + "-T16"], "march": [r + "-T13"], "day": [r + "-T14", r + "-T10"], "night": [r + "-T15"]}
-	night = get_parent().get("options") is Dictionary and get_parent().options.get("weather", "") in ["W06", "W08"] # dusk and night
+	night = get_parent().get("options") is Dictionary and get_parent().options.get("weather", "") in WeatherPresets.DARK # dusk and night
 	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(Assets.sound(id))))
 	var sim: BattleSim = get_parent().get("sim")
 	if sim: _forts = sim.castles()

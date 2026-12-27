@@ -262,6 +262,12 @@ impl BattleSim {
         self.sim.as_mut().expect("setup first").decks[team as usize] = [deck.x, deck.y, deck.z, deck.w].map(|v| v * sim::GREAT);
     }
 
+    /// Every bridge, platform and wall walk of the plans, nine numbers each: both ends, half width, solid below, castle.
+    #[func]
+    fn walks(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.terrain.works.walks()).flatten().collect()
+    }
+
     /// Height of the ground, stairs or wall top under a point.
     #[func]
     fn floor(&self, x: f32, y: f32, z: f32) -> f32 {

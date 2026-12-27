@@ -26,3 +26,6 @@ const WEATHER := {
 		cloud = [Color(.070, .115, .205), Color(.018, .036, .085)], cover = .55, glow = Color(.10, .16, .28), fog = [Color(.070, .125, .235), .0085], shade = .0, snow = 1.0, lamps = 1.4, grade = [.82, 1.08],
 		fall = {count = 1800, box = Vector3(30, 16, 30), fall = Vector3(.4, -1.1, .2), card = Vector2(.04, .04), swirl = .3, colour = Color(.70, .82, 1, .55)}},
 }
+
+## The newer weathers have no classic look and borrow the nearest one.
+static func of(id: String) -> Dictionary: return WEATHER.get(id, WEATHER.get({"W09": "W03", "W12": "W07", "W13": "W08", "W14": "W06"}.get(id, "W08")))

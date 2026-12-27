@@ -30,6 +30,6 @@ func _map(dir: String, map: String, race: String, weathers: PackedStringArray) -
 		for i in 50: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img := screen.get_texture().get_image()
-		if w in ["W06", "W08"]: img.adjust_bcs(1.35, 1.0, 1.0) # dark ones stay readable beside bright paper
+		if w in WeatherPresets.DARK and w != "W14": img.adjust_bcs(1.35, 1.0, 1.0) # dark ones stay readable beside bright paper
 		img.save_jpg("%s/%s_%s%s.jpg" % [dir, map, w, "_" + race if forts else ""], .86)
 	screen.queue_free(); await get_tree().process_frame

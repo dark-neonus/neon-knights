@@ -558,8 +558,9 @@ impl<'a> Mason<'a> {
         let c = go(p, deg, -36.0, 0.0);
         self.put("B09", c, y, deg, [1.0, (h - y + up) / 28.0, 1.0]);
         self.solid(c, deg, (6.0, 6.0), true, h + up + 0.9);
-        self.plank(go(p, deg, -1.5, 0.0), go(p, deg, -5.0, 0.0), (h, h), 1.6);
-        self.plank(go(p, deg, -5.0, 0.0), go(c, deg, 4.0, 0.0), (h, h + up), 1.6);
+        self.plank(go(p, deg, -1.5, 0.0), go(p, deg, -4.0, 0.0), (h, h), 1.6);
+        self.plank(go(p, deg, -4.0, 0.0), go(c, deg, 5.4, 0.0), (h, h + up), 1.6);
+        self.plank(c, go(c, deg, 5.4, 0.0), (h + up, h + up), 1.6);
         self.plank(c, go(c, deg, 0.01, 0.0), (h + up, h + up), 4.4);
         for a in [0.0, 115.0, 245.0] {
             let q = go(c, deg + a, 3.0, 0.0);
