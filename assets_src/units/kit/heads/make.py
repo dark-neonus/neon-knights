@@ -280,7 +280,7 @@ def owl_paint(p, n):
         disc = mix(disc, rgb(150, 112, 74), soft(np.abs(re - rr - .006 * sc) - .0022, .003) * (.55 - .12 * k))
     wobble = .002 * (noise(p, 75, 14) - .5) * 2
     inside = soft(r + wobble - .072, .006) * front * soft(-(y + .082), .02)
-    c = mix(c, disc, inside)
+    c = mix(c, disc * .86, inside)
     rim = soft(np.abs(r + wobble - .079) - .0085, .004) * front * soft(-(y + .090), .02)
     c = mix(c, dark * (1 + .5 * np.clip((noise(p, 130, 15) - .6) * 6, 0, 1))[:, None], rim)
     c = mix(c, brown, soft(np.abs(x) - .007 - np.clip(y - .01, 0, 1) * .25, .006) * soft(-(y - .012), .006) * front)  # dark wedge from the crown to the beak
@@ -291,14 +291,18 @@ def owl_paint(p, n):
         t = np.clip((y - .09) / .13, 0, 1)
         c = mix(c, mix(np.tile(dark, (len(p), 1)), gold, np.clip((noise(p * (1, .25, 1), 190, 21 + i) - .52) * 6, 0, 1)), on)
         c = mix(c, cream, on * soft(chain(q, [np.asarray(v) + (-.009, -.003, .014) for v in pts], (.010, .008, .001)) - .002, .004) * (1 - t * .5))
-    # two round amber eyes, round pupils, looking straight ahead
+    # stern amber eyes: a soft dark surround, the lid's shadow slanting over the top of the iris
     e = np.hypot(np.abs(x) - EYE[0], y - EYE[1])
     eye = soft(-(z - .080), .006)
-    c = mix(c, rgb(30, 18, 10), soft(e - .0285, .0015) * eye)
-    c = mix(c, rgb(222, 140, 22), soft(e - .0235, .0012) * eye)
-    c = mix(c, rgb(250, 188, 48), soft(e - .0180, .003) * eye)
-    c = mix(c, rgb(12, 8, 6), soft(e - .0112, .0012) * eye)
-    c = mix(c, rgb(255, 248, 226), soft(np.hypot(x - np.sign(x) * EYE[0] + .006, y - EYE[1] - .006) - .0035, .0012) * eye)
+    c = mix(c, rgb(46, 29, 17), soft(e - .0240, .011) * eye * .85)
+    c = mix(c, rgb(34, 21, 12), soft(e - .0196, .002) * eye)
+    c = mix(c, rgb(168, 96, 16), soft(e - .0176, .0012) * eye)
+    c = mix(c, rgb(198, 128, 26), soft(e - .0134, .003) * eye)
+    c = mix(c, rgb(12, 8, 6), soft(e - .0084, .0012) * eye)
+    c = mix(c, rgb(236, 216, 176), soft(np.hypot(x - np.sign(x) * EYE[0] + .0045, y - EYE[1] - .0005) - .0023, .0012) * eye)
+    lid = y - (EYE[1] + .0062 + (np.abs(x) - EYE[0]) * .42)  # down to the middle
+    c = mix(c, rgb(40, 25, 15), soft(-lid, .0035) * soft(e - .0225, .006) * eye)
+    c = mix(c, rgb(22, 13, 8), soft(np.abs(lid) - .0018, .0012) * soft(e - .0205, .003) * eye)
     beak = soft(np.minimum(owl_beak(p), cap(q, *NARES)) - .0025, .003)
     c = mix(c, mix(np.tile(rgb(128, 112, 88), (len(p), 1)), rgb(40, 33, 28), np.clip((-y - .004) / .058, 0, 1)), beak)
     c = mix(c, rgb(34, 26, 20), soft(np.linalg.norm(q - (.0115, -.002, .160), axis=1) - .0042, .0015))
@@ -451,10 +455,13 @@ def bear_paint(p, n):
     ex, ey = np.abs(x) - .054, y - .122
     front = soft(ell(q, (.054, .122, .165), (.028, .026, .028)), .004)
     e = np.hypot(ex / 1.25, ey)
-    c = mix(c, rgb(30, 16, 10), soft(e - .0130, .0015) * front)
-    c = mix(c, rgb(150, 92, 40), soft(e - .0078, .0012) * front)
-    c = mix(c, rgb(10, 6, 5), soft(np.hypot(ex, ey) - .0048, .001) * front)
-    c = mix(c, rgb(250, 236, 208), soft(np.hypot(ex + .0028 * np.sign(x), ey - .0032) - .0022, .001) * front)
+    c = mix(c, rgb(46, 27, 17), soft(e - .0125, .010) * front * .8)
+    c = mix(c, rgb(28, 15, 9), soft(e - .0090, .0015) * front)
+    c = mix(c, rgb(92, 50, 22), soft(e - .0062, .0012) * front)
+    c = mix(c, rgb(10, 6, 5), soft(np.hypot(ex, ey) - .0038, .001) * front)
+    c = mix(c, rgb(196, 176, 148), soft(np.hypot(ex + .0022 * np.sign(x), ey - .0012) - .0013, .001) * front)
+    brow_shade = soft(-(ey - .0030 - ex * .30), .004) * soft(np.hypot(ex / 1.5, ey - .004) - .0130, .008)
+    c = mix(c, rgb(34, 19, 11), brow_shade * front * .85)
     paint = rgb(112, 148, 190)
     for pts, radii in (([(.014, .150, .172), (.052, .188, .140), (.098, .200, .075)], (.006, .013, .002)), ([(.038, .158, .172), (.085, .172, .128), (.130, .162, .060)], (.004, .009, .002)),
                        ([(.062, .098, .170), (.105, .080, .125), (.138, .058, .060)], (.005, .011, .002)), ([(.052, .082, .185), (.085, .048, .145), (.110, .012, .095)], (.003, .008, .002))):
