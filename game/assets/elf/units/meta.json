@@ -187,12 +187,12 @@
    "name": "Elf Queen",
    "race": "Elf",
    "tris": [
-    9906,
-    2509,
-    773
+    9960,
+    2554,
+    765
    ],
    "clips": [
-    "u12_sword_idle",
+    "u12_staff_idle",
     "u12_run",
     "u12_attack_slash",
     "u12_attack_backhand",
@@ -210,7 +210,7 @@
     "u12_death_crumple"
    ],
    "states": [
-    "u12_sword_idle",
+    "u12_staff_idle",
     "u12_run",
     "u12_attack_slash",
     "u12_attack_backhand",
@@ -2786,6 +2786,11 @@
   },
   "u16_arms_folded": {
    "start": 15592,
+   "frames": 75,
+   "loop": true
+  },
+  "u12_staff_idle": {
+   "start": 15667,
    "frames": 75,
    "loop": true
   }

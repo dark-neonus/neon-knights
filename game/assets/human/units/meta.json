@@ -1729,6 +1729,11 @@
    "start": 15682,
    "frames": 75,
    "loop": true
+  },
+  "u12_count_idle": {
+   "start": 15757,
+   "frames": 120,
+   "loop": true
   }
  },
  "units": {
@@ -2398,12 +2403,12 @@
    "name": "King",
    "race": "Human",
    "tris": [
-    9928,
-    2588,
-    799
+    9906,
+    2585,
+    778
    ],
    "clips": [
-    "u12_sword_idle",
+    "u12_count_idle",
     "u12_run",
     "u12_attack_slash",
     "u12_attack_backhand",
@@ -2421,7 +2426,7 @@
     "u12_death_crumple"
    ],
    "states": [
-    "u12_sword_idle",
+    "u12_count_idle",
     "u12_run",
     "u12_attack_slash",
     "u12_attack_backhand",

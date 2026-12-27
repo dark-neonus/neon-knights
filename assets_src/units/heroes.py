@@ -297,9 +297,12 @@ def crown_royal(lod):
         x = V3(np.cos(a), 0, -np.sin(a))
         h = .056 if i % 2 == 0 else .044
         q = [(-.0055, 0), (.0055, 0), (.0045, h * .52), (.0185, h * .44), (.0185, h * .86), (.0045, h * .78), (.0075, h * 1.18), (-.0075, h * 1.18), (-.0045, h * .78), (-.0185, h * .86), (-.0185, h * .44), (-.0045, h * .52)]
+        if lod == 2:
+            q = [(-.018, 0), (.018, 0), (0, h * 1.18)]
         ps.append(S.rigid(S.place(strip(plate(q, .006, "bright", None, .002)), aim(at(a, .107, .020), V3(0, 1, 0) + d * .16, d)), "Head"))
         if lod < 2:
             ps.append(gem(at(a, .109, .0), .0095 if i % 2 == 0 else .006, lod, "gem1", shine=.7))
+        if lod == 0:
             ps.append(gem(at(a, .114, .020 + h * .65), .0052, lod, "gem1", shine=.7))
             m = at(a + o, .106, 0)
             e = V3(np.cos(a + o), 0, -np.sin(a + o))
@@ -340,7 +343,7 @@ def mantle(lod):
     for a in (lo, -lo) if lod < 2 else ():
         ps.append(keep(sweep([at(a, j) for j in range(5)], [.010, .014, .016, .015, .010], pick(lod, 5, 4), "white", hold)))
     v, f, rng = [], [], np.random.default_rng(3)
-    for i in range(pick(lod, 310, 90, 0)):  # tufts: three flat triangles each, one over the other like feathers
+    for i in range(pick(lod, 310, 56, 0)):  # tufts: three flat triangles each, one over the other like feathers
         j = (i % 5) * .92 + rng.uniform(0, .35)
         a = lo - .10 + (2 * np.pi - 2 * lo + .20) * ((i * .61803) % 1)
         q = lambda h, off: at(a, int(min(max(h, 0), 4.999)), off) * (1 - max(h, 0) % 1) + at(a, min(int(max(h, 0)) + 1, 5), off) * (max(h, 0) % 1)
@@ -473,7 +476,7 @@ def gown(lod):
         f = .055 * np.clip((.95 - y) / .8, 0, 1) * (lod < 2)
         rows.append([(rx * np.sin(a) * (1 + f * np.cos(a * 10)), y, (zf if np.cos(a) > 0 else zb) * np.cos(a) * (1 + f * np.cos(a * 10)) - .025) for a in np.linspace(-np.pi, np.pi, k + 1)])
     rows = np.array(rows)
-    on = lambda p: keep({**p, "w": legs_follow(p["v"], .02, 1.0, .62)})
+    on = lambda p: keep({**p, "w": legs_follow(p["v"], .02, 1.0, .80)})
     return [on(S.grid(rows, "cape", closed=False, smooth=75)), on(S.grid((rows * [.97, 1, .97])[:4][:, ::-1], "lining", closed=False, smooth=75))]
 
 
@@ -484,7 +487,7 @@ def elf_queen(fit, body, lod):
     n, on = pick(lod, 20, 11, 6), front_of(fit)
     ps = queen_head(lod, on) + wreath(lod) + gown(lod)
     ps += [torso_([(-.02, .012), (.2, .010), (.45, .010), (.60, .010), (.68, .008)], n, "damask", smooth=70), torso_([(.60, -.002), (.72, -.003), (.86, -.002), (.98, -.001), (1.05, -.006)], n, "flesh", smooth=80),
-           S.rigid(S.lathe([(.165, 1.440), (.125, 1.478), (.074, 1.502), (.050, 1.530), (.044, 1.56)], pick(lod, 16, 10, 6), "flesh", rz=.72, center=(0, 0, -.026), smooth=80), "spine_03"),
+           S.rigid(S.lathe([(.165, 1.440), (.125, 1.478), (.074, 1.502), (.050, 1.530), (.044, 1.56)], pick(lod, 16, 10, 6), "flesh", rz=.60, center=(0, 0, -.026), smooth=80), "spine_03"),
            torso_([(-.02, .026), (.18, .026), (.32, .024), (.42, .016)], pick(lod, 16, 8, 5), "engraved", arc=(-1.7, 1.7), smooth=60), torso_([(-.02, .024), (.36, .015)], pick(lod, 7, 5, 3), "damask", arc=(1.65, 2 * np.pi - 1.65), smooth=60)]
     if lod < 2:
         top = lambda x: 1.362 + .046 * abs(np.sin(x * 1.75)) ** .7  # heart-shaped neckline
@@ -499,16 +502,16 @@ def elf_queen(fit, body, lod):
                 ps.append(keep({**strip(p), "w": trunk(p["v"])}))
         ps += [disc(on(0, 1.045, .030), [(.030, -.006), (.034, .002), (.026, .010)], lod, "bright", "spine_01"), gem(on(0, 1.045, .040), .023, lod, "gem1", "spine_01", .9, rz=.5)]
         # Collar of gold with blue stones.
-        rows = [[(r * np.sin(a), y - dy * max(np.cos(a), 0) ** 2, r * z * np.cos(a) - .026 + .010 * max(np.cos(a), 0)) for a in np.linspace(-np.pi, np.pi, pick(lod, 25, 13))] for r, y, z, dy in ((.128, 1.462, .80, .050), (.108, 1.486, .80, .040), (.074, 1.508, .80, .018), (.056, 1.538, .90, .004), (.050, 1.556, 1.0, 0))]
+        rows = [[(r * np.sin(a), y - dy * max(np.cos(a), 0) ** 2, r * z * np.cos(a) - .026 + .010 * max(np.cos(a), 0)) for a in np.linspace(-np.pi, np.pi, pick(lod, 25, 13))] for r, y, z, dy in ((.128, 1.462, .80, .050), (.104, 1.490, .88, .034), (.074, 1.512, .92, .012), (.056, 1.538, .90, .004), (.050, 1.556, 1.0, 0))]
         rows = np.array(rows)
         for j in (0, 1):
             for q in rows[j]:
                 if q[2] > .02 and abs(q[0]) < .12:
-                    q[2] = max(q[2], on(q[0], q[1], .036 - .005 * j)[2])
-        ps.append(S.rigid(S.grid(rows, "braid", closed=False, smooth=60, tile=(3, 1)), "spine_03"))
+                    q[2] = max(q[2], on(q[0], q[1], .044 - .005 * j)[2])
+        ps.append(S.rigid(S.grid(rows, "bright", closed=False, smooth=60, tile=(3, 1)), "spine_03"))
         for i in range(pick(lod, 9, 5)):
             a = (i / (pick(lod, 9, 5) - 1) * 2 - 1) * 1.25
-            q = on(.120 * np.sin(a), 1.466 - .050 * np.cos(a) ** 2, .041)
+            q = on(.120 * np.sin(a), 1.466 - .050 * np.cos(a) ** 2, .050)
             ps += [gem(q + V3(0, .006, .004), .0085 if i % 2 == 0 else .006, lod, "gem2", "spine_03", .7), S.rigid(strip(S.place(leaf(.040, .020, "bright", bend=-.1, n=2), aim(q, (np.sin(a) * .5, -1, .35), (np.sin(a), 0, np.cos(a))))), "spine_03")]
     ps += petals(lod, (15, 9, 5), 1.005, (.152, .134), lambda a: .215 + .055 * np.cos(a), .098, "plain", .26, -.12)
     ps += petals(lod, (14, 7, 0), 1.010, (.158, .140), lambda a: .135 + .035 * np.cos(a), .060, "bright", .30, -.14, n=(3, 2, 2))
@@ -540,7 +543,7 @@ def elf_queen(fit, body, lod):
             ps += [limb_("upperarm", "lowerarm", ["upperarm"], [(.60, .012), (.64, .018), (.68, .012)], m, "bright", s, smooth=50), gem(B["lowerarm_" + s] * .55 + B["hand_" + s] * .45 + [0, .050, 0], .011, lod, "gem2", "lowerarm_" + s, .7)]
             p = S.place(leaf(.11, .062, "bright", bend=-.12, n=3), aim(B["lowerarm_" + s] * .75 + B["hand_" + s] * .25 + [0, .030, 0], (-sg, .42, 0), (0, 1, 0)))
             ps.append(S.rigid(strip(p), "lowerarm_" + s))
-        ps += [limb_("calf", "foot", ["calf"], [(.1, .008), (.5, .008), (1.0, .010)], pick(lod, 8, 5, 3), "damask", s), sabaton(s, lod, "bright")]
+        ps += [limb_("calf", "foot", ["calf"], [(.62, .006), (.8, .008), (1.0, .010)], pick(lod, 8, 5, 3), "damask", s), sabaton(s, lod, "bright")]
     return ps + [(U.cut(body, body["w"][:, IDX["hand_l"]] + body["w"][:, IDX["hand_r"]] > .3), pick(lod, 360, 90, 16))]
 
 
@@ -679,8 +682,8 @@ def dracula(lod, hands, sword):
     g = np.array([[(x * np.sin(a), y, x * z * np.cos(a) - .030) for a in np.linspace(.62, 2 * np.pi - .62, pick(lod, 22, 12, 7))] for x, y, z in ((.225, 1.300, .84), (.222, 1.390, .82), (.190, 1.455, .80), (.110, 1.490, .92))])
     ps += [skin(S.grid(g, "damask", closed=False, smooth=80), "spine_03")] + ([skin(S.grid(g[:, ::-1] * [.96, 1, .96], "lining", closed=False, smooth=80), "spine_03")] if lod < 2 else [])
     for s in "lr":
-        sg, o, m = 1 if s == "l" else -1, B["upperarm_" + s], pick(lod, 14, 9, 5)
-        rows = [[(sg * x, y + ry * np.cos(a), z + rz * np.sin(a)) for a in np.arange(m) * 2 * np.pi / m] for x, y, z, ry, rz in ((.070, 1.415, -.030, .088, .100), (.130, 1.408, -.030, .088, .128), (o[0] * sg, o[1] - .022, o[2], .084, .118), (o[0] * sg + .070, o[1] - .014, o[2], .080, .102), (o[0] * sg + .160, o[1] - .010, o[2], .086, .094), (o[0] * sg + .260, o[1] - .016, o[2], .100, .104))]
+        sg, o, m = 1 if s == "l" else -1, B["upperarm_" + s], pick(lod, 18, 9, 5)
+        rows = [[(sg * x, y + ry * np.cos(a), z + rz * np.sin(a)) for a in np.arange(m) * 2 * np.pi / m] for x, y, z, ry, rz in ((.070, 1.420, -.030, .050, .070), (.130, 1.408, -.030, .088, .128), (o[0] * sg, o[1] - .022, o[2], .084, .118), (o[0] * sg + .070, o[1] - .014, o[2], .080, .102), (o[0] * sg + .160, o[1] - .010, o[2], .086, .094), (o[0] * sg + .260, o[1] - .016, o[2], .100, .104))]
         p = S.grid(np.array(rows)[:, :: sg], "damask", smooth=85, double=lod < 2)
         w, t = np.zeros((len(p["v"]), len(BONES))), np.clip((abs(p["v"][:, 0]) - .11) / (o[0] * sg + .03 - .11), 0, 1)
         w[:, IDX["upperarm_" + s]], w[:, IDX["clavicle_" + s]], w[:, IDX["spine_03"]] = t * t, t * (1 - t), 1 - t
