@@ -2,13 +2,14 @@ class_name Settings
 ## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
 
 const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
-const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks", "cheats", "blood", "fps", "frames"]
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks", "cheats", "blood", "fps", "frames", "shake"]
 const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
-	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5], "map": [0, 2], "frames": [0, 2]}
+	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5], "map": [0, 2], "frames": [0, 2], "shake": [0., 1.]}
 
 static var path := "user://settings.cfg"
 static var sensitivity := 1.   # multiplier
 static var fov := 80.          # degrees
+static var shake := .7         # of the camera at blows, 0..1
 static var master := .8        # volumes: 0..1
 static var music := .6
 static var effects := .8
@@ -63,6 +64,7 @@ static func read(key: String) -> Variant:
 	match key:
 		"sensitivity": return sensitivity
 		"fov": return fov
+		"shake": return shake
 		"master": return master
 		"music": return music
 		"effects": return effects
@@ -85,6 +87,7 @@ static func write(key: String, value: Variant) -> void:
 	match key:
 		"sensitivity": sensitivity = value
 		"fov": fov = value
+		"shake": shake = value
 		"master": master = value
 		"music": music = value
 		"effects": effects = value

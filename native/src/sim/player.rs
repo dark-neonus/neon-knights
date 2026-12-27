@@ -1,6 +1,13 @@
 //! What the player does: entering, walking, fighting.
 use super::*;
 
+impl Player {
+    /// Share of the weapon's harm that the blow under way does.
+    fn blow(&self) -> f32 {
+        (0.9 + 1.4 * self.power + self.bonus) * self.mult
+    }
+}
+
 impl Sim {
     /// Puts the player on the field. Point 0 is the base, 1.. are flags. False if that place or the pool is not available.
     pub fn enter(&mut self, kind: u8, point: usize) -> bool {
@@ -81,7 +88,7 @@ impl Sim {
         }
         if self.player.engine != 0 {
             self.player.strike |= input.attack > 0.0;
-            self.player.power = if input.attack > 0.0 { input.attack } else { self.player.power };
+            self.player.power = if input.attack > 0.0 { input.attack.min(1.0) } else { self.player.power };
         }
         if input.ladder {
             self.place_ladder(u.team, &u.pos.clone(), 9.0);
@@ -94,6 +101,14 @@ impl Sim {
         u.poise -= DT;
         u.yaw = input.yaw;
         let stunned = u.stun > 0.0;
+        let p = &mut self.player;
+        if input.block {
+            // Raised again too soon it does not parry.
+            p.guard = if p.guard == 0.0 && p.rest > 0.0 { 1.0 } else { p.guard + DT };
+            p.rest = PARRY_REST;
+        } else {
+            (p.guard, p.rest) = (0.0, p.rest - DT);
+        }
         let busy = input.walk != [0.0; 2] || input.jump || input.attack > 0.0 || input.block || self.player.air > 0.0 || stunned || u.strike >= 0.0;
         self.player.calm = if busy { 0.0 } else { self.player.calm + DT };
         if self.player.calm > REST {
@@ -105,10 +120,28 @@ impl Sim {
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
         let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
 
-        // Blow or shot.
+        // Blow or shot. A click a little before he is ready is kept; earlier ones are lost and break the rhythm.
         let mut breath = false;
-        if input.attack > 0.0 && u.cooldown <= 0.0 && !stunned {
-            self.player.power = input.attack.min(1.0);
+        let since = -u.cooldown;
+        let mut attack = input.attack;
+        let p = &mut self.player;
+        if attack > 0.0 && u.cooldown > 0.0 {
+            if u.cooldown <= BUFFER {
+                p.queued = attack;
+            } else if !self.magic.heroes[0].winged {
+                p.rash = true;
+            }
+        } else if u.cooldown <= 0.0 {
+            attack = attack.max(p.queued);
+        }
+        if attack > 0.0 && u.cooldown <= 0.0 && !stunned {
+            // Above 1: a held blow let go at its best.
+            let (rash, timely) = (p.rash, !p.rash && since <= RHYTHM);
+            (p.queued, p.rash, p.blows) = (0.0, false, p.blows + 1);
+            p.power = attack.min(1.0);
+            p.chain = if def.ranged || rash { 0 } else if timely && p.chain > 0 && p.chain < 3 { p.chain + 1 } else { 1 };
+            p.bonus = if def.ranged || !timely { 0.0 } else { CHAIN[(p.chain == 3) as usize] };
+            p.mult = if attack > 1.0 { PERFECT } else if rash && !def.ranged { RASH } else { 1.0 };
             self.player.combo = (self.player.combo + 1) % 4;
             u.anim = ANIM_ATTACK + self.player.combo;
             u.anim_t = 0.2;
@@ -121,7 +154,8 @@ impl Sim {
                 let (p, v) = (self.player.power, if fire { 34.0 + 18.0 * self.player.power } else if bolt { 84.0 } else { 38.0 + 46.0 * self.player.power });
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
                 let from = [u.pos[0] + sy * 0.5, u.pos[1] + 0.86 * def.tall + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
-                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, damage: def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, from: from[1], blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt, through: 0 });
+                let (mult, grade) = (self.player.mult, if self.player.mult > 1.0 { 2 } else if p < 0.4 { 0 } else { 1 });
+                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, grade, damage: mult * def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, from: from[1], blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt, through: 0 });
                 self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
             } else {
                 u.strike = 0.16;
@@ -138,6 +172,7 @@ impl Sim {
                 u.strike = -1.0;
             } else if u.strike < 0.0 {
                 struck = true;
+                let (eye, pitch) = (u.pos[1] + 0.86 * def.tall + if riding { SADDLE } else { 0.0 }, input.pitch.clamp(-1.3, 1.3).tan());
                 let (reach, units) = (def.range + if riding { 1.2 } else { 0.7 } + def.wide - 0.45, &self.units);
                 self.bodies(u.pos[0], u.pos[2], reach + 0.5, |j| {
                     let o = &units[j];
@@ -146,7 +181,12 @@ impl Sim {
                     let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / far;
                     let l = gap(o, &DEFS[o.kind as usize], u.pos[0], u.pos[2]);
                     if o.alive && o.team != u.team && level(&u, o) && l < reach && (facing > 0.72 || l < 0.9 && facing > 0.2) {
-                        blows.push((l * (2.0 - facing), j));
+                        // How far the view passes by his body, sideways and up or down, over the distance.
+                        let side = ((dx * u.yaw.cos() - dz * u.yaw.sin()).abs() - DEFS[o.kind as usize].wide * 0.5).max(0.0);
+                        let high = if matches!(o.kind, RIDER | MOUNTED) { SADDLE } else { 0.0 } + DEFS[o.kind as usize].tall;
+                        let y = eye + pitch * (dx * u.yaw.sin() + dz * u.yaw.cos()).max(0.0);
+                        let off = (y - y.clamp(o.pos[1] + 0.2, o.pos[1] + high)).abs();
+                        blows.push(((side + off) / far.max(1.0) + 0.08 * l + if facing > 0.0 { 0.0 } else { 1.0 }, j));
                     }
                 });
                 blows.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -244,26 +284,33 @@ impl Sim {
         }
         if u.strike < 0.0 && struck && !def.ranged && blows.is_empty() {
             if let Some(k) = self.engine_foe(&u, def.range) {
-                self.hurt_engine(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
+                self.hurt_engine(k, def.damage * self.player.blow() * GATE_HARM * 2.0);
             }
         }
         if let Some(k) = gate {
-            self.hurt_gate(k, def.damage * (0.9 + 1.4 * self.player.power) * GATE_HARM * 2.0);
+            self.hurt_gate(k, def.damage * self.player.blow() * GATE_HARM * 2.0);
         }
-        let p = self.player.power;
+        let (p, mult) = (self.player.power, self.player.mult);
+        let grade = if mult > 1.0 || self.player.chain == 3 { 2 } else if mult < 1.0 || p < 0.4 && self.player.chain < 2 { 0 } else { 1 };
         if wave {
             let (at, radius) = ([u.pos[0] + u.yaw.sin() * 1.2 * def.scale, u.pos[1], u.pos[2] + u.yaw.cos() * 1.2 * def.scale], if u.kind == HERO { WAVE * (0.45 + 0.55 * p) } else { QUAKE + 1.0 });
             self.tell(What::Wave, at, radius, p);
-            self.burst(at, radius, def.damage * (0.9 + 0.8 * p), u.team, i as u32, None);
+            self.player.grade = grade;
+            self.burst(at, radius, def.damage * (0.9 + 0.8 * p) * mult, u.team, i as u32, None);
         }
         if breath {
             self.chill(&u, i as u32, &def);
         }
-        // A full-power blow cuts through up to three men, a quick one hits one.
+        // A full-power blow cuts through up to three men, the third of a chain through two, a quick one hits one.
         let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 9.75 { 2.0 } else { 1.0 };
-        for (n, (_, j)) in blows.into_iter().take(if p > 0.7 || u.kind == 5 { 3 } else { 1 }).enumerate() {
+        let third = self.player.chain == 3;
+        for (n, (_, j)) in blows.into_iter().take(if p > 0.7 || u.kind == 5 { 3 } else if third { 2 } else { 1 }).enumerate() {
             let k = charge * against(u.kind, self.units[j].kind);
-            self.hurt(j, def.damage * k * (0.9 + 1.4 * p) * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
+            self.player.grade = grade;
+            self.hurt(j, def.damage * k * self.player.blow() * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
+            if third {
+                self.units[j].shove = self.units[j].shove.map(|v| v * 1.6);
+            }
         }
     }
 

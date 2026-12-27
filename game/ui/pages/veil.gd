@@ -99,7 +99,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 	var sheet := _board(Rect2(at, Vector2(900, 860)))
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
-		["effects", "Battle sounds", .01], ["voices", "Voices", .01]]
+		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Camera shake", .01]]
 	var y := 124.
 	var first: Control
 	for r: Array in rows:
@@ -114,7 +114,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 			show_value.call(v)
 			Cfg.apply())
 		if not first: first = s
-		y += 51.
+		y += 45.
 	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
 	var foes := ButtonGroup.new()
 	for q in 5:

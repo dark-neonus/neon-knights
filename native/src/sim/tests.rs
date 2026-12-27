@@ -815,3 +815,63 @@ fn armies_fight_in_lines() {
     let sum = |k: usize| n.iter().map(|n| n[k]).sum::<u32>();
     assert!(sum(1) > 50 && sum(2) > 50 && sum(3) > 10 && sum(4) > 5);
 }
+
+/// The hero on open ground, facing +Z, and the harm the man before him takes.
+fn swordsman() -> (Sim, usize) {
+    let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (262.0, 256.0)]);
+    assert!(s.enter(HERO, 0));
+    s.player.input = Input::default();
+    let id = s.player.id as usize;
+    (s.units[id].yaw, s.units[id].pos) = (0.0, [256.0, s.terrain.height(256.0, 256.0), 256.0]);
+    (s, id)
+}
+
+/// Stands a man there, his back to the hero, who does nothing.
+fn dummy(s: &mut Sim, f: usize, x: f32, z: f32) {
+    let u = &mut s.units[f];
+    let y = s.terrain.height(256.0 + x, 256.0 + z);
+    (u.pos, u.yaw, u.hp, u.stun, u.poise, u.cooldown, u.shove, u.vel) = ([256.0 + x, y, 256.0 + z], 0.0, 1e6, 9.0, 9.0, 9.0, [0.0; 2], [0.0; 2]);
+}
+
+#[test]
+fn a_blow_takes_the_man_at_the_crosshair() {
+    let (mut s, id) = swordsman();
+    let near = s.spawn(1, 0, 0.0, 0.0, 0.0) as usize;
+    let aimed = s.spawn(1, 0, 0.0, 0.0, 0.0) as usize;
+    let place = |s: &mut Sim| {
+        (s.units[id].pos, s.units[id].yaw) = ([256.0, s.terrain.height(256.0, 256.0), 256.0], 0.0);
+        dummy(s, near, -0.9, 1.3);
+        dummy(s, aimed, 0.0, 2.2);
+    };
+    place(&mut s);
+    s.player.input.attack = 0.2;
+    for _ in 0..8 {
+        s.step();
+    }
+    assert!(s.units[aimed].hp < 1e6 && s.units[near].hp == 1e6, "{} {}", s.units[aimed].hp, s.units[near].hp);
+}
+
+#[test]
+fn rhythm_beats_spam() {
+    // Harm a second over half a minute; `click` answers with the strength of a blow let go this tick.
+    let harm = |click: &dyn Fn(u32, f32) -> f32| {
+        let (mut s, id) = swordsman();
+        let foe = s.spawn(1, 0, 0.0, 0.0, 0.0) as usize;
+        let mut sum = 0.0;
+        for t in 0..30 * 30 {
+            (s.units[id].pos, s.units[id].yaw) = ([256.0, s.terrain.height(256.0, 256.0), 256.0], 0.0);
+            dummy(&mut s, foe, 0.0, 1.5);
+            s.player.input.attack = click(t, s.units[id].cooldown);
+            s.step();
+            s.events.clear();
+            sum += 1e6 - s.units[foe].hp;
+        }
+        sum / 30.0
+    };
+    let spam = harm(&|t, _| if t % 5 == 0 { 0.1 } else { 0.0 });
+    let rhythm = harm(&|_, wait| if wait > 0.1 && wait < 0.15 || wait < -1.0 { 0.1 } else { 0.0 });
+    // Held: the charge of 0.65 s begins when he is ready.
+    let (full, best) = (harm(&|_, wait| if wait < -0.95 { 1.0 } else { 0.0 }), harm(&|_, wait| if wait < -0.65 { 1.5 } else { 0.0 }));
+    println!("harm a second: spam {spam:.1}, rhythm {rhythm:.1}, held {full:.1}, perfect {best:.1}");
+    assert!(rhythm > 1.5 * spam && best > full * 1.15);
+}

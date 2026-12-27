@@ -63,6 +63,16 @@ const HEALING: f32 = 0.06;
 const HORSE_SPEED: f32 = 12.75;
 /// How much higher a rider sits.
 const SADDLE: f32 = 0.95;
+/// The player's blows. A click this long before he is ready is kept; a blow this long after it still keeps the rhythm.
+const BUFFER: f32 = 0.25;
+const RHYTHM: f32 = 0.5;
+/// Harm added to a blow in rhythm and to the third one, what a held blow let go at its best gives, what a hurried click keeps.
+const CHAIN: [f32; 2] = [0.25, 1.0];
+const PERFECT: f32 = 1.25;
+const RASH: f32 = 0.85;
+/// A shield raised this long before a blow lands parries it; it must have been down for a while.
+const PARRY: f32 = 0.2;
+const PARRY_REST: f32 = 0.4;
 /// Share of a blow that a gate feels.
 const GATE_HARM: f32 = 0.3;
 /// Men this far above or below each other cannot touch.
@@ -320,6 +330,8 @@ pub struct Arrow {
     through: u32,
     /// Height it was shot from.
     from: f32,
+    /// The player's: how well it was let go, see `Player::grade`.
+    grade: u8,
 }
 
 /// Something that can be heard or shown. Meaning of `a` and `b` depends on the kind.
@@ -336,7 +348,7 @@ pub enum What {
     Fall,
     Hurt,       // a: unit kind + 100 * team, b: seed
     Cry,        // a: -1 a squad gets new orders or charges, -2 the horn: a battle line forms; b: team
-    PlayerHit,  // the player hurt someone; a: 1 if it killed
+    PlayerHit,  // the player hurt someone; a: 1 if it killed, b: how well, see `Player::grade`
     PlayerHurt, // a: angle to the attacker, b: damage
     PlayerDied, // a: kind of the killer or -1
     Flag,       // a: flag, b: new owner or -1
@@ -357,6 +369,7 @@ pub enum What {
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
     Place,      // a place of places.rs changes hands; a: its number, b: new owner
     Champion,   // the enemy's hero; a: 0 appears, 1 falls, 2 returns, b: team
+    Parry,      // the player parried a blow; pos: the attacker
 }
 
 #[derive(Clone, Copy)]
@@ -516,6 +529,23 @@ pub struct Player {
     pub fall: f32,
     power: f32,
     combo: u8,
+    /// A click that came a little early; an earlier one, which breaks the rhythm; the blows of the chain so far.
+    queued: f32,
+    rash: bool,
+    pub chain: u8,
+    /// Added to the blow under way, and what multiplies it.
+    bonus: f32,
+    mult: f32,
+    /// Blows and shots let go.
+    pub blows: u32,
+    /// How well the blow that lands went: 0 weak, 1 good, 2 perfect or the third, 3 stopped, 4 head.
+    grade: u8,
+    /// Seconds the shield has been up, and until it may parry again.
+    guard: f32,
+    rest: f32,
+    /// Whom he parried, and until which tick that one is open.
+    parried: u32,
+    open: u32,
     pub kills: u32,
     pub deaths: u32,
     /// He rides the ghost horse.
