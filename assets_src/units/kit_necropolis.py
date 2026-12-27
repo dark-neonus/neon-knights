@@ -18,7 +18,7 @@ from folk import ON_BACK, WORK
 from flyers import FLYER, Vampire
 from common import B, skin
 from kit import necropolis_parts as P
-from kit import necropolis_beast
+from kit import necropolis_beast, beast_pack
 import giants
 from kit.core import merge, move, facing, draped, unit
 from kit.necropolis_parts import SIDES, HEAD
@@ -1504,7 +1504,7 @@ if __name__ == "__main__":
         if uid == "N-U11":  # the great beast: skeleton, gait, clips and deck of the old one (giants.py), only the look is new
             beast = necropolis2.GIANT_
             make = lambda lod: [clean(x) for x in necropolis_beast.spider(beast, lod, lambda l: necropolis2.n_u01(l)[:-1])]
-            return u | dict(beast=beast, make=make, states=giants.GIANT, extra=beast.extra() | {"kit": True}, pack=lambda ps, lod: U.pack(ps), budget=(14000, 4000, 1200))
+            return u | dict(beast=beast, make=make, states=giants.GIANT, extra=beast.extra() | {"kit": True}, pack=beast_pack.pack, budget=(14000, 4000, 1200))
         if uid == "N-U14":
             def fly(lod):
                 K.lod, K.count = lod, 0

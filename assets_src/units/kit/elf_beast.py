@@ -7,6 +7,7 @@ from heroes import ell, cap, join, mirrored
 from more import near
 from . import heads
 from .elf_parts import leaf, lit
+from .beast_pack import opened
 
 UP = np.array((0, 1.0, 0))
 FRONT = ((.24, .96, .44), (.27, .54, .435), (.28, .15, .48))  # hip, knee, ankle, as the bones of giants.Bear
@@ -28,11 +29,11 @@ def field(p):
 
 def paint(c):
     x, y, z = np.abs(c[:, 0]), c[:, 1], c[:, 2]
-    out = np.full(len(c), "fur", object)
-    out[y < .34] = "leather"  # dark paws
-    out[(y < .80) & (y > .45) & (x < .17)] = "leather"  # the shaded belly and inner legs
-    edge = 1.24 + .06 * np.sin(z * 17) + .05 * np.sin(x * 31 + z * 7)
-    out[(y > edge) & (z < .50)] = "moss"  # the mossy back, a ragged edge
+    out = np.full(len(c), "pelt", object)
+    out[(y < .76) | ((y < .90) & (x < .17))] = "pelt_d"  # legs and belly
+    edge = 1.17 + .07 * np.sin(z * 17) + .06 * np.sin(x * 31 + z * 7)
+    out[(y > edge) & (z < .52)] = "moss"  # the mossy back, a ragged edge
+    out[(y > .93) & (z < .46) & (x > .20) & (np.sin(z * 13 + 1.3) + np.sin(y * 19 + x * 6) > 1.05)] = "moss"  # patches down the flanks
     return out.astype(str)
 
 
@@ -69,7 +70,7 @@ def tufts(K, w):
     for i, (y, z) in enumerate(spots[:K.n(6, 4)]):
         for s in (-1, 1):
             x = surface_x(y, z, s)
-            ps.append(leaf(K, (x + s * .004, y + .075, z), (s * .10, -1, -.34), (s, .25, 0), .15 + .02 * (i % 3), .10, "leather" if i % 2 else "fur", w, two=False))
+            ps.append(leaf(K, (x + s * .004, y + .075, z), (s * .10, -1, -.34), (s, .25, 0), .15 + .02 * (i % 3), .10, "pelt_d" if i % 2 else "pelt", w, two=False))
     return ps
 
 
@@ -205,13 +206,12 @@ def wood(K, b):
                 a = j * 2 * np.pi / K.n(5, 3) + i
                 d = np.array((np.sin(a), 0, np.cos(a)))
                 ps.append(leaf(K, (px, py, pz), d + (0, .25, 0), (0, 1, 0), .12, .055, "leaf" if i % 2 else "crown", w, two=False))
-    # the waterfall: pale streaks of different length from between the stones down the right flank
-    for i, (dz, foot) in enumerate(((-.040, .80), (0, .66), (.038, .92))[:K.n(3, 2, 1)]):
-        path = []
-        for q, h in enumerate(np.linspace(1.36, foot, K.n(5, 4, 3))):
-            z = back - .11 + dz - .008 * q
-            path.append((-.14 if q == 0 else surface_x(h, z, -1) - .022 - .006 * q, h, z))
-        ps.append(K.tube(path, np.linspace(.018, .007, len(path)), "white" if i != 2 else "steel", 4, w=w, flat=.5, up=(1, 0, 0), caps=(False, False)))
+    for s in (-1, 1):  # a few thick vines from the moss down over chest and shoulders
+        for i, path in enumerate((((1.30, .44), (1.14, .36), (.98, .45), (.80, .40)), ((1.24, .20), (1.06, .27), (.90, .18), (.76, .22)), ((1.22, -.44), (1.02, -.36), (.88, -.47)))[:K.n(3, 2, 0)]):
+            pts = [(surface_x(h, z, s) + s * .018, h, z) for h, z in path]
+            ps.append(K.tube(pts, np.linspace(.028, .012, len(pts)), "crown_d", K.n(5, 4), w=w, caps=(False, False)))
+            for j, q in enumerate(pts[1:]):
+                ps.append(leaf(K, q, (s * .2, -1, .5 if (i + j) % 2 else -.5), (s, .3, 0), .12, .07, "crown" if j % 2 else "leaf", w, two=False))
     return ps
 
 
@@ -242,6 +242,19 @@ def bear(b, K, lod, driver):
             segs += [(b.i[u], hip - UP * .17, knee, .125), (b.i[l], knee, ankle, .115), (b.i[f], ankle - UP * .04, sole + (0, .05, .17), .13)]
         b.kit_weights = near(segs, .035)
     head = b.w("head")
-    ps = [body(K, b.kit_weights), heads.piece(K, "bear", mat="bearhead_w", at=np.array((0, 1.17, .86)), scale=1.62, w=head)]
-    ps += tufts(K, b.kit_weights) + claws(K, b) + antlers(K, b) + deck(K, b) + banners(K, b) + wood(K, b) + hung(K, b)
+    face = heads.piece(K, "bear", mat="bearhead_w", at=np.array((0, 1.17, .86)), scale=1.62, w=head)
+    y = face["v"][:, 1]  # the locks under the chin: drawn up, so fewer of them show and they lie flatter
+    face["v"] = np.c_[face["v"][:, 0], np.where(y < 1.08, 1.08 - (1.08 - y) * .45, y), face["v"][:, 2]]
+    ps = [body(K, b.kit_weights), face]
+    def front(x, y):  # the face's surface at this spot
+        d = np.hypot(face["v"][:, 0] - x, face["v"][:, 1] - y)
+        return face["v"][d < .035, 2].max(initial=1.09)
+    for s in (-1, 1):  # small deep eyes that glow amber
+        ps.append(lit(K.ball((s * .100, 1.381, front(s * .100, 1.381) - .004), .015, .012, .010, "glow", K.n(7, 5, 3), K.n(4, 3, 3), w=head), .35))
+    if K.lod < 2:  # a vine round the brow
+        brow = [(x, y, front(x, y) + .012) for x, y in ((-.19, 1.40), (-.11, 1.455), (0, 1.47), (.11, 1.455), (.19, 1.40))]
+        ps.append(K.tube(brow, .014, "crown_d", K.n(5, 4), w=head, caps=(False, False)))
+        for i, q in enumerate(brow):
+            ps.append(leaf(K, q, ((i - 2) * .5, .5 if i % 2 else -.3, -.2), (0, .3, 1), .085, .050, "crown" if i % 2 else "leaf", head, two=False))
+    ps += tufts(K, b.kit_weights) + claws(K, b) + antlers(K, b) + opened(deck(K, b)) + banners(K, b) + wood(K, b) + hung(K, b)
     return ps + b.driver(driver, lod)

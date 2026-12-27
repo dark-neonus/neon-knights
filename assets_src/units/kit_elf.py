@@ -16,7 +16,7 @@ from kit import heads
 from kit.eyes import eyes, FEMALE, surface
 from elf2 import HORSE, EAGLE, FLYER, WORK, GIANT_
 import giants
-from kit import elf_beast
+from kit import elf_beast, beast_pack
 from elf import head, hands
 import atlas
 from more import HORSE_STATES
@@ -1645,7 +1645,7 @@ if __name__ == "__main__":
                         budget=(6500, 2000, 500) if uid == "E-U08" else (8000, 2700, 900), extra={"kit": True}, source="Horse by Lyndon (CC0), adapted; " + drawn)
         if uid == "E-U11":  # skeleton, gait, clips and deck of the old bear (giants.py), only the look is new
             make = lambda lod: elf_beast.bear(GIANT_, K, lod, lambda l: maker(u02)(l)[:-2])
-            return dict(name=name, beast=GIANT_, make=make, states=giants.GIANT, extra=GIANT_.extra() | {"kit": True}, pack=lambda ps, lod: U.pack(ps), budget=(14000, 4000, 1200), source=drawn)
+            return dict(name=name, beast=GIANT_, make=make, states=giants.GIANT, extra=GIANT_.extra() | {"kit": True}, pack=beast_pack.pack, budget=(14000, 4000, 1200), source=drawn)
         if uid == "E-U14":
             return dict(name=name, beast=EAGLE, make=fn, states=FLYER, budget=EAGLE.BUDGET, extra={"kit": True}, source=drawn)
         states = [s.split("_", 1)[1] for s in OLD[uid]["states"][:6]]  # the same movements as before
