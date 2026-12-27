@@ -648,12 +648,12 @@ def u07():
     ps.append(sculpted_head("bear", "bearhead"))
 
     # the collar of the armour stands round the neck: the fur goes down inside it
-    a = np.linspace(-np.pi, np.pi, K.n(17, 11, 7))
+    a = np.linspace(-np.pi, np.pi, K.n(13, 9, 7))
     ring = lambda r, y, dip: np.stack([np.sin(a) * r, y - dip * np.clip(np.cos(a), 0, 1), np.cos(a) * r * np.where(np.cos(a) > 0, 1.14, .92) + .012], 1)
-    rows = [ring(.215, 1.455, .0), ring(.190, 1.515, .025), ring(.172, 1.565, .060)]
+    rows = [ring(.215, 1.455, .0), ring(.172, 1.565, .060)]
     armour = [K.grid(rows, "bronze", closed=False, out=("axis", np.array([(0, r[:, 1].mean(), .012) for r in rows])), w="spine_03")]
     if K.lod < 2:
-        armour.append(K.tube(rows[-1], .013, "gold", K.n(5, 4, 3), w="spine_03", caps=(False, False)))
+        armour.append(K.tube(rows[-1], .013, "gold", 3, w="spine_03", caps=(False, False)))
 
     def shell(tris, axis, centre, rows, mat, n=None, **kw):
         if K.lod == 2:
@@ -677,7 +677,7 @@ def u07():
             if K.lod < 2:
                 ps.append(leaf(K, (x, .105, z - .075), (q * dx, -.55, 1), (0, 1, .4), .085, .042, "fur", "foot_" + s, two=False))
         if K.lod < 2:
-            for i, a in enumerate(np.linspace(0, 2 * np.pi, K.n(13, 7), endpoint=False)):
+            for i, a in enumerate(np.linspace(0, 2 * np.pi, K.n(9, 6), endpoint=False)):
                 d = V(np.sin(a), 0, np.cos(a))
                 ps.append(leaf(K, V(q * .118, .175, -.035) + d * .082, d * .45 + (0, -1, 0), d, .095, .050, ("fur", "coat_d")[i % 2], "calf_" + s, two=False))
     ps += E.hang([(.95, 1.0, .295), (.83, 1.05, .265), (.70, 1.1, .235)], -.11, .11, 1, "cloth_b", "band_knot", point=.11, curve=.7, most=.85)

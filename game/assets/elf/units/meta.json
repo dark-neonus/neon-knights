@@ -141,9 +141,9 @@
    "name": "Elven Archer",
    "race": "Elf",
    "tris": [
-    8695,
-    1861,
-    416
+    8470,
+    1880,
+    415
    ],
    "clips": [
     "u03_bow_idle",
@@ -326,9 +326,9 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8949,
-    1994,
-    435
+    8991,
+    1996,
+    432
    ],
    "clips": [
     "u07_great_idle",
