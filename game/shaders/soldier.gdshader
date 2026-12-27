@@ -10,7 +10,7 @@ uniform bool own_picture = false; // units built from the kit of their people: i
 uniform float kit_row = 0.25; // height of a row of four cells on a kit picture
 uniform vec2 surface[40]; // roughness and metalness of each of its cells
 uniform sampler2D shade : filter_linear_mipmap, hint_default_white; // baked shade of the hero from close by, CUSTOM1 is the place on it
-uniform vec3 team_a : source_color = vec3(0.050, 0.092, 0.200); // dark navy
+uniform vec3 team_a : source_color = vec3(0.064, 0.116, 0.250); // dark navy
 uniform vec3 team_b : source_color = vec3(0.250, 0.050, 0.042); // wine red
 varying flat vec3 team;
 varying vec2 near;

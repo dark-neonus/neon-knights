@@ -21,7 +21,7 @@ def main(out):
     steel, dark, mail, gold, leather, linen, wool, fur, quilt = map(sw, range(9))
     m = lambda s, **k: S.material(s, CELL, **k)
     p = {"steel": m(steel, keep=.12, contrast=.8, gain=.56) * (1.0, .95, .87), "dark": m(dark, keep=.2, contrast=.7, gain=1.1),
-         "mail": m(mail, repeat=4, keep=.0, contrast=.65, gain=.90), "gold": m(gold, keep=.15, contrast=.75, gain=.76),
+         "mail": m(mail, repeat=4, keep=.0, contrast=.65, gain=.90), "gold": m(gold, keep=.15, contrast=.75, gain=.66),
          "leather": m(leather, keep=.2, contrast=.7, gain=.60), "linen": m(linen, repeat=2, contrast=.75, tint=(150, 136, 112)),
          "wool": (m(wool, repeat=2, contrast=.85, gain=.76), .2), "fur": m(fur, keep=.5),
          "quilt": m(quilt, repeat=3, keep=.1, contrast=.8, tint=(152, 136, 108)), "lionfur": m(fur, keep=.5, tint=(124, 94, 56)),
@@ -41,7 +41,7 @@ def main(out):
     k = orn.shape[0] / 2048
     cut = lambda *b: S.cut_out(orn, [int(v * k) for v in b])
     orn_cut = cut
-    cut = lambda *b: (lambda c, a: (S.strokes(c, 6) * (.74, .70, .62), a))(*orn_cut(*b))  # aged gold
+    cut = lambda *b: (lambda c, a: (S.strokes(c, 6) * (.65, .61, .53), a))(*orn_cut(*b))  # aged gold
     lion, ramp, sun = cut(64, 106, 690, 806), cut(763, 122, 1272, 811), cut(1330, 117, 1985, 790)
     star, rosette, lily, seal = cut(99, 904, 525, 1333), cut(581, 906, 1005, 1333), cut(1079, 901, 1444, 1336), cut(1519, 906, 1948, 1333)
     wool_, gold_, steel_, linen_ = p["wool"][0], p["gold"], p["steel"], p["linen"]
@@ -55,7 +55,7 @@ def main(out):
     for name, (top, bottom) in {"band_sun": (1444, 1587), "band_vine": (1640, 1783), "band_zig": (1839, 1948)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1945 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
-        band = S.resize(band, w, STRIP_H) * (.74, .70, .62)
+        band = S.resize(band, w, STRIP_H) * (.65, .61, .53)
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
     # the horse and the king's face, painted for the older models: copied, so a new face there arrives here by a rebuild
     im = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float) / 255
