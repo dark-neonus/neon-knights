@@ -39,6 +39,8 @@ pub struct Eyes {
     /// When every plot was last looked at.
     pub(super) looked: Vec<u32>,
     pub hordes: Vec<Horde>,
+    /// When any enemy was last seen.
+    met: u32,
 }
 
 impl Eyes {
@@ -99,8 +101,8 @@ impl Sim {
         })
     }
 
-    /// The men of a team look around.
-    pub(super) fn look(&self, eyes: &mut Eyes, team: usize) {
+    /// The men of a team look around. `spent`: the enemy has no more men to send.
+    pub(super) fn look(&self, eyes: &mut Eyes, team: usize, spent: bool) {
         let n = (self.terrain.size / PLOT).ceil() as usize;
         let plot = |p: &[f32; 3]| (p[2] / PLOT) as usize * n + (p[0] / PLOT) as usize;
         eyes.looked.resize(n * n, 0);
@@ -142,6 +144,14 @@ impl Sim {
         eyes.sights.retain(|s| eyes.looked[s.plot as usize] != now && s.seen + keep > now);
         for (c, (k, v)) in foes.into_iter().filter(|f| eyes.looked[f.0] == now) {
             eyes.sights.push(Sight { plot: c as u32, n: k, at: (v[0] / k, v[1] / k), go: (v[2] / k, v[3] / k), seen: now });
+        }
+        if eyes.sights.iter().any(|s| s.seen == now) {
+            eyes.met = now;
+        }
+        // Of the last few men of a beaten army the country people tell after a minute, or the search would never end.
+        let left: Vec<&Unit> = self.units.iter().filter(|u| u.alive && u.team as usize != team && !civil(u)).collect();
+        if now > eyes.met + 60 * 30 && left.len() < 25 && spent {
+            eyes.sights = left.iter().map(|u| Sight { plot: plot(&u.pos) as u32, n: 1.0, at: (u.pos[0], u.pos[2]), go: (0.0, 0.0), seen: now }).collect();
         }
         // Plots that touch belong to one horde.
         eyes.hordes.clear();

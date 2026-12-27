@@ -349,6 +349,10 @@ impl Sim {
                 want = [dx * k, dz * k];
             } else {
                 want = self.climb(&u, deck);
+                if want == [0.0; 2] && u.post == NONE {
+                    u.hunt = NONE; // nobody gets up there: on with his orders
+                    want = terrain.follow(self.path(&u, self.game.as_ref().and_then(|m| self.aim(m, &u))), &u.pos);
+                }
             }
         } else {
             let goal = self.game.as_ref().and_then(|m| self.aim(m, &u));

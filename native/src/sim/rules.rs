@@ -68,6 +68,9 @@ impl Sim {
         let t = self.terrain.clone();
         for u in self.units.iter_mut().filter(|u| u.alive && u.post != NONE) {
             let p = &t.works.castles[u.post as usize / 4096].posts[u.post as usize % 4096];
+            if t.stairs_to(&u.pos, p.deck) == NONE {
+                continue;
+            }
             u.pos = [p.at.0, t.works.decks[p.deck as usize].height(p.at.0, p.at.1), p.at.1];
             (u.prev, u.deck) = (u.pos, p.deck);
         }

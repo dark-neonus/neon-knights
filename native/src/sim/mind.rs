@@ -129,7 +129,7 @@ impl Sim {
                 continue;
             }
             let mut eyes = std::mem::take(&mut m.eyes[team]);
-            self.look(&mut eyes, team);
+            self.look(&mut eyes, team, m.pool[1 - team] <= 0);
             self.think_for(&mut m, team, &eyes, &bands, alive);
             m.eyes[team] = eyes;
         }
@@ -183,7 +183,9 @@ impl Sim {
             let ahead = m.mode < 2 && held * 2 > flags && m.score[team] > m.score[1 - team] + 0.12 * m.limit;
             if hunting {
                 s.kind = HUNT;
-                s.goal = (0..flags).max_by_key(|k| (near[*k], Some(*k) == theirs, -off(m.flags[*k].pos, mid) as i32)).unwrap();
+                // First the enemy's castle, if somebody is still in it.
+                let shut = |k: usize| Some(k) == theirs && !ours(&m.flags[k]);
+                s.goal = (0..flags).max_by_key(|k| (shut(*k) && (near[*k] > 0 || eyes.hordes.is_empty()), near[*k], shut(*k), -off(m.flags[*k].pos, mid) as i32)).unwrap();
             } else if end == STAND {
                 // To the nearest of our flags, or simply together.
                 s.kind = STAND;
@@ -211,7 +213,7 @@ impl Sim {
         let reach: Vec<f32> = walled.iter().map(|w| w.unwrap_or(120.0)).collect();
         // Enemies in and before their own castle are what the siege is for.
         let at_home = |h: &Horde| theirs.is_some_and(|k| off(h.at, m.flags[k].pos) < reach[k] - 60.0);
-        let away: Vec<Horde> = eyes.hordes.iter().copied().filter(|h| !at_home(h) || end == HUNT).collect();
+        let away: Vec<Horde> = eyes.hordes.iter().copied().filter(|h| !at_home(h) || end == HUNT && theirs.is_some_and(|k| ours(&m.flags[k]))).collect();
         let mut engaged = vec![0.0f32; away.len()];
         for &k in &mine {
             let (b, q) = (bands[k], &m.squads[k]);
@@ -240,7 +242,7 @@ impl Sim {
                 MEET => {}
                 GUARD if !ours(&m.flags[q.goal]) && far > 60.0 || near[q.goal] == 0 && age > 25 * 30 => next = FREE,
                 GARRISON if home.is_none() || s.kind == HUNT => next = FREE,
-                SCOUT if age > 150 * 30 || to.is_none_or(|t| off(t, b.at) < 45.0) => next = FREE,
+                SCOUT if s.kind == HUNT && !eyes.hordes.is_empty() || age > 150 * 30 || to.is_none_or(|t| off(t, b.at) < 45.0) => next = FREE,
                 FETCH if age > 200 * 30 || self.places.get(q.what as usize).is_none_or(|p| p.owner == team as i8) => next = FREE,
                 RESERVE => next = FREE,
                 _ => {}
@@ -248,7 +250,7 @@ impl Sim {
             if next == MEET {
                 // The horde nearest to where he was sent, or to himself.
                 let from = to.filter(|_| q.job == MEET).unwrap_or(b.at);
-                let h = (0..away.len()).filter(|h| away[*h].n >= 4.0).map(|h| (off(away[h].at, from).min(off(away[h].at, b.at)), h)).filter(|h| h.0 < 260.0).min_by(|a, b| a.0.total_cmp(&b.0));
+                let h = (0..away.len()).filter(|h| away[*h].n >= if end == HUNT { 1.0 } else { 4.0 }).map(|h| (off(away[h].at, from).min(off(away[h].at, b.at)), h)).filter(|h| h.0 < 260.0).min_by(|a, b| a.0.total_cmp(&b.0));
                 match h {
                     // Enough men are on them already: the others go on with what they were sent for.
                     Some((d, h)) if d > 45.0 && engaged[h] > if q.job == MEET { 1.7 } else { 1.2 } * away[h].n + 6.0 => next = if q.job == MEET { FREE } else { q.job },
@@ -312,7 +314,7 @@ impl Sim {
 
         // --- hordes that come for what is ours are met on their way
         let mut out = engaged.iter().sum::<f32>();
-        for (i, h) in away.iter().enumerate().filter(|h| h.1.n >= 8.0) {
+        for (i, h) in away.iter().enumerate().filter(|h| h.1.n >= 8.0 || end == HUNT) {
             let speed = h.go.0.hypot(h.go.1);
             let asset = (0..flags).filter(|k| Some(*k) == home || ours(&m.flags[*k])).map(|k| {
                 let p = m.flags[k].pos;
