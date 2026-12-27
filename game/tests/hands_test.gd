@@ -17,7 +17,7 @@ func _ready() -> void:
 		if args.size() > 2: await _throw(race, cam, folder); continue
 		for k: int in Hands.GEAR:
 			for i in CASES.size():
-				var h := Hands.new(); h.race = race; cam.add_child(h); h.equip(k)
+				var h := Hands.new(); h.race = race; h.item = [0, k / 10 - 1][int(k > 20)]; cam.add_child(h); h.equip(k if k < 21 else 11 if k % 10 == 1 else 14)
 				if CASES[i] == "wind": h.charge = .9
 				if CASES[i] == "hit": h.release()
 				for n in (8 if CASES[i] == "hit" else 60): h.update(1.0 / 60, 0.0, false, CASES[i] == "block")

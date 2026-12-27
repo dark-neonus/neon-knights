@@ -1,5 +1,5 @@
 //! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
-use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIMS, BEAST, DEFS, DT, FLYER, HERO, KINDS, ON_HORSE, WITH_WINGS, NONE, Sim, Unit, angle_delta, crew};
+use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIM_WORK, ANIMS, BEAST, DEFS, DT, FLYER, HERO, KINDS, ON_HORSE, WITH_WINGS, NONE, Sim, Unit, angle_delta, crew};
 use crate::sim::groups::CAPTAIN;
 use godot::classes::MultiMesh;
 use godot::prelude::*;
@@ -39,7 +39,9 @@ pub struct Eye {
 type Clips = [[[Clip; ANIMS]; LOOKS]; 2];
 /// After the kinds: a captain with his bow.
 const BOWMAN: usize = KINDS;
-const LOOKS: usize = KINDS + 1;
+/// Then peasant man and woman, each with a hoe and with a hammer in hand.
+const TOOLS: usize = KINDS + 1;
+const LOOKS: usize = KINDS + 5;
 
 #[derive(Default)]
 pub struct Crowd {
@@ -73,7 +75,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
     // Below 0: how frozen he is.
     let dead = if (ANIM_DEATH..ANIM_GUARD).contains(&u.anim) { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
-    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else if u.look == WITH_WINGS { FLYER as usize } else { u.kind as usize });
+    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else if matches!(u.kind, 14 | 15) && (ANIM_WORK..ANIM_WORK + 2).contains(&u.anim) { TOOLS + (u.kind as usize - 14) * 2 + (u.anim - ANIM_WORK) as usize } else if u.look == WITH_WINGS { FLYER as usize } else { u.kind as usize });
     let raised = &clips[team][kind][(ANIM_GUARD + u.anim.min(ANIM_RUN)) as usize];
     let sits = u.look == ON_HORSE && u.anim < ANIM_DEATH; // the hero has no shield; his clip for it is the seat on a horse
     let raised = if sits { &clips[team][kind][ANIM_GUARD as usize] } else { raised };

@@ -18,13 +18,20 @@ def soldier_mat():
     n = Nodes("soldier")
     t = n("TexImage", image=bpy.data.images.load(f"{A}/{FOLDER}/atlas.png", check_existing=True))
     t.image.alpha_mode = "CHANNEL_PACKED"
+    # Heroes and beasts have a sheet of their own: their UVs lie below the atlas, see soldier.gdshader.
+    uv = n("UVMap", uv_map="UVMap").outputs[0]
+    b = n("TexImage", image=bpy.data.images.load(f"{A}/{FOLDER}/beasts.png", check_existing=True))
+    b.image.alpha_mode = "CHANNEL_PACKED"
+    n.t.links.new(n("VectorMath", {0: uv, 1: (1, .5, 1), 2: (0, 1, 0)}, operation="MULTIPLY_ADD").outputs[0], b.inputs[0])
+    own = n.math("LESS_THAN", n("SeparateXYZ", {0: uv}).outputs[1], 0.0)
+    rgb, alpha = n.mix(own, t.outputs["Color"], b.outputs["Color"]), n.math("ADD", n.math("MULTIPLY", t.outputs["Alpha"], n.math("SUBTRACT", 1.0, own)), n.math("MULTIPLY", b.outputs["Alpha"], own))
     marks = n("SeparateXYZ", {0: n("UVMap", uv_map="UVMap.001").outputs[0]}).outputs
     tint, glow = marks[0], n.math("SUBTRACT", 1.0, marks[1])
-    k = n.math("MAXIMUM", tint, n.math("DIVIDE", n.math("SUBTRACT", 1.0, t.outputs["Alpha"]), .8))
-    hsv = n("SeparateColor", {"Color": t.outputs["Color"]}, mode="HSV").outputs
-    lum = n("RGBToBW", {0: t.outputs["Color"]}).outputs[0]
+    k = n.math("MAXIMUM", tint, n.math("DIVIDE", n.math("SUBTRACT", 1.0, alpha), .8))
+    hsv = n("SeparateColor", {"Color": rgb}, mode="HSV").outputs
+    lum = n("RGBToBW", {0: rgb}).outputs[0]
     dyed = n.mix(1.0, (*TEAM,), n("CombineXYZ", {i: n.math("MULTIPLY_ADD", lum, 1.5) for i in range(3)}).outputs[0], "MULTIPLY")
-    c = n.mix(k, t.outputs["Color"], dyed)
+    c = n.mix(k, rgb, dyed)
     met = n.math("MULTIPLY", n.ramp(hsv[1], .2, .1), n.math("SUBTRACT", 1.0, k))
     grime = n.noise(14, 7, .7)
     c = n.mix(n.math("MULTIPLY", n.ramp(grime, .5, .8), .5), c, (.03, .02, .012))

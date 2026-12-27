@@ -141,6 +141,29 @@ func with_bow(lod: int) -> ArrayMesh:
 	_cache[key] = m
 	return m
 
+## The fist of the right hand in the pose the meshes are made in, as `rig.grip_matrix("r")` gives it: tools lie along its Y.
+const FIST := Transform3D(Vector3(-.0036, -1.0, -.0062), Vector3(-.1677, -.0055, .9858), Vector3(-.9858, .0045, -.1677), Vector3(-.8188, 1.4239, -.07))
+## One of the people with a tool in his right hand. Ghosts work without.
+func with_tool(id: String, tool: String, lod: int) -> ArrayMesh:
+	if lod > 2 or not (meta.units[id].get("work", {}) as Dictionary).has("hoe"): return mesh(id, lod)
+	var key := "%s/%s/%d" % [id, tool, lod]
+	if _cache.has(key): return _cache[key]
+	var man := mesh(id, lod).surface_get_arrays(0)
+	var root: Node = (load("res://assets/human/units/%s.glb" % tool) as PackedScene).instantiate() # all atlases have the same tiles
+	var t := (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.surface_get_arrays(0); root.free()
+	var at: PackedVector3Array = t[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = t[Mesh.ARRAY_NORMAL]; var custom := PackedFloat32Array()
+	for i in at.size(): at[i] = FIST * at[i]; n[i] = FIST.basis * n[i]; custom.append_array([14, 14, 1, 0])
+	t[Mesh.ARRAY_VERTEX] = at; t[Mesh.ARRAY_NORMAL] = n
+	var base: int = man[Mesh.ARRAY_VERTEX].size(); var index: PackedInt32Array = man[Mesh.ARRAY_INDEX]
+	for i: int in t[Mesh.ARRAY_INDEX]: index.append(base + i)
+	for k in Mesh.ARRAY_CUSTOM0:
+		if man[k] != null and t[k] != null: man[k].append_array(t[k])
+	man[Mesh.ARRAY_CUSTOM0].append_array(custom); man[Mesh.ARRAY_INDEX] = index
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, man, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_cache[key] = m
+	return m
+
 ## Corners of the long things a hand holds: joined pieces that hang on that hand alone. Bones as in poses.gd.
 static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:
 	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
