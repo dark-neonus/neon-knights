@@ -16,7 +16,7 @@ def birch(base):
     n = base.shape[0]
     im = Image.new("L", (n, n), 0)
     d, rng = ImageDraw.Draw(im), np.random.default_rng(7)
-    for _ in range(9):  # a few large cracks run down the grain
+    for _ in range(13):  # a few large cracks run down the grain
         x, y = rng.uniform(0, n), rng.uniform(0, n)
         pts = [(x, y)]
         for _ in range(int(rng.integers(3, 6))):
@@ -111,11 +111,11 @@ def main(out):
     p["leaf_au"] = S.put(p["gold"], 1, (leaf_o[0] * .66, leaf_o[1]), .92)
     p["bearhead"], p["owlhead"] = heads.cell("bear"), heads.cell("owl")  # the sculpted heads of kit/heads
     p["bearhead"] = (p["bearhead"][0] * .80, p["bearhead"][1])
-    p["teal"] = flat((64, 214, 190))
-    p["leaf_red"] = m(leaf, keep=.15, contrast=.4, tint=(160, 74, 32))
-    p["robe_red"] = m(weave, repeat=6, keep=.15, contrast=.25, tint=(92, 34, 26))
+    p["teal"] = flat((52, 160, 144))
+    p["leaf_red"] = m(leaf, keep=.15, contrast=.35, tint=(116, 62, 34))
+    p["robe_red"] = m(weave, repeat=6, keep=.15, contrast=.25, tint=(78, 34, 26))
     p["greygreen"] = m(wood, keep=.2, contrast=.4, tint=(128, 134, 104))
-    p["birch"] = birch(m(wood, keep=.2, contrast=.35, tint=(176, 170, 152)))
+    p["birch"] = birch(m(wood, keep=.2, contrast=.35, tint=(146, 134, 114)))
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
@@ -124,7 +124,8 @@ def main(out):
     # the queen's face, hair and crown, painted for the older models: copied, so a new face there arrives here by a rebuild
     hero = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float)[3072:4096, 1024:2048] / 255
     p["hero"] = hero[..., :3], hero[..., 3]
-    del p["bark"]  # only a swatch: gold and the trunk grain come from it
+    del p["bark"], p["feather"], p["jerkin"]  # bark is only a swatch; the other two gave their cells to the eagle
+    p["eaglehead"], p["eaglebody"] = heads.cell("eaglehead"), heads.cell("eaglebody")
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row
     like = {"gold": (.55, .30), "bronze": (.56, .30), "bronze_d": (.52, .30), "steel": (.52, .22), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
