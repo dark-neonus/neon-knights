@@ -47,9 +47,9 @@
    "name": "Skeleton",
    "race": "Necropolis",
    "tris": [
-    8293,
-    1998,
-    458
+    8410,
+    1988,
+    476
    ],
    "clips": [
     "u01_sword_idle",
@@ -186,9 +186,9 @@
    "name": "Skeleton Archer",
    "race": "Necropolis",
    "tris": [
-    8378,
-    1997,
-    472
+    8544,
+    1998,
+    491
    ],
    "clips": [
     "u03_bow_idle",
@@ -232,9 +232,9 @@
    "name": "Bone Crossbowman",
    "race": "Necropolis",
    "tris": [
-    8747,
-    1968,
-    484
+    8757,
+    1979,
+    497
    ],
    "clips": [
     "u04_xbow_idle",
@@ -278,9 +278,9 @@
    "name": "Grave Knight",
    "race": "Necropolis",
    "tris": [
-    8724,
-    1929,
-    491
+    8552,
+    1933,
+    483
    ],
    "clips": [
     "u05_block",
@@ -325,9 +325,9 @@
    "name": "Dread Guard",
    "race": "Necropolis",
    "tris": [
-    8673,
-    1887,
-    450
+    8699,
+    1908,
+    466
    ],
    "clips": [
     "u06_great_idle",
@@ -372,9 +372,9 @@
    "name": "Abomination",
    "race": "Necropolis",
    "tris": [
-    8937,
-    2170,
-    687
+    8713,
+    2135,
+    696
    ],
    "clips": [
     "u07_great_idle",
@@ -418,9 +418,9 @@
    "name": "Black Knight",
    "race": "Necropolis",
    "tris": [
-    5730,
-    1738,
-    422
+    7049,
+    2408,
+    765
    ],
    "clips": [
     "ride_idle",
@@ -453,8 +453,9 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Generated horse, rider and armour",
-   "own_rig": true
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "own_rig": true,
+   "kit": true
   },
   "N-U09": {
    "name": "Lich",
@@ -797,9 +798,9 @@
    "name": "Dracula",
    "race": "Necropolis",
    "tris": [
-    9995,
-    2599,
-    764
+    9851,
+    2549,
+    765
    ],
    "clips": [
     "u12_count_idle",
@@ -837,15 +838,16 @@
     "u12_death_thrown",
     "u12_death_crumple"
    ],
-   "source": "Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U13": {
    "name": "Captain of the Dead",
    "race": "Necropolis",
    "tris": [
-    4218,
-    1766,
-    604
+    8863,
+    2133,
+    776
    ],
    "clips": [
     "u13_sword_idle",
@@ -883,15 +885,16 @@
     "u13_death_thrown",
     "u13_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U13r": {
    "name": "Captain of the Dead on his horse",
    "race": "Necropolis",
    "tris": [
-    7068,
-    2573,
-    868
+    7449,
+    2616,
+    850
    ],
    "clips": [
     "ride_idle",
@@ -924,8 +927,9 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
-   "own_rig": true
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "own_rig": true,
+   "kit": true
   },
   "N-U14": {
    "name": "Vampire",
@@ -1089,9 +1093,9 @@
    "name": "Bone Pikeman",
    "race": "Necropolis",
    "tris": [
-    4785,
-    1284,
-    318
+    8817,
+    2198,
+    670
    ],
    "clips": [
     "u17_pike_idle",
@@ -1129,7 +1133,8 @@
     "u17_death_thrown",
     "u17_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   }
  },
  "weapons": {
@@ -1732,155 +1737,155 @@
    "frames": 24,
    "loop": true
   },
-  "pike_idle": {
-   "start": 4546,
-   "frames": 75,
-   "loop": true
-  },
-  "pike_run": {
-   "start": 4621,
-   "frames": 28,
-   "loop": true
-  },
   "ride_idle": {
-   "start": 4649,
+   "start": 4546,
    "frames": 72,
    "loop": true
   },
   "ride_run": {
-   "start": 4721,
+   "start": 4618,
    "frames": 16,
    "loop": true
   },
   "ride_slash_right": {
-   "start": 4737,
+   "start": 4634,
    "frames": 33,
    "loop": false
   },
   "ride_slash_left": {
-   "start": 4770,
+   "start": 4667,
    "frames": 33,
    "loop": false
   },
   "ride_thrust": {
-   "start": 4803,
+   "start": 4700,
    "frames": 33,
    "loop": false
   },
   "ride_rear_strike": {
-   "start": 4836,
+   "start": 4733,
    "frames": 39,
    "loop": false
   },
   "ride_hit_a": {
-   "start": 4875,
+   "start": 4772,
    "frames": 20,
    "loop": false
   },
   "ride_hit_b": {
-   "start": 4895,
+   "start": 4792,
    "frames": 20,
    "loop": false
   },
   "ride_rear_back": {
-   "start": 4915,
+   "start": 4812,
    "frames": 60,
    "loop": false
   },
   "ride_death_left": {
-   "start": 4975,
+   "start": 4872,
    "frames": 56,
    "loop": false
   },
   "ride_death_right": {
-   "start": 5031,
+   "start": 4928,
    "frames": 56,
    "loop": false
   },
   "giant_idle": {
-   "start": 5087,
+   "start": 4984,
    "frames": 90,
    "loop": true
   },
   "giant_walk": {
-   "start": 5177,
+   "start": 5074,
    "frames": 54,
    "loop": true
   },
   "giant_swing_left": {
-   "start": 5231,
+   "start": 5128,
    "frames": 72,
    "loop": false
   },
   "giant_swing_right": {
-   "start": 5303,
+   "start": 5200,
    "frames": 72,
    "loop": false
   },
   "giant_toss": {
-   "start": 5375,
+   "start": 5272,
    "frames": 72,
    "loop": false
   },
   "giant_stomp": {
-   "start": 5447,
+   "start": 5344,
    "frames": 72,
    "loop": false
   },
   "giant_flinch": {
-   "start": 5519,
+   "start": 5416,
    "frames": 26,
    "loop": false
   },
   "giant_stumble": {
-   "start": 5545,
+   "start": 5442,
    "frames": 80,
    "loop": false
   },
   "giant_death": {
-   "start": 5625,
+   "start": 5522,
    "frames": 100,
    "loop": false
   },
   "fly_idle": {
-   "start": 5725,
+   "start": 5622,
    "frames": 90,
    "loop": true
   },
   "fly_run": {
-   "start": 5815,
+   "start": 5712,
    "frames": 60,
    "loop": true
   },
   "fly_dash": {
-   "start": 5875,
+   "start": 5772,
    "frames": 33,
    "loop": false
   },
   "fly_hit_a": {
-   "start": 5908,
+   "start": 5805,
    "frames": 24,
    "loop": false
   },
   "fly_hit_b": {
-   "start": 5932,
+   "start": 5829,
    "frames": 24,
    "loop": false
   },
   "fly_tumble": {
-   "start": 5956,
+   "start": 5853,
    "frames": 60,
    "loop": false
   },
   "fly_death_a": {
-   "start": 6016,
+   "start": 5913,
    "frames": 64,
    "loop": false
   },
   "fly_death_b": {
-   "start": 6080,
+   "start": 5977,
    "frames": 64,
    "loop": false
+  },
+  "pike_idle": {
+   "start": 6041,
+   "frames": 75,
+   "loop": true
+  },
+  "pike_run": {
+   "start": 6116,
+   "frames": 28,
+   "loop": true
   },
   "u01_sword_idle": {
    "start": 6144,
@@ -2279,826 +2284,826 @@
   },
   "u12_count_run": {
    "start": 9426,
-   "frames": 48,
+   "frames": 22,
    "loop": true
   },
   "u12_count_slash": {
-   "start": 9474,
+   "start": 9448,
    "frames": 36,
    "loop": false
   },
   "u12_count_back": {
-   "start": 9510,
+   "start": 9484,
    "frames": 36,
    "loop": false
   },
   "u12_count_claw": {
-   "start": 9546,
+   "start": 9520,
    "frames": 36,
    "loop": false
   },
   "u12_count_pierce": {
-   "start": 9582,
+   "start": 9556,
    "frames": 36,
    "loop": false
   },
   "u12_hit_front": {
-   "start": 9618,
+   "start": 9592,
    "frames": 24,
    "loop": false
   },
   "u12_hit_head": {
-   "start": 9642,
+   "start": 9616,
    "frames": 24,
    "loop": false
   },
   "u12_hit_left": {
-   "start": 9666,
+   "start": 9640,
    "frames": 24,
    "loop": false
   },
   "u12_hit_right": {
-   "start": 9690,
+   "start": 9664,
    "frames": 24,
    "loop": false
   },
   "u12_hit_back": {
-   "start": 9714,
+   "start": 9688,
    "frames": 24,
    "loop": false
   },
   "u12_knockdown": {
-   "start": 9738,
+   "start": 9712,
    "frames": 72,
    "loop": false
   },
   "u12_death_forward": {
-   "start": 9810,
+   "start": 9784,
    "frames": 73,
    "loop": false
   },
   "u12_death_twist": {
-   "start": 9883,
+   "start": 9857,
    "frames": 73,
    "loop": false
   },
   "u12_death_thrown": {
-   "start": 9956,
+   "start": 9930,
    "frames": 33,
    "loop": false
   },
   "u12_death_crumple": {
-   "start": 9989,
+   "start": 9963,
    "frames": 30,
    "loop": false
   },
   "u04_xbow_idle": {
-   "start": 10019,
+   "start": 9993,
    "frames": 75,
    "loop": true
   },
   "u04_xbow_run": {
-   "start": 10094,
+   "start": 10068,
    "frames": 29,
    "loop": true
   },
   "u04_xbow_shoot": {
-   "start": 10123,
+   "start": 10097,
    "frames": 60,
    "loop": false
   },
   "u04_xbow_high": {
-   "start": 10183,
+   "start": 10157,
    "frames": 60,
    "loop": false
   },
   "u04_xbow_snap": {
-   "start": 10243,
+   "start": 10217,
    "frames": 60,
    "loop": false
   },
   "u04_hit_front": {
-   "start": 10303,
+   "start": 10277,
    "frames": 24,
    "loop": false
   },
   "u04_hit_head": {
-   "start": 10327,
+   "start": 10301,
    "frames": 24,
    "loop": false
   },
   "u04_hit_left": {
-   "start": 10351,
+   "start": 10325,
    "frames": 24,
    "loop": false
   },
   "u04_hit_right": {
-   "start": 10375,
+   "start": 10349,
    "frames": 24,
    "loop": false
   },
   "u04_hit_back": {
-   "start": 10399,
+   "start": 10373,
    "frames": 24,
    "loop": false
   },
   "u04_knockdown": {
-   "start": 10423,
+   "start": 10397,
    "frames": 72,
    "loop": false
   },
   "u04_death_forward": {
-   "start": 10495,
+   "start": 10469,
    "frames": 73,
    "loop": false
   },
   "u04_death_twist": {
-   "start": 10568,
+   "start": 10542,
    "frames": 73,
    "loop": false
   },
   "u04_death_thrown": {
-   "start": 10641,
+   "start": 10615,
    "frames": 33,
    "loop": false
   },
   "u04_death_crumple": {
-   "start": 10674,
+   "start": 10648,
    "frames": 30,
    "loop": false
   },
   "u06_great_idle": {
-   "start": 10704,
+   "start": 10678,
    "frames": 60,
    "loop": true
   },
   "u06_great_run": {
-   "start": 10764,
+   "start": 10738,
    "frames": 29,
    "loop": true
   },
   "u06_great_slash": {
-   "start": 10793,
+   "start": 10767,
    "frames": 37,
    "loop": false
   },
   "u06_great_back": {
-   "start": 10830,
+   "start": 10804,
    "frames": 37,
    "loop": false
   },
   "u06_great_over": {
-   "start": 10867,
+   "start": 10841,
    "frames": 39,
    "loop": false
   },
   "u06_great_stab": {
-   "start": 10906,
+   "start": 10880,
    "frames": 34,
    "loop": false
   },
   "u06_hit_front": {
-   "start": 10940,
+   "start": 10914,
    "frames": 24,
    "loop": false
   },
   "u06_hit_head": {
-   "start": 10964,
+   "start": 10938,
    "frames": 24,
    "loop": false
   },
   "u06_hit_left": {
-   "start": 10988,
+   "start": 10962,
    "frames": 24,
    "loop": false
   },
   "u06_hit_right": {
-   "start": 11012,
+   "start": 10986,
    "frames": 24,
    "loop": false
   },
   "u06_hit_back": {
-   "start": 11036,
+   "start": 11010,
    "frames": 24,
    "loop": false
   },
   "u06_knockdown": {
-   "start": 11060,
+   "start": 11034,
    "frames": 72,
    "loop": false
   },
   "u06_death_forward": {
-   "start": 11132,
+   "start": 11106,
    "frames": 73,
    "loop": false
   },
   "u06_death_twist": {
-   "start": 11205,
+   "start": 11179,
    "frames": 73,
    "loop": false
   },
   "u06_death_thrown": {
-   "start": 11278,
+   "start": 11252,
    "frames": 33,
    "loop": false
   },
   "u06_death_crumple": {
-   "start": 11311,
+   "start": 11285,
    "frames": 30,
    "loop": false
   },
   "u07_great_idle": {
-   "start": 11341,
+   "start": 11315,
    "frames": 60,
    "loop": true
   },
   "u07_great_run": {
-   "start": 11401,
+   "start": 11375,
    "frames": 31,
    "loop": true
   },
   "u07_maul_over": {
-   "start": 11432,
+   "start": 11406,
    "frames": 52,
    "loop": false
   },
   "u07_maul_slash": {
-   "start": 11484,
+   "start": 11458,
    "frames": 49,
    "loop": false
   },
   "u07_maul_back": {
-   "start": 11533,
+   "start": 11507,
    "frames": 49,
    "loop": false
   },
   "u07_hit_front": {
-   "start": 11582,
+   "start": 11556,
    "frames": 24,
    "loop": false
   },
   "u07_hit_head": {
-   "start": 11606,
+   "start": 11580,
    "frames": 24,
    "loop": false
   },
   "u07_hit_left": {
-   "start": 11630,
+   "start": 11604,
    "frames": 24,
    "loop": false
   },
   "u07_hit_right": {
-   "start": 11654,
+   "start": 11628,
    "frames": 24,
    "loop": false
   },
   "u07_hit_back": {
-   "start": 11678,
+   "start": 11652,
    "frames": 24,
    "loop": false
   },
   "u07_knockdown": {
-   "start": 11702,
+   "start": 11676,
    "frames": 72,
    "loop": false
   },
   "u07_death_forward": {
-   "start": 11774,
+   "start": 11748,
    "frames": 73,
    "loop": false
   },
   "u07_death_twist": {
-   "start": 11847,
+   "start": 11821,
    "frames": 73,
    "loop": false
   },
   "u07_death_thrown": {
-   "start": 11920,
+   "start": 11894,
    "frames": 33,
    "loop": false
   },
   "u07_death_crumple": {
-   "start": 11953,
+   "start": 11927,
    "frames": 30,
    "loop": false
   },
   "u09_staff_idle": {
-   "start": 11983,
+   "start": 11957,
    "frames": 75,
    "loop": true
   },
   "u09_staff_run": {
-   "start": 12058,
+   "start": 12032,
    "frames": 28,
    "loop": true
   },
   "u09_cast_throw": {
-   "start": 12086,
+   "start": 12060,
    "frames": 42,
    "loop": false
   },
   "u09_cast_sweep": {
-   "start": 12128,
+   "start": 12102,
    "frames": 42,
    "loop": false
   },
   "u09_cast_raise": {
-   "start": 12170,
+   "start": 12144,
    "frames": 44,
    "loop": false
   },
   "u09_cast_slam": {
-   "start": 12214,
+   "start": 12188,
    "frames": 44,
    "loop": false
   },
   "u09_hit_front": {
-   "start": 12258,
+   "start": 12232,
    "frames": 24,
    "loop": false
   },
   "u09_hit_head": {
-   "start": 12282,
+   "start": 12256,
    "frames": 24,
    "loop": false
   },
   "u09_hit_left": {
-   "start": 12306,
+   "start": 12280,
    "frames": 24,
    "loop": false
   },
   "u09_hit_right": {
-   "start": 12330,
+   "start": 12304,
    "frames": 24,
    "loop": false
   },
   "u09_hit_back": {
-   "start": 12354,
+   "start": 12328,
    "frames": 24,
    "loop": false
   },
   "u09_knockdown": {
-   "start": 12378,
+   "start": 12352,
    "frames": 72,
    "loop": false
   },
   "u09_death_forward": {
-   "start": 12450,
+   "start": 12424,
    "frames": 73,
    "loop": false
   },
   "u09_death_twist": {
-   "start": 12523,
+   "start": 12497,
    "frames": 73,
    "loop": false
   },
   "u09_death_thrown": {
-   "start": 12596,
+   "start": 12570,
    "frames": 33,
    "loop": false
   },
   "u09_death_crumple": {
-   "start": 12629,
+   "start": 12603,
    "frames": 30,
    "loop": false
   },
   "u10_ghost_idle": {
-   "start": 12659,
+   "start": 12633,
    "frames": 80,
    "loop": true
   },
   "u10_ghost_run": {
-   "start": 12739,
+   "start": 12713,
    "frames": 40,
    "loop": true
   },
   "u10_ghost_scream": {
-   "start": 12779,
+   "start": 12753,
    "frames": 44,
    "loop": false
   },
   "u10_ghost_wail": {
-   "start": 12823,
+   "start": 12797,
    "frames": 44,
    "loop": false
   },
   "u10_ghost_reach": {
-   "start": 12867,
+   "start": 12841,
    "frames": 44,
    "loop": false
   },
   "u10_hit_front": {
-   "start": 12911,
+   "start": 12885,
    "frames": 24,
    "loop": false
   },
   "u10_hit_head": {
-   "start": 12935,
+   "start": 12909,
    "frames": 24,
    "loop": false
   },
   "u10_hit_left": {
-   "start": 12959,
+   "start": 12933,
    "frames": 24,
    "loop": false
   },
   "u10_hit_right": {
-   "start": 12983,
+   "start": 12957,
    "frames": 24,
    "loop": false
   },
   "u10_hit_back": {
-   "start": 13007,
+   "start": 12981,
    "frames": 24,
    "loop": false
   },
   "u10_knockdown": {
-   "start": 13031,
+   "start": 13005,
    "frames": 72,
    "loop": false
   },
   "u10_death_forward": {
-   "start": 13103,
+   "start": 13077,
    "frames": 73,
    "loop": false
   },
   "u10_death_twist": {
-   "start": 13176,
+   "start": 13150,
    "frames": 73,
    "loop": false
   },
   "u10_death_thrown": {
-   "start": 13249,
+   "start": 13223,
    "frames": 33,
    "loop": false
   },
   "u10_death_crumple": {
-   "start": 13282,
+   "start": 13256,
    "frames": 30,
    "loop": false
   },
   "u15_idle": {
-   "start": 13312,
+   "start": 13286,
    "frames": 75,
    "loop": true
   },
   "u15_run": {
-   "start": 13387,
+   "start": 13361,
    "frames": 29,
    "loop": true
   },
   "u15_box_right": {
-   "start": 13416,
+   "start": 13390,
    "frames": 24,
    "loop": false
   },
   "u15_box_left": {
-   "start": 13440,
+   "start": 13414,
    "frames": 24,
    "loop": false
   },
   "u15_box_hook": {
-   "start": 13464,
+   "start": 13438,
    "frames": 24,
    "loop": false
   },
   "u15_hit_front": {
-   "start": 13488,
+   "start": 13462,
    "frames": 24,
    "loop": false
   },
   "u15_hit_head": {
-   "start": 13512,
+   "start": 13486,
    "frames": 24,
    "loop": false
   },
   "u15_hit_left": {
-   "start": 13536,
+   "start": 13510,
    "frames": 24,
    "loop": false
   },
   "u15_hit_right": {
-   "start": 13560,
+   "start": 13534,
    "frames": 24,
    "loop": false
   },
   "u15_hit_back": {
-   "start": 13584,
+   "start": 13558,
    "frames": 24,
    "loop": false
   },
   "u15_knockdown": {
-   "start": 13608,
+   "start": 13582,
    "frames": 72,
    "loop": false
   },
   "u15_death_forward": {
-   "start": 13680,
+   "start": 13654,
    "frames": 73,
    "loop": false
   },
   "u15_death_twist": {
-   "start": 13753,
+   "start": 13727,
    "frames": 73,
    "loop": false
   },
   "u15_death_thrown": {
-   "start": 13826,
+   "start": 13800,
    "frames": 33,
    "loop": false
   },
   "u15_death_crumple": {
-   "start": 13859,
+   "start": 13833,
    "frames": 30,
    "loop": false
   },
   "u15_walk": {
-   "start": 13889,
+   "start": 13863,
    "frames": 40,
    "loop": true
   },
   "u15_carry": {
-   "start": 13929,
+   "start": 13903,
    "frames": 60,
    "loop": true
   },
   "u15_hoe": {
-   "start": 13989,
+   "start": 13963,
    "frames": 47,
    "loop": true
   },
   "u15_hammer": {
-   "start": 14036,
+   "start": 14010,
    "frames": 24,
    "loop": true
   },
   "u15_harvest": {
-   "start": 14060,
+   "start": 14034,
    "frames": 71,
    "loop": true
   },
   "u15_sow": {
-   "start": 14131,
+   "start": 14105,
    "frames": 79,
    "loop": true
   },
   "u15_mend": {
-   "start": 14210,
+   "start": 14184,
    "frames": 152,
    "loop": true
   },
   "u15_sit": {
-   "start": 14362,
+   "start": 14336,
    "frames": 50,
    "loop": true
   },
   "u15_sit_talk": {
-   "start": 14412,
+   "start": 14386,
    "frames": 88,
    "loop": true
   },
   "u15_talk": {
-   "start": 14500,
+   "start": 14474,
    "frames": 88,
    "loop": true
   },
   "u15_arms_folded": {
-   "start": 14588,
+   "start": 14562,
    "frames": 75,
    "loop": true
   },
   "u16_ghost_idle": {
-   "start": 14663,
+   "start": 14637,
    "frames": 80,
    "loop": true
   },
   "u16_ghost_run": {
-   "start": 14743,
+   "start": 14717,
    "frames": 40,
    "loop": true
   },
   "u16_ghost_scream": {
-   "start": 14783,
+   "start": 14757,
    "frames": 44,
    "loop": false
   },
   "u16_ghost_wail": {
-   "start": 14827,
+   "start": 14801,
    "frames": 44,
    "loop": false
   },
   "u16_ghost_reach": {
-   "start": 14871,
+   "start": 14845,
    "frames": 44,
    "loop": false
   },
   "u16_hit_front": {
-   "start": 14915,
+   "start": 14889,
    "frames": 24,
    "loop": false
   },
   "u16_hit_head": {
-   "start": 14939,
+   "start": 14913,
    "frames": 24,
    "loop": false
   },
   "u16_hit_left": {
-   "start": 14963,
+   "start": 14937,
    "frames": 24,
    "loop": false
   },
   "u16_hit_right": {
-   "start": 14987,
+   "start": 14961,
    "frames": 24,
    "loop": false
   },
   "u16_hit_back": {
-   "start": 15011,
+   "start": 14985,
    "frames": 24,
    "loop": false
   },
   "u16_knockdown": {
-   "start": 15035,
+   "start": 15009,
    "frames": 72,
    "loop": false
   },
   "u16_death_forward": {
-   "start": 15107,
+   "start": 15081,
    "frames": 73,
    "loop": false
   },
   "u16_death_twist": {
-   "start": 15180,
+   "start": 15154,
    "frames": 73,
    "loop": false
   },
   "u16_death_thrown": {
-   "start": 15253,
+   "start": 15227,
    "frames": 33,
    "loop": false
   },
   "u16_death_crumple": {
-   "start": 15286,
+   "start": 15260,
    "frames": 30,
    "loop": false
   },
   "u13_sword_idle": {
-   "start": 15316,
+   "start": 15290,
    "frames": 100,
    "loop": true
   },
   "u13_run": {
-   "start": 15416,
+   "start": 15390,
    "frames": 28,
    "loop": true
   },
   "u13_attack_slash": {
-   "start": 15444,
+   "start": 15418,
    "frames": 33,
    "loop": false
   },
   "u13_attack_backhand": {
-   "start": 15477,
+   "start": 15451,
    "frames": 33,
    "loop": false
   },
   "u13_attack_overhead": {
-   "start": 15510,
+   "start": 15484,
    "frames": 38,
    "loop": false
   },
   "u13_attack_lunge": {
-   "start": 15548,
+   "start": 15522,
    "frames": 36,
    "loop": false
   },
   "u13_hit_front": {
-   "start": 15584,
+   "start": 15558,
    "frames": 24,
    "loop": false
   },
   "u13_hit_head": {
-   "start": 15608,
+   "start": 15582,
    "frames": 24,
    "loop": false
   },
   "u13_hit_left": {
-   "start": 15632,
+   "start": 15606,
    "frames": 24,
    "loop": false
   },
   "u13_hit_right": {
-   "start": 15656,
+   "start": 15630,
    "frames": 24,
    "loop": false
   },
   "u13_hit_back": {
-   "start": 15680,
+   "start": 15654,
    "frames": 24,
    "loop": false
   },
   "u13_knockdown": {
-   "start": 15704,
+   "start": 15678,
    "frames": 72,
    "loop": false
   },
   "u13_death_forward": {
-   "start": 15776,
+   "start": 15750,
    "frames": 73,
    "loop": false
   },
   "u13_death_twist": {
-   "start": 15849,
+   "start": 15823,
    "frames": 73,
    "loop": false
   },
   "u13_death_thrown": {
-   "start": 15922,
+   "start": 15896,
    "frames": 33,
    "loop": false
   },
   "u13_death_crumple": {
-   "start": 15955,
+   "start": 15929,
    "frames": 30,
    "loop": false
   },
   "u17_pike_idle": {
-   "start": 15985,
+   "start": 15959,
    "frames": 75,
    "loop": true
   },
   "u17_pike_run": {
-   "start": 16060,
+   "start": 16034,
    "frames": 29,
    "loop": true
   },
   "u17_spear_attack": {
-   "start": 16089,
+   "start": 16063,
    "frames": 33,
    "loop": false
   },
   "u17_spear_high": {
-   "start": 16122,
+   "start": 16096,
    "frames": 33,
    "loop": false
   },
   "u17_spear_low": {
-   "start": 16155,
+   "start": 16129,
    "frames": 33,
    "loop": false
   },
   "u17_attack_bash": {
-   "start": 16188,
+   "start": 16162,
    "frames": 28,
    "loop": false
   },
   "u17_hit_front": {
-   "start": 16216,
+   "start": 16190,
    "frames": 24,
    "loop": false
   },
   "u17_hit_head": {
-   "start": 16240,
+   "start": 16214,
    "frames": 24,
    "loop": false
   },
   "u17_hit_left": {
-   "start": 16264,
+   "start": 16238,
    "frames": 24,
    "loop": false
   },
   "u17_hit_right": {
-   "start": 16288,
+   "start": 16262,
    "frames": 24,
    "loop": false
   },
   "u17_hit_back": {
-   "start": 16312,
+   "start": 16286,
    "frames": 24,
    "loop": false
   },
   "u17_knockdown": {
-   "start": 16336,
+   "start": 16310,
    "frames": 72,
    "loop": false
   },
   "u17_death_forward": {
-   "start": 16408,
+   "start": 16382,
    "frames": 73,
    "loop": false
   },
   "u17_death_twist": {
-   "start": 16481,
+   "start": 16455,
    "frames": 73,
    "loop": false
   },
   "u17_death_thrown": {
-   "start": 16554,
+   "start": 16528,
    "frames": 33,
    "loop": false
   },
   "u17_death_crumple": {
-   "start": 16587,
+   "start": 16561,
    "frames": 30,
    "loop": false
   }

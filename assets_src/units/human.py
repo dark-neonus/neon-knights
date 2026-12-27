@@ -35,7 +35,7 @@ def decimate(p, target):
     bpy.context.collection.objects.link(ob)
     # The team tint travels as an extra vertex group so mixed pieces keep it.
     vt = np.zeros(len(uniq))
-    np.maximum.at(vt, f[ok].ravel(), np.repeat(p["tint"][ok], 3))
+    np.maximum.at(vt, f[ok].ravel(), np.repeat(p["tint"][ok] / 3, 3))  # a group holds 0 to 1, tints go to 3 (glow, fire)
     w = np.c_[p["w"][first], vt]
     for b in np.flatnonzero(w.any(0)):
         g = ob.vertex_groups.new(name=str(b))
@@ -54,7 +54,7 @@ def decimate(p, target):
     for i, x in enumerate(r.vertices):
         for g in x.groups:
             ow[i, names[g.group]] = g.weight
-    tint = ow[:, -1][fo].min(1)
+    tint = np.round(ow[:, -1][fo].min(1) * 3, 3)
     ow = ow[:, :-1]
     ow /= np.maximum(ow.sum(1, keepdims=True), 1e-6)
     ev.to_mesh_clear()

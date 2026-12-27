@@ -21,6 +21,18 @@ def glass(tracery, skull):
     return S.put(out, 1, skull, .46)
 
 
+def lay(back, orn, width, cx, cy):
+    """An ornament on a team-coloured square, its own proportions kept; width and centre in parts of the square."""
+    rgb, a = back[0].copy(), back[1].copy() if np.ndim(back[1]) else np.full(back[0].shape[:2], back[1])
+    w = int(width * CELL)
+    h = int(w * orn[1].shape[0] / orn[1].shape[1])
+    art, m = S.resize(orn[0], w, h), S.resize(np.dstack([orn[1]] * 3), w, h)[..., :1]
+    x, y = int(cx * CELL) - w // 2, int(cy * CELL) - h // 2
+    rgb[y:y + h, x:x + w] = rgb[y:y + h, x:x + w] * (1 - m) + art * m
+    a[y:y + h, x:x + w] = a[y:y + h, x:x + w] * (1 - m[..., 0]) + m[..., 0]
+    return rgb, a
+
+
 def calm(a, r):
     """Takes the grain out of a swatch: large light and dark stay."""
     return gaussian_filter(a, (r, r, 0), mode="wrap")
@@ -40,20 +52,20 @@ def main(out):
     bone, iron, black, bronze, flesh, wood, cloth, leather, stone = map(sw, range(9))
     m = lambda s, **k: S.material(s, CELL, **k)
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
-    p = {"bone": m(bone, keep=.45, contrast=1.1, tint=(164, 138, 92)), "bone_d": m(bone, keep=.3, tint=(108, 86, 60)),
-         "iron": calm(m(iron, keep=.05, contrast=.35, gain=1.2), 3), "plate": calm(m(black, keep=.0, contrast=.3, tint=(66, 62, 61)), 5),
-         "bronze": m(bronze, keep=.3, contrast=.75, gain=1.35), "corpse": calm(m(flesh, keep=.05, contrast=.4, tint=(108, 108, 90)), 4),
-         "wood": m(wood, keep=.3, contrast=.8, gain=1.1), "leather": m(leather, keep=.2, contrast=.7, gain=1.5),
-         "stone": m(stone, keep=.75, contrast=1.15, gain=.72), "cloth_t": (dirty(m(cloth, repeat=2, contrast=.4, gain=.80), .34), .2), "cloth_d": (dirty(m(cloth, repeat=2, contrast=.4, gain=.40), .5), .45),
-         "rag": m(cloth, repeat=2, contrast=.6, tint=(108, 100, 96)), "feather": m(leather, keep=.2, contrast=.5, tint=(42, 45, 60)), "feather2": m(leather, keep=.2, contrast=.5, tint=(58, 64, 86)),
-         "seam": m(flesh, keep=.2, contrast=.8, tint=(150, 92, 90)),
-         "mail": calm(m(black, repeat=4, keep=.0, contrast=.35, tint=(86, 82, 80)), 3), "black": flat((16, 14, 18)), "wax": flat((206, 188, 140)),
-         "silver": calm(m(iron, keep=.0, contrast=.25, tint=(116, 111, 102)), 4)}
+    p = {"bone": dirty(m(bone, keep=.45, contrast=1.1, tint=(116, 102, 80)), .4), "bone_d": dirty(m(bone, keep=.3, tint=(72, 61, 47)), .4),
+         "iron": calm(m(iron, keep=.05, contrast=.35, gain=.62), 3), "plate": calm(m(black, keep=.0, contrast=.3, tint=(40, 38, 40)), 5),
+         "bronze": m(bronze, keep=.3, contrast=.75, gain=.78), "corpse": dirty(calm(m(flesh, keep=.25, contrast=.8, tint=(92, 87, 78)), 2), .45),
+         "wood": m(wood, keep=.3, contrast=.8, gain=.75), "leather": m(leather, keep=.2, contrast=.7, gain=.9),
+         "stone": m(stone, keep=.75, contrast=1.15, gain=.55), "cloth_t": (dirty(m(cloth, repeat=2, contrast=.4, gain=.74), .5), .2), "cloth_d": (dirty(m(cloth, repeat=2, contrast=.4, gain=.33), .55), .45),
+         "rag": m(cloth, repeat=2, contrast=.6, tint=(70, 65, 62)), "feather": m(leather, keep=.2, contrast=.5, tint=(30, 32, 42)), "feather2": m(leather, keep=.2, contrast=.5, tint=(40, 44, 58)),
+         "seam": m(flesh, keep=.2, contrast=.8, tint=(104, 62, 60)),
+         "mail": calm(m(black, repeat=4, keep=.0, contrast=.35, tint=(54, 52, 52)), 3), "black": flat((16, 14, 18)), "wax": flat((158, 142, 106)),
+         "silver": calm(m(iron, keep=.0, contrast=.25, tint=(84, 80, 74)), 4)}
     k = orn.shape[0] / 2048
     # ornaments as if painted with a broad brush: no sharper than the plain surfaces beside them
     def cut(*b):
         c, a = S.cut_out(orn, [int(v * k) for v in b])
-        return S.strokes(c, 6), a
+        return S.strokes(c, 6) * (.70, .68, .64), a  # old and grimy
     soft = S.strokes(orn[int(1300 * k):int(1950 * k)], 4)
     skull, bat, rose = cut(145, 102, 538, 650), cut(630, 212, 1418, 590), cut(1462, 145, 1946, 638)
     coffin, cross = cut(182, 748, 474, 1258), cut(1070, 738, 1457, 1266)
@@ -68,8 +80,18 @@ def main(out):
         w = int(band.shape[1] * STRIP_H / band.shape[0])
         band = S.resize(band, w, STRIP_H)
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
+    # the hero's face and hair as his painter made them (hero_paint.py, the last row of beasts.png): a new head comes along
+    beasts = S.read(os.path.dirname(out) + "/beasts.png")
+    p["face_h"] = S.resize(beasts[3072:3584, 1024:1536], CELL, CELL)
+    p["hair_h"] = S.resize(beasts[3840:3968, 1536:1920], CELL, CELL)
+    p["blood"] = dirty(m(cloth, repeat=1, contrast=.22, tint=(112, 22, 28)), .35)
+    p["velvet"] = dirty(m(cloth, repeat=1, contrast=.2, tint=(31, 27, 34)), .4)
+    p["skull_t"] = S.put(p["cloth_t"][0], .2, skull, .9)
+    team = (p["cloth_t"][0], .2)  # a tall shield shows only the middle third of its square
+    p["shield_sk"] = lay(lay(lay(team, cross, .17, .5, .17), skull, .28, .5, .46), bat, .30, .5, .73)
+    p["banner_sk"] = lay(team, skull, .60, .5, .47)
     S.save(LAYOUT, p, out)
-    like = {"iron": (.55, .35), "plate": (.46, .35), "bronze": (.42, .45), "silver": (.44, .40), "skull_i": (.46, .35),
+    like = {"iron": (.55, .35), "plate": (.46, .35), "bronze": (.42, .45), "silver": (.44, .40), "face_h": (.75, 0), "hair_h": (.6, 0), "skull_i": (.46, .35),
             "glass": (.30, .10), "mail": (.55, .30), "leather": (.66, 0), "bone": (.7, 0), "bone_d": (.75, 0), "wax": (.6, 0)}
     surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:

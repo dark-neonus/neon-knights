@@ -51,7 +51,8 @@ def run(race, rig, ids, unit):
         p = np.load(f"{cache}/{uid}.part.npz")
         meta["units"][uid] = json.loads(str(p["meta"]))
         own.update({n: (p["clip_" + n], loop) for n, loop in json.loads(str(p["loops"])).items()})
-        cells[ids.index(uid)] = np.load(f"{cache}/{uid}.shade.npz")["cell"]
+        if os.path.exists(f"{cache}/{uid}.shade.npz"):  # riders have none
+            cells[ids.index(uid)] = np.load(f"{cache}/{uid}.shade.npz")["cell"]
     rig.made = rig.all_clips()
     _keep_shared(rig, out, meta["clips"], own)
     meta["clips"] = write_clips(rig, out + "/clips.glb", own)
