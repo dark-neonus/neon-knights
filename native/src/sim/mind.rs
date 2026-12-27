@@ -743,10 +743,10 @@ impl Sim {
                     s.bold = self.units.get((s.lead as usize).wrapping_sub(1)).is_none_or(|u| edge(u.pos[0], u.pos[2]) < CAMP + 40.0);
                 }
                 // Fresh men gather for a second wave. They come back so fast that the fallen are counted too: as many as went in,
-                // two for each of theirs, and hardly anybody at the flag, is a storm turned back.
+                // three for two of theirs, and hardly anybody at the flag, is a storm turned back.
                 let lost = [self.kills[1 - team] - q.fell[0].min(self.kills[1 - team]), self.kills[team] - q.fell[1].min(self.kills[team])];
                 let f = m.flags[goal].pos;
-                let beaten = lost[0] >= q.hold.max(40) && lost[0] > 2 * lost[1] && self.around(f.0, f.1, 40.0)[team] < 8;
+                let beaten = lost[0] >= q.hold.max(40) && 2 * lost[0] > 3 * lost[1] && self.around(f.0, f.1, 40.0)[team] < 8;
                 if q.time > 25 * 30 && m.pool[team] > 20 && (men[0] * 3 < q.hold || beaten) {
                     (q.stage, q.time, q.hold) = (FORM, 0, 1);
                     self.order(m, team, REGROUP, goal);
