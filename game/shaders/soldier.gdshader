@@ -5,6 +5,7 @@ shader_type spatial;
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // creatures with a picture of their own: their UVs lie below the atlas, y from 1 to 3; the last row is the hero's
+uniform sampler2D lent : source_color, filter_linear_mipmap_anisotropic; // the other one of beasts and kit, for a weapon taken over from such a unit: u is 2 higher
 uniform bool own_picture = false; // units built from the kit of their people: its picture is in the place of beasts
 uniform float kit_row = 0.25; // height of a row of four cells on a kit picture
 uniform vec2 surface[40]; // roughness and metalness of each of its cells
@@ -48,7 +49,13 @@ void vertex() {
 
 void fragment() {
 	// Team colour covers cloth: UV2.x marks whole parts, atlas alpha marks patterns (1 - 0.8 * tint).
-	vec4 t = UV.y > 1.0 ? textureGrad(beasts, vec2(UV.x, (UV.y - 1.0) / 2.0), dFdx(UV) * vec2(1.0, 0.5), dFdy(UV) * vec2(1.0, 0.5)) : textureGrad(atlas, UV, dFdx(UV), dFdy(UV));
+	bool borrowed = UV.x > 1.5;
+	vec2 uv = borrowed ? UV - vec2(2.0, 0.0) : UV;
+	vec2 half_uv = vec2(uv.x, (uv.y - 1.0) / 2.0), dx = dFdx(UV) * vec2(1.0, 0.5), dy = dFdy(UV) * vec2(1.0, 0.5);
+	vec4 t;
+	if (uv.y <= 1.0) t = textureGrad(atlas, uv, dFdx(UV), dFdy(UV));
+	else if (borrowed) t = textureGrad(lent, half_uv, dx, dy);
+	else t = textureGrad(beasts, half_uv, dx, dy);
 	float k = max(UV2.x, (1.0 - t.a) / 0.8);
 	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 dyed = team * (0.30 + 1.9 * l); // deep dye: folds and wear of the cloth stay, light places fade a little
@@ -64,11 +71,11 @@ void fragment() {
 	c *= COLOR.a; // darker towards the ground (units on a kit; 1 elsewhere)
 	ALBEDO = mix(c, vec3(1.0, 0.25, 0.2), flash * 0.5);
 	ROUGHNESS = 0.8 - 0.5 * cold;
-	if (!own_picture && UV.y > 2.5 && UV.x > 0.5) { // sheet of the hero: gold and engraved plate shine, his face and hair a little
-		bool plate = UV.y > 2.75 && !(UV.x > 0.75 && UV.y > 2.875);
+	if (!own_picture && !borrowed && uv.y > 2.5 && uv.x > 0.5) { // sheet of the hero: gold and engraved plate shine, his face and hair a little
+		bool plate = uv.y > 2.75 && !(uv.x > 0.75 && uv.y > 2.875);
 		ROUGHNESS = plate ? 0.36 : 0.62; METALLIC = plate ? 0.45 : 0.0; SPECULAR = plate ? 0.6 : 0.4;
 	}
-	if (own_picture) {
+	if (own_picture && !borrowed && uv.y > 1.0) {
 		int cell = clamp(int((UV.y - 1.0) / 2.0 / kit_row) * 4 + int(UV.x * 4.0), 0, 39);
 		ROUGHNESS = surface[cell].x - 0.5 * cold; METALLIC = surface[cell].y;
 		if (near.x > 0.0) { // close by: the picture's own light and dark as a slight relief, no extra reads

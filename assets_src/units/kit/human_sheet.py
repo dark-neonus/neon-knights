@@ -65,6 +65,8 @@ def main(out):
     for n, (x, y, w, h) in KHEAD.items():
         rgb[y:y + h, x:x + w] = S.resize(part(n)[..., :3], w, h)
     p["khead"] = rgb, a
+    red = np.clip(m(wool, repeat=2, contrast=.55, tint=(112, 26, 24)), 0, 1)
+    p["red"], p["red_lion"], p["red_sun"] = red, S.put(red, 1, ramp, .9), S.put(red, 1, sun, .92)
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row; soft broad highlights, nothing mirrors
     like = {"steel": (.46, .35), "dark": (.50, .35), "mail": (.55, .30), "gold": (.44, .40), "ramp_g": (.46, .35), "star_s": (.46, .35), "sun_s": (.46, .35), "leather": (.66, 0), "rosette": (.6, .1), "skin": (.75, 0), "white": (.40, .12), "face": (.75, 0)}

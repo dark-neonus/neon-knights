@@ -813,19 +813,19 @@ def u12():
     ps += lion_mask(np.array((0, 1.30, .165)), .095, (0, 0, 1))
     ps += chain_over([(-.14, 1.47, .14), (-.075, 1.415, .19), (0, 1.40, .205), (.075, 1.415, .19), (.14, 1.47, .14)])
     ps += mantle_fur(1.50)
-    ps += hang([(1.02, 1.0, .19), (.86, 1.0, .225), (.66, 1.05, .23), (.48, 1.05, .23)], -.13, .13, .18, "wool", tear=.02, curve=.3)
+    ps += hang([(1.02, 1.0, .19), (.86, 1.0, .225), (.66, 1.05, .23), (.48, 1.05, .23)], -.13, .13, .18, "red", tear=.02, curve=.3)
     if K.lod < 2:
-        for mat, y0, y1 in (("sun_w", .82, .98), ("ramp_w", .56, .80)):
+        for mat, y0, y1 in (("red_sun", .82, .98), ("red_lion", .56, .80)):
             rows = [[(x, y, .257) for x in np.linspace(-.085, .085, 5)] for y in np.linspace(y1, y0, 4)]
             ps.append(draped(K.grid(rows, mat, closed=False, out=(0, 0, 1), fit=True), .46, 1.02, .8))
-    ps += cloak("wool", "linen", .14, x=(-1, 1), top=(.24, -.21), wide=.46, back=-.40, tear=.05, curl=.30, y1=1.49)
-    for y0, y1, wide in ((.80, 1.34, .24), (.20, .52, .34)):  # a great sun on the cloak, another at its hem
+    ps += cloak("red", "red", .16, x=(-1, 1), top=(.24, -.21), wide=.46, back=-.40, tear=.17, curl=.30, y1=1.49)
+    for y0, y1, wide in ((.80, 1.34, .24), (.34, .62, .30)):  # a great sun on the cloak, another at its hem
         rows = []
         for y in np.linspace(y1, y0, K.n(6, 4, 3)):
             t = (1.49 - y) / (1.49 - .14)
             z = -.21 - .19 * t ** .8 - .045
             rows.append([(x, y, z + .30 * (.24 + .22 * t) * (x / (.24 + .22 * t)) ** 2 * (1 - .4 * t) - .035 * (.25 + t)) for x in np.linspace(wide, -wide, K.n(7, 5, 3))])
-        ps.append(free(draped(K.grid(rows, "sun_w", closed=False, out=(0, 0, -1), fit=True), .14, .98, .5), .7))
+        ps.append(free(draped(K.grid(rows, "red_sun", closed=False, out=(0, 0, -1), fit=True), .14, .98, .5), .7))
     return ps + king_head(K.lod) + crown() + sun_sword()
 
 
@@ -878,7 +878,7 @@ def captain(cape_to=.46):
     ps += M.pauldron("l", "steel", 1.20, 3, "gold", smooth=75) + M.pauldron("r", "steel", 1.14, 3, "gold", smooth=75) + shoulder_lion()
     ps += collar("wool", 1.48, 1.60)
     ps += hang([(.99, .9, .19), (.80, 1.0, .23), (.54, 1.1, .235)], .02, .14, .18, "wool", tear=.03, curve=.3)
-    ps += cloak("wool", "linen", cape_to, x=(-1, 1), top=(.21, -.20), wide=.40, back=-.37, tear=.04, curl=.35)
+    ps += cloak("wool", "linen", cape_to, x=(-1, 1), top=(.20, -.21), wide=.36, back=-.38, tear=.04, curl=.12)
     if K.lod < 2:
         d = K.plate(round_outline(.055, K.n(12, 8)), "gold", .012, .02, w="spine_03")
         ps.append(move(d, at=(.12, 1.41, .17), bone="spine_03"))
@@ -994,7 +994,7 @@ if __name__ == "__main__":
         OLD = __import__("json").load(f)["units"]
 
     SOURCE = "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini"
-    BUDGETS = {"H-U08": (9000, 2200, 500), "H-U12": heroes.HERO, "H-U13": common.GENERAL, "H-U13r": common.GENERAL_RIDES}
+    BUDGETS = {"H-U08": (9000, 2200, 750), "H-U12": heroes.HERO, "H-U13": common.GENERAL, "H-U13r": common.GENERAL_RIDES}
 
     def entry(uid):
         name, fn = next((n, f) for i, n, f in UNITS_ if i == uid)
