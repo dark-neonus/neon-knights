@@ -4,7 +4,7 @@ class_name BeastView extends Node3D
 enum { IDLE, WALK, ATTACK, HIT = 6, DOWN = 11, DEATH = 12 } # states of sim/mod.rs
 const GREAT := 15.0 / 7.0 # as in sim/mod.rs: the models are seven men tall, on the field they are fifteen
 const FAR := 220.0 # beyond this only every fourth picture moves them
-const TEAMS := [Color(.02, .10, .63), Color(.52, .02, .02)]
+const TEAMS := [Color(.064, .116, .250), Color(.250, .050, .042)]
 var _all := {} # number of the unit -> Beast
 var _spare: Array[Beast] = [null, null] # one of each team, made before the battle: loading a model stops the picture
 var _frame := 0
