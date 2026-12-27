@@ -4,6 +4,7 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import necropolis2
+import atlas
 import heroes
 import pikemen
 from heroes import sculpt, ell, cap, join, carve, mirrored
@@ -1131,11 +1132,82 @@ def spirit(p, bone):
     return P.free(S.rigid(p, bone), .5)
 
 
+def face_field(wail):
+    """A gaunt head: brow, deep hollows, a thin nose, cheekbones over hollow cheeks, a jaw."""
+    def f(p):
+        q = mirrored(p)
+        d = join(.030, ell(q, (0, 1.735, -.015), (.080, .092, .100)), ell(q, (0, 1.668, .028), (.055, .078, .056)))
+        chin = (0, 1.566 if wail else 1.598, .052)
+        d = join(.020, d, ell(q, chin, (.028, .022, .030)))
+        d = join(.014, d, cap(q, (.056, 1.652, .008), (.014, chin[1], .064), .015, .012))  # jaw
+        d = join(.010, d, cap(q, (0, 1.728, .082), (.062, 1.722, .060), .015, .012))  # brow
+        d = join(.010, d, cap(q, (.030, 1.674, .072), (.068, 1.684, .026), .017, .011))  # cheekbone
+        d = carve(.006, d, ell(q, (.033, 1.698, .094), (.025, .019, .038)))  # eye hollows
+        d = carve(.008, d, ell(q, (.056, 1.638, .072), (.022, .030, .032)))  # hollow cheeks
+        d = join(.004, d, cap(q, (0, 1.718, .082), (0, 1.660, .110), .0075, .0105))  # nose
+        return carve(.005, d, ell(q, (0, 1.612, .086), (.016, .030, .046))) if wail else d
+    return f
+
+
+def ghost_face(wail):
+    """Flat planes in three tones, lit as if from above; the ghost shader draws them solid (tint 1.55)."""
+    lod = K.lod
+    p = sculpt(face_field(wail), (-.11, 1.52, -.14), (.11, 1.85, .15), .006 if lod == 0 else .009, (900, 280, 70)[lod], "black", "Head", smooth=25)
+    v, f = p["v"], p["f"]
+    t = v[f]
+    c = t.mean(1)
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    n *= np.sign((n * (c - (0, 1.69, -.01))).sum(1, keepdims=True) + 1e-9)
+    x, y, z = np.abs(c[:, 0]), c[:, 1], c[:, 2]
+    tone = np.where(n @ (.15, .55, .82) > .50, 0, 1)  # 0 pale skin, 1 grey-green shade, 2 black
+    eye = np.hypot((x - .033) / .026, (y - .698 - 1) / .020)
+    tone[(eye < 1.25) & (z > .03)] = 1
+    tone[(eye < .95) & (z > .03)] = 2
+    tone[(np.hypot((x - .054) / .019, (y - 1.638) / .028) < 1) & (z > .02)] = 1
+    if wail:
+        tone[(np.hypot(x / .017, (y - 1.612) / .031) < 1.05) & (z > .03)] = 2
+    else:
+        tone[(y > 1.688) & (tone == 0)] = 1  # under the hood
+        tone[y > 1.745] = 2
+    if wail:
+        tone[(y > 1.752) & (tone == 0)] = 1  # the hairline
+    px = np.array(((0, 0), (2, 0), (0, 2)), float)  # one spot of the picture: flat planes
+    at = np.array(((860, 1890), (1140, 1910), (0, 0)), float)  # plain skin of the dead, the mossy tile
+    at[2] = atlas.RECT["black"][0] + 120, atlas.RECT["black"][1] + 120
+    uv = (at[tone][:, None] + px) / atlas.SIZE
+    ps = [{**p, "uv": uv, "tint": np.full(len(f), 1.55)}]
+    if not wail:  # a shut mouth, its corners down
+        front = lambda x, y: c[(np.hypot(c[:, 0] - x, c[:, 1] - y) < .012) & (c[:, 2] > 0), 2].max(initial=.06)
+        lip = sweep([(x, y, front(x, y) + .001) for x, y in ((q * .022, 1.630 - 14 * (q * .022) ** 2) for q in (-1, -.5, 0, .5, 1))], [.0012, .0028, .0030, .0028, .0012], 3, "black", "Head")
+        ps.append({**lip, "tint": np.full(len(lip["f"]), 1.55)})
+    for q in (-1, 1):
+        eye_ = lit(S.rigid(S.lathe([(.001, -.0065), (.0075, 0), (.001, .0065)], K.n(6, 4, 3), "glow", center=(q * .033, 1.697, .066 + .010 * lod)), "Head"), .9)
+        ps.append(eye_)
+    return ps
+
+
+def greyed(ps):
+    """The dead bride's dress: the white tile swapped for a duller one, so that it reads off-white grey."""
+    (wx, wy, w), (bx, by, _) = atlas.RECT["white"], atlas.RECT["bone"]
+    out = []
+    for p in ps:
+        c = p["uv"].mean(1) * atlas.SIZE
+        on = (c[:, 0] >= wx) & (c[:, 0] < wx + w) & (c[:, 1] >= wy) & (c[:, 1] < wy + w)
+        uv = p["uv"].copy()
+        uv[on] += (np.array((bx, by)) - (wx, wy)) / atlas.SIZE
+        out.append({**p, "uv": uv, "tint": np.where(on & (p["tint"] > 1.5), 0, p["tint"])})
+    return out
+
+
 def u10():
     """The ghost bride: a wreath of pale flowers, a long veil, tatters trailing away below."""
-    ps = necropolis2.n_u10(K.lod)
-    gape = S.lathe([(.001, -.052), (.022, -.032), (.028, .0), (.020, .032), (.001, .048)], K.n(10, 7, 5), "black", center=(0, 0, 0))
-    ps.append(spirit({**gape, "v": gape["v"] * (1, 1, .35) + (0, 1.607, .084)}, "Head"))
+    ps = greyed(necropolis2.n_u10(K.lod)[3:]) + ghost_face(True)
+    for q in (-1, 1):  # torn veil and hair falling over the sides of the face
+        for j, (x, z, low, w) in enumerate(((.070, .062, 1.50, .013), (.092, .030, 1.44, .019), (.100, -.012, 1.38, .022))[:K.n(3, 2, 1)]):
+            path = [HEAD + (q * .030, .125, z * .6), (q * x, 1.745, z), (q * (x + .012), 1.64, z + .010 * (j == 0)), (q * (x + .028 + .01 * j), low, z + .02)]
+            hair = sweep(path if K.lod < 2 else path[::3], [.012, w, w * .8, .002] if K.lod < 2 else [w, .004], K.n(4, 3, 3), "eye" if j != 1 else "white", "Head")
+            ps.append(spirit(hair if j != 1 else greyed([hair])[0], "Head"))
     n = K.n(12, 8, 5)
     for i in range(n):  # strips of the hem, some torn loose and afloat below
         a = 2 * np.pi * (i + .5) / n
@@ -1169,7 +1241,7 @@ def u10():
         w = np.zeros((len(p["v"]), len(BONES)))
         w[:, IDX["Head"]], w[:, IDX["spine_03"]] = t, 1 - t
         ps.append(P.free({**p, "w": w}, .6))
-    return ps
+    return greyed(ps)
 
 
 def spike_(a, b, r, mat, bone):
@@ -1181,7 +1253,7 @@ def u16():
     """The ghost of a townswoman: black veil and black gown, a pale face, a lantern, candles afloat around her."""
     lod = K.lod
     n = K.n(14, 9, 6)
-    ps = necropolis2.n_u10(lod)[:3]  # the pale face and its two eyes
+    ps = ghost_face(False)
     hood_ = S.lathe([(.150, -.30), (.128, -.17), (.116, -.02), (.116, .06), (.096, .112), (.054, .145), (0, .155)], n, "black", rz=1.16, center=HEAD + (0, -.004, -.022), arc=(.85, 2 * np.pi - .85), double=lod < 2, smooth=70)
     ps.append(spirit(hood_, "Head"))
     ps += [U.torso([(-.08, .004), (.3, .004), (.7, .018), (.95, .010), (1.06, -.016)], n, "black", smooth=70)]

@@ -509,9 +509,9 @@
    "name": "Ghost",
    "race": "Necropolis",
    "tris": [
-    4000,
-    1868,
-    481
+    4416,
+    1994,
+    479
    ],
    "clips": [
     "u10_ghost_idle",
@@ -1048,9 +1048,9 @@
    "name": "Ghost of the Town",
    "race": "Necropolis",
    "tris": [
-    2786,
-    1328,
-    311
+    3120,
+    1444,
+    321
    ],
    "clips": [
     "u16_ghost_idle",
