@@ -94,6 +94,10 @@ def main(out):
     p["leaf_e"] = S.put(p["bronze"], 1, leaf_o, .92)
     p["leaf_au"] = S.put(p["gold"], 1, (leaf_o[0] * .66, leaf_o[1]), .92)
     p["bearhead"], p["owlhead"] = heads.cell("bear"), heads.cell("owl")  # the sculpted heads of kit/heads
+    rgb, a = p["bearhead"]  # the great beast wears no blue war paint: what is bluish turns into its own brown
+    blue = np.clip((rgb[..., 2] - rgb[..., 0] * .72) / (rgb[..., 0] * .35 + .05), 0, 1)[..., None]
+    brown = (rgb @ (.3, .55, .15))[..., None] * np.array((1.38, .88, .53))
+    p["bearhead_w"] = np.clip(rgb + (brown - rgb) * blue, 0, 1), a
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])

@@ -7,3 +7,4 @@ CELLS = ["leaf", "autumn", "bark", "gold", "bronze", "bronze_d", "leather", "woo
 STRIPS = ["band_leaf", "band_root", "band_knot"]
 BLOCKS = ["hero"]  # the hero's sheet (face, hair, crown), copied from beasts.png
 LAYOUT = Layout(CELLS, STRIPS, BLOCKS)
+LAYOUT.rect["bearhead_w"] = (1024, LAYOUT.rect["hero"][1], 512, 512)  # beside the hero's sheet: the bear head without war paint
