@@ -12,6 +12,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Different marks, sounds and hand stops for weak, good, perfect, stopped, head, kill and parry.
 - The camera shakes when you hit and are hit; "Camera shake" slider in the settings.
 - The hero commands captains within 60 m: 6 follow me, 7 hold the line here, 8 charge, 9 volley.
+- Pikemen join the armies of all three peoples, taking part of the legionaries' share, and can be played. Their pikes of 4 metres stop a rider or mounted captain who charges them from the front and hurt him; in groups they close their shields in the front row and hold gates and breaches. Strong only in front: weak from the sides and behind and alone up close, slow, no running.
 - Models of pikemen for all three peoples: heavy armour, a shield as tall as a man and a pike of 4 metres.
 - Sieges start a short walk from the castle: besiegers wait in several places around it, out of bow shot of the walls, and return there; the garrison is split over several places inside.
 - Soldiers are offered in groups with headings (people, foot, bows, mages, riders and flyers, giants, hero), the weakest first.

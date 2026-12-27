@@ -21,6 +21,8 @@ pub(super) enum Act {
     Gate(usize, f32),
     /// Dies of the flames.
     Burnt,
+    /// Ran onto the pike of this man.
+    Speared(u32),
     /// Sets foot on a ladder, raises one again, or brings a new one.
     Climb(usize),
     Raise(usize),
@@ -128,6 +130,10 @@ impl Sim {
                 let def = self.defs[u.team as usize][u.kind as usize % KINDS];
                 match act {
                     Act::Hit(to, harm, from) => self.hurt(to as usize, harm, Some(from), i),
+                    Act::Speared(by) => {
+                        let p = self.units[by as usize];
+                        self.hurt(i as usize, self.defs[p.team as usize][PIKEMAN as usize].damage * PIKE[3], Some(p.pos), by);
+                    }
                     Act::Shoot(to) => {
                         let t = self.units[to as usize];
                         self.shoot(&u, &t, &def, i);
@@ -203,6 +209,13 @@ impl Sim {
         u.guard -= DT;
         u.spell -= DT;
         u.bow -= DT;
+        // A rider who runs onto a pike stops short.
+        if matches!(u.kind, RIDER | MOUNTED) && u.stun <= 0.0 {
+            if let Some(p) = self.piked(&u) {
+                (u.vel, u.stun, u.strike, u.pass) = ([0.0; 2], PIKE[2], -1.0, 0.0);
+                act(Act::Speared(p));
+            }
+        }
         let stunned = u.stun > 0.0;
         if stunned {
             (u.guard, u.arm) = (0.0, 0);
@@ -468,7 +481,9 @@ impl Sim {
                 want = want.map(|w| w * (s.pace / def.speed).min(1.0));
             }
             // The wall: shields up while there is an enemy to face. Others lift them when shot at.
-            if groups::bears(u.kind) && (group.is_some_and(|s| s.foe != NONE && s.form == groups::WALL) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
+            // Pikemen keep them up all the way at bowmen.
+            let bows = u.kind == PIKEMAN && group.is_some_and(|s| self.units.get(s.foe as usize).is_some_and(|f| DEFS[f.kind as usize].ranged));
+            if groups::bears(u.kind) && (bows || group.is_some_and(|s| s.foe != NONE && s.form == groups::WALL) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
                 u.guard = u.guard.max(0.3);
             }
         }
@@ -522,14 +537,14 @@ impl Sim {
                 }
             } else if u.strike < 0.0 {
                 let t = self.units[u.target as usize];
-                let k = def.damage * against(u.kind, t.kind);
+                let k = def.damage * against(u.kind, t.kind) * self.cramped(&u, &t);
                 if u.kind == ICE_MAGE {
                     act(Act::Chill);
                 } else if def.ranged {
                     act(Act::Shoot(u.target));
                 } else if u.kind == 6 {
                     act(Act::Quake);
-                } else if gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
+                } else if gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (u.kind != PIKEMAN || ahead_of(&u, &t.pos) > 0.3) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
                     let fast = u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 0.7 * def.speed;
                     act(Act::Hit(u.target, k * if fast { 2.0 } else { 1.0 }, u.pos));
                     if u.kind == RIDER {

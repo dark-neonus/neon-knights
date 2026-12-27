@@ -4,9 +4,9 @@ signal over(result: Dictionary)
 signal left
 signal load_file(file: String)
 const TICK := 1.0 / 30.0
-const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
+const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15, "U17": 17} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
 const BEAST := 10
-const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .002] # shares of the kinds if the setup page gives no numbers
+const MIX := [.28, .11, .16, .08, .10, .05, .03, .07, .025, .02, .002, 0., 0., 0., 0., 0., 0., .07] # shares of the kinds if the setup page gives no numbers
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
@@ -71,7 +71,7 @@ func _ready() -> void:
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sites.build(sim); add_child(sites); sounds.ear = player.cam
-	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
+	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
 	player.ordered.connect(func(order: int, heard: int):
@@ -102,7 +102,7 @@ func _ready() -> void:
 static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 	var all: Array[PackedInt32Array] = []; var total := 0
 	for team in 2:
-		var n := PackedInt32Array(); n.resize(16)
+		var n := PackedInt32Array(); n.resize(18)
 		if o.has("counts"):
 			for k in mini(o.counts[team].size(), 16): n[k] = maxi(o.counts[team][k], 0)
 		else:
@@ -273,7 +273,7 @@ func _ask() -> void:
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
 	var units := {}
-	for id: String in KINDS: if id != "U12" or options.heroes[0]: units[int(id.right(2)) - 1] = {"id": id, "name": libs[0].name_of(KINDS[id])}
+	for id: String in KINDS: if id != "U12" or options.heroes[0]: units[KINDS[id]] = {"id": id, "name": libs[0].name_of(KINDS[id])}
 	respawn.unit = options.unit
 	if respawn.has_method("open"): respawn.open(units, points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
 
@@ -281,7 +281,7 @@ func _hud() -> void:
 	if _match.is_empty(): return
 	var s := player.state; var alive: bool = s.get("alive", false)
 	var flags: Array = _match.flags
-	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", ""][s.kind], "ammo": -1, "active": true, "key": ""}]
+	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike"][s.kind], "ammo": -1, "active": true, "key": ""}]
 	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
 		item.clear()

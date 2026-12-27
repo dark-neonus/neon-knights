@@ -14,7 +14,9 @@ const POSES := {
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],
 }
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
-const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""], 13: ["W05", ""], 14: ["", ""], 24: ["W13", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
+# The pikeman's shield is as tall as a man: low at the side on the march, up only to block.
+const TALL := {"idle": [Vector3(-.74, -.92, -.66), Vector3(-4, 46, 8)], "block": [Vector3(-.24, -.52, -.66), Vector3(0, 8, 0)], "run": [Vector3(-.82, -1.02, -.56), Vector3(12, 56, 16)]}
+const GEAR := {17: ["W15", "W16"], 0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""], 13: ["W05", ""], 14: ["", ""], 24: ["W13", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
 const STAND_IN := {"W04": "W03", "W08": "W05", "W09": "W14", "W10": "W05", "W11": "", "W12": ""} # while a weapon has no model of its own
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
 ## The atlas tile says what a surface is made of; grain and small bumps are added by position. COLOR.r: shade, COLOR.g: worn edges (assets_src/units/first_person.py).
@@ -111,9 +113,9 @@ func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
-	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k > 13 else k].duplicate()
-	_spear = k == 1 or k == 13 and race == "elf"; if _spear and k == 13: gear[0] = "W02"
-	_fists = k > 13 and item == 0
+	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k in Player.FOLK else k].duplicate()
+	_spear = k in [1, 17] or k == 13 and race == "elf"; if _spear and k == 13: gear[0] = "W02"
+	_fists = k in Player.FOLK and item == 0
 	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists("U%02d-arms" % (k + 1)) else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
 	_level = gear[0] == "W04"; var bow := _is_bow()
 	# Models look along +Z, the camera along -Z.
@@ -153,7 +155,7 @@ func _exists(id: String) -> bool: return ResourceLoader.exists(Assets.arms("%s-%
 func _is_bow() -> bool: return kind == 2 or kind == 3 and not _level or kind == 11 and item == 1
 
 ## Which pair of movements the weapon in hand uses.
-func _move(n: int) -> int: return 3 if _spear else 6 + n % 2 if _fists else 2 if kind > 13 else 5 if _flame else 2 if kind == 6 else 5 if kind in [8, 9] else n if kind != 11 or item == 0 else item + 2
+func _move(n: int) -> int: return 3 if _spear else 6 + n % 2 if _fists else 2 if kind in Player.FOLK else 5 if _flame else 2 if kind == 6 else 5 if kind in [8, 9] else n if kind != 11 or item == 0 else item + 2
 
 func _model(id: String) -> Node3D:
 	var r: Array = UnitLibrary.RACES[race]; var path := Assets.arms("%s-%s" % [r[1], id]) if not id.begins_with("X-") else ""
@@ -198,7 +200,7 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		elif blocking and not left.visible: goal = POSES.block; rate = 18.0
 		_go(right, goal, rate, dt)
 		if charge > .95 and _strike < 0: right.position += Vector3(randf() - .5, randf() - .5, 0) * .004
-	if left.visible and not _is_bow() and not _fists: _go(left, SHIELD["block" if blocking else "run" if running else "idle"], 16.0, dt)
+	if left.visible and not _is_bow() and not _fists: _go(left, (TALL if kind == 17 else SHIELD)["block" if blocking else "run" if running else "idle"], 16.0, dt)
 	# The forearm always comes from the shoulder, however the wrist turns.
 	for i in _arms.size():
 		var arm := _arms[i]; var side := 1.0 if i == 0 else -1.0

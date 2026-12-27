@@ -487,7 +487,7 @@ fn castles_are_hard_to_hold() {
             let (half, mut fell) = (lives / 2, [0; 2]);
             let mut by = [[0; 18]; 2]; // who struck them down, inside and outside; 16: nobody, 17: one who is gone himself
             let mut kinds = [0; 18];
-            s.start(&m.flags, [half as u32; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.03], [lives - half, 2 * lives - half], 500.0);
+            s.start(&m.flags, [half as u32; 2], &[0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.07], [lives - half, 2 * lives - half], 500.0);
             while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 1800 {
                 s.step();
                 for e in s.events.drain(..).filter(|e| e.what == What::Kill && e.b < 100.0) {
@@ -918,4 +918,72 @@ fn rain_makes_mud_that_slows_riders_most() {
     assert_eq!(s.mire(&s.units[man], false), 1.0, "on a deck");
     s.tick = 0;
     assert_eq!(s.mud(), 0.0, "it starts dry");
+}
+
+/// Ten riders charge ten men who stand shoulder to shoulder: the harm the riders take, and the speed they keep.
+fn charge(kind: u8, facing: bool) -> (f32, u32) {
+    let mut s = Sim::new(Terrain::generate(512.0, 7), [(200.0, 256.0), (312.0, 256.0)]);
+    let at = |s: &Sim, x: f32, z: f32| [x, s.terrain.height(x, z), z];
+    let yaw = if facing { -1.0f32 } else { 1.0 } * std::f32::consts::FRAC_PI_2;
+    let wall: Vec<_> = (0..10).map(|k| {
+        let id = s.spawn(1, kind, 256.0, 256.0, 0.0) as usize;
+        (id, at(&s, 256.0, 252.0 + k as f32 * 0.9))
+    }).collect();
+    let riders: Vec<_> = (0..10).map(|k| {
+        let id = s.spawn(0, RIDER, 256.0, 256.0, 0.0) as usize;
+        let p = at(&s, 228.0, 250.0 + k as f32 * 1.6);
+        (s.units[id].pos, s.units[id].prev, s.units[id].yaw, s.units[id].hp) = (p, p, std::f32::consts::FRAC_PI_2, 1000.0);
+        id
+    }).collect();
+    let mut stopped = 0;
+    // The first charge alone: after it they are on the other side.
+    for _ in 0..30 * 3 {
+        for &(i, p) in &wall {
+            let u = &mut s.units[i];
+            (u.pos, u.yaw, u.vel, u.shove, u.hp, u.stun) = (p, yaw, [0.0; 2], [0.0; 2], 1e6, 0.0);
+        }
+        // From behind they are held at the backs of the men, still at full speed, or they would soon be in front of them.
+        for (k, &i) in riders.iter().enumerate().filter(|_| !facing) {
+            let p = at(&s, 253.6, 252.0 + k as f32 * 0.9);
+            (s.units[i].pos, s.units[i].vel, s.units[i].pass) = (p, [12.0, 0.0], 0.0);
+        }
+        let dazed: Vec<_> = riders.iter().map(|i| s.units[*i].stun > 1.0).collect();
+        s.step();
+        s.events.clear();
+        stopped += riders.iter().zip(dazed).filter(|(i, was)| !was && s.units[**i].stun > 1.0).count() as u32;
+    }
+    (riders.iter().map(|i| 1000.0 - s.units[*i].hp).sum(), stopped)
+}
+
+#[test]
+fn riders_break_on_the_shields_and_lines_of_pikemen() {
+    let [pikes, legion, behind, legion_behind] = [(PIKEMAN, true), (1, true), (PIKEMAN, false), (1, false)].map(|(k, f)| charge(k, f));
+    println!("riders lose: pikes {pikes:?}, legionaries {legion:?}, pikes from behind {behind:?}, legionaries from behind {legion_behind:?}");
+    assert!(pikes.0 > 1.6 * legion.0 && pikes.1 >= 3, "{pikes:?} {legion:?}");
+    assert!(behind.1 == 0 && behind.0 < 0.3 * pikes.0 && behind.0 <= legion_behind.0, "{behind:?} {legion_behind:?}");
+}
+
+#[test]
+fn pikemen_stand_in_the_front_of_the_wall_in_lines() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let mut own = vec![0u32; KINDS];
+    (own[1], own[4], own[12], own[PIKEMAN as usize]) = (10, 8, 1, 10);
+    s.start_counts(&m.flags, [own, vec![0, 0, 8]], [0, 0], 1e9);
+    let c = s.units.iter().position(|u| u.team == 0 && u.kind == 12).unwrap();
+    let squad = s.units[c].squad;
+    for _ in 0..30 * 12 {
+        // Under arrows they form the wall.
+        s.alarm(squad);
+        s.units.iter_mut().for_each(|u| u.hp = 1000.0);
+        s.step();
+        s.events.clear();
+    }
+    let men = |kind: u8| s.units.iter().filter(|u| u.alive && u.squad == squad && u.kind == kind).collect::<Vec<_>>();
+    let deep = |kind: u8| { let v = men(kind); v.iter().map(|u| u.place[1]).sum::<f32>() / v.len() as f32 };
+    let pikes = men(PIKEMAN);
+    assert!(pikes.len() >= 6, "{}", pikes.len());
+    let next = pikes.iter().map(|a| pikes.iter().filter(|b| b.seed != a.seed).map(|b| (a.place[0] - b.place[0]).hypot(a.place[1] - b.place[1])).fold(f32::MAX, f32::min)).sum::<f32>() / pikes.len() as f32;
+    println!("ahead of the captain: pikemen {:.1}, knights {:.1}, legionaries {:.1}; pikemen {next:.2} m apart", deep(PIKEMAN), deep(4), deep(1));
+    assert!(deep(PIKEMAN) > deep(4) && deep(4) >= deep(1) && next < 1.1);
 }

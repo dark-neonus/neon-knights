@@ -1,10 +1,11 @@
 extends RefCounted
 ## The two armies of the battle to come and the rest of the last choice on the setup page, kept in user://setup.cfg.
 
-const KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15] # unit numbers; 11 is the hero, chosen apart
+const KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17] # unit numbers; 11 is the hero, chosen apart
 const LIMIT := 10000 # soldiers in all
 const SIZES := [200, 400, 1000, 3000, 10000]
-const MIX := [.222, .16, .14, .07, .09, .045, .03, .06, .025, .02, .002, 0., .028, .01, .035, .035]
+const MIX := [.222, .095, .14, .07, .09, .045, .03, .06, .025, .02, .002, 0., .028, .01, .035, .035, 0., .065]
+const SLOTS := 18 # entries of the arrays by kind
 const NAMES := { # for kinds whose models may still be missing
 	"human": {12: "Captain", 13: "Angel knight", 14: "Man", 15: "Woman"},
 	"elf": {12: "Warden", 13: "Elf on an eagle", 14: "Elf man", 15: "Elf woman"},
@@ -23,17 +24,17 @@ var day_cycle := false
 
 func _init() -> void:
 	for side in 2:
-		counts[side].resize(16)
-		on[side].resize(16)
+		counts[side].resize(SLOTS)
+		on[side].resize(SLOTS)
 	default_mix(400)
 
 
 static func name_of(race: String, kind: int) -> String:
 	if not _libs.has(race): _libs[race] = UnitLibrary.new(race)
 	var lib: UnitLibrary = _libs[race]
-	var own := "%s-U%02d" % [lib.letter, kind + 1]
+	var own := "%s-%s" % [lib.letter, UnitGroups.id(kind)]
 	if lib.meta.units.has(own): return lib.meta.units[own].name
-	return NAMES[race][kind] if kind >= 12 else lib.name_of(kind)
+	return NAMES[race][kind] if kind >= 12 and kind < 16 else lib.name_of(kind)
 
 
 ## Soldiers of a kind that will stand on the field.
@@ -138,7 +139,7 @@ func put_into(options: Dictionary) -> void:
 	var out: Array = []
 	for side in 2:
 		var c := PackedInt32Array()
-		c.resize(16)
+		c.resize(SLOTS)
 		for kind: int in KINDS: c[kind] = count(side, kind)
 		out.push_back(c)
 	options.counts = out
@@ -170,8 +171,12 @@ func load(choice: Dictionary, allowed: Dictionary) -> void:
 	for side in 2:
 		var c: Variant = file.get_value("army", "counts%d" % side, 0)
 		var o: Variant = file.get_value("army", "on%d" % side, 0)
-		if not (c is PackedInt32Array and o is PackedByteArray and c.size() == 16 and o.size() == 16): continue
+		if not (c is PackedInt32Array and o is PackedByteArray and c.size() == o.size() and c.size() in [16, SLOTS]): continue # 16: saved before the pikemen
 		for kind: int in KINDS:
+			if kind >= c.size():
+				counts[side][kind] = 0
+				on[side][kind] = 0
+				continue
 			counts[side][kind] = clampi(c[kind], 0, LIMIT)
 			on[side][kind] = int(o[kind] != 0)
 	equal = file.get_value("army", "equal", true) == true

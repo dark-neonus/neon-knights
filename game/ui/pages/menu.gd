@@ -10,7 +10,7 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
@@ -20,15 +20,16 @@ const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of batt
 const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
 	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
-	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King", "Captain", "Angel Knight", "Peasant", "Peasant Woman"],
-	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Queen", "Warden", "Eagle Rider", "Elf", "Elf Woman"],
-	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Dracula", "Captain of the Dead", "Vampire", "Poor Skeleton", "Ghost of the Town"],
+	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King", "Captain", "Angel Knight", "Peasant", "Peasant Woman", "", "Pikeman"],
+	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Queen", "Warden", "Eagle Rider", "Elf", "Elf Woman", "", "Glaive Guard"],
+	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Dracula", "Captain of the Dead", "Vampire", "Poor Skeleton", "Ghost of the Town", "", "Bone Pikeman"],
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
 	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U04": "Flat bolts that pierce armour. Slow to load.", "U05": "Heavy armour, hard blows, slow feet.",
 	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Fast, and twice as deadly at full gallop.",
 	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball.",
-	"U14": "Jump to fly. A blow in the air is a dash through their ranks that nothing stops.", "U15": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.", "U16": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet."}
+	"U14": "Jump to fly. A blow in the air is a dash through their ranks that nothing stops.", "U15": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.", "U16": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.",
+	"U17": "A long pike and a shield as tall as a man. Stops riders from the front. Slow, and weak from the side."}
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
@@ -198,10 +199,10 @@ func _setup_page() -> void:
 	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1496 + i * 134, 84, 128, 183), "cloth", 22, null, crest)
 	_head("You fight as", Vector2(1080, 330))
 	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
-	var places := UnitGroups.lay(UnitGroups.of(range(16).filter(func(k: int) -> bool: return k != 12)), 824., 10., 102.) # the captain is not for the player
+	var places := UnitGroups.lay(UnitGroups.of(range(18).filter(func(k: int) -> bool: return k != 12 and k != 16)), 824., 10., 102.) # the captain is not for the player
 	for h: Array in places.heads:
 		_head(h[0], Vector2(1076 + h[1] + h[3] * .5, 362 + h[2] * 176), 18, true)
-	var units: Array = places.kinds.map(func(k: int) -> Array: return ["U%02d" % (k + 1), UNITS[race][k]])
+	var units: Array = places.kinds.map(func(k: int) -> Array: return [UnitGroups.id(k), UNITS[race][k]])
 	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1078 + places.at[i].x, 370 + places.at[i].y * 176, places.wide - 4, 148), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
@@ -211,7 +212,7 @@ func _setup_page() -> void:
 	var about := Control.new()
 	about.draw.connect(func() -> void:
 		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 104), false, Color(.03, .022, .02, .9))
-		Kit.carved(about, Kit.title, Vector2(24, 44), UNITS[race][int(options.unit.right(2)) - 1], 32, Kit.skin(race).light)
+		Kit.carved(about, Kit.title, Vector2(24, 44), UNITS[race][UnitGroups.kind_of(options.unit)], 32, Kit.skin(race).light)
 		Kit.carved(about, Kit.body, Vector2(24, 80), ABOUT[options.unit], 25, Kit.skin(race).light))
 	_put(about, Vector2(1080, 704))
 	_button("sign", "Back", Rect2(1080, 856, 320, 107), _open.bind("title"), 32)
