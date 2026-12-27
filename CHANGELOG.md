@@ -16,6 +16,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - A fallen player looks down on the place from above, not from inside the bodies, walls or ground.
 - Compass: a castle and the flag of its keep are one mark; crowded marks close up, the nearest on top.
 - Fewer short freezes: the models of beasts and fireballs are made before the battle, and drawing a small army no longer waits for other threads.
+- New weather, sandstorm: warm brown light, drifting sand, short sight.
+- Rain turns the ground to mud within three minutes; riders lose up to a quarter of their speed in it, beasts a fifth, men on foot a tenth. Paved streets, wall walks and bridges stay firm.
 
 ## 0.7.0 (2026-12-27)
 

@@ -10,7 +10,7 @@ const BASE := {
 	fog = Color("a9c4de"), air = Vector2(.0011, 40), most = .35, fog_sky = .25, sun_fog = Color(0, 0, 0), mist = Vector2(0, 6), mist_noise = 0.0, gust = 0.0,
 	saturation = 1.0, contrast = 1.10, vignette = .10, grain = .010, cool = Color(.97, .99, 1.05), warm = Color(1.03, 1.0, .96),
 	# ground, plants and water
-	shade = .34, wet = 0.0, puddles = 0.0, splash = 0.0, snow = 0.0, drift = 0.0, autumn = 0.0, tips = 0.0, sparkle = 0.0, trunk_dark = 0.0,
+	shade = .34, wet = 0.0, puddles = 0.0, splash = 0.0, snow = 0.0, drift = 0.0, drift_tint = Color(.88, .91, .96), autumn = 0.0, tips = 0.0, sparkle = 0.0, trunk_dark = 0.0,
 	# fires
 	lamps = 0.0, halo = 0.0, smoke = 0.0,
 	# share of clear sight that the weather leaves, 1 = clear; the hour is not counted in
@@ -100,6 +100,13 @@ const WEATHER := {
 		cloud_light = Color(.86, .40, .20), cloud_dark = Color(.070, .060, .078), cover = .84, crisp = .12, glow = Color(1.05, .42, .12), disc = Color(2.3, 1.25, .50, .97), moon = 1.4, shade = .25,
 		fog = Color("6b5148"), air = Vector2(.0038, 34), most = .85, fog_sky = .35, sun_fog = Color(.30, .115, .030), mist = Vector2(.0140, 5), mist_noise = .75, saturation = .74, contrast = 1.16, vignette = .42, grain = .020, cool = Color(.95, .97, 1.07), warm = Color(1.10, 1.0, .88),
 		wet = .6, puddles = .15, trunk_dark = .3, lamps = 1.1, halo = 1.0, smoke = .25},
+	# Sandstorm: a warm brown day, sand in the air and drifting over the ground.
+	"W15": {sight = 0.35, sun = Color(1, .72, .42), sun_energy = 1.0, sun_height = 34.0, ambient = .80, zenith = Color(.30, .19, .10), horizon = Color(.68, .48, .26),
+		cloud_light = Color(.78, .57, .33), cloud_dark = Color(.34, .22, .12), cover = .95, crisp = .22, glow = Color(.25, .14, .05), disc = Color(1.7, 1.1, .5, .7), shade = 0.0,
+		fog = Color("b88d57"), air = Vector2(.0125, 12), most = .88, fog_sky = .80, sun_fog = Color(.12, .06, .015), mist = Vector2(.020, 5), mist_noise = 1.0, gust = 1.0,
+		saturation = .82, contrast = 1.10, vignette = .30, grain = .030, cool = Color(1.02, .97, .92), warm = Color(1.12, 1.0, .84),
+		drift = .65, drift_tint = Color(.74, .55, .30), smoke = 0.0,
+		fall = {count = 12000, box = Vector3(30, 12, 30), fall = Vector3(15, -.9, 5), card = Vector2(.018, .26), swirl = .7, mixed = .85, colour = Color(.86, .62, .34, .55)}},
 }
 
 static func flat(id: String) -> Dictionary:

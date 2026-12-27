@@ -360,6 +360,20 @@ impl BattleSim {
         }
     }
 
+    /// It rains: the ground turns to mud and slows everybody, riders most.
+    #[func]
+    fn set_rain(&mut self, rain: bool) {
+        if let Some(s) = self.sim.as_mut() {
+            s.set_rain(rain);
+        }
+    }
+
+    /// How far the ground has turned to mud, from 0 to 1.
+    #[func]
+    fn mud(&self) -> f32 {
+        self.sim.as_ref().map_or(0.0, |s| s.mud())
+    }
+
     /// Where men are on fire.
     #[func]
     fn burning(&self, f: f32) -> PackedVector3Array {

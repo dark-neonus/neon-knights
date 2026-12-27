@@ -118,6 +118,10 @@ func set_quality(q: int) -> void:
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][quality]
 	sun.directional_shadow_max_distance = [60., 110., 170.][quality]
 
+## How far rain has turned the ground to mud, 0 to 1.
+func set_mud(k: float) -> void:
+	for m in _ground: m.set_shader_parameter("mud", k)
+
 ## Changes the weather, within `blend_time` seconds if the world is already on show.
 func set_weather(id: String) -> void:
 	_id = id
@@ -183,7 +187,7 @@ func _look(w: Dictionary, lights := false) -> void:
 	_env.sky.sky_material.set_shader_parameter("disc", Vector4(w.disc.r, w.disc.g, w.disc.b, w.disc.a))
 	for k in ["moon", "stars", "aurora"]: _env.sky.sky_material.set_shader_parameter(k, w[k])
 	for m in ([] if lights else _kit.materials + _ground):
-		for k in ["wet", "snow", "puddles", "splash", "drift", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
+		for k in ["wet", "snow", "puddles", "splash", "drift", "drift_tint", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
 		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
 	for m in _mirrors:
 		for k in sky: m.set_shader_parameter(k, sky[k])

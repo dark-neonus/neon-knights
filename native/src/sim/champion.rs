@@ -309,7 +309,7 @@ impl Sim {
             self.soar(1, &mut u, &input, def.speed);
         } else {
             let leaping = self.magic.heroes[1].leap > 0.0;
-            let pace = if c.horse { HORSE_SPEED * 1.2 * self.might } else { def.speed * if in_reach { 1.0 } else { 1.5 } } * if stunned { 0.0 } else if u.guard > 0.0 { 0.5 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
+            let pace = if c.horse { HORSE_SPEED * 1.2 * self.might } else { def.speed * if in_reach { 1.0 } else { 1.5 } } * if stunned { 0.0 } else if u.guard > 0.0 { 0.5 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, c.horse);
             let push = self.crowd(i, &u, 0.7);
             let way = if in_reach || leaping { input.walk } else { terrain.around(&u.pos, input.walk) };
             let grip = if c.horse { 4.0 } else { 10.0 };

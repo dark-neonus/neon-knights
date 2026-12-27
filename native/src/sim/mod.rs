@@ -748,6 +748,8 @@ pub struct Sim {
     pub places: Vec<places::Place>,
     /// Share of clear sight, see sight.rs.
     sight: f32,
+    /// It rains, and the ground turns to mud.
+    rain: bool,
     /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
     might: f32,
     /// 0 Human, 1 Elf, 2 Necropolis.
@@ -809,6 +811,7 @@ impl Sim {
             game: None,
             places: vec![],
             sight: 1.0,
+            rain: false,
             might: 1.0,
             races: [0; 2],
             defs: [DEFS; 2],

@@ -28,4 +28,4 @@ const WEATHER := {
 }
 
 ## The newer weathers have no classic look and borrow the nearest one.
-static func of(id: String) -> Dictionary: return WEATHER.get(id, WEATHER.get({"W09": "W03", "W12": "W07", "W13": "W08", "W14": "W06"}.get(id, "W08")))
+static func of(id: String) -> Dictionary: return WEATHER.get(id, WEATHER.get({"W09": "W03", "W15": "W07", "W12": "W07", "W13": "W08", "W14": "W06"}.get(id, "W08")))

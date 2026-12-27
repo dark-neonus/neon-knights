@@ -7,12 +7,45 @@ const CLEAR_AIR: f32 = 150.0;
 const LEAVE: f32 = 2.2;
 /// What is behind him a man notices only from this share of the distance.
 const BEHIND: f32 = 0.35;
+/// Seconds of rain until the ground is all mud.
+const SOAK: f32 = 180.0;
+/// Share of his speed that a rider, a great beast and a man on foot lose in it.
+const MIRE: [f32; 3] = [0.25, 0.2, 0.1];
 
 impl Sim {
     /// Share of clear sight that weather and hour leave, for both sides.
     pub fn set_sight(&mut self, share: f32) {
         self.sight = share.clamp(0.1, 1.0);
     }
+    /// Rain turns the ground to mud, little by little from the start of the battle.
+    pub fn set_rain(&mut self, rain: bool) {
+        self.rain = rain;
+    }
+
+    /// From 0 to 1.
+    pub fn mud(&self) -> f32 {
+        if self.rain { (self.tick as f32 * DT / SOAK).min(1.0) } else { 0.0 }
+    }
+
+    /// Share of his speed that the ground leaves to a unit. Wall walks, bridges and paved streets stay firm.
+    pub(super) fn mire(&self, u: &Unit, mounted: bool) -> f32 {
+        let mud = self.mud();
+        if mud <= 0.0 || u.deck != NONE || self.paved(u.pos[0], u.pos[2]) {
+            return 1.0;
+        }
+        let lose = if mounted || u.kind == RIDER || u.look == ON_HORSE { MIRE[0] } else if u.kind == BEAST { MIRE[1] } else { MIRE[2] };
+        1.0 - mud * lose
+    }
+
+    fn paved(&self, x: f32, z: f32) -> bool {
+        let w = &self.terrain.works;
+        w.castles.iter().any(|c| (c.centre.0 - x).abs().max((c.centre.1 - z).abs()) < c.half + 40.0) && w.streets.iter().any(|s| {
+            let (dx, dz) = (s.b.0 - s.a.0, s.b.1 - s.a.1);
+            let k = (((x - s.a.0) * dx + (z - s.a.1) * dz) / (dx * dx + dz * dz).max(1e-6)).clamp(0.0, 1.0);
+            (x - s.a.0 - dx * k).hypot(z - s.a.1 - dz * k) < s.w
+        })
+    }
+
     /// Farthest target of a shot in this weather.
     pub(super) fn aim_range(&self, reach: f32) -> f32 {
         if self.sight >= 1.0 { reach } else { reach.min(CLEAR_AIR * self.sight) }
