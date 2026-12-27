@@ -21,6 +21,7 @@ impl Sim {
         });
         for (j, dmg) in near {
             if let Some([time, harm]) = fire {
+                let harm = harm * self.shelter(j, by);
                 let u = &mut self.units[j];
                 (u.burn, u.burnt_by, u.burn_harm) = (time, by, harm);
             }
@@ -68,7 +69,7 @@ impl Sim {
             return;
         }
         let damage = if self.units.get(by as usize).is_some_and(|u| u.team == 1 && u.kind == HERO && self.units[i].team == 0) { damage * self.might } else { damage };
-        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i);
+        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i, by);
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;

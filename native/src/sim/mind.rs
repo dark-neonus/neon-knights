@@ -327,7 +327,7 @@ impl Sim {
             }
             let goal = asset.map_or(s.goal, |a| a.1);
             let want = if end == HUNT { (men * 0.5).max(h.n * 2.0) } else { (h.n * 1.25).min(men * 0.65 - out) } - engaged[i];
-            if want < 4.0 {
+            if want < if end == HUNT { 0.5 } else { 4.0 } {
                 continue;
             }
             let p = self.meeting(&m.flags[goal], h, mid);

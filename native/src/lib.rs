@@ -108,14 +108,10 @@ impl BattleSim {
 
     /// Places of the living soldiers of a team, without the player: for the minimap and to show the last enemies.
     /// Of a large army only one man in every 5 m, closer than the dots of the map can show.
-    /// Of the enemy only those near our men or our watchtowers, until few are left.
     #[func]
     fn soldiers(&self, team: u8) -> PackedVector3Array {
         let Some(s) = self.sim.as_ref() else { return PackedVector3Array::new() };
         let mut all: Vec<Vector3> = s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id).map(|(_, u)| Vector3::from_array(u.pos)).collect();
-        if team == 1 && all.len() > 12 {
-            all.retain(|p| s.spied(p.x, p.z));
-        }
         if all.len() > 300 {
             let mut taken = std::collections::HashSet::new();
             all.retain(|p| taken.insert(((p.x / 5.0) as u32, (p.z / 5.0) as u32)));

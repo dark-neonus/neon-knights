@@ -13,12 +13,6 @@ impl Sim {
     pub fn set_sight(&mut self, share: f32) {
         self.sight = share.clamp(0.1, 1.0);
     }
-
-    /// Does our side know of an enemy there: one of our men is near, or a watchtower of ours?
-    pub fn spied(&self, x: f32, z: f32) -> bool {
-        self.coarse.near(0, x, z) <= 5.0 * COARSE * self.sight.max(0.5) || self.watched(0, x, z)
-    }
-
     /// Farthest target of a shot in this weather.
     pub(super) fn aim_range(&self, reach: f32) -> f32 {
         if self.sight >= 1.0 { reach } else { reach.min(CLEAR_AIR * self.sight) }

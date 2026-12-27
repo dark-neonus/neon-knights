@@ -2,18 +2,36 @@
 use super::*;
 
 // Balance of castle battles (modes 4 and 5). The lives themselves, N against 3 N, are in `_ready` of battle.gd.
+// Measured without a player: the garrison takes two lives for each of its own; the third is up to him.
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
-pub(super) const SIEGE_WAIT: u32 = 900;
+pub(super) const SIEGE_WAIT: u32 = 1800;
 /// Share of all harm that reaches the castle's own men while they are in it.
-const HOME: f32 = 0.35;
+const HOME: f32 = 0.1;
+/// Metres before the walls that still count as home.
+const BEFORE: f32 = 70.0;
+/// How much harder they strike there.
+const HARD: f32 = 3.0;
+
+/// The last few men of a beaten side run away when nobody has fallen for so long: how many, share of the larger side at the start, seconds.
+const RUNAWAYS: (u32, f32, f32) = (5, 0.03, 120.0);
+
+/// How fast a keep changes hands in a battle for lives, against other flags.
+const KEEP_PACE: f32 = 0.35;
 
 impl Sim {
-    /// Defence and assault of a castle: its men know every corner of it and are harder to hurt at home, for the attackers have three times the lives.
-    pub(super) fn shelter(&self, i: usize) -> f32 {
-        let (Some(c), Some(m)) = (self.terrain.works.castles.first(), &self.game) else { return 1.0 };
-        let u = &self.units[i];
-        let inside = matches!(m.mode, 4 | 5) && self.owners[0] == u.team && (c.centre.0 - u.pos[0]).abs().max((c.centre.1 - u.pos[2]).abs()) < c.half + 12.0;
-        if inside { HOME } else { 1.0 }
+    /// Defence and assault of a castle: its men know every corner of it. They are harder to hurt at home and strike harder there,
+    /// for the attackers have three times the lives. The player's own blows and wounds stay as they are.
+    pub(super) fn shelter(&self, i: usize, by: u32) -> f32 {
+        let me = self.player.id;
+        if i as u32 == me || by == me && me != NONE {
+            return 1.0;
+        }
+        if self.at_home(&self.units[i]) { HOME } else if self.units.get(by as usize).is_some_and(|u| self.at_home(u)) { HARD } else { 1.0 }
+    }
+
+    fn at_home(&self, u: &Unit) -> bool {
+        let (Some(c), Some(m)) = (self.terrain.works.castles.first(), &self.game) else { return false };
+        matches!(m.mode, 4 | 5) && self.owners.first() == Some(&u.team) && (c.centre.0 - u.pos[0]).abs().max((c.centre.1 - u.pos[2]).abs()) < c.half + BEFORE
     }
 
     /// Starts a Conquest match. `mix` is the share of each unit kind, `army` the soldiers per team, `pool` the reinforcements per team.
@@ -83,7 +101,7 @@ impl Sim {
             }
         }
         let most = counts.iter().map(|c| c.iter().sum::<u32>() as i32).max().unwrap_or(0);
-        self.game = Some(Match { flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
         // Who shoots from the walls is there from the beginning.
@@ -136,8 +154,10 @@ impl Sim {
                 });
                 f.count = n;
                 let lead = n[0] as f32 - n[1] as f32;
-                if lead != 0.0 {
-                    f.progress += lead.signum() * (1.0 + (lead.abs() - 1.0).min(10.0) * 0.1) / CAPTURE_TIME * 6.0 * DT;
+                // In a battle for lives a keep falls slowly, and never while its men still stand in it.
+                let keep = matches!(m.mode, 4 | 5) && self.terrain.works.castles.iter().zip(&self.owners).any(|(c, t)| c.flag == f.pos && n[*t as usize] > 0);
+                if lead != 0.0 && !(keep && self.owners[0] as usize == (lead > 0.0) as usize) {
+                    f.progress += if matches!(m.mode, 4 | 5) { KEEP_PACE } else { 1.0 } * lead.signum() * (1.0 + (lead.abs() - 1.0).min(10.0) * 0.1) / CAPTURE_TIME * 6.0 * DT;
                     f.progress = f.progress.clamp(-1.0, 1.0);
                 }
                 let owner = if f.progress >= 1.0 { 0 } else if f.progress <= -1.0 { 1 } else if f.owner == 0 && f.progress <= 0.0 || f.owner == 1 && f.progress >= 0.0 { -1 } else { f.owner };
@@ -177,6 +197,18 @@ impl Sim {
             }
             let mut left = [0u32; 2];
             self.units.iter().filter(|u| u.alive && !civil(u)).for_each(|u| left[u.team as usize] += 1);
+            let fallen = self.kills[0] + self.kills[1];
+            if fallen != m.blood.0 {
+                m.blood = (fallen, self.tick);
+            }
+            let quiet = (self.tick - m.blood.1) as f32 * DT > RUNAWAYS.2;
+            let few = RUNAWAYS.0.max((m.start as f32 * RUNAWAYS.1) as u32);
+            let here = self.units.get(self.player.id as usize).filter(|u| u.alive).map(|u| u.team as usize);
+            for t in 0..2 {
+                if quiet && left[t] <= few && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
+                    left[t] = 0;
+                }
+            }
             for t in 0..2 {
                 if m.winner >= 0 {
                     break;

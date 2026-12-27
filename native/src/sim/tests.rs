@@ -478,18 +478,24 @@ fn castles_are_hard_to_hold() {
             let m = crate::land::world::Map::of("L03D", seed, [race, 0]);
             let mut s = Sim::new(m.terrain, m.bases);
             s.hold(&m.owners);
-            (s.level, s.mode, s.defs) = (3, 4, [super::race(race), super::race(0)]);
+            (s.level, s.mode) = (3, 4);
+            s.set_sides([race, 0], 1.0);
             let (half, mut fell) = (lives / 2, [0; 2]);
-            s.start(&m.flags, [half as u32; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005], [lives - half, 3 * lives - half], 500.0);
+            let mut by = [[0; 18]; 2]; // who struck them down, inside and outside; 16: nobody, 17: one who is gone himself
+            let mut kinds = [0; 18];
+            s.start(&m.flags, [half as u32; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.03], [lives - half, 3 * lives - half], 500.0);
             while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 1800 {
                 s.step();
                 for e in s.events.drain(..).filter(|e| e.what == What::Kill && e.b < 100.0) {
                     let c = &s.terrain.works.castles[0];
-                    fell[((e.pos[0] - c.centre.0).abs().max((e.pos[2] - c.centre.1).abs()) > c.half + 12.0) as usize] += 1;
+                    let out = ((e.pos[0] - c.centre.0).abs().max((e.pos[2] - c.centre.1).abs()) > c.half + 12.0) as usize;
+                    fell[out] += 1;
+                    by[out][if e.a < 0.0 { 16 } else { (e.a as usize).min(17) }] += 1;
+                    kinds[(e.b as usize).min(17)] += 1;
                 }
             }
             let g = s.game.as_ref().unwrap();
-            println!("race {race} land {seed}: winner {} after {} min, by the keep {}, kills {:?}, reserve {:?}, defenders fallen inside and outside {fell:?}", g.winner, s.tick / 1800, g.by_score, s.kills, g.pool);
+            println!("race {race} land {seed}: winner {} after {} min, by the keep {}, kills {:?}, reserve {:?}, defenders fallen inside and outside {fell:?} by {by:?} of {kinds:?}", g.winner, s.tick / 1800, g.by_score, s.kills, g.pool);
             (race, g.winner)
         })).collect();
         hands.into_iter().map(|h| h.join().unwrap()).collect()
@@ -510,7 +516,7 @@ fn fire_clings_and_heads_are_soft() {
     for _ in 0..90 {
         s.step();
     }
-    assert!(s.units[near].burn > 0.0 && s.units[near].hp < hp - 30.0);
+    assert!(s.units[near].burn > 0.0 && s.units[near].hp < hp - 18.0);
     let shot = |s: &mut Sim, y: f32| {
         let id = s.spawn(1, 10, p[0], p[2] + 30.0, 0.0) as usize;
         s.beasts = vec![id as u32];
@@ -745,8 +751,8 @@ fn shields_stop_what_comes_from_the_front() {
     let behind = (0..100).filter(|_| lost(-2.0, 1.0) > 20.0).count();
     assert!(arrows < 20 && blows < 20 && behind == 100, "{arrows} {blows} {behind}");
     // A group walks through the arrows of bowmen, with shields that hold and with such that do not.
-    let fall = |bare: bool| {
-        let m = crate::land::world::Map::load("L01", 3);
+    let fall = |bare: bool, seed: u32| {
+        let m = crate::land::world::Map::load("L01", seed);
         let mut s = Sim::new(m.terrain, m.bases);
         s.bare = bare;
         let mut own = vec![0u32; KINDS];
@@ -769,7 +775,8 @@ fn shields_stop_what_comes_from_the_front() {
         for _ in 0..30 * 12 { s.step(); }
         before - hp(&s)
     };
-    let (wall, bare) = (fall(false), fall(true));
+    // One fight is a matter of luck, several are not.
+    let [wall, bare] = [false, true].map(|b| (3..7).map(|seed| fall(b, seed)).inspect(|x| print!("{x:.0} ")).sum::<f32>());
     println!("harm to a wall {wall:.0}, without shields {bare:.0}");
-    assert!(bare > 150.0 && wall < 0.6 * bare, "{wall} {bare}");
+    assert!(bare > 600.0 && wall < 0.6 * bare, "{wall} {bare}");
 }

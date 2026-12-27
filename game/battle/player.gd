@@ -15,6 +15,7 @@ var _dash := false # dashes through the air as long as the button is held
 var _attack := 0.0
 var _shake := 0.0
 var _roll := 0.0
+var _hover := 0.0
 var _drop := 0.0
 var _eye := EYE
 var _dead := 0.0
@@ -107,10 +108,13 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high + RAIL * int(state.beast > 0.0), 1 - exp((-6 if riding else -12) * dt))
 	var before := sin(hands._bob)
 	hands.loaded = state.ready
-	hands.update(dt, minf(speed / 1.5, 6.5), running and not riding, guard)
+	# Dracula floats over the ground: no steps, no bobbing, only a slow swaying.
+	var floats: bool = hands.race == "necropolis" and state.kind == HERO and not riding
+	_hover = lerpf(_hover, (.25 if speed > .5 else .08) + sin(Time.get_ticks_msec() * .0017) * .05 if floats and high >= EYE * state.scale else 0.0, 1 - exp(-4 * dt))
+	hands.update(dt, 0.0 if floats else minf(speed / 1.5, 6.5), running and not riding, guard)
 	if speed > .5 and signf(before) != signf(sin(hands._bob)): stepped.emit()
 	_shake = move_toward(_shake * exp(-7 * dt), 0, dt * .05); _roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
-	cam.position = state.pos + Vector3(0, _eye - _drop - absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5), 0)
+	cam.position = state.pos + Vector3(0, _eye - _drop + _hover - (0.0 if floats else absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5)), 0)
 	cam.rotation = Vector3(pitch + (randf() - .5) * _shake * .12, yaw + PI + (randf() - .5) * _shake * .12, _roll + (randf() - .5) * _shake * .1)
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
 	if wings: wings.ride(self, dt)

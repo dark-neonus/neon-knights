@@ -454,6 +454,8 @@ const MUSTER: f32 = 46.0;
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Match {
+    /// Number of the fallen of both sides, and since which tick nobody has fallen.
+    blood: (u32, u32),
     pub flags: Vec<Flag>,
     pub score: [f32; 2],
     pub limit: f32,
