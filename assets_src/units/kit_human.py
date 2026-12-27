@@ -449,6 +449,64 @@ def u05():
     return ps + [arm_shield(sh, -.04), longsword()]
 
 
+def pelt():
+    """One hide over both shoulders and down the back, thick, with a torn edge."""
+    rng = np.random.default_rng(11)
+    nx = K.n(19, 11, 5)
+    path = [(1.40, .175, .30), (1.53, .13, .33), (1.625, -.02, .36), (1.59, -.17, .35), (1.45, -.245, .32), (1.18, -.28, .31), (.90, -.31, .32), (.66, -.33, .31), (.46, -.34, .28)]
+    if K.lod == 2:
+        path = path[::2]
+    rows = []
+    for i, (y, z, wide) in enumerate(path):
+        row = []
+        for j, a in enumerate(np.linspace(-1, 1, nx)):
+            x = a * wide * (1 + (rng.uniform(-.04, .07) if abs(a) == 1 else 0))
+            drop = .09 * a ** 4 if i < 5 else 0  # it hangs over the round of the shoulders
+            tear = rng.uniform(-.3, 1) * (.10 if j % 2 else .02) if i == len(path) - 1 else 0
+            zz = min(z, -.125) if abs(x) < .13 and i < 3 else z + .09 * a * a * (i > 3)  # room for the neck
+            row.append((x, y - drop - tear, zz + (.012 * np.sin(a * 9) if i > 3 else 0)))
+        rows.append(row[::-1])
+    p = K.cloth(rows, "lionfur", "leather", out=(0, .6, -1), gap=.026)
+    w = draped(p, .46, .98, .5)["w"]
+    high = np.clip((p["v"][:, 1] - 1.2) / .12, 0, 1)[:, None]
+    w = w * (1 - high)
+    w[:, IDX["spine_03"]] += high[:, 0]
+    return [free({**p, "w": w}, .5)]
+
+
+def lion_pelt_head():
+    """The lion's head lying on the right shoulder: one solid shape, open jaws, the mane flat along the hide behind it."""
+    c = np.array((-.265, 1.665, .075))
+    turn = facing((0, 1, -.05), (-.18, 0, .98))
+    at = lambda x, y, z: c + turn @ (x, y, z)
+    n, m = K.n(12, 8, 5), K.n(8, 6, 4)
+
+    def solid(points, radii, mat, flat=1.0):
+        return K.tube([at(*q) for q in points], radii, mat, m, w="spine_03", flat=flat, up=turn @ (0, 1, 0), smooth=70)
+    ps = [K.ball(c, .112, .105, .11, "lionfur", n, K.n(8, 5, 3), w="spine_03"),  # skull and muzzle
+          solid([(0, .0, .04), (0, -.012, .12), (0, -.022, .19), (0, -.028, .215)], [.085, .062, .048, .02], "lionfur", .8)]
+    if K.lod < 2:
+        ps += [solid([(0, -.07, .02), (0, -.115, .11), (0, -.125, .175), (0, -.122, .19)], [.06, .043, .032, .012], "lionfur", .55),  # open lower jaw
+               solid([(0, -.05, .03), (0, -.085, .10), (0, -.09, .15)], [.05, .036, .012], "black", .5),
+               solid([(0, .012, .195), (0, .0, .222), (0, -.012, .228)], [.028, .024, .006], "black", .7)]
+        for q in (-1, 1):
+            ps.append(solid([(q * .01, .055, .095), (q * .048, .058, .097), (q * .085, .035, .07)], [.022, .028, .012], "lionfur", .7))  # brow
+            ps.append(K.ball(at(q * .044, .027, .108), .015, .011, .010, "black", 7, 4, w="spine_03"))
+            ps.append(K.ball(at(q * .085, .095, -.015), .033, .033, .018, "lionfur", m, 5, w="spine_03"))  # round ears
+            ps.append(solid([(q * .03, -.048, .175), (q * .03, -.085, .18)], [.011, .001], "wax"))
+            ps.append(solid([(q * .026, -.102, .165), (q * .026, -.072, .17)], [.009, .001], "wax"))
+    for row, (back, r, mat) in enumerate(((.0, .098, "leather"), (.085, .10, "leather"))):
+        count = K.n(9, 6, 4)
+        for i in range(count):
+            a = -2.25 + 4.5 * (i + .25 + .5 * row) / count
+            d = np.array((np.sin(a), np.cos(a), 0))
+            q = [d * r * .75 + (0, 0, -back + .02), d * r * 1.12 + (0, 0, -back - .07), d * r * .80 + (0, 0, -back - .19)]
+            q = [at(*v) for v in q]
+            q = [np.array((v[0], max(v[1], 1.575), v[2])) for v in q]  # the lower ones lie down on the hide
+            ps.append(K.tube(q, [.035, .058, .012], mat, m, w="spine_03", flat=.42, up=turn @ d, smooth=70))
+    return [free(merge(ps), .45)]
+
+
 def u06():
     """Heavy knight: tower great helm, lion pelt on the right shoulder, chains with keys, great sword."""
     ps = plate_legs("dark", .006) + plate_arms("dark", .006) + breastplate("dark", .032) + tassets("dark", .012, 3)
@@ -466,27 +524,7 @@ def u06():
         for x in (-.075, -.052, .052, .075):
             for y in (-.045, -.07, -.095):
                 ps.append(K.ball(HEAD + (x, y, .136 - x * x * 4), .006, .006, .006, "black", 5, 3, w="Head"))
-    # the pelt: the head on the right shoulder, jaws forward; the mane sweeps back over the shoulder in broad tufts
-    at = np.array((-.31, 1.61, .07))
-    turn = facing((0, 1, -.05), (-.22, 0, .97))
-    for p in lion_head(K, .20, "leather", "lionfur", locks=False):
-        v = p["v"].copy()
-        v[:, 2] = np.where(v[:, 2] > .06, .06 + (v[:, 2] - .06) * 1.6, v[:, 2])  # a long snout
-        ps.append(free(move({**p, "v": v}, turn, at, bone="spine_03"), .35))
-    back = turn @ np.array((0, 0, 1.0))
-    for ring, (rr, L, z, mat) in enumerate(((.12, .20, .03, "lionfur"), (.14, .25, -.05, "leather"), (.12, .28, -.12, "lionfur"))[:K.n(3, 2, 1)]):
-        m = K.n(10, 7, 4)
-        for i in range(m):
-            b = -2.5 + 5.0 * (i + .5 * (ring % 2)) / m  # over the top and the sides, open under the chin
-            d = turn @ np.array((np.sin(b), np.cos(b), 0))
-            ps.append(free(feather(K, at + d * rr + back * z, -back + d * .35 - UP * .25, d + back * .4, L, .11 if K.lod == 0 else .17, mat), .45))
-    ps += cloak("lionfur", "leather", .40, hem=None, x=(-1, 1), top=(.29, -.20), wide=.33, back=-.32, tear=.11, folds=.03, curl=.5, y1=1.53)
-    ps += [K.tube([(-.25, 1.57, -.08), (-.02, 1.57, -.16), (.19, 1.58, -.09), (.245, 1.46, .09), (.21, 1.29, .18), (.19, 1.14, .19)], [.085, .09, .085, .065, .045, .02], "lionfur", K.n(10, 6, 4), flat=.55, up=(0, 0, 1))]
-    for i in range(K.n(16, 8, 0)):  # tufts along the fur
-        t = i / (K.n(16, 8, 1) - 1)
-        x = -.27 + .54 * t
-        for y, z, L in ((1.585, -.13, .15), (1.30, -.30, .20), (1.02, -.34, .22)):
-            ps.append(free(feather(K, (x * (1 + (1.57 - y) * .15), y, z - .02 + .05 * x * x * 4), (x * .4, -1, -.22), (x, .25, -1), L * (1 if i % 2 else .8), .085, "lionfur"), .4))
+    ps += pelt() + lion_pelt_head()
     path = np.array([(.19, 1.43, .13), (.11, 1.36, .195), (.02, 1.29, .205), (-.07, 1.22, .19), (-.14, 1.12, .165), (-.18, 1.02, .13)])
     for off in (0, -.085):
         line = path + (0, off, .004)
@@ -636,7 +674,7 @@ def maker(fn):
         K.lod, K.count = lod, 0
         ps = fn()
         if lod == 2:  # far away: small things are not seen
-            ps = [p for p in ps if "keep" in p or "part" in p or np.ptp(p["v"], axis=0).max() > .28]
+            ps = [p for p in ps if "keep" in p or "part" in p or np.ptp(p["v"], axis=0).max() > (.15 if p["v"][:, 1].mean() > 1.58 else .28)]  # a head stays
         return ps
     return make
 

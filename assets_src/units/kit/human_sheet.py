@@ -22,12 +22,11 @@ def main(out):
          "mail": m(mail, repeat=4, keep=.0, contrast=.6, gain=1.15), "gold": m(gold, keep=.15, contrast=.55, gain=1.12),
          "leather": m(leather, keep=.2, contrast=.6, gain=.78), "linen": m(linen, repeat=2, contrast=.6, tint=(178, 162, 134)),
          "wool": (m(wool, repeat=2, contrast=.55, gain=.86), .2), "fur": m(fur, keep=.5),
-         "quilt": m(quilt, repeat=3, keep=.1, tint=(176, 158, 128)), "lionfur": m(fur, keep=.5, tint=(170, 122, 62)),
+         "quilt": m(quilt, repeat=3, keep=.1, tint=(176, 158, 128)), "lionfur": m(fur, keep=.5, tint=(124, 94, 56)),
          "feather": m(fur, keep=.3, tint=(62, 62, 74))}
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
     p["skin"] = np.clip(flat((188, 138, 110)) * (.96 + .08 * m(linen, repeat=2)[..., :1] / .8), 0, 1)
     black = flat((14, 12, 14))
-    black[CELL // 2:] = np.array((58, 38, 24)) / 255  # hair and eyes under it
     p["black"], p["wax"], p["fire"] = black, flat((226, 214, 180)), flat((255, 196, 80))
     base = Gltf(BASE + "Godot - UE/Superhero_Male_FullBody.gltf")
     skin = max(base.prims(), key=lambda q: len(q["v"]))
