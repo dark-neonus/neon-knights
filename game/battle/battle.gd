@@ -53,11 +53,11 @@ func _ready() -> void:
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
 	var mode := int(str(options.get("mode", "M01")).right(1)); sim.set_rules(Settings.difficulty, mode)
 	if mode == 2: pools = Vector2i.ZERO
-	if mode in [4, 5]: # lives instead of a clock: half of the defender's fight at the start, as many of the attacker, who has three times the lives
+	if mode in [4, 5]: # lives instead of a clock: half of the defender's fight at the start, as many of the attacker, who has twice the lives
 		var lives := maxi(int(options.get("lives", 2 * maxi(sides.x, sides.y))), 20); var keeper := 0 if mode == 4 else 1
 		for t in 2:
 			counts[t] = shrink(counts[t], lives / 2)
-			pools[t] = lives * (1 if t == keeper else 3) - _sum(counts[t])
+			pools[t] = lives * (1 if t == keeper else 2) - _sum(counts[t])
 		sides = Vector2i(_sum(counts[0]), _sum(counts[1]))
 	var saved: Dictionary = options.get("saved", {}); options.erase("saved")
 	if saved and not sim.load_battle(saved.sim): push_warning("save does not fit"); saved = {}

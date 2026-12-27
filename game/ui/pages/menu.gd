@@ -186,8 +186,8 @@ func _setup_page() -> void:
 		sheet.write(KIND[options.mode], Vector2(70, 932), 24, Kit.bold)
 		var l: Label = sheet.write("", Vector2(70, 960), 24, Kit.body)
 		refresh.push_back(func() -> void:
-			var ours: int = options.lives if options.mode == "M04" else options.lives * 3
-			l.text = "Up to %d men a side fight at once. The fallen return: we have %d lives, they %d." % [options.lives / 2, ours, options.lives * 4 - ours])
+			var ours: int = options.lives if options.mode == "M04" else options.lives * 2
+			l.text = "Up to %d men a side fight at once. The fallen return: we have %d lives, they %d." % [options.lives / 2, ours, options.lives * 3 - ours])
 		refresh[-1].call()
 	else: sheet.write(KIND[options.mode], Vector2(70, 902), 26, Kit.bold)
 

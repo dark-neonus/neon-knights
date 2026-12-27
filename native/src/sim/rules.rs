@@ -1,8 +1,8 @@
 //! The match: armies, flags, points, reinforcements, end.
 use super::*;
 
-// Balance of castle battles (modes 4 and 5). The lives themselves, N against 3 N, are in `_ready` of battle.gd.
-// Measured without a player: the garrison takes two lives for each of its own; the third is up to him.
+// Balance of castle battles (modes 4 and 5). The lives themselves, N against 2 N, are in `_ready` of battle.gd.
+// Measured without a player: the garrison takes about two lives for each of its own.
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
 pub(super) const SIEGE_WAIT: u32 = 1800;
 /// Share of all harm that reaches the castle's own men while they are in it.
@@ -20,7 +20,7 @@ const KEEP_PACE: f32 = 0.35;
 
 impl Sim {
     /// Defence and assault of a castle: its men know every corner of it. They are harder to hurt at home and strike harder there,
-    /// for the attackers have three times the lives. The player's own blows and wounds stay as they are.
+    /// for the attackers have twice the lives. The player's own blows and wounds stay as they are.
     pub(super) fn shelter(&self, i: usize, by: u32) -> f32 {
         let me = self.player.id;
         if i as u32 == me || by == me && me != NONE {

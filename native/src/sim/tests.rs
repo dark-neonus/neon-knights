@@ -483,7 +483,7 @@ fn castles_are_hard_to_hold() {
             let (half, mut fell) = (lives / 2, [0; 2]);
             let mut by = [[0; 18]; 2]; // who struck them down, inside and outside; 16: nobody, 17: one who is gone himself
             let mut kinds = [0; 18];
-            s.start(&m.flags, [half as u32; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.03], [lives - half, 3 * lives - half], 500.0);
+            s.start(&m.flags, [half as u32; 2], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.03], [lives - half, 2 * lives - half], 500.0);
             while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 1800 {
                 s.step();
                 for e in s.events.drain(..).filter(|e| e.what == What::Kill && e.b < 100.0) {
