@@ -6,16 +6,29 @@ const GREAT := 15.0 / 7.0 # as in sim/mod.rs: the models are seven men tall, on 
 const FAR := 220.0 # beyond this only every fourth picture moves them
 const TEAMS := [Color(.02, .10, .63), Color(.52, .02, .02)]
 var _all := {} # number of the unit -> Beast
+var _spare: Array[Beast] = [null, null] # one of each team, made before the battle: loading a model stops the picture
 var _frame := 0
+
+func warm(sim: BattleSim, libs: Array[UnitLibrary]) -> void:
+	for team in 2: _spare[team] = _make(sim, libs, team); _spare[team].root.visible = false
+
+func _make(sim: BattleSim, libs: Array[UnitLibrary], team: int) -> Beast:
+	var b := Beast.new(); b.start(libs[team], team, sim, GREAT); add_child(b.root)
+	return b
 
 func draw(sim: BattleSim, libs: Array[UnitLibrary], cam: Camera3D, f: float) -> void:
 	var d := sim.beasts_near(f); var dt := minf(get_process_delta_time(), .1); _frame += 1
 	for b: Beast in _all.values(): b.seen = false
+	var made := 0 # new models in this picture: one, so that they do not add up
 	for i in range(0, d.size(), 10):
 		var id := int(d[i]); var team := int(d[i + 1])
 		if not _all.has(id) or _all[id].team != team:
+			if not _spare[team]:
+				if made > 0: continue
+				made += 1
 			if _all.has(id): _all[id].root.queue_free()
-			var fresh := Beast.new(); fresh.start(libs[team], team, sim, GREAT); add_child(fresh.root); _all[id] = fresh
+			var fresh: Beast = _spare[team] if _spare[team] else _make(sim, libs, team)
+			_spare[team] = null; fresh.root.visible = true; _all[id] = fresh
 		var b: Beast = _all[id]; b.seen = true; b.wait += dt
 		var at := Vector3(d[i + 2], d[i + 3], d[i + 4])
 		var far := at.distance_to(cam.global_position); var hidden := far > 50.0 and not cam.is_position_in_frustum(at + Vector3(0, 12, 0)) and (at - cam.global_position).normalized().dot(-cam.global_basis.z) < .3

@@ -15,6 +15,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Soldiers are offered in groups with headings (people, foot, bows, mages, riders and flyers, giants, hero), the weakest first.
 - A fallen player looks down on the place from above, not from inside the bodies, walls or ground.
 - Compass: a castle and the flag of its keep are one mark; crowded marks close up, the nearest on top.
+- Fewer short freezes: the models of beasts and fireballs are made before the battle, and drawing a small army no longer waits for other threads.
 
 ## 0.7.0 (2026-12-27)
 
