@@ -354,6 +354,7 @@ func _events(e: PackedFloat32Array) -> void:
 			CHAMPION:
 				var whose := "The enemy's" if b > 0 else "Our"
 				hud.announce("%s %s %s" % [whose, libs[int(b)].name_of(HERO), ["takes the field", "has fallen", "is back"][int(a)]], int(b) if a != 1 else 1 - int(b)); sounds.own("horn", -8.0)
+				if b > 0 and int(a) != 1: sounds.hero()
 				continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:

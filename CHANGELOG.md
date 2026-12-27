@@ -31,6 +31,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Flyers and peasants can be played; people live and work in the castles.
 - Six dark weathers: night thunder, blood moon, night fog, ash fall, northern lights, dusk.
 - Fire burns in the closed fist; the hand opens and throws.
+- New King, Elf Queen and Dracula with their own faces, dress and weapons; Dracula floats instead of walking.
+- Music is heard in battle and follows the fight.
 
 ### Changed
 - Soldiers no longer get stuck in corners.
