@@ -10,11 +10,11 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
-	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"]]
+	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land
 const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
@@ -198,9 +198,11 @@ func _setup_page() -> void:
 	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1496 + i * 134, 84, 128, 183), "cloth", 22, null, crest)
 	_head("You fight as", Vector2(1080, 330))
 	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
-	var units := []
-	for i in 16: if i != 12: units.push_back(["U%02d" % (i + 1), UNITS[race][i]]) # the captain is not for the player
-	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1080 + (i % 8) * 102, 350 + (i / 8) * 172, 98, 160), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	var places := UnitGroups.lay(UnitGroups.of(range(16).filter(func(k: int) -> bool: return k != 12)), 824., 10., 102.) # the captain is not for the player
+	for h: Array in places.heads:
+		_head(h[0], Vector2(1076 + h[1] + h[3] * .5, 362 + h[2] * 176), 18, true)
+	var units: Array = places.kinds.map(func(k: int) -> Array: return ["U%02d" % (k + 1), UNITS[race][k]])
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1078 + places.at[i].x, 370 + places.at[i].y * 176, places.wide - 4, 148), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
 			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:
@@ -238,9 +240,9 @@ func _gallery_page() -> void:
 	_put(g, Vector2.ZERO)
 
 
-func _head(s: String, at: Vector2) -> void:
+func _head(s: String, at: Vector2, font_size := 32, centred := false) -> void:
 	var c := Control.new()
-	c.draw.connect(func() -> void: Kit.text(c, Kit.title, Vector2.ZERO, s, 32, Kit.skin(race).light, Kit.LEFT, 8))
+	c.draw.connect(func() -> void: Kit.text(c, Kit.title, Vector2.ZERO, s, font_size, Kit.skin(race).light, Kit.CENTER if centred else Kit.LEFT, 8))
 	_put(c, at)
 
 

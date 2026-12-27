@@ -34,6 +34,7 @@ var items: Control
 var top_text: Control              # scores, time
 var strip: TextureRect
 var marks: Array[Dictionary] = []     # flags and castles under the compass: {node, tick, wide, x, flag or castle}
+var marked := 0                         # flags and castles they were made for
 var chart := Chart.new()              # the map in the corner
 var foes_layer: Control               # the last enemies
 var beast_frame: Control
@@ -441,7 +442,15 @@ func _make_marks(list: Array) -> void:
 		m.node.queue_free()
 		m.tick.queue_free()
 	marks.clear()
-	var castles: Array = land.get("castles", [])
+	# A castle whose keep flies a flag is one place and gets one mark.
+	var castles: Array = []
+	var keeps := {} # flag -> its castle
+	for c: Dictionary in land.get("castles", []):
+		var keep := -1
+		for i in list.size(): if list[i].pos.distance_to(c.pos) < 60.: keep = i
+		if keep < 0: castles.push_back(c)
+		else: keeps[keep] = c
+	marked = list.size() + land.get("castles", []).size()
 	var named := list.size() * (FLAG.x + 4.) + castles.size() * 104. < WINDOW.size.x + 40.
 	for i in list.size() + castles.size():
 		var m := {"x": 0., "wide": FLAG.x + 4.}
@@ -463,12 +472,20 @@ func _make_marks(list: Array) -> void:
 			var title: String = list[i].name
 			letter.draw.connect(func() -> void: Kit.text(letter, Kit.title, Vector2(FLAG.x * .5, 37), title, 21, Color("fff4dc"), Kit.CENTER, 6))
 			f.add_child(letter)
+			if keeps.has(i):
+				var k: Dictionary = keeps[i]
+				var sign := Control.new()
+				sign.mouse_filter = MOUSE_FILTER_IGNORE
+				sign.draw.connect(func() -> void:
+					Kit.icon(sign, Kit.ICONS.castle, Vector2(FLAG.x * .5 + 1, FLAG.y + 12), 26, Color(.03, .02, .02, .8), false)
+					Kit.icon(sign, Kit.ICONS.castle, Vector2(FLAG.x * .5, FLAG.y + 11), 24, Kit.TEAM[k.owner]))
+				f.add_child(sign)
 			m.merge({"node": f, "flag": i})
 		else:
 			var c: Dictionary = castles[i - list.size()]
 			var n := Control.new()
 			_add(n)
-			m.wide = 104. if named else 40.
+			m.wide = maxf(104., Kit.bold.get_string_size(c.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 8.) if named else 40.
 			n.size = Vector2(m.wide, 56)
 			n.draw.connect(func() -> void:
 				Kit.icon(n, Kit.ICONS.castle, Vector2(n.size.x * .5 + 2, 21), 38, Color(.03, .02, .02, .8), false)
@@ -482,7 +499,7 @@ func _make_marks(list: Array) -> void:
 ## Every mark hangs below its direction; neighbours push each other aside, and a tick on the compass keeps the true direction.
 func _update_marks() -> void:
 	var list: Array = state.flags
-	if marks.size() != list.size() + land.get("castles", []).size(): _make_marks(list)
+	if marked != list.size() + land.get("castles", []).size(): _make_marks(list)
 	var look_at := Vector3(state.pos.x, state.pos.y, state.yaw * 200.)
 	if look_at.distance_squared_to(looked) < .01 and settled > .5:
 		settled += get_process_delta_time()
@@ -513,6 +530,7 @@ func _update_marks() -> void:
 			owner_ = m.castle.owner
 			to = m.castle.pos - state.pos
 		var b := _bearing(to)
+		m.near = to.length_squared()
 		m.want = b.x * half
 		m.at = m.want
 		m.tick.position = Vector2(middle + m.want, o.y + WINDOW.end.y)
@@ -523,12 +541,16 @@ func _update_marks() -> void:
 			m.node.modulate = Color(.75, .75, .75, .9) if b.y > 0. else Color.WHITE
 		order.append(m)
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.want < q.want)
+	# If all cannot hang side by side, they close up evenly.
+	var all := 0.
+	for m in order: all += m.wide
+	var close := minf(1., (half + 14.) * 2. / maxf(all, 1.))
 	for turn in 8:
 		var clear := true
 		for i in order.size() - 1:
 			var p := order[i]
 			var q := order[i + 1]
-			var over: float = (p.wide + q.wide) * .5 - (q.at - p.at)
+			var over: float = (p.wide + q.wide) * .5 * close - (q.at - p.at)
 			if over > .5:
 				clear = false
 				p.at -= over * .5
@@ -536,17 +558,20 @@ func _update_marks() -> void:
 		if clear: break
 	var edge_x := -half - 14.
 	for m in order: # nothing beyond the ends
-		m.at = maxf(m.at, edge_x + m.wide * .5)
-		edge_x = m.at + m.wide * .5
+		m.at = maxf(m.at, edge_x + m.wide * close * .5)
+		edge_x = m.at + m.wide * close * .5
 	edge_x = half + 14.
 	for i in range(order.size() - 1, -1, -1):
-		order[i].at = minf(order[i].at, edge_x - order[i].wide * .5)
-		edge_x = order[i].at - order[i].wide * .5
+		order[i].at = minf(order[i].at, edge_x - order[i].wide * close * .5)
+		edge_x = order[i].at - order[i].wide * close * .5
 	var soft := 1. - exp(-14. * get_process_delta_time())
 	for m in order:
 		m.x = lerpf(m.x, m.at, soft) if m.has("placed") else m.at
 		m.placed = true
 		m.node.position = Vector2(middle + m.x - m.node.size.x * .5, o.y + HANG)
+	# Where marks still touch or pass each other, the nearer one lies on top.
+	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.near > q.near)
+	for m in order: move_child(m.node, frames.get_index() - 1) # each moves up to just behind the piece
 
 
 func _update_foes(s: Dictionary) -> void:

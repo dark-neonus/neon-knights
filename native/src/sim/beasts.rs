@@ -130,6 +130,7 @@ impl Sim {
             want = [u.yaw.sin() * go, u.yaw.cos() * go];
         }
         let push = self.apart(i, &u);
+        let pace = pace * self.mire(&u, false);
         for a in 0..2 {
             u.vel[a] += (want[a] * def.speed * pace - u.vel[a]) * (3.0 * DT);
         }

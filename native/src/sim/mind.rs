@@ -838,10 +838,14 @@ impl Sim {
 
     /// Where men of a side begin and come in: all over their castle and the field before it, or in camps around their base.
     pub(super) fn homes(&self, team: u8) -> Vec<(f32, f32)> {
+        if let Some((_, camps)) = self.camps.as_ref().filter(|c| c.0 == team) {
+            return camps.clone();
+        }
         let mut v = vec![];
         if let Some(c) = self.owners.iter().position(|o| *o == team) {
+            // All inside: in the yards and behind the gates.
             v.extend(self.yards.get(c).into_iter().flatten().copied());
-            v.extend(self.holes.iter().filter(|h| h.castle as usize == c && h.outer).flat_map(|h| [Some(h.at), h.gate.map(|_| h.field)]).flatten());
+            v.extend(self.holes.iter().filter(|h| h.castle as usize == c && h.outer).map(|h| h.at));
         }
         if v.is_empty() {
             let b = self.base[team as usize];

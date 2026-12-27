@@ -902,3 +902,20 @@ fn a_group_follows_the_hero() {
     let away = dist2(&s.units[c].pos, &s.units[id].pos).sqrt();
     assert!(away < 16.0, "the captain is {away} m off");
 }
+
+#[test]
+fn rain_makes_mud_that_slows_riders_most() {
+    let mut s = Sim::new(Terrain::generate(256.0, 1), [(40.0, 128.0), (216.0, 128.0)]);
+    let rider = s.spawn(0, RIDER, 128.0, 128.0, 0.0) as usize;
+    let man = s.spawn(0, 0, 128.0, 128.0, 0.0) as usize;
+    s.tick = 100_000;
+    assert_eq!(s.mire(&s.units[rider], false), 1.0, "dry");
+    s.set_rain(true);
+    assert_eq!(s.mud(), 1.0);
+    assert_eq!(s.mire(&s.units[rider], false), 0.75);
+    assert_eq!(s.mire(&s.units[man], false), 0.9);
+    s.units[man].deck = 0;
+    assert_eq!(s.mire(&s.units[man], false), 1.0, "on a deck");
+    s.tick = 0;
+    assert_eq!(s.mud(), 0.0, "it starts dry");
+}

@@ -95,7 +95,7 @@ impl Sim {
 
     /// Where he rests: his base or a flag of his side without enemies.
     fn refuge(&self, u: &Unit) -> [f32; 2] {
-        let mut all = vec![self.base[1]];
+        let mut all = self.camps.as_ref().filter(|c| c.0 == 1).map_or_else(|| vec![self.base[1]], |c| c.1.clone());
         if let Some(m) = &self.game {
             all.extend(m.flags.iter().filter(|f| f.owner == 1 && f.count[0] == 0).map(|f| f.pos));
         }
@@ -115,7 +115,9 @@ impl Sim {
         }
         let Some(m) = self.game.as_mut().filter(|m| self.tick >= self.magic.champion.back && m.winner < 0 && m.pool[1] > 0) else { return };
         m.pool[1] -= 1;
-        let p = self.gather(self.game.as_ref().unwrap(), 1, self.base[0]);
+        let m = self.game.take().expect("checked above");
+        let p = self.arrive(&m, 1, self.base[0]);
+        self.game = Some(m);
         let id = self.spawn(1, HERO, p.0, p.1, 6.0);
         self.crown(id);
         let at = self.units[id as usize].pos;
@@ -307,7 +309,7 @@ impl Sim {
             self.soar(1, &mut u, &input, def.speed);
         } else {
             let leaping = self.magic.heroes[1].leap > 0.0;
-            let pace = if c.horse { HORSE_SPEED * 1.2 * self.might } else { def.speed * if in_reach { 1.0 } else { 1.5 } } * if stunned { 0.0 } else if u.guard > 0.0 { 0.5 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 };
+            let pace = if c.horse { HORSE_SPEED * 1.2 * self.might } else { def.speed * if in_reach { 1.0 } else { 1.5 } } * if stunned { 0.0 } else if u.guard > 0.0 { 0.5 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, c.horse);
             let push = self.crowd(i, &u, 0.7);
             let way = if in_reach || leaping { input.walk } else { terrain.around(&u.pos, input.walk) };
             let grip = if c.horse { 4.0 } else { 10.0 };

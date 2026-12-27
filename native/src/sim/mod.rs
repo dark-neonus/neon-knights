@@ -720,6 +720,8 @@ pub struct Sim {
     holes: Vec<Hole>,
     /// Places all over each castle where its men wait.
     yards: Vec<Vec<(f32, f32)>>,
+    /// The side without a castle, and the places around the enemy's one where its men wait.
+    camps: Option<(u8, Vec<(f32, f32)>)>,
     /// Ways ordered by the commanders.
     ways: Vec<eyes::Way>,
     /// A gate has fallen, the ways must be weighed again.
@@ -746,6 +748,8 @@ pub struct Sim {
     pub places: Vec<places::Place>,
     /// Share of clear sight, see sight.rs.
     sight: f32,
+    /// It rains, and the ground turns to mud.
+    rain: bool,
     /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
     might: f32,
     /// 0 Human, 1 Elf, 2 Necropolis.
@@ -788,6 +792,7 @@ impl Sim {
             stones: vec![],
             holes: vec![],
             yards: vec![],
+            camps: None,
             ways: vec![],
             turned: false,
             magic: Default::default(),
@@ -806,6 +811,7 @@ impl Sim {
             game: None,
             places: vec![],
             sight: 1.0,
+            rain: false,
             might: 1.0,
             races: [0; 2],
             defs: [DEFS; 2],
@@ -833,6 +839,7 @@ impl Sim {
         self.build_siege();
         self.holes = mind::holes(&self.terrain, &[], self.base);
         self.yards = (0..owners.len()).map(|c| mind::yards(&self.terrain, c, 9)).collect();
+        self.camps = self.pitch_camps();
         self.mark = self.land();
     }
 

@@ -568,7 +568,7 @@ impl Sim {
             want = self.bidden(i, &u, want);
         }
         let push = self.crowd(i, &u, def.wide * 1.1);
-        let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 };
+        let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
         for a in 0..2 {
             u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
         }

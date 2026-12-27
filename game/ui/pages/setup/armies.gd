@@ -104,7 +104,12 @@ func _side(side: int) -> void:
 	column.add_theme_constant_override("separation", 6)
 	column.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(column)
-	for kind: int in Muster.KINDS: column.add_child(_row(side, kind))
+	for g: Array in UnitGroups.of(Muster.KINDS):
+		var title := Kit.label(g[0], 28, Kit.skin(race).ink, Kit.title)
+		title.custom_minimum_size = Vector2(820, 40)
+		title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		column.add_child(title)
+		for kind: int in g[1]: column.add_child(_row(side, kind))
 
 
 func _row(side: int, kind: int) -> Control:

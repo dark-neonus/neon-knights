@@ -20,7 +20,8 @@ var _fire: Array[Fireball] = []
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
 func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
-	sim = s; _libs = libs; add_child(_beasts)
+	sim = s; _libs = libs; add_child(_beasts); _beasts.warm(s, libs)
+	for i in 4: _ball().visible = false # the first one costs much time
 	var size := sim.map_size()
 	for team in 2:
 		var lib := libs[team]
@@ -80,11 +81,15 @@ func show_flags(flags: Array) -> void:
 		_flags[i][0].set_shader_parameter("team", c)
 		_flags[i][1].albedo_color = Color(c, .55)
 
+func _ball() -> Fireball:
+	var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
+	return b
+
 func draw(cam: Camera3D, f: float) -> void:
 	var t := Time.get_ticks_usec(); sim.draw(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
 	spent.x = Time.get_ticks_usec() - t; _beasts.draw(sim, _libs, cam, f); spent.y = Time.get_ticks_usec() - t - spent.x
 	var fire := sim.fireballs(f)
-	while _fire.size() < fire.size(): var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
+	for i in mini(fire.size() - _fire.size(), 2): _ball()
 	for i in _fire.size():
 		_fire[i].visible = i < fire.size()
 		if i < fire.size(): _fire[i].race = races[int(fire[i].w)]; _fire[i].position = Vector3(fire[i].x, fire[i].y, fire[i].z)

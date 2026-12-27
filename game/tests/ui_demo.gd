@@ -27,7 +27,9 @@ func _ready() -> void:
 			for k in [["Swordsman", "Archer", 1], ["Grave Knight", "Spearman", 1], ["Knight", "Bone Spearman", 0], ["You", "Swordsman", 0]]:
 				host.feed(k[0], k[1], k[2])
 		&"Respawn":
-			host.open([{"id": "U01", "name": "Swordsman"}, {"id": "U02", "name": "Spearman"}, {"id": "U03", "name": "Archer"}, {"id": "U05", "name": "Knight"}],
+			var units := {}
+			for k in 16: if k != 12: units[k] = {"id": "U%02d" % (k + 1), "name": preload("res://ui/pages/menu.gd").UNITS[race][k]}
+			host.open(units,
 				[{"name": "Base", "owner": 0}, {"name": "A", "owner": 0}, {"name": "B", "owner": -1}, {"name": "C", "owner": 1}], 5., race)
 			host.chosen.connect(func(u: String, p: int) -> void: print("chosen ", u, " ", p))
 		&"Results":

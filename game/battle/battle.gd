@@ -49,6 +49,7 @@ func _ready() -> void:
 	if world.has_method("warm"): world.warm()
 	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
+	sim.set_rain(WeatherPresets.WEATHER.get(options.weather, {}).get("splash", 0.0) > 0.0)
 	var races := UnitLibrary.RACES.keys(); sim.set_sides(races.find(options.race), races.find(options.enemy_race), options.get("might", 100) / 100.0)
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
@@ -255,6 +256,7 @@ func _weather_sight() -> void:
 		if options.weather in WeatherPresets.BY_DAY: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY[options.weather]].get("sight", 1.0)
 		share *= lerpf(.5, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
 	sim.set_sight(share)
+	if world is WorldView: world.set_mud(sim.mud())
 
 const PLACES := ["camp", "shrine", "watchtower", "relic"]
 const WORTH := ["fresh men will join us", "our blades strike harder", "we see all around it", ""]
@@ -270,7 +272,10 @@ func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
-	if respawn.has_method("open"): respawn.open(KINDS.keys().filter(func(id: String) -> bool: return id != "U12" or options.heroes[0]).map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
+	var units := {}
+	for id: String in KINDS: if id != "U12" or options.heroes[0]: units[int(id.right(2)) - 1] = {"id": id, "name": libs[0].name_of(KINDS[id])}
+	respawn.unit = options.unit
+	if respawn.has_method("open"): respawn.open(units, points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
 
 func _hud() -> void:
 	if _match.is_empty(): return

@@ -115,20 +115,24 @@ impl Crowd {
         let own = if s.player.id == NONE { usize::MAX } else { s.player.id as usize };
         let (clips, far_beasts) = (&self.clips, self.far_beasts);
         const SHARE: usize = 1024;
-        let parts: Vec<Vec<Vec<f32>>> = crew().install(|| {
-            s.units.par_chunks(SHARE).enumerate().map(|(c, men)| {
-                let mut out = vec![vec![]; 2 * LOOKS * LODS];
-                for (k, u) in men.iter().enumerate() {
-                    if u.kind == BEAST && !(far_beasts && Vector3::from_array(u.pos).distance_to(eye.at) > BEAST_DIST) {
-                        continue;
-                    }
-                    if u.kind != u8::MAX && c * SHARE + k != own {
-                        write(clips, u, s.swell(c * SHARE + k, u), s.ghostly(c * SHARE + k, u), eye, &mut out);
-                    }
+        let part = |(c, men): (usize, &[Unit])| {
+            let mut out = vec![vec![]; 2 * LOOKS * LODS];
+            for (k, u) in men.iter().enumerate() {
+                if u.kind == BEAST && !(far_beasts && Vector3::from_array(u.pos).distance_to(eye.at) > BEAST_DIST) {
+                    continue;
                 }
-                out
-            }).collect()
-        });
+                if u.kind != u8::MAX && c * SHARE + k != own {
+                    write(clips, u, s.swell(c * SHARE + k, u), s.ghostly(c * SHARE + k, u), eye, &mut out);
+                }
+            }
+            out
+        };
+        // A few thousand men are written faster than the other threads wake up, and on a busy computer they may wake late.
+        let parts: Vec<Vec<Vec<f32>>> = if s.units.len() <= 4 * SHARE {
+            s.units.chunks(SHARE).enumerate().map(part).collect()
+        } else {
+            crew().install(|| s.units.par_chunks(SHARE).enumerate().map(part).collect())
+        };
         for (k, mm) in self.meshes.iter_mut().enumerate() {
             if let Some(mm) = mm {
                 let rows: Vec<&[f32]> = parts.iter().map(|p| p[k].as_slice()).filter(|r| !r.is_empty()).collect();

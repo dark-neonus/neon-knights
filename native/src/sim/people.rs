@@ -70,7 +70,7 @@ impl Sim {
             (want, work) = ([0.0; 2], None);
         }
         let push = self.crowd(i, &u, 0.5);
-        let s = self.defs[u.team as usize][u.kind as usize].speed;
+        let s = self.defs[u.team as usize][u.kind as usize].speed * self.mire(&u, false);
         for a in 0..2 {
             u.vel[a] += (want[a] * s + if work.is_none() { push[a] * 5.0 } else { 0.0 } - u.vel[a]) * (10.0 * DT);
         }

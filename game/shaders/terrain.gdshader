@@ -3,7 +3,9 @@ shader_type spatial;
 #include "sky.gdshaderinc"
 uniform float puddles = 0.0;
 uniform float splash = 0.0;
-uniform float drift = 0.0; // snow blown along the ground
+uniform float drift = 0.0; // snow or sand blown along the ground
+uniform vec3 drift_tint = vec3(0.88, 0.91, 0.96);
+uniform float mud = 0.0; // the ground after rain
 // Flat grid chunks lifted by the height map. UV.x = 1 marks skirts that hide cracks between detail levels.
 varying vec3 pos;
 
@@ -130,11 +132,14 @@ void fragment() {
 	}
 	float damp = wet * smoothstep(-0.1, 0.1, y);
 	col *= 1.0 - 0.42 * damp;
+	float mire = mud * smoothstep(-0.1, 0.1, y) * smoothstep(0.80, 0.95, n.y) * smoothstep(0.30, 0.55, b * 0.6 + d * 0.4 + 0.45 * mud - 0.2);
+	col = mix(col, vec3(0.15, 0.080, 0.032) * (0.6 + 0.8 * c), 0.85 * mire);
+	rough = mix(rough, 0.55, mire);
 	rough = mix(rough, mix(0.88, 0.60 + 0.3 * tint.a, close), damp); // water stands between the stones
-	float puddle = damp * smoothstep(0.56, 0.60, 1.0 - b - (tint.a - 0.5) * 0.10 * close + (path - 0.6) * 0.18 + (c - 0.5) * 0.22 + (d - 0.5) * 0.16 + (puddles - 0.5) * 0.12) * smoothstep(0.985, 0.996, n.y);
+	float puddle = damp * smoothstep(0.56, 0.60, 1.0 - b - (tint.a - 0.5) * 0.10 * close + (path - 0.6) * 0.18 + (c - 0.5) * 0.22 + (d - 0.5) * 0.16 + (puddles + 0.12 * mud - 0.5) * 0.12) * smoothstep(0.985, 0.996, n.y);
 	puddle *= step(0.01, puddles);
 	rough = mix(rough, 0.42, puddle);
-	col *= 1.0 - 0.45 * puddle;
+	col = mix(col * (1.0 - 0.45 * puddle), vec3(0.085, 0.048, 0.022), 0.6 * puddle * mud); // muddy water
 	vec3 mirror = vec3(0.0);
 	// Veins of light run through the moss of the Elves.
 	mirror += dead * (1.0 - path) * vec3(0.55, 0.045, 0.012) * (1.0 - smoothstep(0.003, 0.014, abs(c * 0.7 + b * 0.3 - 0.5))) * smoothstep(0.52, 0.66, a);
@@ -165,7 +170,7 @@ void fragment() {
 	if (drift > 0.0) {
 		vec2 g = vec2(dot(p, vec2(0.93, 0.36)), dot(p, vec2(-0.36, 0.93)));
 		float s = texture(noise_map, vec2(g.x / 46.0 - TIME * 0.32, g.y / 5.0 + b * 0.3)).g * 0.6 + texture(noise_map, vec2(g.x / 17.0 - TIME * 0.75, g.y / 1.9)).b * 0.4;
-		col = mix(col, vec3(0.88, 0.91, 0.96), drift * smoothstep(0.50, 0.64, s));
+		col = mix(col, drift_tint, drift * smoothstep(0.50, 0.64, s));
 	}
 	col *= 1.0 - 0.50 * mask.a;
 
