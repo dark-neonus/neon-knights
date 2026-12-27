@@ -465,155 +465,155 @@
    "frames": 24,
    "loop": true
   },
-  "pike_idle": {
-   "start": 4419,
-   "frames": 75,
-   "loop": true
-  },
-  "pike_run": {
-   "start": 4494,
-   "frames": 28,
-   "loop": true
-  },
   "ride_idle": {
-   "start": 4522,
+   "start": 4419,
    "frames": 72,
    "loop": true
   },
   "ride_run": {
-   "start": 4594,
+   "start": 4491,
    "frames": 16,
    "loop": true
   },
   "ride_slash_right": {
-   "start": 4610,
+   "start": 4507,
    "frames": 33,
    "loop": false
   },
   "ride_slash_left": {
-   "start": 4643,
+   "start": 4540,
    "frames": 33,
    "loop": false
   },
   "ride_thrust": {
-   "start": 4676,
+   "start": 4573,
    "frames": 33,
    "loop": false
   },
   "ride_rear_strike": {
-   "start": 4709,
+   "start": 4606,
    "frames": 39,
    "loop": false
   },
   "ride_hit_a": {
-   "start": 4748,
+   "start": 4645,
    "frames": 20,
    "loop": false
   },
   "ride_hit_b": {
-   "start": 4768,
+   "start": 4665,
    "frames": 20,
    "loop": false
   },
   "ride_rear_back": {
-   "start": 4788,
+   "start": 4685,
    "frames": 60,
    "loop": false
   },
   "ride_death_left": {
-   "start": 4848,
+   "start": 4745,
    "frames": 56,
    "loop": false
   },
   "ride_death_right": {
-   "start": 4904,
+   "start": 4801,
    "frames": 56,
    "loop": false
   },
   "giant_idle": {
-   "start": 4960,
+   "start": 4857,
    "frames": 120,
    "loop": true
   },
   "giant_walk": {
-   "start": 5080,
+   "start": 4977,
    "frames": 90,
    "loop": true
   },
   "giant_swing_left": {
-   "start": 5170,
+   "start": 5067,
    "frames": 72,
    "loop": false
   },
   "giant_swing_right": {
-   "start": 5242,
+   "start": 5139,
    "frames": 72,
    "loop": false
   },
   "giant_toss": {
-   "start": 5314,
+   "start": 5211,
    "frames": 72,
    "loop": false
   },
   "giant_stomp": {
-   "start": 5386,
+   "start": 5283,
    "frames": 72,
    "loop": false
   },
   "giant_flinch": {
-   "start": 5458,
+   "start": 5355,
    "frames": 26,
    "loop": false
   },
   "giant_stumble": {
-   "start": 5484,
+   "start": 5381,
    "frames": 80,
    "loop": false
   },
   "giant_death": {
-   "start": 5564,
+   "start": 5461,
    "frames": 100,
    "loop": false
   },
   "fly_idle": {
-   "start": 5664,
+   "start": 5561,
    "frames": 30,
    "loop": true
   },
   "fly_run": {
-   "start": 5694,
+   "start": 5591,
    "frames": 24,
    "loop": true
   },
   "fly_dash": {
-   "start": 5718,
+   "start": 5615,
    "frames": 33,
    "loop": false
   },
   "fly_hit_a": {
-   "start": 5751,
+   "start": 5648,
    "frames": 22,
    "loop": false
   },
   "fly_hit_b": {
-   "start": 5773,
+   "start": 5670,
    "frames": 22,
    "loop": false
   },
   "fly_tumble": {
-   "start": 5795,
+   "start": 5692,
    "frames": 60,
    "loop": false
   },
   "fly_death_a": {
-   "start": 5855,
+   "start": 5752,
    "frames": 56,
    "loop": false
   },
   "fly_death_b": {
-   "start": 5911,
+   "start": 5808,
    "frames": 56,
    "loop": false
+  },
+  "pike_idle": {
+   "start": 5864,
+   "frames": 75,
+   "loop": true
+  },
+  "pike_run": {
+   "start": 5939,
+   "frames": 28,
+   "loop": true
   },
   "u01_sword_idle": {
    "start": 5967,
@@ -1931,9 +1931,9 @@
    "name": "Legionary",
    "race": "Human",
    "tris": [
-    8583,
-    1967,
-    424
+    8563,
+    1974,
+    419
    ],
    "clips": [
     "u02_spear_idle",
@@ -1978,9 +1978,9 @@
    "name": "Archer",
    "race": "Human",
    "tris": [
-    8668,
-    1926,
-    426
+    8852,
+    1979,
+    428
    ],
    "clips": [
     "u03_bow_idle",
@@ -2024,9 +2024,9 @@
    "name": "Crossbowman",
    "race": "Human",
    "tris": [
-    7694,
-    1971,
-    423
+    8142,
+    1970,
+    426
    ],
    "clips": [
     "u04_xbow_idle",
@@ -2117,9 +2117,9 @@
    "name": "Heavy Knight",
    "race": "Human",
    "tris": [
-    8701,
-    1960,
-    429
+    8755,
+    1961,
+    421
    ],
    "clips": [
     "u06_great_idle",
@@ -2212,7 +2212,7 @@
    "tris": [
     8895,
     2195,
-    487
+    714
    ],
    "clips": [
     "ride_idle",
@@ -2511,9 +2511,9 @@
    "name": "King",
    "race": "Human",
    "tris": [
-    9853,
-    2525,
-    759
+    9743,
+    2512,
+    762
    ],
    "clips": [
     "u12_count_idle",
@@ -2558,9 +2558,9 @@
    "name": "Captain",
    "race": "Human",
    "tris": [
-    5336,
+    5321,
     1860,
-    617
+    620
    ],
    "clips": [
     "u13_sword_idle",
@@ -2605,9 +2605,9 @@
    "name": "Captain on his horse",
    "race": "Human",
    "tris": [
-    7468,
-    2683,
-    866
+    7495,
+    2694,
+    887
    ],
    "clips": [
     "ride_idle",
