@@ -20,10 +20,10 @@ CHAIN = {s: [IDX[b + s] for b in ("thigh_", "calf_", "foot_", "ball_")] for s in
 class Form:
     """hips, belly, chest: (width, height, depth) of the trunk. arm, leg: (length, thickness). hunch and neck: bend forward, back. stance: metres the feet stand wider.
     swing: how far the feet swing. sway, bob, breath, lean: movement of the trunk. speed: metres a second in the size of the model. heft: how deep blows drive the body.
-    veil: no legs, robes trail; the number is the height it floats at."""
+    veil: no legs, robes trail; the number is the height it floats at. hover: floats on legs, see float."""
 
     def __init__(self, hips=(1, 1, 1), belly=(1, 1, 1), chest=(1, 1, 1), neck_=1.0, head=1.0, arm=(1, 1), fore=None, leg=(1, 1), foot=1.0, shoulder=1.0, hunch=0.0, neck=None, stance=0.0, swing=1.0,
-                 sway=0.0, bob=0.0, breath=.012, lean=0.0, speed=4.0, heft=0.0, veil=None, idle=None, two=False, slow=1.0, limp=0.0, wind=1.0):
+                 sway=0.0, bob=0.0, breath=.012, lean=0.0, speed=4.0, heft=0.0, veil=None, idle=None, two=False, slow=1.0, limp=0.0, wind=1.0, hover=None):
         self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
         fore = fore or arm
         s = np.ones((N, 3))
@@ -180,7 +180,7 @@ class Form:
             m, loop = base[name]
             two = self.two and st < 6
             if st == 1:
-                m = m if self.veil is not None else self.gait(m, base["walk"][0])
+                m = m if self.veil is not None or self.hover else self.gait(m, base["walk"][0])
                 w = 2 * np.pi / len(m)
                 g = self.stand(m, lambda i: (self.lean + .02 * np.sin(2 * i * w), self.sway * np.sin(i * w + .3), .5 * self.sway * np.sin(i * w + 1.0), (.10 * self.sway * np.sin(i * w), self.bob * (np.sin(2 * i * w) - 1) - self.limp * (1 + np.sin(i * w)), 0), .04 * np.sin(2 * i * w - .8) + .3 * self.lean), two=two)
             elif st == 0:
@@ -192,6 +192,8 @@ class Form:
                 g = self.stand(m, lambda i: ((lambda back, hit: (-.10 * h * back + .16 * h * hit, 0, 0, (0, -.10 * h * hit - .03 * h * back, -.07 * h * back + .13 * h * hit), .10 * h * hit))(ease(i, 0, 7) * (1 - ease(i, 8, CONTACT)), ease(i, 8, CONTACT + 1) * (1 - ease(i, CONTACT + 6, len(m) - 2)))), two=two)
             else:
                 g = self.stand(m, lambda i: (0, 0, 0, (0, 0, 0), 0))
+            if self.hover and st < 6:
+                g = self.float(g, st, loop)
             made[name] = [g, loop]
             out.append(name)
         self.ground(made)
@@ -200,6 +202,29 @@ class Form:
                 q[0] = self.trail(q[0], q[1], n == states[1])
         inv = np.array([self.inv[b] for b in BONES])
         return out, {n: (g @ inv, loop, g) for n, (g, loop) in made.items()}
+
+    def float(self, out, st, loop):
+        """Hangs in the air on legs that trail close together, toes down. hover: height of the toes when it stands and when it moves."""
+        n = len(out)
+        for i, g in enumerate(out):
+            a = 2 * np.pi * i / n if loop else 0.0
+            face = g[1, :3, :3] @ self.r[1].T
+            yaw = rot(Y, np.arctan2(face[0, 2], face[2, 2]))
+            at, run = {}, st == 1
+            for s, sx in SIDES:
+                f, b = IDX["foot_" + s], IDX["ball_" + s]
+                t, c = g[IDX["thigh_" + s], :3, 3], g[IDX["calf_" + s], :3, 3]
+                L = np.linalg.norm(c - t) + np.linalg.norm(g[f, :3, 3] - c)
+                sway = np.sin(a - .9 + .5 * sx)
+                down, back = ((.90, -.38) if s == "l" else (.76, -.50)) if run else ((.965, -.05) if s == "l" else (.90, -.17))
+                at[s] = t + yaw @ np.array([sx * .055 - (t - g[1, :3, 3]) @ yaw[:, 0], -down * L, (back + (.030 if run else .018) * sway) * L])
+                rel = np.linalg.inv(g[f]) @ g[b]
+                g[f, :3, :3] = yaw @ rot(X, (1.05 if run else .62) + .06 * sway) @ self.r[f]
+                g[b] = g[f] @ rel
+            self.feet(g, at)
+            low = min(g[IDX["ball_" + s], 1, 3] for s in "lr") - .07 * self.k
+            g[1:, 1, 3] += self.hover[run] + (.035 if run else .022) * np.sin(a) - low
+        return out
 
     def ground(self, made):
         """No body under the ground, and none that lies in the air."""
@@ -293,6 +318,7 @@ def veil(ps, cape=()):
 
 # --- baked shade -------------------------------------------------------------------------------------------------------------
 RAYS = [Vector(norm(q)) for q in np.random.default_rng(5).normal(size=(20, 3))]
+FINE = [Vector(norm(q)) for q in np.random.default_rng(5).normal(size=(96, 3))]  # heroes
 
 
 def shade(d, light=None, tip=None):
@@ -310,7 +336,7 @@ def shade(d, light=None, tip=None):
     for n, i in enumerate(first):
         nn, p = Vector(d["nor"][i]), Vector(pos[i])
         o, free, tot = p + nn * reach * .035, 0.0, 0.0
-        for r in RAYS:
+        for r in FINE if d.get("fine") else RAYS:
             c = r.dot(nn)
             if c < 0:
                 r, c = -r, -c
@@ -362,7 +388,7 @@ def _forms():
         "E-U07": F(hips=(1.16, 1, 1.18), belly=(1.18, 1.06, 1.22), chest=(1.22, 1.08, 1.20), shoulder=1.10, arm=(1.08, 1.18), leg=(.74, 1.20), foot=1.12, head=1.08, neck_=1.1, hunch=.24, stance=.07, speed=1.08, slow=1.15, sway=.18, bob=.025, breath=.030, heft=1.5, two=True),
         "E-U09": F(belly=(.92, 1.04, .92), chest=(.92, 1.05, .92), leg=(1.10, .90), arm=(1.06, .90), hunch=.10, speed=2.69, swing=.65, sway=.03, breath=.014),
         "E-U10": F(hips=(1.06, 1, 1.02), belly=(.86, 1.04, .86), chest=(.90, 1.03, .92), leg=(1.12, .90), arm=(1.10, .86), head=.96, speed=2.69, swing=.9, sway=.09, breath=.020),
-        "E-U12": F(belly=(.96, 1.03, .96), chest=(1.06, 1.04, 1.02), shoulder=1.05, leg=(1.10, .98), arm=(1.06, .98), head=.96, speed=3.29, sway=.03, breath=.014, heft=.4),
+        "E-U12": F(hips=(.97, 1, .97), belly=(.90, 1.03, .90), chest=(.94, 1.03, .94), shoulder=1.0, leg=(1.14, .94), arm=(1.05, .90), head=.96, speed=3.29, sway=.03, breath=.014, heft=.4),
         # Necropolis: crooked, long-armed, limping; lich, ghost and vampire have no legs to walk on.
         "N-U01": F(chest=(1.02, .98, 1.05), arm=(1.10, 1), leg=(.98, 1), head=1.06, hunch=.20, neck=.9, stance=.02, speed=3.52, sway=.10, limp=.012, breath=.02),
         "N-U01b": F(arm=(1.14, 1), leg=(.94, 1), hunch=.42, neck=.8, stance=.03, speed=3.52, sway=.22, limp=.03, breath=.03),
@@ -374,7 +400,7 @@ def _forms():
         "N-U07": F(hips=(1.12, 1, 1.10), belly=(1.14, 1.0, 1.12), chest=(1.24, 1.04, 1.16), shoulder=1.16, arm=(1.12, 1.18), fore=(1.18, 1.28), leg=(.70, 1.12), foot=1.12, head=.78, hunch=.34, neck=.75, stance=.09, speed=.84, slow=1.2, sway=.22, bob=.025, limp=.03, breath=.034, heft=1.6, two=True),
         "N-U09": F(belly=(.88, 1.08, .88), chest=(.95, 1.10, .95), shoulder=1.05, arm=(1.16, .92), leg=(1.12, 1.0), head=1.05, hunch=.12, neck=.8, veil=.06, speed=2.1, lean=.12, sway=.05, breath=.016),
         "N-U10": F(belly=(.86, 1.05, .86), chest=(.88, 1.05, .88), arm=(1.26, .85), leg=(1.06, 1.0), head=1.05, veil=.14, speed=2.1, sway=.34, wind=2.2, lean=.10),
-        "N-U12": F(hips=(.92, 1.04, .92), belly=(.88, 1.10, .88), chest=(1.0, 1.10, .94), shoulder=1.08, arm=(1.12, .94), leg=(1.14, 1.0), head=.96, veil=.05, speed=2.58, lean=.10, sway=.02, breath=.006, heft=.4)}
+        "N-U12": F(hips=(.92, 1.04, .92), belly=(.88, 1.10, .88), chest=(1.0, 1.10, .94), shoulder=1.08, arm=(1.12, .94), leg=(1.10, .98), head=.96, speed=2.58, lean=-.06, sway=.02, breath=.006, heft=.4, hover=(.08, .25))}
 
     out |= {
         "H-U13": F(hips=(1.06, 1, 1.06), belly=(1.06, 1, 1.06), chest=(1.18, 1.03, 1.12), shoulder=1.10, arm=(1.03, 1.10), leg=(1.02, 1.10), head=.95, stance=.04, speed=2.93, sway=.05, breath=.016, heft=.7),

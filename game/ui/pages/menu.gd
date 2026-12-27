@@ -21,7 +21,7 @@ const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five mi
 	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
 	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King", "Captain", "Angel Knight", "Peasant", "Peasant Woman"],
-	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Lord", "Warden", "Eagle Rider", "Elf", "Elf Woman"],
+	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Queen", "Warden", "Eagle Rider", "Elf", "Elf Woman"],
 	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Dracula", "Captain of the Dead", "Vampire", "Poor Skeleton", "Ghost of the Town"],
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",

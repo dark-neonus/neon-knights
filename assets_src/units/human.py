@@ -91,7 +91,7 @@ def pack(ps):
     pos, nor, uv, tint, w = [], [], [], [], []
     for p in ps:
         f = p["f"].reshape(-1)
-        pos.append(p["v"][f]); nor.append(corners(p).reshape(-1, 3)); uv.append(p["uv"].reshape(-1, 2)); w.append(p["w"][f])
+        pos.append(p["v"][f]); nor.append((p["nor"][p["f"]] if "nor" in p else corners(p)).reshape(-1, 3)); uv.append(p["uv"].reshape(-1, 2)); w.append(p["w"][f])
         tint.append(np.repeat(p["tint"], 3))
     pos, nor, uv, tint, w = map(np.concatenate, (pos, nor, uv, tint, w))
     j = np.argsort(-w, axis=1)[:, :2]

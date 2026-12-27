@@ -12,9 +12,12 @@ TILES = ["steel", "darksteel", "leather", "wood", "cloth", "quarter", "mail", "g
 for i, t in enumerate(TILES):
     RECT[t] = (1024 + (i % 4) * 256, 1024 + (i // 4) * 256, 256)
 
-# Six large pictures of single creatures in a second file, beasts.png. Their UVs lie below the first one: y from 1 to 2.5.
-for i in range(6):
+# Six large pictures of single creatures in a second file, beasts.png, and the sheet of the hero in the last row. Their UVs lie below the first one: y from 1 to 3.
+for i in range(8):
     RECT[f"own{i}"] = ((i % 2) * 1024, 2048 + (i // 2) * 1024, 1024)
+# Parts of the hero's sheet, see units/hero_paint.py: x, y, width, height.
+PARTS = {"cape": (0, 5120, 1024, 1024), "face": (1024, 5120, 512, 512), "flesh": (1100, 5132, 360, 50), "tabard": (1536, 5120, 256, 512), "damask": (1792, 5120, 256, 512), "engraved": (1024, 5632, 512, 512),
+         "braid": (1536, 5632, 512, 128), "bright": (1536, 5760, 512, 128), "locks": (1536, 5888, 384, 128), "gem1": (1924, 5892, 56, 56), "gem2": (1988, 5892, 56, 56), "side": (1924, 5956, 56, 56), "plain": (1988, 5956, 56, 56), "lining": (1536, 6016, 512, 128)}
 
 
 def load(path, size):
@@ -178,7 +181,7 @@ def build(path):
 
 def remap(uv, rect):
     """Places 0..1 (or repeating) UVs inside an atlas rectangle with a small margin against bleeding."""
-    x, y, w = RECT[rect]
-    m = 4 if w == 256 else 1
+    x, y, w, *h = PARTS[rect] if rect in PARTS else RECT[rect]
+    m = 4 if w == 256 or h else 1
     u = np.where((uv >= 0) & (uv <= 1), uv, uv % 1.0)
-    return (np.array([x + m, y + m]) + u * (w - 2 * m)) / SIZE
+    return (np.array([x + m, y + m]) + u * (np.array([w, *(h or [w])]) - 2 * m)) / SIZE

@@ -1,5 +1,5 @@
 """Shared tools for the race builders: Human pipeline reuse, race atlas, sculpted shapes, cloth, writing files."""
-import json, os, shutil, sys
+import json, os, shutil, subprocess, sys
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.dirname(HERE)
@@ -432,6 +432,8 @@ def add_mesh(w, name, d):
     glow = np.maximum(((u >= [x, y]) & (u <= [x + s, y + s])).all(1), shine).astype(float)
     a = {"POSITION": w.acc(d["pos"], "VEC3", minmax=True, target=34962), "NORMAL": w.acc(d["nor"], "VEC3", target=34962),
          "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962), "TEXCOORD_1": w.acc(np.c_[d["tint"], glow], "VEC2", target=34962), "COLOR_0": w.acc(shade(d, glow, tip), "VEC4", target=34962)}
+    if "near" in d:  # place on the picture of baked shade
+        a["TEXCOORD_2"] = w.acc(d["near"], "VEC2", target=34962)
     if d.get("j") is not None:
         z = np.zeros((len(d["pos"]), 2))
         a["JOINTS_0"], a["WEIGHTS_0"] = w.acc(np.c_[d["j"], z], "VEC4", "u1", target=34962), w.acc(np.c_[d["w"], z], "VEC4", target=34962)
@@ -480,10 +482,54 @@ def old_clips(out, meta):
     return got
 
 
+def bake_shade(d, path, size=2048, samples=56, reach=.22):
+    """Soft shade of a hero from close by: his mesh gets UVs of its own and Cycles bakes how open every spot lies to the sky."""
+    import bpy
+    from body import unwrap
+    f = d["idx"].reshape(-1, 3)
+    fo, uv = unwrap(d["pos"], f, 55, .0022)
+    key, first, inv = np.unique(np.round(np.c_[fo.reshape(-1), uv.reshape(-1, 2)], 5), axis=0, return_index=True, return_inverse=True)
+    old = fo.reshape(-1)[first]
+    out = {k: v[old] if k != "idx" else inv.ravel() for k, v in d.items() if isinstance(v, np.ndarray)}
+    near = np.clip(uv.reshape(-1, 2)[first], .0005, .9995)
+    me = bpy.data.meshes.new("hero")
+    me.from_pydata(out["pos"].tolist(), [], out["idx"].reshape(-1, 3).tolist())
+    me.uv_layers.new(name="uv").data.foreach_set("uv", near[out["idx"]].ravel())
+    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+    me.normals_split_custom_set_from_vertices(out["nor"].tolist())
+    ob = bpy.data.objects.new("hero", me)
+    sc = bpy.context.scene
+    sc.collection.objects.link(ob)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    im, m = bpy.data.images.new("shade", size, size), bpy.data.materials.new("shade")
+    m.use_nodes = True
+    n = m.node_tree.nodes.new("ShaderNodeTexImage")
+    n.image, m.node_tree.nodes.active = im, n
+    me.materials.append(m)
+    sc.render.engine, sc.cycles.samples, sc.cycles.device = "CYCLES", samples, "CPU"
+    sc.render.threads_mode, sc.render.threads = "FIXED", 5
+    sc.world = sc.world or bpy.data.worlds.new("w")
+    sc.world.light_settings.distance = reach  # folds and seams darken, a cloak half an arm away does not
+    bpy.ops.object.bake(type="AO", margin=8, margin_type="EXTEND")
+    a = np.empty(size * size * 4, "f4")
+    im.pixels.foreach_get(a)
+    a = a.reshape(size, size, 4)[::-1, :, 0]
+    a = np.clip(sum(np.roll(a, k, x) for k in (-1, 0, 1) for x in (0, 1)) / 6, 0, 1)
+    a = .55 + .45 * a ** .75  # never black
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{size}x{size}", "-i", "-", path], input=(a * 255).astype("u1").tobytes(), check=True)
+    bpy.data.objects.remove(ob)
+    return out | {"near": np.c_[near[:, 0], 1 - near[:, 1]], "fine": True}
+
+
 def write_unit(out, uid, rig, base, states, packs, own, more=()):
     """Model of a man in his own form, with his own clips. packs: mesh of every level. Returns the names of the states."""
     form, w, pre = FORMS[uid].fit(rig), GlbWriter(), "u" + uid[3:].lower() + "_"
     packs = [form.mesh(d) for d in packs]
+    if uid[2:] == "U12":
+        packs = [bake_shade(packs[0], out + "/hero_shade.png")] + [{**d, "fine": True} for d in packs[1:]]
     form.probe = {k: packs[1][k] for k in ("pos", "j", "w")}
     names, made = form.clips(rig, base, states, more)
     ids, sk = add_skeleton(w, form)
@@ -507,7 +553,7 @@ def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
         build_atlas(out + "/atlas.png", looks, recolour)
     if pictures and (not only or "pictures" in only):
         import animals
-        animals.write_pictures(out + "/beasts.png", pictures())
+        animals.write_pictures(out + "/beasts.png", pictures(), race[0])
         for part in ("skin", "bumps"):  # the great beast from close by
             shutil.copy(f"{animals.HERE}{ {'Human': 'elephant', 'Elf': 'bear', 'Necropolis': 'widow'}[race] }_{part}.png", f"{out}/beast_{part}.png")
     for uid, u in units.items():

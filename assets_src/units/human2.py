@@ -3,6 +3,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from giants import *
 from folk import *
+import heroes
 from rig import BASE as PACKS
 from gltf import Gltf
 from more_clips import More
@@ -269,6 +270,7 @@ PACK = "Quaternius (CC0) body, clothes and animations; "
 UNITS |= {"H-G01": spirit_unit(HORSE, "Spirit horse"), "H-U13": kind("Captain", captain, SWORDS), "H-U13r": dict(name="Captain on his horse", beast=HORSE, make=captain_rides, states=HORSE_STATES, source=SRC_),
           "H-U14": dict(name="Angel Knight", beast=ANGEL, make=h_u14, states=FLYER, source="Generated wings and armour; body Quaternius (CC0)"),
           "H-U15": dict(name="Peasant", make=h_u15, states=BRAWL, work=WORK, source=PACK + "hat and apron generated"), "H-U16": dict(name="Peasant Woman", make=h_u16, states=BRAWL, work=WORK, source=PACK + "skirt and scarf generated")}
+UNITS["H-U12"] = kind("King", heroes.human_king, SWORDS) | {"states": ["count_idle", *SWORDS[1:]], "budget": heroes.HERO}
 UNITS["H-U13"]["budget"], UNITS["H-U13r"]["budget"] = GENERAL, GENERAL_RIDES
 WEAPONS = {"H-W13": ("Hoe", hoe()), "H-W14": ("Mallet", mallet()), "H-W04": ("Crossbow", crossbow(0)), "H-W08": ("Greatsword", GREATSWORD), "H-W09": ("Great maul", maul(0, "wood", "steel", "gold")), "H-W10": ("Rider's sword", RIDERSWORD), "H-W11": ("Staff of fire", fire_staff(0)), "H-W12": ("Staff of ice", ice_staff(0))}
 if __name__ == "__main__":
