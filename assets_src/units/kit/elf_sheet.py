@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from .layout import CELL, STRIP_H, STRIP_W
 from .elf_names import CELLS, LAYOUT
+from . import heads
 from . import sheet as S
 
 UNITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +58,7 @@ def main(out):
          "gold": np.clip(m(gold, keep=.15, contrast=.9, tint=(146, 114, 58)) * (.72 + .8 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(104, 76, 46)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(72, 56, 38)),
          "leather": m(leather, keep=.2, contrast=.8, tint=(78, 55, 38)), "wood": m(wood, keep=.2, contrast=1.2, tint=(90, 66, 45)),
          "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .2), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(40, 62, 44)),
-         "fur": m(fur, keep=.3, contrast=.6, gain=.82), "muzzle": m(fur, keep=.3, contrast=.5, tint=(122, 94, 68)), "feather": m(feather, keep=.4, gain=1.1),
+         "fur": m(fur, keep=.3, contrast=.6, gain=1.0), "muzzle": m(fur, keep=.3, contrast=.5, tint=(122, 94, 68)), "feather": m(feather, keep=.4, gain=1.1),
          "bone": m(wood, keep=.2, contrast=.5, tint=(190, 178, 150)), "hair": m(wood, keep=.2, contrast=.9, tint=(184, 168, 128)),
          "moss": m(fur, keep=.3, contrast=1.0, tint=(66, 77, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(82, 84, 44))}
     tall = bark[:bark.shape[0] // 2]  # long calm grain for trunks and limbs
@@ -92,8 +93,7 @@ def main(out):
     p["tree_b"] = S.put(blue * .8, .2, tree, .96)
     p["leaf_e"] = S.put(p["bronze"], 1, leaf_o, .92)
     p["leaf_au"] = S.put(p["gold"], 1, (leaf_o[0] * .66, leaf_o[1]), .92)
-    p["flower_l"] = S.put(p["leather"], 1, flower, .96)
-    p["moon_b"] = S.put(blue, .2, moon, .85)
+    p["bearhead"], p["owlhead"] = heads.cell("bear"), heads.cell("owl")  # the sculpted heads of kit/heads
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
