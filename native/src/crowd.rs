@@ -78,7 +78,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let sits = u.look == ON_HORSE && u.anim < ANIM_DEATH; // the hero has no shield; his clip for it is the seat on a horse
     let raised = if sits { &clips[team][kind][ANIM_GUARD as usize] } else { raised };
     let c = if (sits || u.guard > 0.0 && u.anim <= ANIM_RUN && u.kind != HERO) && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
-    let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
+    let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { if u.kind == BEAST { 0.42 } else { RUN_PACE } } else { 1.0 };
     let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
     let row = [
         cy, 0.0, sy, p[0], //

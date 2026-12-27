@@ -80,7 +80,7 @@ func _shake(at: Vector3, k: float) -> void: battle.player._shake += k * clampf(1
 func _champion(dt: float, part: float) -> void:
 	var h := battle.sim.enemy_hero(part)
 	if h.is_empty(): return
-	if not _horse: _horse = GhostHorse.new(battle.options.enemy_race); add_child(_horse); _horse.scale = Vector3.ONE * HERO_SIZE
+	if not _horse: _horse = GhostHorse.new(battle.options.enemy_race); add_child(_horse); _horse.scale = Vector3.ONE * HERO_SIZE; _horse._mat.set_shader_parameter("dense", .5)
 	_horse.ride(dt, h[0] > 0 and h[6] == 2, Vector3(h[1], h[2] + GhostHorse.EYES.y * HERO_SIZE, h[3]), h[7] + PI, h[8])
 
 

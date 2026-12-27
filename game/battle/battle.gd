@@ -6,7 +6,7 @@ signal load_file(file: String)
 const TICK := 1.0 / 30.0
 const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
 const BEAST := 10
-const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005] # shares of the kinds if the setup page gives no numbers
+const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .002] # shares of the kinds if the setup page gives no numbers
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
@@ -92,6 +92,7 @@ static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 		else:
 			var side: float = o.army * (o.balance if team == 0 else 1.0 - o.balance)
 			for k in MIX.size(): n[k] = roundi(side * MIX[k])
+			if o.army >= 200: n[BEAST] = maxi(n[BEAST], 1)
 		n[HERO] = 0; total += _sum(n); all.append(n)
 	if total > MOST:
 		for n in 2:
@@ -230,7 +231,7 @@ func _hud() -> void:
 		var m := sim.magic_state(); var up := m[4] > 0
 		if up: item[0].name = "Dash"; item[0].wait = m[6]
 		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": "Space"})
-	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})

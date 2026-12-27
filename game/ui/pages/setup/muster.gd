@@ -4,7 +4,7 @@ extends RefCounted
 const KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15] # unit numbers; 11 is the hero, chosen apart
 const LIMIT := 10000 # soldiers in all
 const SIZES := [200, 400, 1000, 3000, 10000]
-const MIX := [.222, .16, .14, .07, .09, .045, .03, .06, .025, .02, .005, 0., .028, .01, .035, .035]
+const MIX := [.222, .16, .14, .07, .09, .045, .03, .06, .025, .02, .002, 0., .028, .01, .035, .035]
 const NAMES := { # for kinds whose models may still be missing
 	"human": {12: "Captain", 13: "Angel knight", 14: "Man", 15: "Woman"},
 	"elf": {12: "Warden", 13: "Elf on an eagle", 14: "Elf man", 15: "Elf woman"},
