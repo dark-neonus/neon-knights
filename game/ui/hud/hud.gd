@@ -639,7 +639,7 @@ func _draw_top_text() -> void:
 			var at := o + Vector2((822. if team else 42.) + k * 66., 79)
 			Kit.icon(top_text, Kit.ICONS.banner if k else Kit.ICONS.helmet, at, 17, skin.accent)
 			Kit.carved(top_text, Kit.bold, at + Vector2(12, 7), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 20, skin.light)
-	Kit.carved(top_text, Kit.bold, o + Vector2(234, 86), "to %d" % state.limit if state.mode < 2 else "lives left" if state.mode in [4, 5] else "slain", 20, skin.light, Kit.RIGHT)
+	Kit.carved(top_text, Kit.bold, o + Vector2(234, 86), "to %d" % state.limit if state.mode < 2 else "lives" if state.mode in [4, 5] else "slain", 20, skin.light, Kit.RIGHT)
 	Kit.carved(top_text, Kit.bold, o + Vector2(1004, 86), Kit.clock(state.left if state.left >= 0. else state.time), 20, skin.light, Kit.RIGHT)
 
 

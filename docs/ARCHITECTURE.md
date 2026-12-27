@@ -47,6 +47,10 @@ An ID names its file: first letter the people (H, E, N, X shared), then the kind
 
 `Map::load(id, seed) -> Map { terrain, bases: [(x, z); 2], flags: Vec<(x, z)> }` for `L01` to `L04`. Same seed, same map. Bases (30 m radius) and flags (16 m) lie on flat, dry, walkable ground and are all connected. `Terrain::trunks` holds round obstacles `(x, z, radius)` that push units out.
 
+## Places, sight and lives
+
+`sim/places.rs`: 5 to 8 places per map (camp, shrine, watchtower, relic), chosen by `lay_places` from the land; `sim.sites()` in Godot, drawn by `battle/view/sites_view.gd`, event `Place`. Relics are for the player only. `sim/sight.rs`: `set_sight(share)` from weather (`sight` in the presets, 1 if missing) and hour; `sees` and `barrier` stop eyes and arrows at the exact buildings, which exist only inside Godot (tests without it fall back to outlines). Castle Defence and Assault have lives instead of a clock: N for the defender, 3 N for the attacker (`battle.gd`); balance numbers `SIEGE_WAIT` and `HOME` stand at the top of `sim/rules.rs`, measured by the ignored test `castles_are_hard_to_hold`.
+
 ## World view (`game/world/world_view.gd`)
 
 ```

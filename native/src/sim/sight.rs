@@ -90,3 +90,39 @@ impl Sim {
 fn steep(down: f32, flat: f32) -> bool {
     down < -0.6 * flat
 }
+
+#[cfg(test)]
+#[test]
+fn floors_stop_eyes_and_arrows() {
+    let m = crate::land::world::Map::load("L03", 7);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    let c = s.terrain.works.castles[0].centre;
+    let y = s.terrain.height(c.0, c.1) + 300.0;
+    let mut plate = s.terrain.works.pieces.iter().find(|p| p.gate == NONE).unwrap().clone();
+    (plate.pos, plate.yaw, plate.scale) = ([c.0, y, c.1], 0.0, [1.0; 3]);
+    let q = [[-9.0, 0.0, -9.0], [9.0, 0.0, -9.0], [9.0, 0.0, 9.0], [-9.0, 0.0, 9.0f32]];
+    let shapes = std::collections::HashMap::from([("floor".to_string(), vec![q[0], q[1], q[2], q[0], q[2], q[3]])]);
+    let a = s.spawn(0, 2, c.0, c.1, 0.0) as usize;
+    let b = s.spawn(1, 0, c.0, c.1, 0.0) as usize;
+    // The bowman stands below the floor, his enemy on it; then the other way round.
+    for (up, down) in [(b, a), (a, b)] {
+        for floor in [false, true] {
+            s.solid = Arc::new(crate::land::solid::Solid::build(s.terrain.size, &shapes, std::slice::from_ref(&plate), |_| if floor { "floor" } else { "none" }.to_string()));
+            s.units[up].pos = [c.0, y + 0.1, c.1];
+            s.units[down].pos = [c.0 + 5.0, y - 6.0, c.1];
+            s.units.iter_mut().for_each(|u| u.prev = u.pos);
+            let (u, t, def) = (s.units[a], s.units[b], s.defs[0][2]);
+            let terrain = s.terrain.clone();
+            assert_eq!(s.sees(&terrain, &u, &t, &def, 2), !floor, "seen, floor {floor}");
+            s.units[b].hp = 1000.0;
+            s.fine.rebuild(&s.units);
+            s.shoot(&u, &t, &UnitDef { damage: 100.0, ..def }, a as u32);
+            for _ in 0..20 {
+                s.step_arrows(&terrain);
+            }
+            s.arrows.clear();
+            assert_eq!(s.units[b].hp == 1000.0, floor, "hit, floor {floor}");
+        }
+    }
+}
