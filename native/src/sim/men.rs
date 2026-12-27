@@ -210,6 +210,7 @@ impl Sim {
         let group = self.group(&u);
         let squad = self.game.as_ref().and_then(|m| m.squads.get(u.squad as usize));
         let leads = squad.is_some_and(|s| s.lead == i as u32 + 1);
+        let ride = squad.filter(|s| u.kind == RIDER && s.ride != (0.0, 0.0)).map(|s| s.ride);
         let waver = squad.is_some_and(|s| s.waver > self.tick);
         let skill = self.skill(u.team);
         // Mages come close and burn.
@@ -262,7 +263,7 @@ impl Sim {
             // In the line he keeps his place.
             let sight = match front.map_or(MARCH, |q| q.stage) { FORM => 14.0f32.min(skill.sight), _ => skill.sight };
             // In a group nobody runs ahead; without their captain they are at a loss.
-            let sight = if group.is_some() { sight.min(groups::BREAK) } else if waver { sight.min(8.0) } else { sight };
+            let sight = if let Some(s) = group { sight.min(if s.press != 0 { groups::STEP } else { groups::BREAK }) } else if ride.is_some() { sight.min(9.0) } else if waver { sight.min(8.0) } else { sight };
             // Whoever is shot at looks further for the bowman.
             let sight = if group.is_none() && !waver && squad.is_some_and(|s| s.fire > self.tick) && sight >= skill.sight { sight * 1.6 } else { sight };
             let wing = u.kind == RIDER || group.is_none() && !def.ranged && u.squad != NONE && u.squad % 3 != 0;
@@ -338,7 +339,8 @@ impl Sim {
                     u.guard = u.guard.max(0.3);
                 }
             }
-            if in_range && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 && (u.guard <= 0.0 || u.cooldown < -0.3) {
+            let together = !def.ranged || leads || dist < 16.0 || group.is_none_or(|s| self.volley(&u, s, def.interval * 1.1 + skill.react * 0.33));
+            if in_range && together && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 && (u.guard <= 0.0 || u.cooldown < -0.3) {
                 (u.guard, u.bow) = (0.0, 0.0);
                 u.cooldown = def.interval * (0.9 + 0.2 * dice.roll()) + skill.react * 0.33;
                 u.strike = CONTACT;
@@ -385,6 +387,7 @@ impl Sim {
             // Forming up the captain keeps to his place instead of going for the enemy.
             let holds = self.game.as_ref().filter(|_| leads).and_then(|m| m.front(&m.squads[u.squad as usize])).is_some_and(|q| q.stage == FORM);
             let order = group.and_then(|s| if leads { self.ahead(&u, s, if holds { 0.0 } else { skill.sight }) } else { self.beside(&u, s) });
+            let order = order.or_else(|| ride.and_then(|p| self.straight(&u, p, f32::MAX)));
             let station = order.or_else(|| self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged)));
             if let Some(v) = station {
                 want = v;

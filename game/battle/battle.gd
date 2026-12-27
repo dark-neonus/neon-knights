@@ -11,6 +11,7 @@ const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
 enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE, CHAMPION } # order of `What` in sim/mod.rs
+var _horn := 0 # no other horn of a battle line before this time
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false}
 var sim := BattleSim.new()
 var magic := MagicView.new()
@@ -380,4 +381,6 @@ func _events(e: PackedFloat32Array) -> void:
 			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0); effects.pool(pos, sounds.races[int(a) / 100], int(a) % 100)
 			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
 			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)
+			CRY when a < -1.5: # a battle line forms
+				if Time.get_ticks_msec() > _horn: _horn = Time.get_ticks_msec() + 9000; var r: String = sounds.races[int(b)]; sounds.at(mid, "horn" if r == "human" else "horn_" + r, 2.0)
 			CRY: sounds.say(pos, [0, 1, 4].pick_random() + 100 * int(b), randi() % 100, "Charge" if randf() < .6 else "Order", 1.0)

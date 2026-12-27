@@ -784,3 +784,34 @@ fn shields_stop_what_comes_from_the_front() {
     println!("harm to a wall {wall:.0}, without shields {bare:.0}");
     assert!(bare > 600.0 && wall < 0.6 * bare, "{wall} {bare}");
 }
+
+/// Groups dress into lines before the enemy, hold their ranks in the clash, and riders go around.
+#[test]
+fn armies_fight_in_lines() {
+    let run = |map: &'static str| {
+        let m = crate::land::world::Map::load(map, 5);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.level = 3;
+        s.start(&m.flags, [360; 2], &[100.0, 80.0, 80.0, 0.0, 90.0, 0.0, 0.0, 40.0, 0.0, 0.0, 0.0, 0.0, 10.0], [300; 2], 500.0);
+        // Seconds of a group near the enemy, in a line of several, holding in the clash; seconds of riders on their way around; horns.
+        let mut n = [0u32; 5];
+        while s.tick < 30 * 240 && s.game.as_ref().unwrap().winner < 0 {
+            s.step();
+            n[4] += s.events.drain(..).filter(|e| e.what == What::Cry && e.a < -1.5).count() as u32;
+            if s.tick % 30 == 0 {
+                for q in &s.game.as_ref().unwrap().squads {
+                    n[0] += (q.lead != 0 && q.foe != NONE) as u32;
+                    n[1] += (q.line && q.spot != (0.0, 0.0)) as u32;
+                    n[2] += (q.press != 0 && q.charge <= s.tick) as u32;
+                    n[3] += (q.ride != (0.0, 0.0)) as u32;
+                }
+            }
+        }
+        println!("{map}: near {} in line {} holding {} riding around {} horns {} after {} s, kills {:?}", n[0], n[1], n[2], n[3], n[4], s.tick / 30, s.kills);
+        n
+    };
+    let n = std::thread::scope(|t| ["L01", "L02", "L04"].map(|m| t.spawn(move || run(m))).map(|h| h.join().unwrap()));
+    let sum = |k: usize| n.iter().map(|n| n[k]).sum::<u32>();
+    assert!(sum(1) > 50 && sum(2) > 50 && sum(3) > 10 && sum(4) > 5);
+}

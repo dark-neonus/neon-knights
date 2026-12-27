@@ -2,7 +2,7 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
-## Unreleased (0.7.0)
+## 0.7.0 (2026-12-27)
 
 ### Added
 - Captains lead groups that march, wait and attack together; groups change shape with what happens, and many soldiers roam alone or in small bands.
@@ -33,6 +33,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Fire burns in the closed fist; the hand opens and throws.
 - New King, Elf Queen and Dracula with their own faces, dress and weapons; Dracula floats instead of walking.
 - Music is heard in battle and follows the fight.
+- Battle lines: groups near each other dress their ranks before the enemy and go at him together, a horn sounds; ranks with shields hold and push in the clash before the melee; bowmen of a group shoot in volleys; riders go around the flank.
+- Castle defence: elves hold their open castle better; a siege is over when hardly any besiegers are left.
 - Peasants work with hoe and hammer in hand; the menu shows portraits of the new heroes; horses keep apart nose to tail.
 
 ### Changed

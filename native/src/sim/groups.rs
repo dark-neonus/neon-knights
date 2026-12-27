@@ -24,6 +24,31 @@ const CROWD: u8 = 0;
 pub(super) const WALL: u8 = 1;
 const WIDE: u8 = 2;
 const OPEN: u8 = 3;
+/// Straight ranks of a battle line.
+const LINE: u8 = 4;
+
+// The battle line: groups close to each other that see the enemy dress their ranks, go at him together, hold when they clash, and only then break up into a melee.
+/// Metres at which they form it, from captain to captain, and before the enemy where everybody follows his own captain again.
+const SEEN: f32 = 95.0;
+const NEXT: f32 = 60.0;
+const LOOSED: f32 = 24.0;
+/// So few enemies are no reason for a line.
+const FEW: u32 = 10;
+/// The most groups of one line, and seconds until it goes on without the late ones.
+const HOST: usize = 8;
+const DRESS: u32 = 12 * 30;
+/// How long ranks with enough shields hold in the clash, how fast they push, and how far a man in them steps out to strike.
+const PRESS: u32 = 14 * 30;
+const PUSH: f32 = 1.6;
+pub(super) const STEP: f32 = 5.5;
+/// Seconds riders have to get around, and until they try it again.
+const RIDE: u32 = 16 * 30;
+const RIDE_REST: u32 = 45 * 30;
+
+/// Men side by side in a battle line.
+fn abreast(all: u32) -> u32 {
+    ((all as f32 * 4.5).sqrt().ceil() as u32).clamp(4, 14)
+}
 
 /// A lasting whim of a man, band or group, 0 to 1.
 pub(super) fn luck(n: u32) -> f32 {
@@ -86,11 +111,13 @@ impl Sim {
             t.1 = t.1.min(self.defs[u.team as usize][u.kind as usize].speed);
             t.2[row_of(u.kind)] += 1;
         }
-        let mut saddle = vec![];
+        let (mut saddle, mut calls) = (vec![], vec![]);
+        let mut seen = vec![(f32::MAX, (0.0f32, 0.0f32)); m.squads.len()];
         for (k, s) in m.squads.iter_mut().enumerate() {
             if leads[k] == 0 {
                 if s.lead != 0 {
                     (s.lead, s.halt, s.shape, s.waver) = (0, false, false, self.tick + WAVER);
+                    (s.line, s.lined, s.spot, s.press) = (false, 0, (0.0, 0.0), 0);
                 }
                 continue;
             }
@@ -98,11 +125,19 @@ impl Sim {
             let c = &self.units[s.lead as usize - 1];
             let own = self.defs[c.team as usize][CAPTAIN as usize].speed;
             let (n, slowest, _) = tally[k];
-            s.foe = self.coarse.nearest(1 - s.team as usize, c.pos[0], c.pos[2], LOST, 1.0, |_, d| Some(d));
+            s.foe = self.coarse.nearest(1 - s.team as usize, c.pos[0], c.pos[2], SEEN, 1.0, |_, d| Some(d));
+            if let Some(t) = self.units.get(s.foe as usize) {
+                let (dx, dz) = (t.pos[0] - c.pos[0], t.pos[2] - c.pos[2]);
+                let l = dx.hypot(dz).max(0.1);
+                seen[k] = (l, (dx / l, dz / l));
+                if l > LOST {
+                    s.foe = NONE;
+                }
+            }
             let foe = self.units.get(s.foe as usize).map(|t| (t.pos[0] - c.pos[0], t.pos[2] - c.pos[2]));
             let new = foe.unwrap_or((c.vel[0], c.vel[1]));
             let l = new.0.hypot(new.1);
-            if l > 0.5 {
+            if l > 0.5 && !s.line {
                 let f = (s.face.0 + new.0 / l, s.face.1 + new.1 / l);
                 let q = f.0.hypot(f.1);
                 s.face = if q > 0.3 { (f.0 / q, f.1 / q) } else { (new.0 / l, new.1 / l) };
@@ -112,15 +147,28 @@ impl Sim {
             let castle = |more: f32| self.terrain.works.castles.iter().any(|w| (w.centre.0 - c.pos[0]).hypot(w.centre.1 - c.pos[2]) < w.half + more);
             s.shape = c.deck == NONE && c.ladder == 0 && !castle(15.0)
                 && [-5.0f32, 0.0, 5.0].iter().all(|a| [-3.0f32, 3.0, 8.0].iter().all(|d| !self.terrain.shut_for(c.kind, c.pos[0] + f.0 * d + side.0 * a, c.pos[2] + f.1 * d + side.1 * a)));
-            if n[2] * 6 > n[0] || foe.is_some_and(|p| p.0.hypot(p.1) < BREAK) {
-                s.charge = self.tick + 4 * 30;
+            if seen[k].0 > 30.0 {
+                s.press = 0;
             }
-            s.pace = if foe.is_some() && s.fire > self.tick { WALK } else { slowest.min(own) * (0.76 + 0.14 * luck(k as u32)) };
+            if n[2] * 6 > n[0] || foe.is_some_and(|p| p.0.hypot(p.1) < BREAK) {
+                let shields = tally[k].2[0] + tally[k].2[1];
+                if s.press == 0 && s.line && s.charge <= self.tick && shields * 4 >= n[0] && n[1] >= 10 {
+                    s.press = self.tick;
+                }
+                if s.press == 0 || self.tick > s.press + PRESS || n[1] < 8 {
+                    if s.line && s.charge <= self.tick {
+                        calls.push((c.pos, -1.0, s.team)); // at them!
+                    }
+                    s.charge = self.tick + 4 * 30;
+                }
+            }
+            let press = s.press != 0 && s.charge <= self.tick;
+            s.pace = if press { PUSH } else if s.line { slowest.min(own) * 0.75 } else if foe.is_some() && s.fire > self.tick { WALK } else { slowest.min(own) * (0.76 + 0.14 * luck(k as u32)) };
             let away = foe.map_or(f32::MAX, |p| p.0.hypot(p.1));
             let front = if s.to != 0 { None } else { m.fronts.get(s.team as usize * m.flags.len() + s.goal) }.map_or(MARCH, |q| q.stage);
             let holds = m.flags.get(s.goal).is_some_and(|f| f.owner == s.team as i8 && (f.pos.0 - c.pos[0]).hypot(f.pos.1 - c.pos[2]) < 14.0);
             let beast = self.beasts.iter().any(|b| self.units[*b as usize].team != s.team && dist2(&self.units[*b as usize].pos, &c.pos) < 45.0 * 45.0);
-            s.form = if s.magic > self.tick || beast { WIDE } else if s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if away < 40.0 { OPEN } else { CROWD };
+            s.form = if s.magic > self.tick || beast { WIDE } else if press || s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if s.line { LINE } else if away < 40.0 { OPEN } else { CROWD };
             // Some groups strike from two sides.
             s.split = matches!(s.form, OPEN | CROWD) && away < LOST && luck(k as u32 + s.goal as u32 * 97) < 0.4;
             // Every second captain rides where there is room; at castles and on walls he goes on foot.
@@ -130,8 +178,12 @@ impl Sim {
                 saddle.push(s.lead as usize - 1);
             }
             let whole = n[1] * 10 >= n[0] * 7;
-            s.halt = !whole && s.shape && s.wait < WAIT && s.charge <= self.tick;
+            s.halt = !whole && s.shape && !s.line && s.wait < WAIT && s.charge <= self.tick;
             s.wait = if whole { 0 } else { s.wait + 15 };
+        }
+        self.form_lines(m, &tally.iter().map(|t| t.0[0]).collect::<Vec<_>>(), &seen, &mut calls);
+        for (p, a, team) in calls {
+            self.tell(What::Cry, p, a, team as f32);
         }
         for i in saddle {
             let u = &mut self.units[i];
@@ -154,7 +206,8 @@ impl Sim {
             // Men abreast, metres between them to the side and in depth, and how uneven it is.
             let block = ((all as f32 * 2.5).sqrt().ceil() as u32).clamp(3, 12);
             let (wide, gap, uneven) = match s.form {
-                WALL => (block, [1.15, 1.3], 0.0),
+                WALL => (if s.line { abreast(all) } else { block }, [1.15, 1.3], 0.0),
+                LINE => (abreast(all), [1.3, 1.5], 0.12),
                 WIDE => (block, [3.4, 4.0], 1.4),
                 OPEN => (block + 2, [1.7 + 0.8 * whim, 2.2], 0.7),
                 _ => (3 + (whim * 5.0) as u32, [2.2 + 1.6 * luck(k as u32 + 900), 2.4 + whim], 1.6),
@@ -165,15 +218,18 @@ impl Sim {
             // The last line stands in the middle too.
             let full = wide.min(all - line * wide);
             let mut across = (at as f32 - (full - 1) as f32 * 0.5) * gap[0];
-            if line == 2 && s.form == WALL {
+            let ranks = matches!(s.form, WALL | LINE);
+            if line == 2 && ranks {
                 across += if across < 0.0 { -0.6 } else { 0.6 }; // room for the captain
             }
             // The wall stands before the captain; otherwise he goes in the midst.
-            let mut deep = if s.form == WALL { 2.6 } else { (all.div_ceil(wide) - 1) as f32 * 0.5 * gap[1] } - gap[1] * line as f32;
+            let mut deep = if ranks { 2.6 } else { (all.div_ceil(wide) - 1) as f32 * 0.5 * gap[1] } - gap[1] * line as f32;
             across += (luck(u.seed) - 0.5) * 2.0 * uneven;
             deep += (luck(u.seed + 1) - 0.5) * 2.0 * uneven;
             if s.split && row < 3 {
                 across += if u.seed % 2 == 0 { -13.0 } else { 13.0 };
+            } else if row == 3 && s.line && ranks {
+                deep -= 4.0;
             } else if row == 3 && s.form == OPEN {
                 deep -= 7.0;
             }
@@ -181,6 +237,114 @@ impl Sim {
             let old = u.place;
             self.units[i].place = [old[0] + (across - old[0]) * 0.3, old[1] + (deep - old[1]) * 0.3];
         }
+    }
+
+    /// Groups near each other before an enemy become one line: each captain gets his place in it, the line goes on once it is straight.
+    /// Riders near it go around the enemy's flank.
+    fn form_lines(&self, m: &mut Match, men: &[u32], seen: &[(f32, (f32, f32))], calls: &mut Vec<([f32; 3], f32, u8)>) {
+        let at = |s: &Squad| { let p = self.units[s.lead as usize - 1].pos; (p[0], p[2]) };
+        let fit: Vec<usize> = (0..m.squads.len()).filter(|k| {
+            let s = &m.squads[*k];
+            if s.lead == 0 || s.lead - 1 == self.player.id || !s.shape || s.form == WIDE || men[*k] < 8 || seen[*k].0 >= SEEN {
+                return false;
+            }
+            // Only before a horde, and with open ground up to it: no river, no rocks.
+            let (c, (l, d)) = (self.units[s.lead as usize - 1].pos, seen[*k]);
+            let p = (c[0] + d.0 * l, c[2] + d.1 * l);
+            self.around(p.0, p.1, 30.0)[1 - s.team as usize] >= FEW && clear(&self.terrain, &c, &[p.0, self.terrain.height(p.0, p.1), p.1], &DEFS[CAPTAIN as usize], CAPTAIN, &self.shut[s.team as usize], false)
+        }).collect();
+        let mut free = vec![false; m.squads.len()];
+        fit.iter().for_each(|k| free[*k] = true);
+        for (k, s) in m.squads.iter_mut().enumerate() {
+            s.spot = (0.0, 0.0);
+            s.line = free[k];
+            if !s.line {
+                s.lined = 0;
+            }
+        }
+        // Team, middle, direction, half its width, metres to the enemy.
+        let mut lines: Vec<(u8, (f32, f32), (f32, f32), f32, f32)> = vec![];
+        for &first in &fit {
+            if !std::mem::take(&mut free[first]) {
+                continue;
+            }
+            let (team, mut host, mut next) = (m.squads[first].team, vec![first], 0);
+            while next < host.len() {
+                let p = at(&m.squads[host[next]]);
+                for &k in &fit {
+                    if host.len() < HOST && free[k] && m.squads[k].team == team && eyes::off(p, at(&m.squads[k])) < NEXT {
+                        free[k] = false;
+                        host.push(k);
+                    }
+                }
+                next += 1;
+            }
+            let n = host.len() as f32;
+            let sum = host.iter().fold((0.0, 0.0, 0.0, 0.0), |a, k| { let (p, d) = (at(&m.squads[*k]), seen[*k].1); (a.0 + p.0 / n, a.1 + p.1 / n, a.2 + d.0, a.3 + d.1) });
+            let l = sum.2.hypot(sum.3);
+            // It turns slowly, or it would swing round with every enemy who comes near.
+            let sum = host.iter().filter(|k| m.squads[**k].lined != 0).fold(sum, |a, k| { let f = m.squads[*k].face; (a.0, a.1, a.2 + f.0 * 5.0, a.3 + f.1 * 5.0) });
+            let (alone, l) = (l < 0.4 * n, sum.2.hypot(sum.3).max(0.01));
+            if alone {
+                continue; // enemies all around: every group for itself
+            }
+            let (mid, f) = ((sum.0, sum.1), (sum.2 / l, sum.3 / l));
+            let side = (f.1, -f.0);
+            let along = |p: (f32, f32), v: (f32, f32)| (p.0 - mid.0) * v.0 + (p.1 - mid.1) * v.1;
+            host.sort_by(|a, b| along(at(&m.squads[*a]), side).total_cmp(&along(at(&m.squads[*b]), side)));
+            let wide: Vec<f32> = host.iter().map(|k| abreast(men[*k]) as f32 * 1.3 + 2.0).collect();
+            let all: f32 = wide.iter().sum();
+            let away = host.iter().map(|k| seen[*k].0).fold(f32::MAX, f32::min);
+            lines.push((team, mid, f, all * 0.5, away));
+            if host.len() > 1 && host.iter().all(|k| m.squads[*k].lined == 0) {
+                calls.push((self.units[m.squads[host[0]].lead as usize - 1].pos, -2.0, team));
+            }
+            let mut x = -all * 0.5;
+            let places: Vec<f32> = wide.iter().map(|w| { x += w; x - w * 0.5 }).collect();
+            let straight = host.iter().zip(&places).all(|(k, x)| { let p = at(&m.squads[*k]); (along(p, side) - x).abs() < 5.0 && along(p, f).abs() < 4.0 });
+            let late = host.iter().any(|k| m.squads[*k].lined != 0 && self.tick - m.squads[*k].lined > DRESS);
+            // Who holds a flag lets them come.
+            let holds = host.iter().any(|k| m.flags.get(m.squads[*k].goal).is_some_and(|g| g.owner == team as i8 && eyes::off(g.pos, at(&m.squads[*k])) < 14.0));
+            let go = if (straight || late) && !holds { 9.0 } else { 0.0 };
+            for (k, x) in host.iter().zip(&places) {
+                let s = &mut m.squads[*k];
+                s.face = f;
+                if s.lined == 0 {
+                    s.lined = self.tick.max(1);
+                }
+                if host.len() > 1 && seen[*k].0 > LOOSED {
+                    s.spot = (mid.0 + side.0 * x + f.0 * go, mid.1 + side.1 * x + f.1 * go);
+                }
+            }
+        }
+        // Riders.
+        let mut horse = vec![(0.0f32, 0.0f32, 0.0f32); m.squads.len()];
+        for u in self.units.iter().filter(|u| u.alive && u.kind == RIDER && u.squad != NONE && u.mount == 0) {
+            let h = &mut horse[u.squad as usize];
+            *h = (h.0 + 1.0, h.1 + u.pos[0], h.2 + u.pos[2]);
+        }
+        for (k, s) in m.squads.iter_mut().enumerate().filter(|(k, s)| s.lead == 0 && horse[*k].0 > 0.0) {
+            let p = (horse[k].1 / horse[k].0, horse[k].2 / horse[k].0);
+            if s.ride != (0.0, 0.0) && (self.tick > s.ride_end || eyes::off(p, s.ride) < 22.0) {
+                (s.ride, s.rest) = ((0.0, 0.0), self.tick + RIDE_REST);
+            }
+            if s.ride != (0.0, 0.0) || self.tick < s.rest {
+                continue;
+            }
+            let near = lines.iter().filter(|l| l.0 == s.team && l.3 > 10.0 && l.4 < 75.0 && eyes::off(l.1, p) < 140.0).min_by(|a, b| eyes::off(a.1, p).total_cmp(&eyes::off(b.1, p)));
+            if let Some((_, mid, f, half, away)) = near {
+                let side = (f.1, -f.0);
+                let x = (p.0 - mid.0) * side.0 + (p.1 - mid.1) * side.1;
+                let x = if x.abs() < 10.0 { k % 2 == 0 } else { x > 0.0 } as u8 as f32 * 2.0 - 1.0;
+                let (x, z) = (x * (half + 38.0), away + 14.0);
+                (s.ride, s.ride_end) = ((mid.0 + side.0 * x + f.0 * z, mid.1 + side.1 * x + f.1 * z), self.tick + RIDE);
+            }
+        }
+    }
+
+    /// Bowmen of a group let fly together. How long one round takes depends on the bow.
+    pub(super) fn volley(&self, u: &Unit, s: &Squad, every: f32) -> bool {
+        !matches!(u.kind, 2 | 3) || (self.tick + u.squad * 37) % ((every * 30.0) as u32 + 7) < 9 || s.magic > self.tick
     }
 
     /// The group a man keeps order in, if there is room and time for order.
@@ -207,6 +371,11 @@ impl Sim {
         if s.halt {
             return Some([0.0; 2]);
         }
+        if s.spot != (0.0, 0.0) && sight > 0.0 {
+            if let Some(v) = self.straight(u, s.spot, f32::MAX) {
+                return Some(v);
+            }
+        }
         let t = self.units.get(s.foe as usize).filter(|t| t.alive && dist2(&t.pos, &u.pos) < sight * sight)?;
         if !clear(&self.terrain, &u.pos, &t.pos, &DEFS[CAPTAIN as usize], CAPTAIN, &self.shut[u.team as usize], false) {
             return None;
@@ -214,10 +383,10 @@ impl Sim {
         self.straight(u, (t.pos[0], t.pos[2]), sight)
     }
 
-    /// Captains whose men stand in line before an enemy, and where they face.
+    /// Captains whose men stand in ranks before an enemy, and where they face.
     pub fn lines(&self, team: u8) -> Vec<([f32; 3], (f32, f32))> {
         let squads = self.game.iter().flat_map(|m| &m.squads);
-        squads.filter(|s| s.team == team && s.lead != 0 && s.shape && s.foe != NONE && s.form == WALL && s.charge <= self.tick).map(|s| (self.units[s.lead as usize - 1].pos, s.face)).collect()
+        squads.filter(|s| s.team == team && s.lead != 0 && s.shape && (s.line || s.foe != NONE && s.form == WALL) && s.charge <= self.tick).map(|s| (self.units[s.lead as usize - 1].pos, s.face)).collect()
     }
 
     /// Whom a captain shoots at from afar.

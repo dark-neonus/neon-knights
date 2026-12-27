@@ -5,8 +5,8 @@ use super::*;
 // Measured without a player: the garrison takes about two lives for each of its own.
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
 pub(super) const SIEGE_WAIT: u32 = 1800;
-/// Share of all harm that reaches the castle's own men while they are in it.
-const HOME: f32 = 0.1;
+/// Share of all harm that reaches the castle's own men while they are in it, by race: the elves' castle is open and hard to hold.
+const HOME: [f32; 3] = [0.1, 0.075, 0.09];
 /// Metres before the walls that still count as home.
 const BEFORE: f32 = 70.0;
 /// How much harder they strike there.
@@ -14,6 +14,9 @@ const HARD: f32 = 3.0;
 
 /// The last few men of a beaten side run away when nobody has fallen for so long: how many, share of the larger side at the start, seconds.
 const RUNAWAYS: (u32, f32, f32) = (5, 0.03, 120.0);
+
+/// The same share for besiegers: so few no longer take a castle.
+const LIFTED: f32 = 0.12;
 
 /// How fast a keep changes hands in a battle for lives, against other flags.
 const KEEP_PACE: f32 = 0.35;
@@ -26,7 +29,7 @@ impl Sim {
         if i as u32 == me || by == me && me != NONE {
             return 1.0;
         }
-        if self.at_home(&self.units[i]) { HOME } else if self.units.get(by as usize).is_some_and(|u| self.at_home(u)) { HARD } else { 1.0 }
+        if self.at_home(&self.units[i]) { HOME[self.races[self.units[i].team as usize] as usize % 3] } else if self.units.get(by as usize).is_some_and(|u| self.at_home(u)) { HARD } else { 1.0 }
     }
 
     fn at_home(&self, u: &Unit) -> bool {
@@ -202,10 +205,11 @@ impl Sim {
                 m.blood = (fallen, self.tick);
             }
             let quiet = (self.tick - m.blood.1) as f32 * DT > RUNAWAYS.2;
-            let few = RUNAWAYS.0.max((m.start as f32 * RUNAWAYS.1) as u32);
+            let siege = |t: usize| matches!(m.mode, 4 | 5) && self.owners.first().is_some_and(|o| *o as usize != t);
+            let few = [0, 1].map(|t| RUNAWAYS.0.max((m.start as f32 * if siege(t) { LIFTED } else { RUNAWAYS.1 }) as u32));
             let here = self.units.get(self.player.id as usize).filter(|u| u.alive).map(|u| u.team as usize);
             for t in 0..2 {
-                if quiet && left[t] <= few && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
+                if quiet && left[t] <= few[t] && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
                     left[t] = 0;
                 }
             }

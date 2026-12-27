@@ -335,7 +335,7 @@ pub enum What {
     Death,      // a: unit kind + 100 * team, b: seed
     Fall,
     Hurt,       // a: unit kind + 100 * team, b: seed
-    Cry,        // a: -1, b: team; a squad gets new orders
+    Cry,        // a: -1 a squad gets new orders or charges, -2 the horn: a battle line forms; b: team
     PlayerHit,  // the player hurt someone; a: 1 if it killed
     PlayerHurt, // a: angle to the attacker, b: damage
     PlayerDied, // a: kind of the killer or -1
@@ -428,6 +428,16 @@ struct Squad {
     split: bool,
     /// Without a captain beside such as have one: small bands that roam.
     loose: bool,
+    /// Part of a battle line, since which tick, and the captain's place in it, (0, 0) for none.
+    line: bool,
+    lined: u32,
+    spot: (f32, f32),
+    /// Since this tick the ranks hold in the clash, 0: they do not.
+    press: u32,
+    /// Riders on their way around the enemy's line: where to, until when, and not again before.
+    ride: (f32, f32),
+    ride_end: u32,
+    rest: u32,
 }
 
 /// How the squads of one side go about one flag: they march, form up out of reach and storm it together.
