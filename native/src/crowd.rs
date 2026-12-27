@@ -1,5 +1,5 @@
 //! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
-use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIMS, BEAST, DEFS, DT, KINDS, NONE, Sim, Unit, angle_delta, crew};
+use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIMS, BEAST, DEFS, DT, FLYER, HERO, KINDS, ON_HORSE, WITH_WINGS, NONE, Sim, Unit, angle_delta, crew};
 use crate::sim::groups::CAPTAIN;
 use godot::classes::MultiMesh;
 use godot::prelude::*;
@@ -73,9 +73,11 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
     // Below 0: how frozen he is.
     let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
-    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else { u.kind as usize });
+    let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else if u.look == WITH_WINGS { FLYER as usize } else { u.kind as usize });
     let raised = &clips[team][kind][(ANIM_GUARD + u.anim.min(ANIM_RUN)) as usize];
-    let c = if u.guard > 0.0 && u.anim <= ANIM_RUN && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
+    let sits = u.look == ON_HORSE && u.anim < ANIM_DEATH; // the hero has no shield; his clip for it is the seat on a horse
+    let raised = if sits { &clips[team][kind][ANIM_GUARD as usize] } else { raised };
+    let c = if (sits || u.guard > 0.0 && u.anim <= ANIM_RUN && u.kind != HERO) && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
     let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { RUN_PACE } else { 1.0 };
     let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
     let row = [

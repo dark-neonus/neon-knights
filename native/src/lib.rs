@@ -144,8 +144,14 @@ impl BattleSim {
     fn magic_state(&self) -> PackedFloat32Array {
         self.sim.iter().flat_map(|s| {
             let h = &s.magic.heroes[0];
-            [h.mana, h.most(), h.giant, h.unseen, h.winged as u8 as f32, h.dash, (h.dash_wait / 2.5).clamp(0.0, 1.0)]
+            [h.mana, h.most(), h.giant, h.unseen, h.winged as u8 as f32, h.dash, (h.dash_wait / sim::magic::DASH[3]).clamp(0.0, 1.0)]
         }).collect()
+    }
+
+    /// The enemy's hero between two ticks: 1 if he is on the field, x, y, z, share of his health, seconds until he returns, 1 with wings or 2 on his horse, yaw, speed. Empty without one.
+    #[func]
+    fn enemy_hero(&self, f: f32) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.enemy_hero(f)).flatten().collect()
     }
 
     /// The summoned between two ticks, seven numbers each: x, y, z, yaw, height, team, 1 for a spirit.

@@ -178,12 +178,15 @@ impl Sim {
             settle(&mut u, terrain);
             return u;
         }
-        if u.kind == BEAST {
+        if u.kind == BEAST || self.champion(i) {
             return u; // had his turn already
         }
         if !wear(&mut u) {
             out.acts.push((i as u32, Act::Burnt));
             return u;
+        }
+        if u.kind == FLYER {
+            return self.flutter(i, u, terrain, out);
         }
         let mut dice = Dice::new(self.rng, self.tick, i);
         let mut acts = vec![];

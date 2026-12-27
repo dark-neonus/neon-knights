@@ -14,6 +14,8 @@ use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
 
 mod beasts;
+pub mod champion;
+mod flyers;
 pub mod probe;
 mod combat;
 pub mod groups;
@@ -130,6 +132,16 @@ const HEADSHOT: f32 = 5.0;
 pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
     let (damage, interval, range, ranged) = [(50.0, 0.9, 2.5, false), (42.0, 1.0, 100.0, true), (110.0, 1.5, 2.2, false), (255.0, 2.0, 60.0, true)][item as usize % 4];
     UnitDef { damage, interval, range, ranged, ..def }
+}
+
+pub const FLYER: u8 = 13;
+pub const PEASANT: u8 = 14;
+pub const WOMAN: u8 = 15;
+
+/// What the player as a peasant does: 0 quick fists, 1 the hoe.
+fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
+    let (damage, interval, range) = if item == 1 { (24.0, 1.5, 2.6) } else { (11.0, 0.55, 1.6) };
+    UnitDef { damage, interval, range, ..def }
 }
 
 /// Number of kinds. After the hero: general, flyer, peasant man and woman, and the general while he rides.
@@ -274,7 +286,11 @@ pub struct Unit {
     balk: f32,
     mark: u32,
     spell: f32,
+    /// How the enemy's hero is drawn: 0 on foot, `ON_HORSE`, `WITH_WINGS`.
+    pub look: u8,
 }
+pub const WITH_WINGS: u8 = 1;
+pub const ON_HORSE: u8 = 2;
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -328,6 +344,7 @@ pub enum What {
     Skill,      // the hero uses a skill or rises again; a: its number in magic.rs, b: 1 for a second place of it, 2 for the dash
     Bolt,       // lightning goes on to this place; a: 0 at its start, b: 1 for a stream of life
     Order,      // a commander's new plan; a: number in mind.rs plus 100 times the flag, b: team
+    Champion,   // the enemy's hero; a: 0 appears, 1 falls, 2 returns, b: team
 }
 
 #[derive(Clone, Copy)]
@@ -1005,6 +1022,7 @@ impl Sim {
         self.probe.lap(probe::MATCH);
         self.step_ladders();
         self.step_engines();
+        self.step_champion();
         self.step_magic();
         if self.tick % 60 == 1 {
             self.man_beasts();

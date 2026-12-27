@@ -65,7 +65,7 @@ impl Sim {
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;
         let mine = i as u32 == self.player.id;
-        let damage = damage * self.ward(i, from.is_some());
+        let damage = damage * self.ward(i, from.is_some()) * self.tough(i, by);
         if damage <= 0.0 {
             return;
         }
@@ -90,7 +90,7 @@ impl Sim {
             let left = (dx * u.yaw.cos() - dz * u.yaw.sin()) / l;
             facing = left.atan2(ahead);
             // A raised shield stops what comes from the front; one in ten finds a gap, or bowmen and a wall would stand there for ever.
-            let raised = !mine && !bare && u.guard > 0.0 && groups::bears(u.kind) && ahead > 0.3 && roll < 0.9;
+            let raised = !mine && !bare && u.guard > 0.0 && (groups::bears(u.kind) || u.kind == HERO) && ahead > 0.3 && roll < 0.9;
             blocked = raised || if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block * shield };
             if blocked {
                 dmg *= if !raised { 0.2 } else if from_arrow(from, u.pos) && damage < KNOCKDOWN_DAMAGE { 0.0 } else if damage < KNOCKDOWN_DAMAGE { 0.1 } else { 0.4 };
