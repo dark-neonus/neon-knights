@@ -2,7 +2,7 @@
 from .layout import Layout
 
 CELLS = ["leaf", "autumn", "bark", "gold", "bronze", "bronze_d", "leather", "wood", "cloth_b", "cloth_g", "fur", "muzzle", "feather", "bone", "hair",
-         "moss", "scale", "leafshield", "tree_b", "leaf_e", "flower_l", "moon_b", "steel", "black", "glow", "white", "crown", "skin", "iron", "trunk", "jerkin", "crown_d", "crown_g", "leaf_au",
-         "hero_face", "hero_bits"]  # the last two: parts of the hero's sheet, copied from beasts.png
+         "moss", "scale", "leafshield", "tree_b", "leaf_e", "flower_l", "moon_b", "steel", "black", "glow", "white", "crown", "skin", "iron", "trunk", "jerkin", "crown_d", "crown_g", "leaf_au"]
 STRIPS = ["band_leaf", "band_root", "band_knot"]
-LAYOUT = Layout(CELLS, STRIPS)
+BLOCKS = ["hero"]  # the hero's sheet (face, hair, crown), copied from beasts.png
+LAYOUT = Layout(CELLS, STRIPS, BLOCKS)

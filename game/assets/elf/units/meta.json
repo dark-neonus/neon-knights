@@ -372,9 +372,9 @@
    "name": "Unicorn Knight",
    "race": "Elf",
    "tris": [
-    6310,
-    1945,
-    485
+    6323,
+    1995,
+    476
    ],
    "clips": [
     "ride_idle",
@@ -665,9 +665,9 @@
    "name": "Elf Queen",
    "race": "Elf",
    "tris": [
-    9878,
-    2510,
-    757
+    9998,
+    2502,
+    758
    ],
    "clips": [
     "u12_staff_idle",
@@ -759,9 +759,9 @@
    "name": "Warden on a white horse",
    "race": "Elf",
    "tris": [
-    7530,
-    2378,
-    849
+    7790,
+    2631,
+    871
    ],
    "clips": [
     "ride_idle",
@@ -1603,155 +1603,155 @@
    "frames": 24,
    "loop": true
   },
-  "pike_idle": {
-   "start": 4387,
-   "frames": 75,
-   "loop": true
-  },
-  "pike_run": {
-   "start": 4462,
-   "frames": 24,
-   "loop": true
-  },
   "ride_idle": {
-   "start": 4486,
+   "start": 4387,
    "frames": 72,
    "loop": true
   },
   "ride_run": {
-   "start": 4558,
+   "start": 4459,
    "frames": 16,
    "loop": true
   },
   "ride_slash_right": {
-   "start": 4574,
+   "start": 4475,
    "frames": 33,
    "loop": false
   },
   "ride_slash_left": {
-   "start": 4607,
+   "start": 4508,
    "frames": 33,
    "loop": false
   },
   "ride_thrust": {
-   "start": 4640,
+   "start": 4541,
    "frames": 33,
    "loop": false
   },
   "ride_rear_strike": {
-   "start": 4673,
+   "start": 4574,
    "frames": 39,
    "loop": false
   },
   "ride_hit_a": {
-   "start": 4712,
+   "start": 4613,
    "frames": 20,
    "loop": false
   },
   "ride_hit_b": {
-   "start": 4732,
+   "start": 4633,
    "frames": 20,
    "loop": false
   },
   "ride_rear_back": {
-   "start": 4752,
+   "start": 4653,
    "frames": 60,
    "loop": false
   },
   "ride_death_left": {
-   "start": 4812,
+   "start": 4713,
    "frames": 56,
    "loop": false
   },
   "ride_death_right": {
-   "start": 4868,
+   "start": 4769,
    "frames": 56,
    "loop": false
   },
   "giant_idle": {
-   "start": 4924,
+   "start": 4825,
    "frames": 120,
    "loop": true
   },
   "giant_walk": {
-   "start": 5044,
+   "start": 4945,
    "frames": 80,
    "loop": true
   },
   "giant_swing_left": {
-   "start": 5124,
+   "start": 5025,
    "frames": 72,
    "loop": false
   },
   "giant_swing_right": {
-   "start": 5196,
+   "start": 5097,
    "frames": 72,
    "loop": false
   },
   "giant_toss": {
-   "start": 5268,
+   "start": 5169,
    "frames": 72,
    "loop": false
   },
   "giant_stomp": {
-   "start": 5340,
+   "start": 5241,
    "frames": 72,
    "loop": false
   },
   "giant_flinch": {
-   "start": 5412,
+   "start": 5313,
    "frames": 26,
    "loop": false
   },
   "giant_stumble": {
-   "start": 5438,
+   "start": 5339,
    "frames": 80,
    "loop": false
   },
   "giant_death": {
-   "start": 5518,
+   "start": 5419,
    "frames": 100,
    "loop": false
   },
   "fly_idle": {
-   "start": 5618,
+   "start": 5519,
    "frames": 34,
    "loop": true
   },
   "fly_run": {
-   "start": 5652,
+   "start": 5553,
    "frames": 30,
    "loop": true
   },
   "fly_dash": {
-   "start": 5682,
+   "start": 5583,
    "frames": 33,
    "loop": false
   },
   "fly_hit_a": {
-   "start": 5715,
+   "start": 5616,
    "frames": 24,
    "loop": false
   },
   "fly_hit_b": {
-   "start": 5739,
+   "start": 5640,
    "frames": 24,
    "loop": false
   },
   "fly_tumble": {
-   "start": 5763,
+   "start": 5664,
    "frames": 60,
    "loop": false
   },
   "fly_death_a": {
-   "start": 5823,
+   "start": 5724,
    "frames": 60,
    "loop": false
   },
   "fly_death_b": {
-   "start": 5883,
+   "start": 5784,
    "frames": 60,
    "loop": false
+  },
+  "pike_idle": {
+   "start": 5844,
+   "frames": 75,
+   "loop": true
+  },
+  "pike_run": {
+   "start": 5919,
+   "frames": 24,
+   "loop": true
   },
   "u01_sword_idle": {
    "start": 5943,
