@@ -9,6 +9,7 @@
 /tools/blender/
 __pycache__/
 /tools/voice/
+/tools/triposg/
 /tools/.turn.lock
 /tools/.progress.lock
 /tools/vsco/
