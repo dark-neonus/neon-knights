@@ -21,7 +21,6 @@ func _ready() -> void:
 	elif args.size() > 0 and args[0] == "climb": var c: Node = load("res://tests/climb_test.gd").new(); add_child(c); c.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "walk": var w: Node = load("res://tests/walk_test.gd").new(); add_child(w); w.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "previews": var p: Node = load("res://tests/preview_shots.gd").new(); add_child(p); p.run(args.slice(1))
-	elif args.size() > 0 and args[0] == "cards": var u: Node = load("res://tests/unit_cards.gd").new(); add_child(u); u.run(args.slice(1))
 	else:
 		_menu()
 		if args.size() > 0 and args[0] == "flow": load("res://tests/flow_test.gd").new().run(self, args[1])
