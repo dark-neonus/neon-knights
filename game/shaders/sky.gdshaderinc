@@ -8,6 +8,8 @@ uniform float crisp = 0.07; // width of a cloud's edge
 uniform vec3 sun_glow = vec3(1.0, 0.75, 0.45);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 
+uniform float rise = 1.0; // light of the sun or moon on the sides of the clouds
+
 float cloud_mass(vec2 p, bool fine) {
 	float m = textureLod(noise_map, p * 0.085, 0.0).r * 0.56 + textureLod(noise_map, p * 0.27 + 0.3, 0.0).r * 0.25;
 	if (fine) m += textureLod(noise_map, p * 0.71, 0.0).r * 0.16 + textureLod(noise_map, p * 1.9 + 0.7, 0.0).g * 0.08;
@@ -24,10 +26,10 @@ vec3 sky_colour(vec3 d, bool fine) {
 	float m = cloud_mass(p, fine);
 	float edge = 0.72 - cover * 0.5;
 	float k = smoothstep(edge, edge + crisp, m) * smoothstep(0.02, 0.20, h);
-	float side = fine ? m - cloud_mass(p + sun_dir.xz * 0.30, true) : 0.0;
+	float side = fine ? m - (rise > 0.0 ? cloud_mass(p + sun_dir.xz * 0.30, true) : m) : 0.0;
 	float thick = smoothstep(edge + crisp * 0.5, edge + crisp + 0.26, m);
 	// Bright towards the sun and where the cloud is thin, dark where it is deep.
-	float lit = clamp(1.0 - thick * 1.05 + side * 4.5, 0.0, 1.0);
+	float lit = clamp(1.0 - thick * 1.05 + side * 4.5 * rise, 0.0, 1.0);
 	vec3 cl = mix(cloud_dark, cloud_light, lit * lit * (3.0 - 2.0 * lit));
 	cl += sun_glow * 0.5 * pow(s, 10.0) * (1.0 - 0.7 * thick);
 	col = mix(col, cl, k);

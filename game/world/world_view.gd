@@ -121,7 +121,7 @@ func set_quality(q: int) -> void:
 func set_weather(id: String) -> void:
 	_id = id
 	if classic: _classic_weather(id); return
-	var to := WeatherPresets.flat(id)
+	var to := WeatherPresets.by_day(id) if day_cycle else WeatherPresets.flat(id)
 	_to = to
 	if _now.is_empty() or not is_inside_tree() or blend_time <= 0: _now = to; _blend = 1.0; _look(_now)
 	else: _from = _now; _blend = 0.0
@@ -154,12 +154,16 @@ func _swap_shader(m: ShaderMaterial) -> void:
 	m.shader = load("res://shaders/%s%s" % ["classic/" if classic else "", f])
 
 ## Shows a weather, at its hour if days and nights pass. `lights`: only what the sun changes.
-func _look(w: Dictionary, lights := false) -> void:
-	if day_cycle: w = WeatherPresets.at_hour(w, _id, hour); _lit = w
+## Sun or moon and the light of the sky.
+func _shine(w: Dictionary) -> void:
 	sun.rotation_degrees = Vector3(-w.sun_height, w.sun_yaw if w.sun_yaw >= 0 else 215.0, 0)
 	if w.ahead > 0: sun.rotation_degrees.y = lerpf(215.0, _ahead, w.ahead)
 	sun.light_color = w.sun; _sun_energy = w.sun_energy; sun.light_energy = _sun_energy
 	_env.ambient_light_energy = w.ambient
+
+func _look(w: Dictionary, lights := false) -> void:
+	if day_cycle: w = WeatherPresets.at_hour(w, hour); _lit = w
+	_shine(w)
 	var to_sun := sun.basis.z
 	var three := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 	var fog := LookPass.undo(w.fog, w.contrast)
@@ -173,9 +177,10 @@ func _look(w: Dictionary, lights := false) -> void:
 		to_sun.x, to_sun.y, to_sun.z, above.x, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
 		w.cool.r, w.cool.g, w.cool.b, above.y, w.warm.r, w.warm.g, w.warm.b, above.z])
 	var sky := {zenith = three.call(w.zenith), horizon = three.call(w.horizon), cloud_light = three.call(w.cloud_light), cloud_dark = three.call(w.cloud_dark),
-		cover = w.cover, crisp = w.crisp, sun_glow = three.call(w.glow), sun_dir = to_sun}
+		cover = w.cover, crisp = w.crisp, sun_glow = three.call(w.glow), sun_dir = to_sun, rise = w.rise}
 	for k in sky: _env.sky.sky_material.set_shader_parameter(k, sky[k])
 	_env.sky.sky_material.set_shader_parameter("disc", Vector4(w.disc.r, w.disc.g, w.disc.b, w.disc.a))
+	for k in ["moon", "stars", "aurora"]: _env.sky.sky_material.set_shader_parameter(k, w[k])
 	for m in ([] if lights else _kit.materials + _ground):
 		for k in ["wet", "snow", "puddles", "splash", "drift", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
 		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
@@ -208,10 +213,11 @@ func _process(dt: float) -> void:
 				_old_falls.clear()
 		if day_cycle:
 			hour = fposmod(hour + dt * 24.0 / WeatherPresets.DAY, 24.0); _tick -= dt
-			if _tick <= 0.0 and _blend >= 1.0: _tick = .2; _look(_now, true)
+			if _tick <= 0.0 and _blend >= 1.0: _tick = .1; _look(_now, true)
+			elif _blend >= 1.0: _lit = WeatherPresets.at_hour(_now, hour); _shine(_lit) # shadows and light move with every frame
 		var t := Time.get_ticks_msec() * .001
 		for i in _lamps.size(): _lamps[i].light_energy = (_lit if day_cycle else _now).lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
-	if not (WeatherClassic.WEATHER[_id].has("storm") if classic else _to.get("storm", false)):
+	if not (WeatherClassic.of(_id).has("storm") if classic else _to.get("storm", false)):
 		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
 		return
 	# Lightning in a storm.
@@ -223,7 +229,7 @@ func _process(dt: float) -> void:
 	_env.background_energy_multiplier = 1.0 + 1.3 * f
 
 func _classic_weather(id: String) -> void:
-	var w: Dictionary = WeatherClassic.WEATHER[id]
+	var w: Dictionary = WeatherClassic.of(id)
 	_share(Vector4.ZERO, Vector4(0, 1, 0, 0), Vector3.ZERO, Vector3.ZERO)
 	var yaw := 215.0
 	sun.rotation_degrees = Vector3(-w.sun[2], yaw, 0)
@@ -702,3 +708,16 @@ func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 		for k in 5:
 			var o := Vector2(20.0 - rng.randf() * 3, (4.0 + 1.0 * k + rng.randf()) * s)
 			put.call(goods["X-P11" if k % 2 else "X-P12"], o.x + 1.0, o.y, rng.randf() * TAU, .45, 1.1)
+
+## Looks once around inside every castle in a small hidden picture: the card prepares what is drawn there now, not when the player walks in.
+func warm() -> void:
+	if classic or DisplayServer.get_name() == "headless": return
+	var screen := SubViewport.new(); screen.size = Vector2i(320, 180); screen.msaa_3d = get_viewport().msaa_3d; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
+	var cam := Camera3D.new(); cam.far = 4000; cam.fov = 90; screen.add_child(cam); cam.make_current()
+	for k: Dictionary in _keeps:
+		for piece: Dictionary in _sim.castle_pieces().filter(func(p: Dictionary) -> bool: return p.castle == _keeps.find(k) and p.id == "B10"):
+			for up: float in [2.0, 14.0, 30.0]:
+				for i in 4:
+					cam.position = piece.pos + Vector3(0, up, 0); cam.rotation = Vector3(-.15, i * PI / 2, 0)
+					await get_tree().process_frame
+	screen.queue_free()

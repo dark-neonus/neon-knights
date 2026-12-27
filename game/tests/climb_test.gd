@@ -4,6 +4,7 @@ extends Node
 var sim: BattleSim
 var _piece: Dictionary
 var _where := ""
+var _slow := 0 # longest step, microseconds
 
 func run(args: Array) -> void:
 	var race: String = args[0]; var bad := 0
@@ -19,8 +20,9 @@ func run(args: Array) -> void:
 			if done.has(kind): continue
 			done[kind] = true
 			for way: Array in _ways(race, p.id):
+				_slow = 0
 				if not _go(way.slice(1)): bad += 1; print("  %s %s %s %s: stuck %s" % [map, p.id, p.scale.snappedf(.01), way[0], _where])
-				else: print("  %s %s %s %s: at the top, %.0f m over its foot" % [map, p.id, p.scale.snappedf(.01), way[0], sim.player_state(1).pos.y - p.pos.y])
+				else: print("  %s %s %s %s: at the top, %.0f m over its foot, longest step %d us" % [map, p.id, p.scale.snappedf(.01), way[0], sim.player_state(1).pos.y - p.pos.y, _slow])
 		c.free()
 	print("CLIMB ", race, " ok" if bad == 0 else " %d failed" % bad)
 	get_tree().quit(bad)
@@ -40,9 +42,13 @@ func _go(way: Array) -> bool:
 		for t in 30 * 8:
 			var p: Vector3 = sim.player_state(1).pos; var d := Vector2(to.x - p.x, to.z - p.z)
 			if d.length() < .5: ok = absf(p.y - to.y) < .9; break
-			sim.player_input(d.normalized() * .8, 0, 0, 0, 0); sim.step()
+			sim.player_input(d.normalized() * .8, 0, 0, 0, 0); var at := Time.get_ticks_usec(); sim.step(); _took(Time.get_ticks_usec() - at)
 		if not ok:
 			var p: Vector3 = _piece.pos; var at: Vector3 = Basis(Vector3.UP, -deg_to_rad(_piece.yaw)) * (sim.player_state(1).pos - p) / _piece.scale
 			_where = "at %.2v on the way to point %d %.2v" % [at, i, way[i]]
 			return false
 	return true
+
+func _took(t: int) -> void:
+	_slow = maxi(_slow, t)
+	if t > 30000: print("  one step of %d ms at %.1v" % [t / 1000, sim.player_state(1).pos - (_piece.pos as Vector3)])
