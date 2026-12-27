@@ -79,8 +79,10 @@ func _process(dt: float) -> void:
 			n.queue_free()
 	_flying = _flying.filter(func(f): return f.life >= 0.0)
 
-func _dust(at: Vector3, size: Array) -> void:
-	var p := CPUParticles3D.new()
+## One for all clouds: made anew, its shader was compiled at the first fallen wall and held up that frame.
+static var _quad: QuadMesh
+static func _puff() -> QuadMesh:
+	if _quad: return _quad
 	var q := QuadMesh.new()
 	var m := StandardMaterial3D.new()
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -96,7 +98,12 @@ func _dust(at: Vector3, size: Array) -> void:
 	m.albedo_texture = g
 	q.material = m
 	q.size = Vector2(3.5, 3.5)
-	p.mesh = q
+	_quad = q
+	return q
+
+func _dust(at: Vector3, size: Array) -> void:
+	var p := CPUParticles3D.new()
+	p.mesh = _puff()
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(size[0], size[1] * 0.5, size[2]) * 0.5
 	p.position = at + Vector3(0, size[1] * 0.25, 0)

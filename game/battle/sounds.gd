@@ -22,6 +22,9 @@ var _forts: Array = []
 var _heard := {} # state -> piece heard last; "" for all together
 var _music := {}  # state -> stream names
 var _cache := {}
+static var _plain := {} # effects and voices unpacked: an ogg takes 2 ms or more to start, this a few millionths of a second
+var _unpacker := Thread.new()
+var _quit := false
 var _free: Array[AudioStreamPlayer3D] = []
 var _flat: Array[AudioStreamPlayer] = []
 var _tracks: Array[AudioStreamPlayer] = [AudioStreamPlayer.new(), AudioStreamPlayer.new()]
@@ -65,6 +68,12 @@ func _ready() -> void:
 	for d: Dictionary in [_sets, _voices, _music]: # reading a file during the fight would hold up a frame
 		for list: Array in d.values():
 			for id: String in list: _stream(id)
+	var todo: Array = []
+	for d: Dictionary in [_sets, _voices]:
+		for list: Array in d.values():
+			for id: String in list:
+				if _cache[id] is AudioStreamOggVorbis: todo.append([id, _cache[id]])
+	_unpacker.start(_unpack.bind(todo, int(AudioServer.get_mix_rate())), Thread.PRIORITY_LOW) # until then the ogg is played
 	for i in 44:
 		var p := AudioStreamPlayer3D.new(); p.max_distance = 130; p.unit_size = 7; p.max_db = 2
 		p.attenuation_filter_cutoff_hz = 9000; p.attenuation_filter_db = -14
@@ -80,7 +89,24 @@ func _mix() -> void:
 	_bus = [["Effects", crowd], ["Effects", _duck[0]], ["Voices", _duck[1]]]
 	for b: Array in _bus: AudioServer.add_bus_effect(AudioServer.get_bus_index(b[0]), b[1])
 
+## On its own thread: some seconds of work for all of them.
+func _unpack(todo: Array, rate: int) -> void:
+	for e: Array in todo:
+		if _quit: return
+		var from: AudioStream = e[1]; var playback := from.instantiate_playback(); playback.start()
+		var to := AudioStreamWAV.new(); to.format = AudioStreamWAV.FORMAT_16_BITS; to.mix_rate = rate
+		var frames := playback.mix_audio(1.0, int(from.get_length() * rate))
+		var bytes := PackedByteArray(); bytes.resize(frames.size() * 2)
+		for i in frames.size(): bytes.encode_s16(i * 2, int(clampf(frames[i].x + frames[i].y, -2.0, 2.0) * 16383.0))
+		to.data = bytes
+		_take.call_deferred(e[0], to)
+
+func _take(id: String, stream: AudioStream) -> void:
+	_plain[id] = stream; _cache[id] = stream
+
 func _exit_tree() -> void:
+	_quit = true
+	if _unpacker.is_started(): _unpacker.wait_to_finish()
 	for b: Array in _bus:
 		var n := AudioServer.get_bus_index(b[0])
 		for i in range(AudioServer.get_bus_effect_count(n) - 1, -1, -1): if AudioServer.get_bus_effect(n, i) == b[1]: AudioServer.remove_bus_effect(n, i)
@@ -91,7 +117,7 @@ func _put(d: Dictionary, k: String, id: String) -> void:
 	d[k].append(id)
 
 func _stream(id: String) -> AudioStream:
-	if not _cache.has(id): _cache[id] = load(Assets.sound(id))
+	if not _cache.has(id): _cache[id] = _plain[id] if _plain.has(id) else load(Assets.sound(id))
 	return _cache[id]
 
 ## In the world, for example an enemy being hit.
