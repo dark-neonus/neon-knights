@@ -141,9 +141,9 @@
    "name": "Elven Archer",
    "race": "Elf",
    "tris": [
-    8641,
-    1803,
-    419
+    8622,
+    1830,
+    408
    ],
    "clips": [
     "u03_bow_idle",
@@ -233,7 +233,7 @@
    "name": "Golden Knight",
    "race": "Elf",
    "tris": [
-    8851,
+    8889,
     1915,
     419
    ],
@@ -326,9 +326,9 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8934,
-    1967,
-    438
+    8987,
+    1970,
+    433
    ],
    "clips": [
     "u07_great_idle",
@@ -759,9 +759,9 @@
    "name": "Warden on a white horse",
    "race": "Elf",
    "tris": [
-    7790,
-    2631,
-    871
+    7849,
+    2637,
+    873
    ],
    "clips": [
     "ride_idle",

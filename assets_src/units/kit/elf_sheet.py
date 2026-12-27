@@ -75,6 +75,8 @@ def main(out):
             p[name] = leaf_veins(CELL)
         if name != "scale":
             p[name] = muted(p[name], sat, val)
+    p["coat"] = m(fur, keep=.1, contrast=.3, tint=(132, 124, 110))  # the grey horse of the wood
+    p["coat_d"] = m(fur, keep=.15, contrast=.4, tint=(70, 64, 57))
     p["black"], p["glow"], p["white"], p["skin"] = flat((18, 16, 14)), flat((255, 184, 56)), m(fur, keep=.1, contrast=.25, tint=(196, 190, 172)), flat((184, 140, 110))
     steel = p["gold"].mean(2, keepdims=True)
     p["steel"] = np.clip(steel / steel.mean() * np.array((172, 170, 164)) / 255, 0, 1)
