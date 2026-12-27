@@ -59,6 +59,8 @@ class Beast:
 			m.set_shader_parameter("beasts", load(lib.dir + "kit.png")); m.set_shader_parameter("near", false)
 		if lib.meta.units[lib.letter + "-U11"].get("kit", false): # built from the kit: its people's picture, with how each cell shines
 			m.set_shader_parameter("beasts", load(lib.dir + "kit.png")); m.set_shader_parameter("near", false); lib._dress(m)
+		var maps := "%s%s-U11-maps.png" % [lib.dir, lib.letter]
+		if ResourceLoader.exists(maps): m.set_shader_parameter("mapped", true); m.set_shader_parameter("maps", load(maps))
 		return m
 
 	func live(at: Vector3, yaw: float, state: int, t: float, vel: Vector3, dt: float) -> void:
