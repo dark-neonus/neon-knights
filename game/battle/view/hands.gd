@@ -91,7 +91,8 @@ var _freeze := 0.0
 var _sway := Vector2.ZERO
 var _bob := 0.0
 var _kick := Vector3.ZERO
-var _mats := {} # one material per race folder
+var _mats := {} # one material per race folder, one more for its units on the kit
+var _kit := {} # race folder -> units of its meta.json
 var race := "human"
 var item := 0 # what the hero holds
 var _flame: Fireball
@@ -108,6 +109,10 @@ func _ready() -> void:
 		var m := ShaderMaterial.new(); m.shader = shader; m.set_shader_parameter("grain", grain)
 		m.set_shader_parameter("atlas", load("res://assets/%s/units/atlas.png" % r[0])); m.set_shader_parameter("beasts", load("res://assets/%s/units/beasts.png" % r[0])); m.set_shader_parameter("team", Army.TEAMS[0])
 		_mats[r[0]] = m
+		var dir := "res://assets/%s/units/" % r[0]
+		if ResourceLoader.exists(dir + "kit.png"):
+			var own: ShaderMaterial = m.duplicate(); own.set_shader_parameter("beasts", load(dir + "kit.png")); _mats[r[0] + "/kit"] = own
+			_kit[r[0]] = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json")).units
 
 func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
@@ -161,8 +166,10 @@ func _model(id: String) -> Node3D:
 	var r: Array = UnitLibrary.RACES[race]; var path := Assets.arms("%s-%s" % [r[1], id]) if not id.begins_with("X-") else ""
 	if not ResourceLoader.exists(path): r = UnitLibrary.RACES.human; path = Assets.arms(id if id.begins_with("X-") else "H-" + id)
 	var n: Node3D = (load(path) as PackedScene).instantiate()
+	var of := "%s-%s" % [r[1], id.trim_suffix("-arms").trim_suffix("-palm")]
+	var mat: ShaderMaterial = _mats[r[0] + "/kit" if _kit.get(r[0], {}).get(of, {}).get("kit", false) else r[0]]
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		mi.material_override = _mats[r[0]]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 func release(third := false) -> void:

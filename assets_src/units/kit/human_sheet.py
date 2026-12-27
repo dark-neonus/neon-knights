@@ -1,0 +1,68 @@
+"""Writes game/assets/human/units/kit.png from the two sheets (both generated with Gemini for this project):
+tools/voice/env/bin/python -m kit.human_sheet (from assets_src/units)"""
+import json, os, sys
+import numpy as np
+from .layout import CELL, STRIP_H, STRIP_W, head_faces
+from .human_names import CELLS, LAYOUT
+from . import sheet as S
+
+SRC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, SRC + "/base")
+from gltf import Gltf  # noqa: E402
+BASE = SRC + "/packs/universal-base-characters/x/Universal Base Characters[Standard]/Base Characters/"
+
+
+def main(out):
+    mats, orn = S.read(SRC + "/units/sheets/mat_human.png"), S.read(SRC + "/units/sheets/orn_human.png")
+    t = mats.shape[0] // 3
+    sw = lambda i: mats[i // 3 * t:(i // 3 + 1) * t, i % 3 * t:(i % 3 + 1) * t]
+    steel, dark, mail, gold, leather, linen, wool, fur, quilt = map(sw, range(9))
+    m = lambda s, **k: S.material(s, CELL, **k)
+    p = {"steel": m(steel, keep=.12, contrast=.7, gain=.76), "dark": m(dark, keep=.2, contrast=.7, gain=1.25),
+         "mail": m(mail, repeat=4, keep=.0, contrast=.6, gain=1.15), "gold": m(gold, keep=.15, contrast=.55, gain=1.12),
+         "leather": m(leather, keep=.2, contrast=.6, gain=.78), "linen": m(linen, repeat=2, contrast=.6, tint=(178, 162, 134)),
+         "wool": (m(wool, repeat=2, contrast=.55, gain=.86), .2), "fur": m(fur, keep=.5),
+         "quilt": m(quilt, repeat=3, keep=.1, tint=(176, 158, 128)), "lionfur": m(fur, keep=.5, tint=(124, 94, 56)),
+         "feather": m(fur, keep=.3, tint=(62, 62, 74))}
+    flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
+    p["skin"] = np.clip(flat((188, 138, 110)) * (.96 + .08 * m(linen, repeat=2)[..., :1] / .8), 0, 1)
+    black = flat((14, 12, 14))
+    p["black"], p["wax"], p["fire"] = black, flat((226, 214, 180)), flat((255, 196, 80))
+    base = Gltf(BASE + "Godot - UE/Superhero_Male_FullBody.gltf")
+    skin = max(base.prims(), key=lambda q: len(q["v"]))
+    uv = skin["uv"][skin["f"][head_faces(skin)]].reshape(-1, 2)
+    tex = S.read(BASE + "Textures/T_Superhero_Male_Ligh.png")
+    n = tex.shape[0]
+    (x0, y0), (x1, y1) = (uv.min(0) * n).astype(int), np.ceil(uv.max(0) * n).astype(int)
+    p["face"] = S.resize(tex[y0:y1, x0:x1], CELL, CELL)
+    # ornaments, boxes on the 2048 sheet
+    k = orn.shape[0] / 2048
+    cut = lambda *b: S.cut_out(orn, [int(v * k) for v in b])
+    orn_cut = cut
+    cut = lambda *b: (lambda c, a: (S.strokes(c, 6), a))(*orn_cut(*b))
+    lion, ramp, sun = cut(64, 106, 690, 806), cut(763, 122, 1272, 811), cut(1330, 117, 1985, 790)
+    star, rosette, lily, seal = cut(99, 904, 525, 1333), cut(581, 906, 1005, 1333), cut(1079, 901, 1444, 1336), cut(1519, 906, 1948, 1333)
+    wool_, gold_, steel_, linen_ = p["wool"][0], p["gold"], p["steel"], p["linen"]
+    p["lion_w"], p["ramp_w"], p["sun_w"] = S.put(wool_, .2, lion, .92), S.put(wool_, .2, ramp, .9), S.put(wool_, .2, sun, .94)
+    p["ramp_g"] = S.put(gold_ * .62, 1, ramp, .98)
+    p["star_s"], p["rosette"] = S.put(steel_, 1, star, .9), S.put(p["leather"], 1, rosette, .96)
+    p["lily_w"], p["seal_l"] = S.put(wool_, .2, lily, .8), S.put(linen_, 1, seal, .8)
+    p["quilt_w"] = (np.clip(m(quilt, repeat=3, keep=.1) * .92, 0, 1), .2)
+    p["sun_s"] = S.put(steel_, 1, sun, .98)
+    p["white"] = m(steel, keep=.05, contrast=.35, tint=(184, 174, 152))
+    for name, (top, bottom) in {"band_sun": (1444, 1587), "band_vine": (1640, 1783), "band_zig": (1839, 1948)}.items():
+        band = orn[int(top * k):int(bottom * k), int(103 * k):int(1945 * k)]
+        w = int(band.shape[1] * STRIP_H / band.shape[0])
+        band = S.resize(band, w, STRIP_H)
+        p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
+    S.save(LAYOUT, p, out)
+    # roughness and metalness of every cell, four to a row; soft broad highlights, nothing mirrors
+    like = {"steel": (.46, .35), "dark": (.50, .35), "mail": (.55, .30), "gold": (.44, .40), "ramp_g": (.46, .35), "star_s": (.46, .35), "sun_s": (.46, .35), "leather": (.66, 0), "rosette": (.6, .1), "skin": (.75, 0), "white": (.40, .12), "face": (.75, 0)}
+    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
+    with open(out[:-4] + ".json", "w") as f:
+        json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)
+    print("wrote", out, LAYOUT.size)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(SRC) + "/game/assets/human/units/kit.png")

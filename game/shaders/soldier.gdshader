@@ -5,6 +5,9 @@ shader_type spatial;
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // creatures with a picture of their own: their UVs lie below the atlas, y from 1 to 3; the last row is the hero's
+uniform bool own_picture = false; // units built from the kit of their people: its picture is in the place of beasts
+uniform float kit_row = 0.25; // height of a row of four cells on a kit picture
+uniform vec2 surface[40]; // roughness and metalness of each of its cells
 uniform sampler2D shade : filter_linear_mipmap, hint_default_white; // baked shade of the hero from close by, CUSTOM1 is the place on it
 uniform vec3 team_a : source_color = vec3(0.030, 0.140, 0.38);
 uniform vec3 team_b : source_color = vec3(0.38, 0.024, 0.020);
@@ -58,11 +61,22 @@ void fragment() {
 		c = mix(c, c * 1.45 + 0.025, COLOR.g * 0.45); // worn edges
 		c *= mix(vec3(0.20, 0.165, 0.19), vec3(1.0), smoothstep(0.12, 0.98, open)); // hidden places, a little warm
 	}
+	c *= COLOR.a; // darker towards the ground (units on a kit; 1 elsewhere)
 	ALBEDO = mix(c, vec3(1.0, 0.25, 0.2), flash * 0.5);
 	ROUGHNESS = 0.8 - 0.5 * cold;
-	if (UV.y > 2.5 && UV.x > 0.5) { // sheet of the hero: gold and engraved plate shine, his face and hair a little
+	if (!own_picture && UV.y > 2.5 && UV.x > 0.5) { // sheet of the hero: gold and engraved plate shine, his face and hair a little
 		bool plate = UV.y > 2.75 && !(UV.x > 0.75 && UV.y > 2.875);
 		ROUGHNESS = plate ? 0.36 : 0.62; METALLIC = plate ? 0.45 : 0.0; SPECULAR = plate ? 0.6 : 0.4;
+	}
+	if (own_picture) {
+		int cell = clamp(int((UV.y - 1.0) / 2.0 / kit_row) * 4 + int(UV.x * 4.0), 0, 39);
+		ROUGHNESS = surface[cell].x - 0.5 * cold; METALLIC = surface[cell].y;
+		if (near.x > 0.0) { // close by: the picture's own light and dark as a slight relief, no extra reads
+			float h = l * 0.0035;
+			vec3 sx = dFdx(VERTEX), sy = dFdy(VERTEX), r1 = cross(sy, NORMAL), r2 = cross(NORMAL, sx);
+			float det = dot(sx, r1);
+			NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+		}
 	}
 	AO = open * open * (1.6 - 0.6 * open); AO_LIGHT_AFFECT = 0.5; // also in the sun, so that the shape reads
 	RIM = 0.35 * open; RIM_TINT = 0.6; // light catches the outline and lifts men off the ground behind

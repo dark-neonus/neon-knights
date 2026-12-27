@@ -24,6 +24,7 @@ const SHIELDS := {1: ["spear_rest", "u02_spear_run", "block", "guard_run_spear"]
 const SPINE := 4
 const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
+var kit: ShaderMaterial # null for a people without one
 var ghost: ShaderMaterial
 var meta: Dictionary
 var _cache := {}
@@ -43,9 +44,18 @@ func _init(race := "human") -> void:
 	material.set_shader_parameter("beasts", load(dir + "beasts.png"))
 	if ResourceLoader.exists(dir + "hero_shade.png"): material.set_shader_parameter("shade", load(dir + "hero_shade.png"))
 	ghost = material.duplicate(); ghost.shader = load("res://shaders/ghost.gdshader")
+	if ResourceLoader.exists(dir + "kit.png"): kit = material.duplicate(); kit.set_shader_parameter("beasts", load(dir + "kit.png")); _dress(kit)
 
-## What a unit is drawn with: ghosts let the light through.
-func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else material
+## A kit material: its picture, the baked occlusion of its units and how rough and metal each cell of the picture is.
+func _dress(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("own_picture", true)
+	if ResourceLoader.exists(dir + "kit_shade.png"): m.set_shader_parameter("shade", load(dir + "kit_shade.png"))
+	var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "kit.json"))
+	var like := PackedVector2Array(); for s: Array in about.surface: like.append(Vector2(s[0], s[1]))
+	like.resize(40); m.set_shader_parameter("surface", like); m.set_shader_parameter("kit_row", about.row)
+
+## What a unit is drawn with: ghosts let the light through; units built from the kit have the picture of their people, kit.png, in the place of beasts.
+func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else kit if meta.units[id].get("kit", false) else material
 
 func id_of(kind: int) -> String:
 	var own := "%s-U13r" % letter if kind == 16 else "%s-%s" % [letter, UnitGroups.id(kind)]
