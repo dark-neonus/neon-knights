@@ -28,6 +28,7 @@ Only for making models: [Blender 5.3](https://www.blender.org/download/) with it
 | Walk through menus and a battle, saving pictures | `scripts/turn.sh tools/godot/godot --path game -- flow <folder>` |
 | Units side by side | `scripts/turn.sh tools/godot/godot --path game res://tests/lineup.tscn -- out.png 1.6 "H-U05,E-U05,N-U05"` |
 | Rebuild one unit | `scripts/more_units.sh H-U06`, `scripts/races.sh elf E-U06` |
+| Photograph the units for their cards, after every change of a model | `scripts/unit_cards.sh [ids]` |
 | Keep a labelled picture of progress | `scripts/progress.sh <picture> <name> "<label>"` |
 
 Use an absolute path for `out.png`. In the running game the Gallery shows every model.
