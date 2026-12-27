@@ -22,6 +22,8 @@ mod grid;
 use grid::{Grid, Sides};
 mod men;
 pub use men::crew;
+mod people;
+pub use people::civil;
 mod player;
 pub mod places;
 mod rules;
@@ -196,7 +198,9 @@ pub const ANIM_ATTACK: u8 = 2; // 4 variants
 pub const ANIM_HIT: u8 = 6; // front, head, left, right, back
 pub const ANIM_KNOCKDOWN: u8 = 11;
 pub const ANIM_DEATH: u8 = 12; // 4 variants
-pub const ANIMS: usize = 18;
+/// Work of the people by kind of the place: field, workshop, market, bench, tavern, well, chapel.
+pub const ANIM_WORK: u8 = 18;
+pub const ANIMS: usize = 25;
 /// Only drawn: standing and running with the shield raised.
 pub const ANIM_GUARD: u8 = 16;
 /// Attack clips are baked so that the blow lands at this moment.
@@ -979,7 +983,7 @@ impl Sim {
     }
 
     pub fn alive(&self) -> usize {
-        self.units.iter().filter(|u| u.alive).count()
+        self.units.iter().filter(|u| u.alive && !civil(u)).count()
     }
 
     /// A closed gate costs as much as a detour.

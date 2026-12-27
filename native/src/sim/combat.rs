@@ -52,6 +52,8 @@ impl Sim {
                 o.strike = -1.0;
             }
             o.slow = CHILL[3];
+            let squad = self.units[j].squad;
+            self.scatter(squad); // from this breath as from fire
             self.hurt(j, def.damage * (1.2 - 0.5 * l / CHILL[1]), Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), by);
         }
     }
@@ -163,7 +165,9 @@ impl Sim {
             u.died = tick;
             u.vel = [0.0; 2];
             u.shove = u.shove.map(|v| v * 1.3);
-            self.kills[1 - team as usize] += 1;
+            if !civil(u) {
+                self.kills[1 - team as usize] += 1;
+            }
             self.corpses.push_back(i as u32);
             if self.reinforce {
                 let b = self.base[team as usize];

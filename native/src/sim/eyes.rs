@@ -107,7 +107,7 @@ impl Sim {
         // The highest man of every plot looks for all in it.
         let mut own: std::collections::BTreeMap<usize, [f32; 3]> = Default::default();
         let mut foes: std::collections::BTreeMap<usize, (f32, [f32; 4])> = Default::default();
-        for u in self.units.iter().filter(|u| u.alive) {
+        for u in self.units.iter().filter(|u| u.alive && !civil(u)) {
             if u.team as usize == team {
                 let e = own.entry(plot(&u.pos)).or_insert(u.pos);
                 if u.pos[1] > e[1] {

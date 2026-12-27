@@ -183,6 +183,11 @@ impl Sim {
             out.acts.push((i as u32, Act::Burnt));
             return u;
         }
+        if civil(&u) {
+            if let Some(u) = self.folk(i, &u, terrain) {
+                return u;
+            }
+        }
         let mut dice = Dice::new(self.rng, self.tick, i);
         let mut acts = vec![];
         let mut act = |a: Act| acts.push((i as u32, a));

@@ -72,7 +72,7 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let k = DEFS[u.kind as usize].scale * swell;
     let (sy, cy) = (yaw.sin() * k, yaw.cos() * k);
     // Below 0: how frozen he is.
-    let dead = if u.anim >= ANIM_DEATH { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
+    let dead = if (ANIM_DEATH..ANIM_GUARD).contains(&u.anim) { 1.0 } else if u.chill > 0.0 { -1.0 } else if ghost { -0.7 } else if u.slow > 0.0 { -0.35 } else { 0.0 };
     let (team, kind) = (u.team as usize, if u.kind == CAPTAIN && u.bow > 0.0 { BOWMAN } else { u.kind as usize });
     let raised = &clips[team][kind][(ANIM_GUARD + u.anim.min(ANIM_RUN)) as usize];
     let c = if u.guard > 0.0 && u.anim <= ANIM_RUN && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };

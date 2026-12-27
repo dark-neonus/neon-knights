@@ -110,7 +110,7 @@ impl Sim {
         }
         let mut bands = vec![Band::default(); m.squads.len()];
         let mut alive = [0u32; 2];
-        for u in self.units.iter().filter(|u| u.alive) {
+        for u in self.units.iter().filter(|u| u.alive && !civil(u)) {
             alive[u.team as usize] += 1;
             if u.squad != NONE {
                 let b = &mut bands[u.squad as usize];
@@ -250,6 +250,8 @@ impl Sim {
                 let from = to.filter(|_| q.job == MEET).unwrap_or(b.at);
                 let h = (0..away.len()).filter(|h| away[*h].n >= 4.0).map(|h| (off(away[h].at, from).min(off(away[h].at, b.at)), h)).filter(|h| h.0 < 260.0).min_by(|a, b| a.0.total_cmp(&b.0));
                 match h {
+                    // Enough men are on them already: the others go on with what they were sent for.
+                    Some((d, h)) if d > 45.0 && engaged[h] > if q.job == MEET { 1.7 } else { 1.2 } * away[h].n + 6.0 => next = if q.job == MEET { FREE } else { q.job },
                     Some((_, h)) => {
                         engaged[h] += b.n;
                         let h = away[h];
@@ -258,7 +260,7 @@ impl Sim {
                             way = self.way_to(p, 0.0);
                         }
                     }
-                    None => next = FREE,
+                    None => next = if q.job == MEET { FREE } else { q.job },
                 }
             }
             let q = &mut m.squads[k];
@@ -282,7 +284,10 @@ impl Sim {
             let (at, half) = (self.terrain.works.castles[c].centre, self.terrain.works.castles[c].half);
             let threat = eyes.near(at, half + 130.0) as f32;
             let have = sum(m, GARRISON, h);
-            let want = if shut_in.is_some() { f32::MAX } else { (men * 0.22).max(threat * 1.1).min(men * 0.75) };
+            let want = if shut_in.is_some() { f32::MAX } else {
+                // Once the fight is elsewhere most of them go there.
+                (men * if threat == 0.0 && !eyes.hordes.is_empty() { 0.12 } else { 0.22 }).max(threat * 1.1).min(men * 0.75)
+            };
             if have < want {
                 // Bowmen man the walls, so they come first.
                 let mut got = pick(&mut free, m, bands, at, (want * 0.5 - have).max(0.0), |k| DEFS[bands[k].kind as usize].ranged);
@@ -295,7 +300,7 @@ impl Sim {
                 for k in got {
                     task(&mut m.squads[k], now, GARRISON, h, 0, NONE);
                 }
-            } else if have > want * 1.5 && threat == 0.0 {
+            } else if have > want * 1.2 && threat == 0.0 {
                 // The danger is over: one squad a second goes back to the field.
                 if let Some(k) = mine.iter().copied().find(|k| m.squads[*k].job == GARRISON && now - m.squads[*k].since > 30 * 30 && bands[*k].n < have - want) {
                     m.squads[k].job = FREE;
@@ -963,6 +968,7 @@ mod tests {
         s.lay_places(&m.flags);
         let n = num("ARMY", 300);
         s.start(&m.flags, [n; 2], &[0.27, 0.18, 0.15, 0.08, 0.10, 0.05, 0.03, 0.07, 0.02, 0.02, 0.005, 0.0, 0.025], [2 * n as i32; 2], 500.0);
+        s.settle_people();
         println!("flags {:?}", m.flags.iter().map(|f| (f.0 as i32, f.1 as i32)).collect::<Vec<_>>());
         for h in &s.holes { println!("hole {:?} at {:?} outer {} camp {:?} field {:?}", h.gate, (h.pos.0 as i32, h.pos.1 as i32), h.outer, (h.camp.0 as i32, h.camp.1 as i32), (h.field.0 as i32, h.field.1 as i32)); }
         let mut idle = vec![0u32; s.units.len() * 4];

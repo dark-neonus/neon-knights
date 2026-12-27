@@ -107,7 +107,7 @@ impl Sim {
                 let (units, mut n) = (&self.units, [0u32; 2]);
                 self.coarse.each(f.pos.0, f.pos.1, FLAG_RADIUS, |j| {
                     let u = &units[j];
-                    if u.alive && (u.pos[0] - f.pos.0).hypot(u.pos[2] - f.pos.1) < FLAG_RADIUS {
+                    if u.alive && !civil(u) && (u.pos[0] - f.pos.0).hypot(u.pos[2] - f.pos.1) < FLAG_RADIUS {
                         n[u.team as usize] += 1;
                     }
                 });
@@ -153,7 +153,7 @@ impl Sim {
                 self.judge(&mut m);
             }
             let mut left = [0u32; 2];
-            self.units.iter().filter(|u| u.alive).for_each(|u| left[u.team as usize] += 1);
+            self.units.iter().filter(|u| u.alive && !civil(u)).for_each(|u| left[u.team as usize] += 1);
             for t in 0..2 {
                 if m.winner >= 0 {
                     break;

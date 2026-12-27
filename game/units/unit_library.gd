@@ -4,6 +4,7 @@ class_name UnitLibrary
 const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
 ## Stand-ins for kinds whose own model (U01 to U16) is missing.
 const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13"]
+const WORK := ["hoe", "hammer", "talk", "sit", "sit_talk", "mend", "arms_folded"] # by kind of place, see ANIM_WORK in the simulation
 const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
 const BONES := 23
 const FPS := 30.0
@@ -56,6 +57,10 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
+	var work: Dictionary = meta.units[id].get("work", {})
+	for k in WORK.size() if work else 0: # what the people do at their places
+		var c: Dictionary = meta.clips[work.get(WORK[k], work.sit)]
+		sim.set_clip(team, kind, 18 + k, c.start, c.frames, FPS, c.loop)
 	if SHIELDS.has(kind):
 		for k in 4:
 			var c: Dictionary = meta.clips[SHIELDS[kind][k]]
