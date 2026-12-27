@@ -7,9 +7,9 @@ from PIL import Image, ImageDraw, ImageFilter
 WHO = sys.argv[1]
 rng = np.random.default_rng(12)
 LOOK = {
-    "H": dict(ground=(.66, .045, .05), gold=(.90, .66, .27), damask=(.30, .030, .045), metal=(.60, .63, .68), lining=(.36, .03, .04), gem1=(.80, .03, .05), plain=(.30, .19, .11), hair=(.56, .42, .25), skin=(.80, .57, .44), iris=(.24, .45, .66), lip=(.62, .32, .28), brow=(.36, .25, .14)),
-    "E": dict(ground=(.030, .27, .30), gold=(.86, .64, .30), damask=(.035, .29, .32), metal=(.10, .23, .15), lining=(.02, .13, .15), gem1=(1.0, .45, .08), plain=(.16, .36, .14), hair=(.93, .90, .81), skin=(.92, .73, .62), iris=(.30, .70, .68), lip=(.78, .33, .34), brow=(.60, .52, .40)),
-    "N": dict(ground=(.060, .056, .064), gold=(.88, .64, .26), damask=(.060, .056, .066), metal=(.070, .064, .074), lining=(.60, .055, .045), gem1=(.85, .02, .03), plain=(.90, .89, .86), hair=(.065, .060, .072), skin=(.88, .78, .70), iris=(.42, .13, .08), lip=(.62, .32, .29), brow=(.05, .04, .05)),
+    "H": dict(ground=(.66, .045, .05), gold=(.90, .66, .27), damask=(.30, .030, .045), metal=(.74, .73, .71), lining=(.36, .03, .04), gem1=(.80, .03, .05), plain=(.30, .19, .11), hair=(.56, .42, .25), skin=(.80, .57, .44), iris=(.24, .45, .66), lip=(.62, .32, .28), brow=(.36, .25, .14)),
+    "E": dict(ground=(.030, .27, .30), gold=(.86, .64, .30), damask=(.035, .29, .32), metal=(.10, .23, .15), lining=(.02, .13, .15), gem1=(1.0, .45, .08), plain=(.16, .36, .14), hair=(1.0, .965, .87), skin=(.92, .73, .62), iris=(.30, .70, .68), lip=(.78, .33, .34), brow=(.60, .52, .40)),
+    "N": dict(ground=(.060, .056, .064), gold=(.88, .64, .26), damask=(.060, .056, .066), metal=(.070, .064, .074), lining=(.60, .055, .045), gem1=(.85, .02, .03), plain=(.90, .89, .86), hair=(.065, .060, .072), skin=(.90, .81, .74), iris=(.42, .13, .08), lip=(.62, .32, .29), brow=(.05, .04, .05)),
 }[WHO]
 
 
@@ -244,8 +244,8 @@ def face():
     g = lambda x, y, sx, sy: np.exp(-((ax - x) / sx) ** 2 - ((Y - y) / sy) ** 2)[..., None]
     mix = lambda c, col, a: c * (1 - np.clip(a, 0, 1)) + np.array(col) * np.clip(a, 0, 1)
     red = {"H": (.74, .40, .31), "E": (.93, .52, .46), "N": (.80, .58, .52)}[WHO]; dark = np.array(LOOK["skin"]) * {"H": (.55, .47, .45), "E": (.70, .55, .52), "N": (.60, .52, .56)}[WHO]
-    c = mix(c, red, .45 * g(.048, 1.680, .022, .018) + .35 * g(0, 1.688, .014, .014))
-    c = mix(c, dark, (.50 if WHO == "N" else .40) * g(.030, 1.724, .024, .013) + .20 * g(.022, 1.716, .010, .012) * (WHO == "N") + .45 * g(.0155, 1.708, .006, .022) + .35 * g(0, 1.627, .016, .005) + (.38 if WHO == "N" else .28) * g(.064, 1.655, .014, .030))
+    c = mix(c, red, (.26 if WHO == "E" else .45) * g(.048, 1.680, .022, .018) + .35 * g(0, 1.688, .014, .014))
+    c = mix(c, dark, {"N": .50, "H": .40, "E": .22}[WHO] * g(.030, 1.724, .024, .013) + .20 * g(.022, 1.716, .010, .012) * (WHO == "N") + (.20 if WHO == "E" else .45) * g(.0155, 1.708, .006, .022) + .35 * g(0, 1.627, .016, .005) + {"N": .34, "H": .28, "E": .06}[WHO] * g(.064, 1.655, .014, .030))
     c = mix(c, np.minimum(np.array(LOOK["skin"]) * 1.22, 1), .55 * g(0, 1.705, .006, .028) + .45 * g(.050, 1.700, .016, .008) + .30 * g(0, 1.775, .040, .018) + .3 * g(0, 1.612, .012, .008))
     c = c * (1 + .05 * (noise(n, n, 300) - .5) + .07 * (noise(n, n, 40) - .5))[..., None]
     px = lambda x, y: ((x + .11) / .22 * n * 2, (1.805 - y) / .22 * n * 2)
@@ -270,7 +270,6 @@ def face():
     c = mix(c, (.07, .045, .04), layer(lambda d: [line(d, top(k), .0021) for k in S2], .7)); c = mix(c, dark * .7, layer(lambda d: [line(d, low(k), .0009) for k in S2], 1) * .8)
     if WHO == "E":  # long lashes and a green shadow on the lids
         c = mix(c, (.07, .045, .04), layer(lambda d: [line(d, [(k * (ex + wide * .9), ey + tilt), (k * (ex + wide * 1.22), ey + tilt + .0045)], .0016) for k in S2], .6)); c = mix(c, (.45, .55, .30), .35 * g(.034, 1.7275, .016, .0045))
-        c = mix(c, LOOK["gold"], layer(lambda d: [line(d, [(k * (.040 + .022 * q), 1.700 - .012 * q - .010 * np.sin(q * 3)) for q in t], .0012) for k in S2] + [d.ellipse([*px(k * x - .0011, y + .0011), *px(k * x + .0011, y - .0011)], fill=255) for k in S2 for x, y in ((.046, 1.6885), (.054, 1.684))], .5))  # golden marks on the cheeks
     c = mix(c, dark, layer(lambda d: [line(d, [(x, y + .0040) for x, y in top(k)], .0012) for k in S2], 1.5) * .75)
     def brows(d):
         q = np.random.default_rng(3)
@@ -309,7 +308,7 @@ def silk(w, h, colour, n, deep, shine):
 
 
 zero = lambda w, h: np.zeros((h, w))
-rgb = silk(1024, 1448, LOOK["ground"], 12 if WHO == "E" else 7, .38 if WHO == "E" else .20, .9 if WHO == "E" else .35)
+rgb = silk(1024, 1448, LOOK["ground"], 12 if WHO == "E" else 7, .30 if WHO == "E" else .20, .40 if WHO == "E" else .15)
 y, x = np.mgrid[0:1448, 0:1024]
 u, v = np.abs(x / 1024 - .5), y / 1448
 edge = (WHO != "E") * (((u > .463) & (u < .484) & (WHO == "H")) | ((v > .977) & (v < .988)) | ((u > .474) & (u < .484))) * 1.0  # the side's colour: a narrow band along the edge
@@ -331,7 +330,7 @@ rgb, tint = embroider(metal(1024, 256, g * .42), zero(1024, 256), sheet(1024, 25
 put(1536, 512, 512, 128, rgb, tint)
 put(1536, 640, 512, 128, metal(1024, 256, g * 1.02, .2), zero(1024, 256))
 hair = np.repeat(noise(256, 1024, 230)[:1], 256, 0) * .32 + np.repeat(noise(256, 1024, 120)[:1], 256, 0) * .36 + .12 * noise(256, 1024, 60)
-put(1536, 768, 384, 128, np.array(LOOK["hair"])[None, None] * (.60 + hair)[..., None], zero(1024, 256))
+put(1536, 768, 384, 128, np.array(LOOK["hair"])[None, None] * ((.78 + .45 * hair) if WHO == "E" else .68 + .85 * hair)[..., None], zero(1024, 256))
 for x, y, c, k in ((1920, 768, LOOK["gem1"], 0), (1984, 768, {"H": (.05, .05, .05), "E": (.20, .66, .95), "N": (.03, .028, .032)}[WHO], 0), (1920, 832, (.5, .5, .5), 1), (1984, 832, LOOK["plain"], 0)):
     put(x, y, 64, 64, np.ones((64, 64, 3)) * np.array(c) * (.88 + .24 * noise(64, 64, 6))[..., None], np.full((64, 64), float(k)))
 swirl = lambda d, w, h: [curl(d, (i + .5 * (j % 2)) * w / 14, (j + .5) * h / 4, h * .13, 1 if (i + j) % 2 else -1, i * 1.3 + j, h * .028) for i in range(15) for j in range(4)]
