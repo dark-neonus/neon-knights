@@ -448,5 +448,8 @@ UNITS |= {"N-G01": spirit_unit(HORSE, "Spirit horse of the dead", mane="glow", w
           "N-U16": dict(name="Ghost of the Town", make=n_u16, states=GHOST, work={"walk": "ghost_run", "sit": "ghost_idle"}, source=SRC_BONES, extra=SEE)}
 UNITS["N-U13"]["budget"], UNITS["N-U13r"]["budget"] = GENERAL, GENERAL_RIDES
 WEAPONS |= {"N-W05": ("Count's sword", count_sword()), "N-W04": ("Bone crossbow", n_xbow(0)), "N-W08": ("Dread blade", dread_blade()), "N-W09": ("Grave cross", cross()), "N-W10": ("Grave blade", grave_blade()), "N-W11": ("Staff of soul fire", soul_staff())}
+import pikemen
+UNITS["N-U17"] = pikemen.unit("Bone Pikeman", pikemen.n_u17, RIG, "Generated; animations Quaternius (CC0), adapted")
+WEAPONS |= {"N-W15": ("Grave pike", pikemen.weapon(pikemen.pike_of_dead())), "N-W16": ("Ossuary shield", pikemen.shield_piece(pikemen.arms_of_dead()))}
 if __name__ == "__main__":
     write(U.OUT, "Necropolis", RIG, LOOKS, RECOLOUR, UNITS, WEAPONS, PICTURES)

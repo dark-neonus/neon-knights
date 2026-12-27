@@ -2,6 +2,11 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
+## Unreleased (0.8.0)
+
+### Added
+- Models of pikemen for all three peoples: heavy armour, a shield as tall as a man and a pike of 4 metres.
+
 ## 0.7.0 (2026-12-27)
 
 ### Added
