@@ -85,7 +85,8 @@ static var _meshes := {}
 ## The mesh of a piece; plainer versions fall back to the next better one.
 static func _mesh(id: String, lod := "intact") -> Mesh:
 	if not _meshes.has(id):
-		var scene: Node = (load(Assets.model(id)) as PackedScene).instantiate()
+		if not CastleView._scenes.has(id): CastleView._scenes[id] = load(Assets.model(id)) # kept: the first crack in a wall needs it
+		var scene: Node = CastleView._scenes[id].instantiate()
 		var n := scene.find_child("intact", true, false)
 		var m: MeshInstance3D = n if n is MeshInstance3D else n.find_children("*", "MeshInstance3D", true, false)[0]
 		var all := {intact = m.mesh}
@@ -127,7 +128,8 @@ func _break() -> void:
 func _lean() -> void:
 	var l := _sim.ladders()
 	while _ladders.size() < l.size() / 7:
-		var scene: Node = (load("res://assets/shared/machines/X-S04.glb") as PackedScene).instantiate()
+		if not CastleView._scenes.has("X-S04"): CastleView._scenes["X-S04"] = load("res://assets/shared/machines/X-S04.glb") # or every new ladder reads the file again
+		var scene: Node = CastleView._scenes["X-S04"].instantiate()
 		var n := MeshInstance3D.new(); n.mesh = (scene.get_node("intact/ladder") as MeshInstance3D).mesh; n.material_override = CastleView.material("H"); scene.free()
 		var upper := n.duplicate(); upper.position.y = LADDER; n.add_child(upper) # two lengths reach the top of a wall
 		add_child(n); _ladders.append(n)

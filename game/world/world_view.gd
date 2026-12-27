@@ -719,10 +719,12 @@ func warm() -> void:
 	if classic or DisplayServer.get_name() == "headless": return
 	var screen := SubViewport.new(); screen.size = Vector2i(320, 180); screen.msaa_3d = get_viewport().msaa_3d; screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(screen)
 	var cam := Camera3D.new(); cam.far = 4000; cam.fov = 90; screen.add_child(cam); cam.make_current()
+	var puff := CastleView.new(); add_child(puff) # and the dust of a falling wall
 	for k: Dictionary in _keeps:
 		for piece: Dictionary in _sim.castle_pieces().filter(func(p: Dictionary) -> bool: return p.castle == _keeps.find(k) and p.id == "B10"):
 			for up: float in [2.0, 14.0, 30.0]:
 				for i in 4:
 					cam.position = piece.pos + Vector3(0, up, 0); cam.rotation = Vector3(-.15, i * PI / 2, 0)
+					if puff.get_child_count() == 0: puff._dust(cam.position - cam.basis.z * 6.0, [1, 1, 1])
 					await get_tree().process_frame
-	screen.queue_free()
+	screen.queue_free(); puff.queue_free()

@@ -1,27 +1,43 @@
 """Portraits of the units and the key picture of the menu, from the game's own models.
-Run: blender -b -P scenes.py -- <human|elf|necropolis> <out dir> [portraits] [key]"""
-import os, sys
+Run: blender -b -P scenes.py -- <race> <out dir> [portraits [ids]] [key]
+Portraits work for every race with game/assets/<race>/units/meta.json; the key picture for the three below."""
+import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
+import numpy as np
 
 RACE, OUT, *PARTS = sys.argv[sys.argv.index("--") + 1:]
-FOLDER, L = {"human": ("human/units", "H"), "elf": ("elf/units", "E"), "necropolis": ("necropolis/units", "N")}[RACE]
 A = f"{ROOT}/game/assets"
-TEAM = {"human": (.02, .1, .63), "elf": (.02, .3, .09), "necropolis": (.16, .03, .33)}[RACE]
-SUN = {"human": (1, .62, .32), "elf": (1, .88, .5), "necropolis": (.3, 1, .55)}[RACE]
-HAZE = {"human": (.34, .34, .44), "elf": (.2, .33, .24), "necropolis": (.014, .03, .032)}[RACE]
-SUNDIR = Vector((.42, 1, {"human": .07, "elf": .34, "necropolis": .1}[RACE])).normalized()    # towards the light
+FOLDER = f"{RACE}/units"
+META = json.load(open(f"{A}/{FOLDER}/meta.json"))["units"]
+IDS = {m[2]: m[1] for m in (re.fullmatch(r"(\w+)-(U\d+)", k) for k in META) if m}     # U07: H
+L = next(iter(IDS.values()))
+# Colours of the known races; a new race gets neutral ones until it is listed here.
+TEAM = {"human": (.02, .1, .63), "elf": (.02, .3, .09), "necropolis": (.16, .03, .33)}.get(RACE, (.35, .03, .02))
+SUN = {"human": (1, .62, .32), "elf": (1, .88, .5), "necropolis": (.3, 1, .55)}.get(RACE, (1, .75, .5))
+HAZE = {"human": (.34, .34, .44), "elf": (.2, .33, .24), "necropolis": (.014, .03, .032)}.get(RACE, (.3, .3, .34))
+SUNDIR = Vector((.42, 1, {"human": .07, "elf": .34, "necropolis": .1}.get(RACE, .1))).normalized()    # towards the light
+
+
+def image(name):
+    """A texture of the race; newer models (kit.png) may come without some of them."""
+    for f in (name, "kit.png"):
+        if os.path.exists(f"{A}/{FOLDER}/{f}"):
+            im = bpy.data.images.load(f"{A}/{FOLDER}/{f}", check_existing=True)
+            im.alpha_mode = "CHANNEL_PACKED"
+            return im
+    im = bpy.data.images.new(name, 4, 4, alpha=True)
+    im.generated_color = (.3, .3, .3, 1)
+    return im
 
 
 def soldier_mat():
     """The game's soldier colours: team tint from the second UV and the atlas alpha."""
     n = Nodes("soldier")
-    t = n("TexImage", image=bpy.data.images.load(f"{A}/{FOLDER}/atlas.png", check_existing=True))
-    t.image.alpha_mode = "CHANNEL_PACKED"
+    t = n("TexImage", image=image("atlas.png"))
     # Heroes and beasts have a sheet of their own: their UVs lie below the atlas, see soldier.gdshader.
     uv = n("UVMap", uv_map="UVMap").outputs[0]
-    b = n("TexImage", image=bpy.data.images.load(f"{A}/{FOLDER}/beasts.png", check_existing=True))
-    b.image.alpha_mode = "CHANNEL_PACKED"
+    b = n("TexImage", image=image("beasts.png"))
     n.t.links.new(n("VectorMath", {0: uv, 1: (1, .5, 1), 2: (0, 1, 0)}, operation="MULTIPLY_ADD").outputs[0], b.inputs[0])
     own = n.math("LESS_THAN", n("SeparateXYZ", {0: uv}).outputs[1], 0.0)
     rgb, alpha = n.mix(own, t.outputs["Color"], b.outputs["Color"]), n.math("ADD", n.math("MULTIPLY", t.outputs["Alpha"], n.math("SUBTRACT", 1.0, own)), n.math("MULTIPLY", b.outputs["Alpha"], own))
@@ -48,23 +64,27 @@ def posed(unit, clip, at, m):
     """Mesh of a unit frozen at a part (0..1) of a clip."""
     if "clips" not in posed.__dict__:
         clips = f"{A}/{FOLDER}/clips.glb"
-        posed.clips = load(clips)
+        posed.clips = load(clips) if os.path.exists(clips) else []
     obs = load(f"{A}/{FOLDER}/{L}-{unit}.glb")
     arm = next(o for o in obs if o.type == "ARMATURE")
-    body = next(o for o in obs if o.type == "MESH" and o.name.startswith("LOD0"))
-    names = [x.name for x in bpy.data.actions]
-    if any(x.startswith(f"{unit.lower()}_{clip}") for x in names):
-        clip = f"{unit.lower()}_{clip}"  # the unit's own version of the clip
-    act = next(x for x in bpy.data.actions if x.name == clip or x.name.startswith(clip + "_Arm") or x.name.startswith(clip + "."))
+    meshes = [o for o in obs if o.type == "MESH"]
+    body = next((o for o in meshes if o.name.startswith("LOD0")), max(meshes, key=lambda o: len(o.data.vertices)))
+    states = META[f"{L}-{unit}"].get("states") or META[f"{L}-{unit}"].get("clips") or ["idle"]
+    act = None
+    for c in (f"{unit.lower()}_{clip}", clip, states[0], "idle"):    # the unit's own version of the clip first
+        act = act or next((x for x in bpy.data.actions if c and (x.name == c or x.name.startswith(c + "_Arm") or x.name.startswith(c + "."))), None)
     arm.animation_data_create().action = act
-    if act.slots:
+    if act and act.slots:
         arm.animation_data.action_slot = act.slots[0]
-    a, b = act.frame_range
+    a, b = act.frame_range if act else (0, 0)
     bpy.context.scene.frame_set(round(a + (b - a) * at))
     dg = bpy.context.evaluated_depsgraph_get()
     ev = body.evaluated_get(dg)
     me = bpy.data.meshes.new_from_object(ev, depsgraph=dg)
     me.transform(ev.matrix_world)
+    if "UVMap.001" not in me.uv_layers:     # no marks: nothing is team coloured, nothing glows
+        for d in me.uv_layers.new(name="UVMap.001").data:
+            d.uv = (0, 1)
     me.materials.clear()
     me.materials.append(m)
     for o in obs:
@@ -106,16 +126,21 @@ def shot(name, w, h):
 
 CLIP = {"U01": ("idle", .3), "U02": ("spear_idle", .3), "U03": ("bow_idle", .3), "U05": ("sword_idle", .6), "U12": ("sword_idle", .3),
         "U04": ("xbow_run", .3), "U06": ("great_idle", .3), "U07": ("great_idle", .3), "U08": ("ride_idle", .1), "U09": ("staff_idle", .3), "U10": ("staff_idle", .3), "U11": ("giant_idle", .1),
-        "U14": ("fly_idle", .2), "U15": ("idle", .3), "U16": ("idle", .3), "U17": ("pike_idle", .3)}
-if RACE == "elf": CLIP["U06"] = ("fist_idle", .3)
+        "U13": ("sword_idle", .3), "U14": ("fly_idle", .2), "U15": ("idle", .3), "U16": ("idle", .3), "U17": ("pike_idle", .3)}
+if RACE == "elf": CLIP["U06"], CLIP["U12"] = ("fist_idle", .3), ("staff_idle", .3)
+if RACE == "human": CLIP["U12"] = ("count_idle", .3)
 if RACE == "necropolis": CLIP["U10"], CLIP["U12"] = ("ghost_scream", .4), ("count_idle", .3)
+KNOWN = RACE in ("human", "elf", "necropolis")      # the tables here are fitted by hand to these
+if not KNOWN:
+    CLIP = {}
 # Riders and giants: size, point to look at (ahead, above the ground), turn.
-BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"human": (.083, 3.15, 8.0, 40), "elf": (.083, 3.15, 8.0, 40), "necropolis": (.074, 1.05, 6.0, 38)}[RACE]}
+BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"elf": (.083, 3.15, 8.0, 40), "necropolis": (.074, 1.05, 6.0, 38)}.get(RACE, (.083, 3.15, 8.0, 40))} if KNOWN else {}
 reset(); setup(96); world(strength=.35)
 bpy.context.scene.render.film_transparent = False
 m = soldier_mat()
-ONLY = [p for p in PARTS if p in CLIP]
-for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.items() if "portraits" in PARTS else ():
+ONLY = [p for p in PARTS if p in IDS]
+for u in (ONLY or sorted(IDS)) if "portraits" in PARTS else ():
+    clip, at = CLIP.get(u, (None, .3))
     for o in [o for o in bpy.data.objects if o.name.startswith("i") and o.type == "MESH" or o.type in ("LIGHT", "CAMERA")]:
         bpy.data.objects.remove(o)
     me = posed(u, clip, at, m)
@@ -123,9 +148,16 @@ for u, (clip, at) in {k: v for k, v in CLIP.items() if not ONLY or k in ONLY}.it
         k, ahead, up, turn = BIG[u]
         a, top = math.radians(turn), 1.85
         place(me, -k * ahead * math.sin(a), k * ahead * math.cos(a), top - .33 - k * up, a, k)
+    elif not KNOWN and (np.percentile([v.co.z for v in me.vertices], 98) > 2.6 or np.ptp([v.co.y for v in me.vertices]) > 2):
+        # Riders and giants: the whole body, seen from the side a little.
+        co = np.array([v.co for v in me.vertices])
+        lo, hi = np.percentile(co, 1, 0), np.percentile(co, 99, 0)
+        a, k, top = math.radians(38), .95 / max(hi - lo), 1.85
+        x, y, z = (lo + hi) / 2 * k
+        place(me, -x * math.cos(a) + y * math.sin(a), -x * math.sin(a) - y * math.cos(a), top - .33 - z, a, k)
     else:
         place(me, 0, 0, 0, math.radians(58 if u == "U17" else (24 if RACE == "necropolis" else 14) if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
-        top = max(v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3)
+        top = max((v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3), default=1.85)
         if u in ("U04", "U06", "U07", "U09", "U10"):
             top = min(top, 1.95)  # tall hats and plumes may leave the picture
     # Painted dark ground behind the bust.

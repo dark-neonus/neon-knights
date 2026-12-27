@@ -190,7 +190,7 @@ impl Sim {
                 // To the nearest of our flags, or simply together.
                 s.kind = STAND;
                 s.goal = (0..flags).min_by_key(|k| (off(m.flags[*k].pos, mid) * if ours(&m.flags[*k]) { 0.3 } else { 1.0 }) as u32).unwrap();
-            } else if worth.is_empty() || held > 0 && (strength < 0.55 || ahead) && !matches!(m.mode, 2 | 5) {
+            } else if worth.is_empty() || held > 0 && (strength < 0.55 || ahead) && !matches!(m.mode, 2 | 4 | 5) {
                 s.kind = HOLD;
                 s.goal = (0..flags).filter(|k| ours(&m.flags[*k])).max_by_key(|k| near[*k]).unwrap_or(0);
             } else {
