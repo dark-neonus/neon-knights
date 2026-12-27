@@ -517,7 +517,7 @@ def pelt():
 
 def lion_pelt_head():
     """The lion's head lying on the right shoulder, sculpted as one form (kit/heads)."""
-    return [{**free(heads.piece(K, "lion", mat="lionhead"), .5), **({"keep": True} if K.lod == 0 else {})}]
+    return [{**free(heads.piece(K, "lion", mat="lionhead", at=(-.248, 1.605, .045)), .5), **({"keep": True} if K.lod == 0 else {})}]
 
 
 def u06():
@@ -821,7 +821,7 @@ def u12():
 
 def shoulder_lion():
     """The captain's lion: a small head lying on the right shoulder, its hide over the shoulder and down to the cloak."""
-    ps = [{**free(heads.piece(K, "lion", mat="lionhead", at=(-.265, 1.665, .075), scale=.62), .5), **({"keep": True} if K.lod == 0 else {})}]
+    ps = [{**free(heads.piece(K, "lion", mat="lionhead", at=(-.228, 1.585, .055), scale=.62), .5), **({"keep": True} if K.lod == 0 else {})}]
     n = K.n(6, 4, 3)
     path = [(1.50, .15, .075), (1.575, .08, .09), (1.60, -.04, .095), (1.55, -.16, .09), (1.38, -.235, .085), (1.14, -.265, .07)]
     rows = [[(-.235 + a * wide + .03 * (i > 3), y - .06 * a * a - (.05 if i == 5 and j % 2 else 0), z) for j, a in enumerate(np.linspace(1, -1, n))] for i, (y, z, wide) in enumerate(path)]

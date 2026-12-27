@@ -2117,9 +2117,9 @@
    "name": "Heavy Knight",
    "race": "Human",
    "tris": [
-    8844,
-    1999,
-    437
+    8780,
+    2000,
+    439
    ],
    "clips": [
     "u06_great_idle",
@@ -2560,9 +2560,9 @@
    "name": "Captain",
    "race": "Human",
    "tris": [
-    7147,
+    7131,
     1888,
-    640
+    631
    ],
    "clips": [
     "u13_sword_idle",
@@ -2607,9 +2607,9 @@
    "name": "Captain on his horse",
    "race": "Human",
    "tris": [
-    8865,
-    2696,
-    885
+    8859,
+    2681,
+    887
    ],
    "clips": [
     "ride_idle",
