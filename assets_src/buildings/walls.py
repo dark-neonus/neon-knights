@@ -328,11 +328,11 @@ def magic_tower():
     ps += crystal(top + by(11, 14, 11), 1.9) + [hoop((0, top + by(11.4, 14.4, 11.4), 0), 2.3, .14, by("accent", "metal", "accent"), 18)] + [p for y in (8, 15, 21) for a in (90, 180, 270) for p in move(by(window, lambda w, h: lancet(w, h), window)(1.1, 3.2), *polar(4.3, y, a + y * 9), yaw=a + y * 9)]
     # flying stair
     n = 52
-    run = lambda i: (31 - 27 / n * i, H + 13 / n * i)
+    run = lambda i: (32 - 26.6 / n * i, H + 13 / n * i)  # from the edge of the walk to the edge of the floor
     pts = [q for i in range(n) for q in ((run(i)[0], run(i)[1] + .25), (run(i + 1)[0], run(i)[1] + .25))]
-    under = [(4, top - 1.6)] + [(31 - 27 * t, H + 13 * t - 1.2 - 5.5 * abs(np.cos(t * np.pi * 2)) ** 3) for t in np.linspace(1, 0, 17)]
+    under = [(4, top - 1.6)] + [(32 - 28 * t, H + 13 * t - 1.2 - 5.5 * abs(np.cos(t * np.pi * 2)) ** 3) for t in np.linspace(1, 0, 17)]
     ps.append(prism(pts + under, -1.7, 1.7, "x", ["floor", "trim"] * n + ["stone"] * len(under), "stone", core="stone"))
-    ps += [prism([(31, H + .9), (4, top + .9), (4, top - .6), (31, H - .6)], s * 1.85 - .18, s * 1.85 + .18, "x", by("trim", "trim", "plaster"), core="trim") for s in (-1, 1)]
+    ps += [prism([(32, H + .9), (5.2, top + .9), (5.2, top - .6), (32, H - .6)], s * 1.85 - .18, s * 1.85 + .18, "x", by("trim", "trim", "plaster"), core="trim") for s in (-1, 1)]
     ps += [box(-1.5, 1.5, -2, H + 4.6, 16.4, 18.6, "stone", (.92, .9)), box(-1.9, 1.9, -2, 1, 16, 19, "big")]
     return TW.whole(s.hollow(body) + s.ps + ps, body + ps, {"Tower of the mages": s.way()}, [12, 44, 40])
 

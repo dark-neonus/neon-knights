@@ -125,7 +125,7 @@ pub fn build(m: &mut Mason) {
     }
     for d in [70.0, 78.0, 282.0, 290.0, 100.0, 255.0] { m.house("B26", at(d, 250.0), d, (7.0, 5.0), [1.0; 3], &[1, 1]); }
     for r in [290.0, 212.0, 92.0] {
-        for q in circle(r).windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B13", "B12", "B24"], 0.12, 1.2); }
+        for q in circle(r).windows(2) { rows(m, q[0], q[1], 3.6, &["B11", "B12", "B13", "B12", if r > 100.0 { "B24" } else { "B11" }], 0.12, 1.2); } // no spires under the bridges of the inner trees
     }
     for i in 0..16 { m.lean(outer[i], outer[(i + 1) % 16], 4.6); }
     m.crowd(312.0, |p| { let r = p.0.hypot(p.1); (r > 187.0 && r < 309.0 || r > 46.0 && r < 154.0) && fbm(p.0 / 50.0, p.1 / 50.0, 2, 9) < 0.2 });

@@ -121,7 +121,7 @@ def walls_and_town(race):
         all_ |= {"B19": ("Causeway", w.causeway), "B23": ("Royal keep", t.royal_keep), "B20": ("Stone bridge", t.span(0)), "B21": ("Climbing bridge", t.span(3.0)), "B31": ("Pier", t.pier)}
     if race == "N":
         g = gothic
-        all_ |= {"B20": ("Flying bridge", g.span(0)), "B21": ("Climbing flying bridge", g.span(3.0)), "B23": ("Great needle", g.great_needle), "B24": ("Black cathedral", g.cathedral), "B28": ("Crooked house", g.home), "B29": ("Slab with candles", cities.n_slab), "B31": ("Slender pier", g.pier), "D13": ("Ghoul's stall", g.stall), "D21": ("Thorns and stakes", g.thorns), "D22": ("Bones of a beast", g.ribs)}
+        all_ |= {"B19": ("Causeway", w.causeway), "B20": ("Flying bridge", g.span(0)), "B21": ("Climbing flying bridge", g.span(3.0)), "B23": ("Great needle", g.great_needle), "B24": ("Black cathedral", g.cathedral), "B28": ("Crooked house", g.home), "B29": ("Slab with candles", cities.n_slab), "B31": ("Slender pier", g.pier), "D13": ("Ghoul's stall", g.stall), "D21": ("Thorns and stakes", g.thorns), "D22": ("Bones of a beast", g.ribs)}
     if race == "E":
         g = sylvan
         all_ |= {"B18": ("Great tree", g.great_tree), "B20": ("Giant tree", g.giant_tree), "B21": ("Climbing bridge of boughs", g.span(3.0)), "B23": ("Hall of the moon", g.moon_hall), "B31": ("Living pier", g.pier), "B33": ("Bridge of boughs", g.span(0)), "D12": ("Waterfall", g.falls), "D21": ("Shining mushrooms", g.mushrooms), "D22": ("Rune stone", g.rune_stone)}

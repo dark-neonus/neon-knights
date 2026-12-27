@@ -257,6 +257,8 @@ impl Map {
         }
         let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.race, s.plan, seed))).collect();
         terrain.settle_wild();
+        let home = flats.iter().find(|f| f.2 < 100.0).map_or((c, c), |f| (f.0, f.1));
+        terrain.drain(home);
         terrain.rebuild_blocked();
         castle::finish(&mut terrain);
         // A base or flag named after a castle lies in its inner court.
@@ -489,6 +491,13 @@ impl Terrain {
     }
 
     pub fn rebuild_blocked(&mut self) {
+        self.find_blocked();
+        let t = &*self;
+        self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap()));
+    }
+
+    /// Only which cells are closed, without the costs of the ways.
+    fn find_blocked(&mut self) {
         let w = self.n + 1;
         (self.blocked, self.closed) = (0..self.n * self.n)
             .map(|i| {
@@ -506,8 +515,6 @@ impl Terrain {
                 (shut & 1 != 0, shut)
             })
             .unzip();
-        let t = &*self;
-        self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap()));
     }
 
     /// What every step between neighbours costs, for the search of ways.
@@ -608,6 +615,20 @@ mod tests {
             }
         }
         assert!(o.flow_field(to, f32::MAX).ground[t.cell(from.0, from.1)] != 0, "{name}: only one way from {from:?} to {to:?}");
+    }
+
+    /// From the court of the castle to the middle flag every people walks about equally long.
+    #[test]
+    fn castles_are_left_in_equal_time() {
+        for seed in [3, 7, 11] {
+            let all = [0, 1, 2].map(|race| {
+                let m = Map::of("L04", seed, [race; 2]);
+                m.bases.map(|b| way(&m.terrain, b, m.flags[0]).unwrap())
+            });
+            println!("seed {seed}: {all:.0?}");
+            let ends = all.iter().flatten().fold((f32::MAX, 0.0f32), |a, l| (a.0.min(*l), a.1.max(*l)));
+            assert!(ends.1 < ends.0 * 1.1, "seed {seed}: {all:.0?}");
+        }
     }
 
     #[test]

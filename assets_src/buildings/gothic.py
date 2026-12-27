@@ -82,7 +82,9 @@ def great_needle():
     inside, ways = shaft.ps + attic.newel().ps + attic.hollow(roof), {"Great needle": shaft.way() + attic.way()}
     closed = base + body + roof
     for y, r, k in ((36, 8.2, 13), (56, 8.1, 14), (78, 8.0, 14), (100, 8.0, 13), (120, 7.8, 10)):
-        ps += [p for a in range(0, 360, 45) for p in move(lancet(2.2, k), *polar(r, y, a), yaw=a)] + [lathe([(8.9, y - 3), (9.8, y - 2.2), (8.6, y - 1.4)], 8, "trim", core="trim", smooth=0)]
+        # no window before the door of a footbridge
+        door = lambda a: any(y - 4 < 52 + 17.5 * i < y + k + 1 and abs((TW.side((0, 0), q[:2]) - a + 180) % 360 - 180) < 25 for i, q in enumerate(small))
+        ps += [p for a in range(0, 360, 45) if not door(a) for p in move(lancet(2.2, k), *polar(r, y, a), yaw=a)] + [lathe([(8.9, y - 3), (9.8, y - 2.2), (8.6, y - 1.4)], 8, "trim", core="trim", smooth=0)]
     ps += [p for a in (0, 90, 180, 270) for p in move(lancet(3.4, 15), *polar(11.7, 11, a), yaw=a) + move(rose(0, 0, 0, 3.8), *polar(12.2, 30.5, a), yaw=a, s=.8)]
     # portal between skulls
     ps += [p for i in range(3) for p in arch_ring(2.4 + .6 * i, 0, 5, 8 + .6 * i, 14.4 - .7 * i, 16.6 - .7 * i, .6, 8)] + [p for x in (-2.9, 2.9) for y in (1.4, 3, 4.6) for p in move(skull(1.2, False), x * 1.35, y, 15.6)] + [box(-2.8 - .4 * i, 2.8 + .4 * i, -.6, .9 - .3 * i, 14, 17.0 + .5 * i, "floor", core="floor") for i in range(3)]

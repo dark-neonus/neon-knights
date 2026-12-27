@@ -493,6 +493,115 @@ impl Terrain {
     }
 }
 
+/// Steepest way out of a basin, a little less than a man can climb.
+const RAMP: f32 = 0.7;
+
+impl Terrain {
+    /// Hollows a man can fall into but not leave: cells from which no way leads to `home`, where dropping down is always allowed. Joined cells form one list.
+    pub(super) fn basins(&self, home: (f32, f32)) -> Vec<Vec<usize>> {
+        let n = self.n as i32;
+        let level: Vec<f32> = (0..self.n * self.n).map(|c| { let m = self.cell_middle(c); self.height(m.0, m.1) }).collect();
+        let mut out = vec![false; level.len()];
+        let mut todo = vec![self.cell(home.0, home.1)];
+        out[todo[0]] = true;
+        let near = |c: usize| super::NEIGHBOURS.iter().filter_map(move |d| {
+            let (x, z) = (c as i32 % n + d.0, c as i32 / n + d.1);
+            (x >= 0 && z >= 0 && x < n && z < n).then(|| ((z * n + x) as usize, CELL * (d.0 as f32).hypot(d.1 as f32)))
+        });
+        // Backwards: who can step to c?
+        while let Some(c) = todo.pop() {
+            for (o, d) in near(c) {
+                let up = level[c] - level[o];
+                if !out[o] && !self.built[o] && (up < -0.2 * d || !self.blocked[c] && up < 1.1 * d) {
+                    out[o] = true;
+                    todo.push(o);
+                }
+            }
+        }
+        let mut all = vec![];
+        for c in 0..out.len() {
+            if out[c] || self.blocked[c] {
+                continue;
+            }
+            let mut part = vec![c];
+            out[c] = true;
+            let mut i = 0;
+            while i < part.len() {
+                for (o, _) in near(part[i]) {
+                    if !out[o] && !self.blocked[o] {
+                        out[o] = true;
+                        part.push(o);
+                    }
+                }
+                i += 1;
+            }
+            all.push(part);
+        }
+        all
+    }
+
+    /// Cuts a ramp out of every basin, in the direction where it is shortest.
+    pub(super) fn drain(&mut self, home: (f32, f32)) {
+        let mut last = usize::MAX;
+        for _ in 0..8 {
+            self.find_blocked();
+            // Yards between houses are left alone.
+            let city = |c: usize| { let p = self.cell_middle(c); self.works.castles.iter().any(|k| (p.0 - k.centre.0).hypot(p.1 - k.centre.1) < 425.0) };
+            let basins: Vec<_> = self.basins(home).into_iter().filter(|b| !city(b[0])).collect();
+            let size = basins.iter().map(|b| b.len()).sum();
+            if size == 0 || size == last {
+                return;
+            }
+            last = size;
+            let mut held = vec![false; self.n * self.n];
+            basins.iter().flatten().for_each(|c| held[*c] = true);
+            let mut cuts = vec![];
+            for b in &basins {
+                let deep = *b.iter().min_by(|a, b| self.level(**a).total_cmp(&self.level(**b))).unwrap();
+                let (from, low) = (self.cell_middle(deep), self.level(deep).max(WATER - 0.6));
+                // Floor of the ramp every 2 m: it follows the land where that is gentle.
+                let way = |k: usize| {
+                    let (s, c) = (PI / 24.0 * k as f32).sin_cos();
+                    let mut floor = vec![low];
+                    for i in 1..150 {
+                        let (x, z) = (from.0 + s * 2.0 * i as f32, from.1 + c * 2.0 * i as f32);
+                        if x < 4.0 || z < 4.0 || x > self.size - 4.0 || z > self.size - 4.0 { return None }
+                        let o = self.cell(x, z);
+                        if city(o) || self.lot(o) != 0 { return None }
+                        let (h, most) = (self.hill(x, z), floor[i - 1] + RAMP * 2.0);
+                        floor.push(h.min(most));
+                        if !held[o] && !self.blocked[o] && h < most {
+                            floor.extend([h + 1.4, h + 2.8]);
+                            return Some((floor, (s, c)));
+                        }
+                    }
+                    None
+                };
+                if let Some((floor, dir)) = (0..48).filter_map(way).min_by_key(|a| a.0.len()) {
+                    cuts.push((from, floor, dir));
+                }
+            }
+            let w = self.n + 1;
+            for (from, floor, dir) in cuts {
+                let l = floor.len() as f32 * 2.0 - 2.0;
+                let r = ((l + 12.0) / CELL) as i32 + 1;
+                let (cx, cz) = ((from.0 / CELL) as i32, (from.1 / CELL) as i32);
+                for j in (cz - r).max(0)..=(cz + r).min(self.n as i32) {
+                    for i in (cx - r).max(0)..=(cx + r).min(self.n as i32) {
+                        let (x, z) = (i as f32 * CELL - from.0, j as f32 * CELL - from.1);
+                        let (a, b) = (x * dir.0 + z * dir.1, (z * dir.0 - x * dir.1).abs());
+                        if a > -4.0 && a < l && b < 8.5 {
+                            let h = &mut self.h[j as usize * w + i as usize];
+                            let (i, f) = ((a.max(0.0) / 2.0) as usize, (a.max(0.0) / 2.0).fract());
+                            *h = h.min(floor[i] + (floor[(i + 1).min(floor.len() - 1)] - floor[i]) * f + (b - 5.7).max(0.0) * 0.8);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -546,6 +655,21 @@ mod tests {
                 let back = (k.at.0 - door.0 / 2.0, k.at.1 - door.1 / 2.0); // on the wall opposite the door
                 let (_, top) = go(t, &t.flow_field(back, 600.0), 0, from, 900);
                 assert!(top > k.y + TOWER_TOP - 0.1, "{id}: nobody gets up the tower, only {}", top - k.y);
+            }
+        }
+    }
+
+    /// Who falls into a hollow, for example under a waterfall, walks out of it again.
+    #[test]
+    fn no_basin_holds_a_man() {
+        for id in ["L01", "L02", "L03", "L04"] {
+            for seed in 0..if id >= "L03" { 6 } else { 16 } {
+                let m = Map::load(id, seed);
+                let left = m.terrain.basins(m.flags[0]).into_iter().filter(|b| m.terrain.works.castles.iter().all(|c| { let p = m.terrain.cell_middle(b[0]); (p.0 - c.centre.0).hypot(p.1 - c.centre.1) > 420.0 })).collect::<Vec<_>>();
+                let at: Vec<_> = left.iter().map(|b| (b.len(), m.terrain.cell_middle(b[0]))).collect();
+                // The outermost ridge is out of reach.
+                let edge = |c: &usize| { let (n, x, z) = (m.terrain.n, c % m.terrain.n, c / m.terrain.n); x < 8 || z < 8 || x > n - 9 || z > n - 9 };
+                assert!(left.iter().all(|b| b.iter().all(edge)), "{id} {seed}: {at:?}");
             }
         }
     }
