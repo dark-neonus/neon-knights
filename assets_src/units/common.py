@@ -557,11 +557,28 @@ def old_clips(out, meta):
     rows = np.fromfile(out + "/clips.bin", "<f4").reshape(-1, len(BONES), 3, 4)
     got = {}
     for n, c in meta.get("clips", {}).items():
-        if n[0] == "u" and n[1:3].isdigit() or n.startswith(("ride_", "giant_")):
+        if n[0] == "u" and n[1:3].isdigit() or n.startswith(("ride_", "giant_", "pike_")):
             m = np.tile(np.eye(4), (c["frames"], len(BONES), 1, 1))
             m[:, :, :3] = rows[c["start"]:c["start"] + c["frames"]]
             got[n] = m, c["loop"]
     return got
+
+
+def lift_face(a, at, uv, f):
+    """Hair and beard shade a face in dirty spots: on the hero's face and skin only an eighth of the baked shade stays."""
+    lo, hi = atlas.remap(np.array([[0.0, 0.0], [1.0, 1.0]]), "face")
+    skin = ((uv >= lo - .001) & (uv <= hi + .001)).all(1)
+    n = len(a)
+    hit = np.zeros(a.shape, bool)
+    for t in f[skin[f].all(1)]:
+        p = at[t] * n  # column, row
+        x0, y0 = np.maximum(p.min(0).astype(int) - 3, 0)
+        x1, y1 = np.minimum(p.max(0).astype(int) + 4, n)
+        X, Y = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
+        e = [((p[j, 0] - p[i, 0]) * (Y - p[i, 1]) - (p[j, 1] - p[i, 1]) * (X - p[i, 0])) / max(np.hypot(*(p[j] - p[i])), 1e-6) for i, j in ((0, 1), (1, 2), (2, 0))]
+        hit[y0:y1, x0:x1] |= (np.min(e, 0) > -3) | (np.max(e, 0) < 3)
+    print("shade lifted on", int(skin[f].all(1).sum()), "faces of skin")
+    a[hit] = 1 - (1 - a[hit]) * .12
 
 
 def bake_shade(d, path, size=2048, samples=56, reach=.22, margin=8):
@@ -574,6 +591,10 @@ def bake_shade(d, path, size=2048, samples=56, reach=.22, margin=8):
     old = fo.reshape(-1)[first]
     out = {k: v[old] if k != "idx" else inv.ravel() for k, v in d.items() if isinstance(v, np.ndarray)}
     near = np.clip(uv.reshape(-1, 2)[first], .0005, .9995)
+    t = out["idx"].reshape(-1, 3)  # corners that fell together, or a face twice, crash Blender
+    ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])
+    ok &= np.isin(np.arange(len(t)), np.unique(np.sort(t, 1), axis=0, return_index=True)[1])
+    out["idx"] = t[ok].ravel()
     me = bpy.data.meshes.new("hero")
     me.from_pydata(out["pos"].tolist(), [], out["idx"].reshape(-1, 3).tolist())
     me.uv_layers.new(name="uv").data.foreach_set("uv", near[out["idx"]].ravel())
@@ -600,6 +621,7 @@ def bake_shade(d, path, size=2048, samples=56, reach=.22, margin=8):
     im.pixels.foreach_get(a)
     a = a.reshape(size, size, 4)[::-1, :, 0]
     a = np.clip(sum(np.roll(a, k, x) for k in (-1, 0, 1) for x in (0, 1)) / 6, 0, 1)
+    lift_face(a, np.c_[near[:, 0], 1 - near[:, 1]], out["uv"], out["idx"].reshape(-1, 3))
     a = .55 + .45 * a ** .75  # never black
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{size}x{size}", "-i", "-", path], input=(a * 255).astype("u1").tobytes(), check=True)
     bpy.data.objects.remove(ob)
