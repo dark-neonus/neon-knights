@@ -123,20 +123,25 @@ def u01():
     ps = []
     for s, q in SIDES:
         ps += E.legging(s, "scale", .30, .99, .006)
-        ps += E.leather_boot(s, .52, "scale", .016, "gold", "gold")
+        ps += E.leather_boot(s, .52, "scale", .016, "steel", "steel")
         if K.lod < 2:
             ps.append(kept(leaf(K, (q * .114, .50, .085), (0, 1, .05), (0, 0, 1), .15, .085, "gold", "calf_" + s)))
         ps += E.sleeve(s, "scale", .14, .70, .008) + E.hands(s, "leather") + E.cuff(s, "leather", .012, .63)
         ps += E.sleeve(s, "bronze" if q > 0 else "scale", .49, .68, 0, rows=[(.49, .022), (.54, .018), (.68, .012)])
-        ps += E.leaf_shoulder(s, ("scale", "gold"), .92, 2)
+        ps += E.leaf_shoulder(s, ("scale", "steel"), .95, 2, .0, "steel")
+        if K.lod == 0:
+            for x0 in (.485, .665):
+                ps += E.sleeve(s, "steel", x0, x0 + .018, .026)
     # a woman's cut: narrow waist, full chest and hips
     ps += E.torso("scale", 0, rows=[(.93, .016), (1.01, .006), (1.09, -.006), (1.18, -.004), (1.28, .014), (1.38, .018), (1.47, .006), (1.52, -.006)], ridge=.006)
     for q in (-1, 1):
         ps.append(K.ball((q * .056, 1.335, .098), .060, .058, .050, "scale", K.n(10, 7, 5), K.n(6, 4, 3), w="spine_03"))
-    ps += E.belt(1.04, .020, "gold", .04, None) + E.neck("scale")
+    ps += E.belt(1.04, .020, "steel", .04, None) + E.neck("scale")
+    if K.lod == 0:
+        ps += E.torso("steel", 0, rows=[(1.235, .016), (1.252, .018)]) + E.torso("steel", 0, rows=[(1.45, .016), (1.47, .012)])
     if K.lod < 2:
         for q in (-1, 1):
-            ps.append(leaf(K, (q * .015, 1.17, .125), (q * .5, 1, .02), (0, 0, 1), .22, .07, "gold", "spine_02", two=False))
+            ps.append(leaf(K, (q * .015, 1.17, .125), (q * .5, 1, .02), (0, 0, 1), .22, .07, "steel", "spine_02", two=False))
     ps += E.hang([(1.03, 1.0, .140), (.86, 1.25, .17), (.68, 1.35, .175)], -.085, .085, 1, point=.12, most=.85)
     ps += E.hang([(1.02, 1.0, .140), (.80, 1.3, .17), (.56, 1.5, .185)], -.10, .10, -1, point=.14, seed=8)
     ps += E.leaf_skirt(("cloth_b",), 1.01, .27, 9, (.165, .128), .12, .50, .75)
@@ -188,7 +193,17 @@ def u02():
     """Thorn Guard: thorny bronze bark, closed pointed helm, giant leaf shield, thorn spear."""
     ps = []
     for s, q in SIDES:
-        ps += E.greave(s, "bronze", "gold", .004) + E.dressed_arm(s, "cloth_g", "bronze", "bronze_d", .022, .46)
+        if K.lod == 0:
+            for y in (.66, .80):
+                ps.append(thorn(K, (q * .15, y, .0), (q * .25, y + .09, -.02), .022, "wood", "thigh_" + s))
+            for y in (.22, .34):
+                ps.append(thorn(K, (q * .13, y, -.02), (q * .22, y + .09, -.05), .020, "wood", "calf_" + s))
+            for x in (.34, .40):
+                ps += E.sleeve(s, "bronze_d", x, x + .02, .030)
+        if K.lod < 2:
+            ps.append(kept(thorn(K, (q * .114, .55, .09), (q * .13, .67, .17), .024, "wood", "calf_" + s)))
+        ps += E.sleeve(s, "bronze", .24, .42, 0, rows=[(.24, .018), (.30, .026), (.42, .016)])
+        ps += E.greave(s, "bronze", "gold", .006, rims="bronze_d") + E.dressed_arm(s, "cloth_g", "bronze", "bronze_d", .022, .46)
         ps += E.leaf_shoulder(s, ("bronze", "bronze_d"), 1.22, 3, .006)
         for i, (dx, dy, dz) in enumerate(((.03, .14, .01), (.13, .11, .06), (.10, .10, -.09), (.20, .02, .02))):
             if K.lod < 2 or i < 2:
@@ -238,14 +253,14 @@ def owl_head():
     return ps
 
 
-def mantle(tiers, seed=1):
+def mantle(tiers, seed=1, open_=.42):
     """Layers of leaves and feathers over the shoulders. tiers: (y, rx, rz, length, materials)."""
     ps = []
     rng = np.random.default_rng(seed)
     for t, (y, rx, rz, L, mats) in enumerate(tiers):
         m = K.n(17, 11, 7)
         for i in range(m):
-            a = .42 + (2 * np.pi - .84) * (i + .5 * (t % 2)) / m
+            a = open_ + (2 * np.pi - 2 * open_) * (i + .5 * (t % 2)) / m
             at = (np.sin(a) * rx, y, np.cos(a) * rz - .045)
             d = V(np.sin(a) * .55, -1, np.cos(a) * .45)
             ps.append(leaf(K, at, d, (np.sin(a), .7, np.cos(a)), L * rng.uniform(.88, 1.15), K.n(.085, .12, .17), mats[i % len(mats)], "spine_03", bend=.08))
@@ -279,14 +294,14 @@ def moss_hood():
     ps = E.skull("black", .93)
     n = K.n(17, 11, 7)
     rows = []
-    prof = [(.205, .004, .006, -.10, .5), (.175, .075, .095, -.045, .55), (.11, .135, .150, -.02, .80), (.01, .140, .145, -.02, .95), (-.08, .125, .125, -.025, .90), (-.15, .185, .150, -.035, .60), (-.19, .235, .175, -.045, .45)]
+    prof = [(.215, .004, .006, -.11, .45), (.180, .080, .115, -.030, .50), (.11, .145, .185, -.005, .70), (.01, .150, .180, -.005, .80), (-.08, .132, .150, -.02, .78), (-.15, .185, .155, -.035, .55), (-.19, .235, .175, -.045, .45)]
     for y, rx, rz, z, gap in prof:
         a = np.linspace(gap, 2 * np.pi - gap, n)
         rows.append(np.stack([np.sin(a) * rx, np.full(n, HEAD[1] + y), np.cos(a) * rz + z], 1))
-    ps.append(kept(K.cloth(rows, "moss", "cloth_g", out=None, w="Head", gap=.010)))
+    ps.append(kept(K.cloth(rows, "moss", "black", out=None, w="Head", gap=.010)))
     # the dark mask: a face of carved bark under the hood
-    o = HEAD + (0, -.012, .030)
-    ps.append(kept(K.revolve([(.001, .085), (.060, .070), (.078, .020), (.070, -.040), (.040, -.090), (.001, -.112)], o, "bronze_d", K.n(10, 8, 5), rz=1.05)))
+    o = HEAD + (0, -.012, .024)
+    ps.append(kept(K.revolve([(.001, .085), (.060, .070), (.078, .020), (.070, -.040), (.040, -.090), (.001, -.112)], o, "iron", K.n(10, 8, 5), rz=1.05)))
     if K.lod < 2:
         for q in (-1, 1):
             ps.append(lit(leaf(K, o + (q * .012, .012, .083), (q, .32, -.32), (q * .25, 0, 1), .055, .020, "glow", "Head", two=False), .25))
@@ -310,12 +325,15 @@ def u04():
         if K.lod == 0:
             for y in (.16, .24, .32):
                 ps += E.legging(s, "wood", y, y + .022, .030)
-    ps += E.torso("cloth_g", .030) + E.torso("leather", .042, 1.04, 1.34) + E.belt(1.02, .056, "leather", .07, "bronze")
+    ps += E.torso("cloth_g", .028) + E.torso("jerkin", .040, 1.04, 1.45)
+    if K.lod == 0:
+        for y in (1.10, 1.22):
+            ps += E.torso("leather", .048, y, y + .028) + E.belt(1.02, .056, "leather", .07, "bronze")
     ps += E.strap(1, .052) + E.strap(-1, .056) + E.pouch(-.18, .95, .08) + E.pouch(.10, .95, .15) + E.pouch(.18, .94, .06)
     ps += E.leaf_skirt(("moss", "cloth_g", "leaf"), 1.0, .34, 13, (.185, .150), .14, .34, .35)
     ps += moss_hood() + E.neck("cloth_g")
     ps += E.cloak("moss", "cloth_g", .46, hem=None, top=(.25, -.19), wide=.41, back=-.33, tear=.10, curl=.6, y1=1.52)
-    ps += mantle(((1.555, .21, .16, .17, ("moss", "leaf", "moss")), (1.51, .31, .19, .19, ("moss", "crown", "leaf"))), 7)
+    ps += mantle(((1.555, .21, .16, .17, ("moss", "leaf", "moss")), (1.51, .31, .19, .19, ("moss", "crown", "leaf"))), 7, .12)
     for y, z, x in ((1.33, -.27, .27), (1.13, -.305, .32), (.93, -.33, .36), (.73, -.34, .38)):  # leaves down the cloak
         for i, a in enumerate(np.linspace(-1, 1, K.n(6, 4, 0))):
             at = (a * x, y + .03 * (i % 2), z - .045 + .12 * a * a)
@@ -380,11 +398,18 @@ def u05():
     """Golden knight: stag skull with great antlers and bells, pale gold plate, green cloak, blue shield with the golden tree."""
     ps = []
     for s, q in SIDES:
-        ps += E.greave(s, "gold", "bronze", .008) + E.dressed_arm(s, "bronze_d", "gold", "gold", .026, .45)
+        ps += E.greave(s, "gold", "bronze", .008, rims="bronze") + E.dressed_arm(s, "bronze_d", "gold", "gold", .026, .45)
         ps += E.sleeve(s, "gold", .25, .41, 0, rows=[(.25, .018), (.31, .026), (.41, .018)])
         ps += E.pauldron(s, "gold", 1.20, 3, "bronze")
     ps += E.cuirass("gold", .032, 1.50, True, "bronze") + E.neck("bronze_d")
-    ps += E.patch("leaf_e", -.06, .06, 1.25, 1.37, .064, 1)
+    ps += E.patch("leaf_au", -.075, .075, 1.22, 1.39, .066, 1)
+    if K.lod == 0:
+        for y, t in ((1.19, .040), (1.44, .046), (1.05, .056), (.97, .058)):
+            ps += E.torso("bronze", t, y, y + .022)
+        for s, q in SIDES:
+            ps.append(leaf(K, (q * .125, .84, .085), (q * .05, -1, .05), (q * .2, 0, 1), .17, .085, "leaf_au", "thigh_" + s, two=False))
+            for x in (.30, .38):
+                ps += E.sleeve(s, "bronze", x, x + .018, .032)
     ps += E.belt(1.01, .058, "leather", .065, "gold")
     ps += E.hang([(1.0, 1.0, .185), (.78, 1.2, .205), (.52, 1.35, .215)], -.095, .095, 1, point=.12)
     ps += E.hang([(1.0, 1.0, .17), (.75, 1.2, .20), (.50, 1.3, .21)], -.12, .12, -1, "cloth_b", "band_knot", point=.10, seed=4)
@@ -416,78 +441,114 @@ def sculpted(kind, slot, segs, pick_mat):
     return ps
 
 
-def clump(at, r, mat, bone, seed, squash=.72):
-    """A ragged ball of foliage: a lumpy core with leaves standing out of it."""
+def clump(at, r, mat, bone, seed, squash=.70):
+    """A rounded cluster of foliage: a dark heart and overlapping leaves over it."""
     rng = np.random.default_rng(seed)
-    ball = K.ball(np.zeros(3), r, r * squash, r * .85, mat, K.n(11, 8, 5), K.n(7, 5, 3), w=bone)
-    v = ball["v"] * (1 + .22 * np.sin(ball["v"] @ np.array((43.0, 61.0, 53.0)) + seed))[:, None]
-    ps = [kept({**ball, "v": v + at, "smooth": 20})]
-    for i in range(K.n(20, 5, 0)):
-        d = unit(rng.normal(size=3) + UP * .2)
-        p = V(*at) + d * (r, r * squash, r * .85)
-        side = unit(np.cross(d, (.3, 1, .2)))
-        ps.append(leaf(K, p - d * .02, side * .6 + d * .6, d + UP * .3, r * .75, r * .42, mat if i % 3 else "leaf", bone, two=False))
+    at = V(*at)
+    ps = [kept(K.ball(at, r * .72, r * .72 * squash, r * .66, "crown_d", K.n(11, 8, 5), K.n(7, 5, 3), w=bone, smooth=70))]
+    n = K.n(34, 9, 0)
+    for i in range(n):  # evenly over the ball, hanging downwards
+        y = 1 - 2 * (i + .5) / n
+        a = i * 2.39996 + seed
+        d = V(np.sin(a) * np.sqrt(1 - y * y), y, np.cos(a) * np.sqrt(1 - y * y))
+        p = at + d * (r, r * squash, r * .9) * rng.uniform(.82, 1.02)
+        down = unit(V(0, -1, 0) + d * .45 + rng.normal(size=3) * .25)
+        ps.append(leaf(K, p - down * r * .25, down, d + UP * .25, r * .62 * K.n(1, 1.5), r * .40 * K.n(1, 1.6), "crown_d" if y < -.45 else mat, bone, bend=.10, two=False))
+    return ps
+
+
+def twisted(a, b, r0, r1, bone, turns=1.1, phase=0.0, n=3):
+    """Roots wound round a limb from a to b."""
+    a, b = V(*a), V(*b)
+    d = unit(b - a)
+    x = unit(np.cross(d, (0, 0, 1)))
+    y = np.cross(d, x)
+    ps = []
+    for i in range(n if K.lod == 0 else 0):
+        path = []
+        for t in np.linspace(0, 1, 9):
+            c = phase + i * 2 * np.pi / n + turns * 2 * np.pi * t
+            path.append(a + (b - a) * t + (x * np.cos(c) + y * np.sin(c)) * np.interp(t, (0, 1), (r0, r1)))
+        ps.append(K.tube(path, [r0 * .34 * (1 - .3 * t) for t in np.linspace(0, 1, 9)], "trunk", 5, w=bone, caps=(False, False)))
+    return ps
+
+
+def tree_face():
+    """A carved wooden face: brow, long nose, deep eyes that glow, moustache and a beard of roots."""
+    o = V(0, 1.685, .045)
+    ps = [kept(K.ball(o, .088, .125, .088, "trunk", K.n(12, 9, 6), K.n(9, 6, 3), w="Head"))]
+    for q in (-1, 1):
+        ps.append(kept(branch(K, [(q * .006, 1.718, .136), (q * .055, 1.752, .134), (q * .125, 1.742, .07)], [.024, .022, .004], "wood", "Head")))
+        ps.append(leaf(K, (q * .012, 1.704, .136), (q, .25, -.25), (q * .25, 0, 1), .082, .038, "black", "Head", two=False))
+        ps.append(lit(K.ball((q * .044, 1.704, .143), .019, .010, .008, "glow", K.n(8, 6, 4), 3, w="Head"), .8))
+        ps.append(kept(branch(K, [(q * .030, 1.668, .125), (q * .075, 1.650, .105), (q * .095, 1.69, .05)], [.022, .018, .004], "wood", "Head")))
+        ps.append(kept(branch(K, [(q * .006, 1.640, .145), (q * .060, 1.615, .150), (q * .095, 1.545, .150), (q * .135, 1.50, .14)], [.020, .019, .012, .002], "wood", "Head")))
+    ps.append(kept(branch(K, [(0, 1.730, .130), (0, 1.690, .158), (0, 1.648, .168)], [.015, .019, .024], "wood", "Head")))
+    for i, x in enumerate((-.066, -.044, -.022, 0, .022, .044, .066)[::K.n(1, 1, 2)]):
+        L = .36 - 2.4 * abs(x) + .03 * (i % 2)
+        ps.append(kept(branch(K, [(x * .8, 1.610, .118), (x * 1.1, 1.610 - L * .35, .170), (x * 1.0, 1.610 - L * .72, .165), (x * 1.5, 1.610 - L, .150)], [.020, .020, .012, .002], "wood" if i % 3 else "trunk", "Head", 5)))
+    return ps
+
+
+def heart():
+    """A glowing cleft in the chest between two lips of bark."""
+    ps = [lit(K.ball((0, 1.325, .135), .046, .120, .040, "glow", K.n(10, 7, 5), K.n(7, 5, 3), w="spine_03"), .6)]
+    for q in (-1, 1):
+        ps.append(kept(branch(K, [(q * .010, 1.485, .150), (q * .070, 1.40, .178), (q * .080, 1.31, .180), (q * .045, 1.22, .165), (q * .004, 1.17, .145)], [.016, .030, .032, .026, .010], "trunk", "spine_03", 6)))
+    if K.lod < 2:
+        for dx, dy in ((-.11, .07), (.11, .02), (-.09, -.10), (.075, -.13)):
+            ps.append(lit(K.tube([(dx * .35, 1.32 + dy * .35, .165), (dx * .75, 1.32 + dy * .8, .172), (dx, 1.32 + dy, .150)], [.009, .006, .001], "glow", 4, w="spine_03"), .35))
     return ps
 
 
 def u06():
     """Dendroid: a tree man of twisted bark, a great crown on branch antlers, a bearded face, an amber heart, root feet."""
-    ps = sculpted(Dendroid, "own3", (.07, .09, .15), lambda c: [(np.ones(len(c), bool), "bark")])
+    ps = sculpted(Dendroid, "own3", (.07, .09, .15), lambda c: [(np.ones(len(c), bool), "trunk")])
     if K.lod == 2:  # far away: limbs as plain trunks, the crown in three masses, the heart (the sculpted body will not collapse so far)
         B = lambda n: U.rig.bind[n][:3, 3]
-        ps = [K.tube([(0, .95, -.03), (0, 1.30, -.02), (0, 1.52, -.03)], [.15, .19, .11], "bark", 6, w="body", caps=(False, True)), K.ball(HEAD, .09, .13, .10, "bark", 6, 4, w="Head")]
+        ps = [K.tube([(0, .95, -.03), (0, 1.30, -.02), (0, 1.52, -.03)], [.15, .19, .11], "trunk", 6, w="body", caps=(False, True)), K.ball(HEAD, .09, .13, .10, "trunk", 6, 4, w="Head")]
         for q, t in (("l", 1), ("r", -1)):
-            ps.append(K.tube([B("upperarm_" + q), B("lowerarm_" + q), B("hand_" + q) + (t * .14, -.05, 0)], [.11, .085, .06], "bark", 4, w="body", caps=(False, False)))
-            ps.append(K.tube([B("thigh_" + q), B("calf_" + q), B("foot_" + q) * (1, 0, 1) + (0, .02, 0)], [.11, .085, .15], "bark", 4, w="body", caps=(False, False)))
-        ps += [kept(K.ball((x, y, -.08), r, r * .7, r * .8, mat, 7, 4, w="Head")) for x, y, r, mat in ((0, 2.22, .30, "crown"), (.34, 2.03, .22, "leaf"), (-.34, 2.03, .22, "crown"))]
-        ps += [K.tube([(x * .1, 1.75, -.03), (x, 2.02, -.08)], [.05, .03], "bark", 3, w="Head", caps=(False, False)) for x in (-.3, 0, .3)]
+            ps.append(K.tube([B("upperarm_" + q), B("lowerarm_" + q), B("hand_" + q) + (t * .14, -.05, 0)], [.11, .085, .06], "trunk", 4, w="body", caps=(False, False)))
+            ps.append(K.tube([B("thigh_" + q), B("calf_" + q), B("foot_" + q) * (1, 0, 1) + (0, .02, 0)], [.11, .085, .15], "trunk", 4, w="body", caps=(False, False)))
+        ps += [kept(K.ball((x, y, -.08), r, r * .7, r * .8, mat, 7, 4, w="Head")) for x, y, r, mat in ((0, 2.22, .30, "crown"), (.34, 2.03, .22, "crown_g"), (-.34, 2.03, .22, "crown"))]
+        ps += [K.tube([(x * .1, 1.75, -.03), (x, 2.02, -.08)], [.05, .03], "trunk", 3, w="Head", caps=(False, False)) for x in (-.3, 0, .3)]
         return ps + [lit(K.ball((0, 1.33, .15), .07, .09, .04, "glow", 6, 3, w="spine_03"), .55)]
+    at = lambda n: U.rig.bind[n][:3, 3]
     for s, q in SIDES:
-        e = V(q * .042, 1.698, .110)
-        ps.append(lit(K.ball(e, .020, .012, .012, "glow", K.n(8, 6, 4), 3, w="Head"), .8))
-        ps.append(kept(branch(K, [(q * .008, 1.718, .115), (q * .065, 1.748, .118), (q * .135, 1.735, .06)], [.022, .024, .003], "wood", "Head")))
+        ps += twisted(at("upperarm_" + s) + (q * .03, 0, 0), at("lowerarm_" + s), .092, .070, "upperarm_" + s, .8, q)
+        ps += twisted(at("lowerarm_" + s), at("hand_" + s), .074, .068, "lowerarm_" + s, -.9, q)
+        ps += twisted(at("thigh_" + s), at("calf_" + s), .098, .075, "thigh_" + s, .7, q)
+        ps += twisted(at("calf_" + s), at("foot_" + s), .075, .090, "calf_" + s, -.8, q)
         # long claws of root
         for i, z in enumerate((-.05, 0, .05)[:K.n(3, 3, 2)]):
             o = V(q * .80, 1.42 - .012 * abs(i - 1), -.06 + z)
-            ps.append(kept(branch(K, [o, o + (q * .11, .0, z * .5), o + (q * .19, -.07, z * .8), o + (q * .19, -.18, z * .7)], [.032, .026, .018, .002], "bark", "hand_" + s, 5)))
-        ps.append(kept(branch(K, [(q * .79, 1.41, -.01), (q * .84, 1.37, .07), (q * .90, 1.29, .09)], [.028, .020, .002], "bark", "hand_" + s, 5)))
+            ps.append(kept(branch(K, [o, o + (q * .11, .0, z * .5), o + (q * .19, -.07, z * .8), o + (q * .19, -.18, z * .7)], [.032, .026, .018, .002], "trunk", "hand_" + s, 5)))
+        ps.append(kept(branch(K, [(q * .79, 1.41, -.01), (q * .84, 1.37, .07), (q * .90, 1.29, .09)], [.028, .020, .002], "trunk", "hand_" + s, 5)))
         x = U.rig.bind["foot_" + s][0, 3]
         for a, r in ((.15, .30), (-.5, .26), (.85, .28), (1.7, .24), (np.pi, .25), (-2.3, .18))[:K.n(6, 5, 3)]:
             a *= q
             wig = V(np.cos(a), 0, -np.sin(a)) * .035 * (-1) ** int(a * 7)
-            ps.append(kept(branch(K, [(x, .20, -.06), V(x + np.sin(a) * r * .5, .065, -.05 + np.cos(a) * r * .55) + wig, (x + np.sin(a) * r, .008, -.03 + np.cos(a) * r)], [.075, .046, .005], "bark", "foot_" + s)))
+            ps.append(kept(branch(K, [(x, .20, -.06), V(x + np.sin(a) * r * .5, .065, -.05 + np.cos(a) * r * .55) + wig, (x + np.sin(a) * r, .008, -.03 + np.cos(a) * r)], [.075, .046, .005], "trunk", "foot_" + s)))
         # boughs from the shoulders, each with its foliage
         o = V(q * .17, 1.50, -.08)
-        for j, (d, rr) in enumerate(((V(.26, .30, -.06), .14), (V(.44, .13, -.02), .10))[:K.n(2, 2, 1)]):
+        for j, (d, rr) in enumerate(((V(.26, .30, -.06), .15), (V(.44, .13, -.02), .11))[:K.n(2, 2, 1)]):
             end = o + d * (q, 1, 1)
-            ps.append(kept(branch(K, [o, o + d * (q * .5, .7, .5), end], [.050, .034, .012], "bark", "spine_03", 5)))
-            ps += clump(end + (0, .03, 0), rr, "crown", "spine_03", 20 + j + int(q * 3))
+            ps.append(kept(branch(K, [o, o + d * (q * .5, .7, .5), end], [.050, .034, .012], "trunk", "spine_03", 5)))
+            ps += clump(end + (0, .03, 0), rr, ("crown_g", "crown")[j], "spine_03", 20 + j + int(q * 3))
         if K.lod < 2:  # moss hanging from shoulders and arms
             for i, x2 in enumerate((.22, .30, .55, .66)):
                 bone = ("upperarm_" if x2 < .45 else "lowerarm_") + s
                 ps.append(leaf(K, (q * x2, 1.52 if x2 < .45 else 1.45, -.01), (q * .1, -1, .1), (0, .2, 1), .17 + .05 * (i % 2), .075, "moss", bone))
     # the crown on top: branch antlers and masses of leaves, far above the head
-    for j, (end, r) in enumerate((((0, 2.30, -.08), .22), ((.27, 2.14, -.08), .18), ((-.27, 2.14, -.08), .18), ((.45, 1.98, -.11), .13), ((-.45, 1.98, -.11), .13), ((.13, 2.05, -.20), .17), ((-.13, 2.05, -.20), .17))):
+    for j, (end, r) in enumerate((((0, 2.27, -.07), .24), ((.29, 2.15, -.06), .20), ((-.29, 2.15, -.06), .20), ((.48, 1.97, -.10), .15), ((-.48, 1.97, -.10), .15), ((.15, 2.03, -.19), .19), ((-.15, 2.03, -.19), .19))):
         o = V(end[0] * .12, 1.77, -.03)
         mid = (o + end) / 2 + (end[0] * .12, -.03, .02)
-        ps.append(kept(branch(K, [o, mid, end], [.042, .028, .012], "bark", "Head", 5)))
-        ps += clump(V(*end), r, "crown" if j % 3 else "leaf", "Head", j)
+        ps.append(kept(branch(K, [o, mid, end], [.042, .028, .012], "trunk", "Head", 5)))
+        ps += clump(end, r, ("crown", "crown_g", "crown")[j % 3], "Head", j)
     for q in (-1, 1):  # bare antler tips before the leaves
         ps.append(kept(branch(K, [(q * .06, 1.77, .03), (q * .19, 1.90, .06), (q * .23, 2.05, .07)], [.030, .020, .003], "wood", "Head")))
         ps.append(kept(branch(K, [(q * .19, 1.90, .06), (q * .33, 1.94, .08)], [.016, .002], "wood", "Head")))
-    for i, x in enumerate((-.055, -.030, 0, .030, .055)):  # beard
-        L = .30 - 1.6 * abs(x)
-        ps.append(kept(branch(K, [(x * .7, 1.615, .120), (x * 1.2, 1.615 - L * .55, .175), (x * 1.3, 1.615 - L, .165)], [.022, .019, .002], "wood" if i % 2 else "moss", "Head", 5)))
-    for q in (-1, 1):
-        ps.append(kept(branch(K, [(q * .012, 1.645, .14), (q * .07, 1.60, .145), (q * .10, 1.50, .15)], [.018, .016, .002], "wood", "Head", 5)))
-    # the heart: amber light between split bark
-    ps.append(lit(K.ball((0, 1.33, .150), .078, .110, .045, "glow", K.n(9, 7, 5), K.n(6, 4, 3), w="spine_03"), .55))
-    for i, a in enumerate(np.linspace(0, 2 * np.pi, K.n(8, 6, 4), endpoint=False)):
-        d = V(np.sin(a), np.cos(a), 0)
-        ps.append(lit(K.tube([V(0, 1.33, .165) + d * .04, V(0, 1.33, .165) + d * (.135 if i % 2 else .10)], [.022, .001], "glow", 4, w="spine_03", flat=.45), .35))
-        r0, r1 = V(np.sin(a + .39), np.cos(a + .39), 0), V(np.sin(a + .9), np.cos(a + .9), 0)
-        if K.lod < 2:
-            ps.append(branch(K, [V(0, 1.33, .165) + r0 * .095, V(0, 1.33, .175) + r1 * .12, V(0, 1.33, .12) + r1 * .18], [.022, .020, .006], "bark", "spine_03", 5))
+    ps += tree_face() + heart()
     for i, a in enumerate(np.linspace(-np.pi, np.pi, K.n(15, 9, 5), endpoint=False)):  # strands of moss from the hips
         d = V(np.sin(a), 0, np.cos(a))
         front = abs(a) < .4
@@ -524,15 +585,32 @@ def u07():
         return [(nose | claws, "black"), (muzzle, "muzzle"), (np.ones(len(c), bool), "fur")]
     ps = sculpted(BearMan, "own2", (.09, .11, .18), mats)
     ps.append(kept(K.ball((0, 1.657, .342), .036, .027, .024, "black", 9, 5, w="Head")))
-    for q in (-1, 1):
-        ps.append(kept(K.ball((q * .062, 1.722, .160), .017, .015, .012, "black", 7, 4, w="Head")))
-        if K.lod < 2:
-            ps.append(K.ball((q * .060, 1.726, .172), .007, .006, .004, "glow", 5, 3, w="Head"))
-            ps.append(leaf(K, (q * .112, 1.858, -.002), (q * .15, 1, -.1), (0, 0, 1), .075, .065, "muzzle", "Head", two=False))
-            # war paint: strokes under the eyes and on the brow
-            for i, (a, b) in enumerate((((q * .055, 1.690, .185), (q * .155, 1.640, .085)), ((q * .060, 1.660, .185), (q * .140, 1.600, .095)), ((q * .030, 1.765, .165), (q * .075, 1.815, .10)))):
-                m = (V(*a) + b) / 2 + (q * .012, 0, .020)
-                ps.append(K.tube([a, m, b], [.008, .012, .002], "cloth_b", 5, w="Head", flat=.4))
+    if K.lod < 2:  # far away the sculpted head is enough
+        # broad forehead, long rounded muzzle, nose, small eyes, round ears
+        ps.append(kept(K.ball((0, 1.722, .058), .128, .098, .112, "fur", K.n(14, 10, 6), K.n(9, 6, 4), w="Head", smooth=80)))
+        ps.append(kept(K.tube([(0, 1.690, .12), (0, 1.668, .21), (0, 1.652, .29), (0, 1.648, .335)], [.092, .068, .052, .036], "muzzle", K.n(14, 9, 6), w="Head", flat=.86, up=(0, 1, 0), smooth=80)))
+        ps.append(kept(K.tube([(0, 1.745, .13), (0, 1.710, .22), (0, 1.682, .30)], [.042, .032, .018], "fur", K.n(9, 6, 4), w="Head", smooth=80)))
+        ps.append(kept(K.tube([(0, 1.625, .11), (0, 1.605, .22), (0, 1.608, .29)], [.062, .040, .022], "muzzle", K.n(10, 7, 4), w="Head", flat=.7, up=(0, 1, 0), smooth=80)))
+        ps.append(kept(K.ball((0, 1.668, .345), .034, .025, .022, "black", K.n(10, 7, 5), K.n(6, 4, 3), w="Head")))
+        for q in (-1, 1):
+            ps.append(kept(K.ball((q * .064, 1.738, .150), .016, .014, .012, "black", 8, 5, w="Head")))
+            ear = (q * .108, 1.832, .012)
+            ps.append(kept(K.ball(ear, .052, .052, .030, "fur", K.n(11, 8, 5), K.n(7, 5, 3), w="Head")))
+            ps.append(K.ball((ear[0], ear[1], ear[2] + .022), .030, .030, .012, "muzzle", K.n(9, 6, 4), 4, w="Head"))
+            if K.lod < 2:
+                ps.append(K.ball((q * .060, 1.742, .162), .004, .004, .003, "white", 5, 3, w="Head"))
+                ps.append(leaf(K, (q * .022, 1.632, .318), (q, -.25, -.55), (q * .4, 0, 1), .085, .012, "black", "Head", two=False))
+                ps.append(K.tube([(q * .03, 1.770, .150), (q * .075, 1.778, .146), (q * .122, 1.755, .105)], [.010, .014, .003], "fur", 6, w="Head", flat=.6))
+                # blue war paint: on the brow and under the eyes
+                ps.append(K.tube([(q * .014, 1.762, .170), (q * .045, 1.800, .145), (q * .085, 1.815, .100)], [.006, .012, .002], "cloth_b", 5, w="Head", flat=.4))
+                ps.append(K.tube([(q * .055, 1.712, .168), (q * .100, 1.680, .135), (q * .132, 1.645, .070)], [.006, .014, .002], "cloth_b", 5, w="Head", flat=.4))
+                ps.append(K.tube([(q * .050, 1.690, .180), (q * .085, 1.655, .150), (q * .105, 1.610, .100)], [.004, .010, .002], "cloth_b", 5, w="Head", flat=.4))
+        if K.lod < 2:  # large soft tufts: a ruff round the neck and at the cheeks
+            for j, (y, rx, rz, L, m) in enumerate(((1.665, .128, .075, .12, K.n(13, 9)), (1.585, .175, .130, .15, K.n(15, 10)))):
+                for i in range(m):
+                    a = .55 + (2 * np.pi - 1.1) * (i + .5 * j) / m
+                    d = V(np.sin(a), 0, np.cos(a))
+                    ps.append(leaf(K, (d[0] * rx, y, d[2] * rz), d * .55 + (0, -1, 0), d + UP * .4, L, .085, "fur", "Head" if j == 0 else "spine_03"))
 
     def shell(tris, axis, centre, rows, mat, n=None, **kw):
         if K.lod == 2:
@@ -572,6 +650,18 @@ def u07():
         legc = lambda y, q=q: (q * .122, y, np.interp(y, (.1, .5, .9), (-.035, .01, -.01)))
         ps.append(shell(leg[s], "y", legc, [(.60, .040), (.68, .032), (.80, .030), (.88, .020)], "leather", n=B.n(12, 8, 5)))
         ps.append(shell(leg[s], "y", legc, [(.14, .022), (.20, .034), (.34, .026), (.40, .030)], "bronze", n=B.n(12, 8, 5)))
+    for s, q in SIDES:  # tufts of fur at the elbows, layered plates over the hips
+        if K.lod < 2:
+            for i in range(K.n(7, 4)):
+                a = i * 2 * np.pi / K.n(7, 4)
+                d = V(0, np.sin(a), np.cos(a))
+                ps.append(leaf(K, V(q * .46, 1.447, -.07) + d * .085, V(q, 0, 0) + d * .35, d, .13, .075, "fur", "lowerarm_" + s))
+        for i, (y, out, mat) in enumerate(((.99, .300, "bronze"), (.90, .318, "leather"), (.81, .330, "bronze"))):
+            a = np.linspace(.75, 2.35, K.n(7, 5, 3))
+            rows = [np.stack([q * np.sin(a) * (out + dr), np.full(len(a), y + dy) + .03 * (a - 1.55) ** 2, np.cos(a) * (out + dr) * .85 - .01], 1)[::q] for dy, dr in ((0, 0), (-.13, .025))]
+            ps.append(draped(K.cloth(rows, mat, out=None, smooth=30), .5, 1.0, .85))
+            if K.lod == 0:
+                ps.append(draped(K.tube(rows[1], .009, "gold", 4, w="pelvis", caps=(False, False)), .5, 1.0, .85))
     return ps + [weapon(iron_log())]
 
 

@@ -47,7 +47,7 @@
    "name": "Blade Dancer",
    "race": "Elf",
    "tris": [
-    7600,
+    8128,
     1952,
     425
    ],
@@ -94,8 +94,8 @@
    "name": "Thorn Guard",
    "race": "Elf",
    "tris": [
-    8369,
-    1936,
+    8761,
+    1920,
     424
    ],
    "clips": [
@@ -187,9 +187,9 @@
    "name": "Ranger",
    "race": "Elf",
    "tris": [
-    8103,
-    1857,
-    425
+    8336,
+    1842,
+    418
    ],
    "clips": [
     "u04_xbow_idle",
@@ -233,7 +233,7 @@
    "name": "Golden Knight",
    "race": "Elf",
    "tris": [
-    8359,
+    8792,
     1925,
     415
    ],
@@ -280,8 +280,8 @@
    "name": "Dendroid",
    "race": "Elf",
    "tris": [
-    8552,
-    1823,
+    8887,
+    1988,
     280
    ],
    "clips": [
@@ -326,9 +326,9 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8462,
-    1963,
-    440
+    8891,
+    1923,
+    439
    ],
    "clips": [
     "u07_great_idle",

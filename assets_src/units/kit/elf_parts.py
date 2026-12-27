@@ -100,7 +100,7 @@ class Elf(Man):
             ps.append(leaf(k, (q * .114, top - .02, .045), (0, 1, .1), (0, 0, 1), .11, .09, cuff, "calf_" + s, two=False))
         return ps
 
-    def greave(self, s, mat="bronze", trim="gold", heavy=0.0, under="leather", thigh=True):
+    def greave(self, s, mat="bronze", trim="gold", heavy=0.0, under="leather", thigh=True, rims=None):
         """Plate leg: thigh, shin with a keel, leaf knee, layered pointed foot."""
         k = self.k
         ps = self.legging(s, under, .12, .99, .006)
@@ -109,6 +109,9 @@ class Elf(Man):
         ps += self.sabaton(s, mat, .50, .022 + heavy, .085)
         if k.lod == 0:
             ps += self.legging(s, trim, .475, .50, .030 + heavy, rows=[(.475, .030 + heavy), (.50, .034 + heavy)])
+        if rims and k.lod == 0:  # plate edges at thigh and shin
+            for y, t in ((.60, .030), (.715, .032), (.865, .028), (.15, .028), (.30, .030), (.415, .032)):
+                ps += self.legging(s, rims, y, y + .022, t + heavy, rows=[(y, t + heavy + .006), (y + .022, t + heavy)])
         return ps + self.knee(s, mat, trim, heavy)
 
     def knee(self, s, mat="bronze", trim="gold", heavy=0.0):
@@ -128,7 +131,7 @@ class Elf(Man):
             ps += self.sleeve(s, "leather", x0 - .02, x0 + .005, th + .006)
         return ps + self.hands(s, glove) + self.cuff(s, glove, .014, .64)
 
-    def leaf_shoulder(self, s, mats=("bronze", "bronze"), size=1.0, tiers=3, lift=.0):
+    def leaf_shoulder(self, s, mats=("bronze", "bronze"), size=1.0, tiers=3, lift=.0, trim="gold"):
         """A dome on the shoulder and pointed leaves falling down the upper arm."""
         k, q = self.k, dict(SIDES)[s]
 
@@ -147,7 +150,7 @@ class Elf(Man):
                 rows.append(np.stack([x + q * dx * size * np.ones(len(t)), 1.455 + lift - .012 * i + r * rr * np.cos(t), -.062 + r * rr * 1.1 * np.sin(t)], 1))
             ps.append(kept(k.cloth(rows, mats[i % len(mats)], out=(0, 1, 0), w=w, smooth=40, gap=.007)))
             if k.lod == 0:
-                ps.append(k.tube(rows[2], .006, "gold", 4, w=w, caps=(False, False)))
+                ps.append(k.tube(rows[2], .007, trim, 4, w=w, caps=(False, False)))
         return ps
 
     # --- trunk -------------------------------------------------------------------------------------------------------------
@@ -289,17 +292,17 @@ def spear(k, length=2.6, grip=.42):
     lo, hi = -length * grip, length * (1 - grip)
     n = k.n(11, 5, 2)
     path = [(.012 * np.sin(i * 2.1) * (0 < i < n - 1), y, .012 * np.cos(i * 1.7) * (0 < i < n - 1)) for i, y in enumerate(np.linspace(lo, hi, n))]
-    ps = [k.tube(path, np.linspace(.022, .018, n), "wood", k.n(6, 4, 3), w="hand_r")]
-    rows = [[(.012 * t, y, 0), (0, y, z), (-.012 * t, y, 0), (0, y, -z)] for y, z, t in ((hi - .02, .015, 1), (hi + .10, .065, 1), (hi + .20, .050, .8), (hi + .42, .002, .1))]
+    ps = [k.tube(path, np.linspace(.030, .026, n), "trunk", k.n(6, 4, 3), w="hand_r")]
+    rows = [[(.012 * t, y, 0), (0, y, z), (-.012 * t, y, 0), (0, y, -z)] for y, z, t in ((hi - .02, .022, 1), (hi + .11, .090, 1), (hi + .23, .066, .8), (hi + .48, .002, .1))]
     ps.append(k.grid(rows, "steel", w="hand_r", smooth=20, caps=(True, False)))
     if k.lod < 2:
         for i, y in enumerate(np.linspace(hi * .30, hi - .14, k.n(9, 4))):  # thorned vine
             a = i * 2.4
-            ps.append(thorn(k, (0, y, 0), (.085 * np.sin(a), y + .06, .085 * np.cos(a)), .016, "wood", "hand_r"))
+            ps.append(thorn(k, (0, y, 0), (.11 * np.sin(a), y + .08, .11 * np.cos(a)), .022, "wood", "hand_r"))
         ps.append(k.tube([(0, hi - .09, 0), (0, hi + .02, 0)], [.030, .022], "gold", 7, w="hand_r"))
         for q in (-1, 1):
             ps.append(leaf(k, (0, hi - .05, 0), (0, .55, q), (1, 0, 0), .17, .065, "leaf", "hand_r"))
-        ps.append(k.tube([(.022 * np.sin(t * 1.4), hi * .25 + t * .045, .022 * np.cos(t * 1.4)) for t in range(k.n(22, 8))], .007, "moss", 4, w="hand_r", caps=(False, False)))
+        ps.append(k.tube([(.034 * np.sin(t * 1.4), lo * .1 + t * .075, .034 * np.cos(t * 1.4)) for t in range(k.n(22, 8))], .012, "leaf", 4, w="hand_r", caps=(False, False)))
     return merge(ps)
 
 

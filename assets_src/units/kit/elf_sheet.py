@@ -2,7 +2,7 @@
 tools/voice/env/bin/python -m kit.elf_sheet (from assets_src/units)"""
 import json, os, sys
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from .layout import CELL, STRIP_H, STRIP_W
 from .elf_names import CELLS, LAYOUT
 from . import sheet as S
@@ -13,7 +13,7 @@ UNITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def scales(n, step=48):
     """Rows of rounded scales, each with a lit lower rim and shade under the row above."""
     y, x = np.mgrid[0:n, 0:n].astype(float)
-    out = np.full((n, n), .30)
+    out = np.full((n, n), .42)
     half = step / 2
     for r in range(int(n / half) + 3, -3, -1):  # lower rows first, upper rows lie over them
         cy = r * half
@@ -21,7 +21,7 @@ def scales(n, step=48):
         dx = (x - cx + half) % step - half
         d = np.hypot(dx / (step * .56), (y - cy) / (step * .80))
         inside = (d < 1) & (y >= cy - half * .6)
-        v = .34 + .16 * np.clip((y - cy) / step + .35, 0, 1) + .16 * (d > .80) - .08 * (np.abs(dx) < 1.5)
+        v = .47 + .16 * np.clip((y - cy) / step + .35, 0, 1) + .16 * (d > .80) - .08 * (np.abs(dx) < 1.5)
         out = np.where(inside, v, out)
     return out
 
@@ -54,26 +54,35 @@ def main(out):
     m = lambda s, **k: S.material(s, CELL, **k)
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
     p = {"leaf": m(leaf, keep=.3, contrast=.85, gain=.95), "autumn": m(autumn, keep=.3, contrast=.8, gain=1.05), "bark": m(bark, keep=.3, contrast=.85, gain=1.3),
-         "gold": m(gold, keep=.15, contrast=.9, tint=(212, 170, 82)), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(140, 98, 50)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(102, 78, 48)),
+         "gold": m(gold, keep=.15, contrast=.9, tint=(204, 154, 56)), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(140, 98, 50)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(102, 78, 48)),
          "leather": m(leather, keep=.2, contrast=.8, tint=(108, 74, 46)), "wood": m(wood, keep=.2, contrast=1.2, tint=(128, 92, 56)),
-         "cloth_b": (m(weave, repeat=3, keep=.1, contrast=.45, tint=(108, 108, 108)), .2), "cloth_g": m(weave, repeat=3, keep=.1, contrast=.45, tint=(78, 100, 52)),
-         "fur": m(fur, keep=.4, contrast=.85, gain=1.15), "muzzle": m(fur, keep=.3, contrast=.5, tint=(172, 130, 88)), "feather": m(feather, keep=.4, gain=1.1),
+         "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .2), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(78, 100, 52)),
+         "fur": m(fur, keep=.4, contrast=.85, gain=1.15), "muzzle": m(fur, keep=.3, contrast=.5, tint=(140, 100, 64)), "feather": m(feather, keep=.4, gain=1.1),
          "bone": m(wood, keep=.2, contrast=.5, tint=(226, 214, 186)), "hair": m(wood, keep=.2, contrast=.9, tint=(222, 204, 158)),
          "moss": m(fur, keep=.3, contrast=1.0, tint=(92, 110, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(116, 112, 40))}
+    tall = bark[:bark.shape[0] // 2]  # long calm grain for trunks and limbs
+    p["trunk"] = m(S.resize(tall, bark.shape[1], bark.shape[0]), keep=.2, contrast=.5, gain=1.4)
+    p["jerkin"] = m(leather, keep=.2, contrast=.8, tint=(60, 78, 44))
+    p["crown_d"] = m(leaf, keep=.3, contrast=.6, tint=(66, 76, 28))
+    p["crown_g"] = m(leaf, keep=.3, contrast=.8, tint=(162, 132, 42))
     s = np.tile(scales(CELL // 2, 32), (2, 2))
     p["scale"] = (np.dstack([s] * 3), .2)
     p["leafshield"] = leaf_veins(CELL)
     p["black"], p["glow"], p["white"], p["skin"] = flat((18, 16, 14)), flat((255, 184, 56)), flat((238, 236, 222)), flat((184, 140, 110))
     steel = p["gold"].mean(2, keepdims=True)
-    p["steel"] = np.clip(steel / steel.mean() * np.array((182, 190, 198)) / 255, 0, 1)
+    p["steel"] = np.clip(steel / steel.mean() * np.array((172, 170, 164)) / 255, 0, 1)
     p["iron"] = p["steel"] * .48
     # ornaments, boxes on the 2048 sheet
     k = orn.shape[0] / 2048
+    # as simple as the plain surfaces beside them: fine engraving melts into broad strokes
+    im = Image.fromarray((orn * 255).astype("u1")).filter(ImageFilter.MedianFilter(7)).filter(ImageFilter.GaussianBlur(1.2))
+    orn = np.asarray(im, float) / 255
     cut = lambda *b: S.cut_out(orn, [int(v * k) for v in b])
     tree, leaf_o, moon, flower = cut(95, 106, 731, 843), cut(761, 914, 1037, 1277), cut(1126, 906, 1473, 1264), cut(1518, 912, 1892, 1277)
     blue = p["cloth_b"][0]
     p["tree_b"] = S.put(blue * .8, .2, tree, .96)
     p["leaf_e"] = S.put(p["bronze"], 1, leaf_o, .92)
+    p["leaf_au"] = S.put(p["gold"], 1, (leaf_o[0] * .66, leaf_o[1]), .92)
     p["flower_l"] = S.put(p["leather"], 1, flower, .96)
     p["moon_b"] = S.put(blue, .2, moon, .85)
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
@@ -83,7 +92,7 @@ def main(out):
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row
-    like = {"gold": (.44, .40), "bronze": (.48, .35), "bronze_d": (.52, .30), "steel": (.40, .40), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
+    like = {"gold": (.46, .32), "bronze": (.48, .35), "bronze_d": (.52, .30), "steel": (.52, .22), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
             "leafshield": (.55, .15), "leather": (.66, 0), "skin": (.75, 0)}
     surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:
