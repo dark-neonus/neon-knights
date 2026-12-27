@@ -46,4 +46,4 @@ Reference: `worktrees.local/shots/ref_pikemen_preview.png` (or the full picture 
 
 ### New look of all units (player, 2026-12-27)
 References in `worktrees.local/shots/`: `ref2_army_<race>_1.png` (U01 to U07), `ref2_army_<race>_2.png` (U08, U09, U10, U13, U14, U15, U16), `ref2_army_giants.png`; the first, calmer versions are `ref_army_*`. One strong idea for each unit, by the mood of its people: Humans are a holy kingdom of Sun and Lion, Elves an old and eerie forest, the Necropolis a Gothic graveyard whose dead still serve.
-Way of working: details are painted panels cut from the reference, only the silhouette is mesh, coarser levels by script. Order: foot units of the three peoples, then riders, mages, captains, flyers and peasants, giants last.
+Way of working changed after a trial, see [DEVELOPMENT.md](DEVELOPMENT.md) section 4. Order: foot units of the three peoples, then riders, mages, captains, flyers and peasants, giants last.
