@@ -2,13 +2,15 @@
 tools/voice/env/bin/python -m kit.human_sheet (from assets_src/units)"""
 import json, os, sys
 import numpy as np
+from PIL import Image
 from .layout import CELL, STRIP_H, STRIP_W, head_faces
-from .human_names import CELLS, LAYOUT
+from .human_names import CELLS, LAYOUT, KHEAD
 from . import sheet as S
 
 SRC = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, SRC + "/base")
 from gltf import Gltf  # noqa: E402
+PARTS = eval(open(SRC + "/base/atlas.py").read().split("\nPARTS = ")[1].split("}\n")[0] + "}")
 BASE = SRC + "/packs/universal-base-characters/x/Universal Base Characters[Standard]/Base Characters/"
 
 
@@ -55,10 +57,19 @@ def main(out):
         w = int(band.shape[1] * STRIP_H / band.shape[0])
         band = S.resize(band, w, STRIP_H)
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
+    # the horse and the king's face, painted for the older models: copied, so a new face there arrives here by a rebuild
+    im = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float) / 255
+    part = lambda n: im[PARTS[n][1] - 2048:PARTS[n][1] - 2048 + PARTS[n][3], PARTS[n][0]:PARTS[n][0] + PARTS[n][2]]
+    p["horse"] = im[:1024, :1024, :3], im[:1024, :1024, 3]
+    rgb, a = np.zeros((CELL, CELL, 3)), np.ones((CELL, CELL))
+    for n, (x, y, w, h) in KHEAD.items():
+        rgb[y:y + h, x:x + w] = S.resize(part(n)[..., :3], w, h)
+    p["khead"] = rgb, a
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row; soft broad highlights, nothing mirrors
     like = {"steel": (.46, .35), "dark": (.50, .35), "mail": (.55, .30), "gold": (.44, .40), "ramp_g": (.46, .35), "star_s": (.46, .35), "sun_s": (.46, .35), "leather": (.66, 0), "rosette": (.6, .1), "skin": (.75, 0), "white": (.40, .12), "face": (.75, 0)}
-    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
+    like["khead"] = (.7, 0)
+    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.9, 0)] * 8 + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:
         json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)
     print("wrote", out, LAYOUT.size)

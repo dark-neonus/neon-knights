@@ -40,9 +40,8 @@ def run(race, rig, ids, unit):
     Arguments after "--": out folder, cache folder, then a unit id or "join" and ids."""
     out, cache, what, *rest = sys.argv[sys.argv.index("--") + 1:]
     _cached_clips(rig, cache)
-    bake.grid(len(ids))
     if what != "join":
-        u = unit(what) | {"pack": lambda ps, lod: bake.pack(ps, lod, f"{cache}/{what}.shade.npz", ids.index(what))}
+        u = unit(what) | {"pack": lambda ps, lod: bake.pack(ps, lod, f"{cache}/{what}.shade.npz", ids.index(what), len(ids))}
         write(out, race, rig, None, None, {what: u}, {}, None, part=f"{cache}/{what}.part.npz")
         return
     with open(out + "/meta.json") as f:
@@ -57,7 +56,7 @@ def run(race, rig, ids, unit):
     _keep_shared(rig, out, meta["clips"], own)
     meta["clips"] = write_clips(rig, out + "/clips.glb", own)
     meta["units"] = {k: meta["units"][k] for k in sorted(meta["units"])}
-    bake.join(out + "/kit_shade.png", cells)
+    bake.join(out + "/kit_shade.png", cells, len(ids))
     with open(out + "/meta.json", "w") as f:
         json.dump(meta, f, indent=1)
     print("joined", " ".join(rest))

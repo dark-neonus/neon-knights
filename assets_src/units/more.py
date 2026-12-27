@@ -319,7 +319,7 @@ class Beast:
             if lod == 0 and "arms" in u:
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in u["arms"](0)])
             ps = [{**p, "v": p["v"] * self.scale} for p in fit_budget(made, budget)]
-            d = U.pack(ps)
+            d = u["pack"](ps, lod) if "pack" in u else U.pack(ps)
             tris.append(len(d["idx"]) // 3)
             w.j["scenes"][0]["nodes"].append(w.node(name=f"LOD{lod}", mesh=add_mesh(w, f"LOD{lod}", d), skin=sk))
             if lod == 0 and hasattr(self, "rig_of"):  # the same body with real bones only, for legs that are set in the game
