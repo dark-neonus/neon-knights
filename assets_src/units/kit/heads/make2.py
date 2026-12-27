@@ -255,14 +255,12 @@ def deer_paint(p, n):
     o = V(0, .70, .01)
     q = mirrored(p) - o
     bone, stain, wood = rgb(208, 196, 168), rgb(130, 112, 84), rgb(112, 82, 52)
-    c = np.tile(bone, (len(p), 1)) * (.93 + .14 * noise(p, 90, 3))[:, None]
-    c = mix(c, stain, np.clip((noise(p, 45, 5) - .55) * 3, 0, 1) * .7)
-    c = mix(c, stain * .7, soft(np.abs(q[:, 0] - .002 * np.sin(q[:, 1] * 400)) - .0015, .0015) * soft(-(q[:, 1] + .01), .02))  # suture
+    c = mix(np.tile(bone, (len(p), 1)), stain * 1.3, soft(q[:, 1] + .02, .05) * .5)
     c = mix(c, stain * .55, soft(np.linalg.norm((q - (.038, .004, .032)) * (1, 1, .5), axis=1) - .024, .006) * .9)
     c = mix(c, rgb(16, 11, 8), soft(np.linalg.norm((q - (.038, .004, .030)) * (1, 1, .5), axis=1) - .0165, .002))
     c = mix(c, rgb(30, 20, 14), soft(np.linalg.norm((q - (.009, -.096, .116)) * (1, .5, .6), axis=1) - .007, .002))
     horn = soft(along(p, ANTLERS) - .003, .004)
-    wc = np.tile(wood, (len(p), 1)) * (.8 + .5 * noise(p * (1, .4, 1), 160, 7))[:, None]
+    wc = np.tile(wood, (len(p), 1))
     wc = mix(wc, rgb(206, 190, 158), np.clip((p[:, 1] - .90) * 12, 0, 1))
     return mix(c, wc, horn)
 
@@ -292,14 +290,12 @@ def wood_owl_paint(p, n):
     p = p - OO
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     q = mirrored(p)
-    brown, dark, gold, cream = rgb(112, 80, 48), rgb(52, 34, 21), rgb(168, 128, 76), rgb(196, 178, 140)
-    c = rows(np.tile(brown, (len(p), 1)), p - (0, .15, 0), .018, .022, 3, gold, dark, .7)
-    breast = soft(x - .040, .025) * soft(-(z - .020), .025) * soft(y - .155, .02) * soft(.035 - y, .02)
-    bc = np.tile(cream, (len(p), 1)) * (.9 + .2 * noise(p, 130, 4))[:, None]
-    bc = mix(bc, dark, np.clip((noise(p * (1, .3, 1), 170, 6) - .60) * 6, 0, 1) * .85)
-    c = mix(c, bc, breast)
-    wing = soft(chain(q, [(.050, .148, -.006), (.062, .090, -.022), (.034, .016, -.058)], [.024, .030, .005]) - .003, .004)
-    c = mix(c, mix(np.tile(rgb(92, 64, 40), (len(p), 1)), cream * .9, np.clip((.14 - np.abs((y * 34) % 1 - .5)) * 7, 0, 1) * .55), wing * soft(.035 - x, .01))
+    brown, dark, cream = rgb(108, 80, 52), rgb(66, 46, 31), rgb(186, 170, 136)
+    c = np.tile(brown, (len(p), 1))
+    c = mix(c, cream * .84, soft(x - .038, .008) * soft(-(z - .026), .008) * soft(y - .150, .008) * soft(.036 - y, .008))  # breast
+    c = mix(c, dark * 1.15, soft(chain(q, [(.050, .148, -.006), (.062, .090, -.022), (.034, .016, -.058)], [.024, .030, .005]) - .003, .003) * soft(.035 - x, .006))  # wings
+    c = mix(c, dark, soft(.012 - y, .006) * soft(z + .02, .008))  # tail
+    c = mix(c, dark, soft(.250 - y, .006))  # ear tufts
     r = np.hypot(x - .025, y - .206)
     front = soft(-(z - .038), .008)
     c = mix(c, cream * .92, soft(r - .030, .004) * front * soft(y - .242, .006))
@@ -327,71 +323,7 @@ def elephant_front(q):
     return join(.03, d, cap(q, (.075, 1.22, .87), (.108, 1.06, .945), .066, .056), cap(q, (.10, 1.335, .86), (.125, 1.30, .80), .034))
 
 
-def mane_paths():
-    out = []
-    for ring, (r0, r1, count, thick, back) in enumerate(((.115, .235, 9, .050, .0), (.135, .310, 10, .048, .055))):
-        for i in range(count):
-            a = 2 * np.pi * (i + .5 * ring) / count
-            sx, cy = np.sin(a), np.cos(a)
-            if cy < -.75:
-                continue  # the trunk comes out below
-            out.append(([(sx * r0 * .9, 1.335 + cy * r0, .900 - back * .5), (sx * (r0 + r1) * .5, 1.335 + cy * (r0 + r1) * .5 * 1.02, .895 - back), (sx * r1 * .90, 1.335 + cy * r1 * .90 - .095, .815 - back)], (thick, thick * .75, .004)))
-    return out
-
-
-MANE = mane_paths()
-MASK_EYE = (.066, 1.352, .958)
-
-
-def mask_face(q):
-    d = chain(q, [(.006, 1.372, .972), (.072, 1.408, .978), (.148, 1.422, .915)], [.030, .040, .014])  # a brow in a frown
-    d = join(.028, d, chain(q, [(0, 1.390, .950), (0, 1.300, 1.000), (0, 1.262, 1.032)], [.028, .036, .046]))  # nose
-    d = join(.012, d, ell(q, (.042, 1.222, 1.002), (.060, .046, .048)))  # muzzle
-    d = join(.020, d, chain(q, [(.075, 1.330, .920), (.105, 1.270, .925), (.085, 1.205, .920)], [.036, .040, .022]))  # cheek
-    return join(.012, d, cap(q, (0, 1.165, .935), (.045, 1.180, .940), .026, .022))
-
-
-def lion_mask_field(p):
-    q = mirrored(p)
-    head = elephant_front(q)
-    plate = np.maximum.reduce([head - .034, .84 - p[..., 2], np.hypot(p[..., 0] / .18, (p[..., 1] - 1.335) / .215) * .18 - .18])
-    d = join(.018, plate, mask_face(q))
-    for pts, radii in MANE:
-        d = join(.006, d, chain(p, pts, radii))
-    d = carve(.008, d, ell(q, (MASK_EYE[0], MASK_EYE[1], .975), (.042, .024, .034)))
-    return join(.003, d, ell(q, (MASK_EYE[0], MASK_EYE[1], .935), (.034, .019, .022)))
-
-
-def lion_mask_paint(p, n):
-    """Three calm golds; the shape does the rest."""
-    x, y, z = p[:, 0], p[:, 1], p[:, 2]
-    q = mirrored(p)
-    x = np.abs(x)
-    gold, light, deep, dark = rgb(146, 112, 56), rgb(182, 150, 86), rgb(100, 74, 38), rgb(48, 32, 16)
-    c = np.tile(deep, (len(p), 1))
-    best = np.full(len(p), 9.0)
-    for i, (pts, radii) in enumerate(MANE):
-        d = chain(p, pts, radii)
-        sel = (d < .007) & (d < best)
-        best[sel] = d[sel]
-        c[sel] = gold * (1.08 if i % 2 else .86)
-    face = soft(mask_face(q) - .008, .006)
-    c = mix(c, gold * 1.06, np.maximum(soft(np.hypot(x / .17, (y - 1.335) / .20) * .17 - .17, .006), face))
-    c = mix(c, light, face)
-    c = mix(c, deep, soft(np.abs(mask_face(q) - .012) - .006, .004) * .8)
-    c = mix(c, light, np.clip(n[:, 1] * 1.4 - .2, 0, 1) * .5)
-    c = mix(c, dark, soft(ell(q, (0, 1.268, 1.072), (.050, .030, .034)), .004))  # nose
-    c = mix(c, deep, soft(np.abs(x) - .006, .003) * soft(np.abs(y - 1.222) - .024, .004) * soft(-(z - .99), .008))
-    c = mix(c, dark, soft(np.abs(y - 1.190 + x * .55) - .009, .003) * soft(x - .082, .006) * soft(-(z - .95), .008))  # mouth, turned down
-    c = mix(c, dark, soft(chain(q, [(.006, 1.362, .995), (.072, 1.386, 1.000), (.140, 1.402, .945)], [.008, .012, .004]) - .004, .004))  # under the brow
-    e = np.hypot((x - MASK_EYE[0]) / 1.5, y - MASK_EYE[1] - (x - MASK_EYE[0]) * .45)
-    front = soft(-(z - .915), .01)
-    c = mix(c, dark, soft(e - .026, .002) * front)
-    c = mix(c, rgb(255, 172, 40), soft(e - .0205, .002) * front)
-    return mix(c, rgb(255, 232, 150), soft(e - .0100, .003) * front)
-
-
-register("lionmask", lion_mask_field, lion_mask_paint, (-.37, .98, .74), (.37, 1.72, 1.09), .0080, (1900, 600, 200))
+# the golden lion mask lies on it: mask.py
 
 
 # --- the mossy bear's head with antlers ------------------------------------------------------------------------------------------
