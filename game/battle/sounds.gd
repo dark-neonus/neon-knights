@@ -6,7 +6,13 @@ const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hi
 const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U01", "H-U01"]
 const FADE := 4.0 # between moods and pieces
 const HOLD := 20.0 # a mood lasts at least this long
-const CALM := 8.0 # and a new one must have been wanted this long, except a fight
+const CALM := 6.0 # and a new one must have been wanted this long, except a fight
+const RANK := {"day": 0, "night": 0, "sneak": 0, "march": 1, "battle": 2, "siege": 2, "triumph": 3, "danger": 3, "hero": 4} # what is hotter may come in sooner
+const LIFT := {"battle": 1.0, "siege": 1.0, "danger": 1.5, "hero": 2.0, "triumph": 1.0} # decibels
+const LEVEL := -14.0 # loudness the music is held near, before the player's setting
+const DUCK := {"battle": -2.5, "siege": -2.5, "danger": -3.5, "hero": -3.5, "triumph": -3.0, "march": -1.5} # the other sounds under strong music
+const OPEN := {"battle": -4, "siege": -2, "danger": 0, "hero": 0, "triumph": 0, "march": -2} # bars before the first strong one where a mood enters its piece; the others start at the beginning
+const AGAIN := 120.0 # a mood that comes back within this time goes on where it was
 var ear: Camera3D
 var races := ["human", "human"] # own and enemy
 const FOLDER := {"human": "H", "elf": "E", "necropolis": "N"}
@@ -27,6 +33,14 @@ var _wish := "" # the mood wanted now, and since when
 var _since := 0.0
 var night := false # the calm music of the night; a cycle of day and night may change it
 var _next_word := 3.0
+var _cues := {}  # piece -> [beat, first strong second, loudness, loudness every 2 s], see assets_src/audio/cues.py
+var _left := {}  # mood -> [piece, position, when it was left]
+var _clock := 0.0
+var _hero := 0.0 # seconds the hero of the enemy still has his music
+var _piece := ["", ""] # what each player holds
+var _even := [0.0, 0.0] # decibels each of them is lifted
+var _duck: Array[AudioEffectAmplify] = []
+var _bus: Array = [] # [bus, effect] added for the battle
 
 func _ready() -> void:
 	for b in ["Music", "Effects", "Voices"]:
@@ -40,7 +54,10 @@ func _ready() -> void:
 			for u in m.units: _put(_voices, "%s/%s/%s" % [u, "woman" if m.voice.contains("woman") else "man", m.mood], id)
 	# The player hears the music of his own people.
 	var r: String = FOLDER[races[0]]
-	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12"], "sneak": [r + "-T16"], "march": [r + "-T13"], "day": [r + "-T14", r + "-T10"], "night": [r + "-T15"]}
+	_music = {"battle": [r + "-T11", r + "-T01"] + (["H-T08"] if r == "H" else []), "siege": [r + "-T12"], "sneak": [r + "-T16"], "march": [r + "-T13"], "day": [r + "-T14", r + "-T10"], "night": [r + "-T15"],
+		"danger": [r + "-T12", r + "-T11"], "triumph": [r + "-T13", r + "-T10"], "hero": [FOLDER[races[1]] + "-T12", FOLDER[races[1]] + "-T11"]}
+	var cues: JSON = load("res://assets/shared/cues.json"); if cues: _cues = cues.data
+	_mix()
 	night = get_parent().get("options") is Dictionary and get_parent().options.get("weather", "") in ["W06", "W08"] # dusk and night
 	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(Assets.sound(id))))
 	var sim: BattleSim = get_parent().get("sim")
@@ -55,6 +72,19 @@ func _ready() -> void:
 	for i in 6:
 		var p := AudioStreamPlayer.new(); add_child(p); _flat.append(p)
 	for t in _tracks: t.bus = "Music"; t.volume_db = -60; add_child(t)
+
+## Crowds of blows are held down and make room for the music.
+func _mix() -> void:
+	var crowd := AudioEffectCompressor.new(); crowd.threshold = -6; crowd.ratio = 2; crowd.attack_us = 3000; crowd.release_ms = 180
+	for i in 2: _duck.append(AudioEffectAmplify.new())
+	_bus = [["Effects", crowd], ["Effects", _duck[0]], ["Voices", _duck[1]]]
+	for b: Array in _bus: AudioServer.add_bus_effect(AudioServer.get_bus_index(b[0]), b[1])
+
+func _exit_tree() -> void:
+	for b: Array in _bus:
+		var n := AudioServer.get_bus_index(b[0])
+		for i in range(AudioServer.get_bus_effect_count(n) - 1, -1, -1): if AudioServer.get_bus_effect(n, i) == b[1]: AudioServer.remove_bus_effect(n, i)
+	_bus.clear()
 
 func _put(d: Dictionary, k: String, id: String) -> void:
 	if not d.has(k): d[k] = []
@@ -90,16 +120,37 @@ func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> vo
 		if not p.playing:
 			p.stream = _stream(id); p.position = pos; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; p.play(); return
 
-## Friends and enemies are counts near the player.
-func update(dt: float, friends: int, enemies: int, far_enemies: int, moving: bool) -> void:
-	_held += dt; _since += dt
+## The hero of the enemy comes: his people's heavy music for a while.
+func hero(seconds := 45.0) -> void: _hero = seconds
+
+## Friends and enemies are counts near the player. `health`: his share of health. `won`: how near the victory is, 0 to 1.
+func update(dt: float, friends: int, enemies: int, far_enemies: int, moving: bool, health := 1.0, won := 0.0) -> void:
+	_held += dt; _since += dt; _clock += dt; _hero -= dt
 	var want := ("siege" if _by_castle() else "battle") if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "night" if night else "day"
+	if enemies > 0 and (health < .35 or enemies > friends * 3 + 5): want = "danger"
+	elif won > .88 and RANK[want] < 3: want = "triumph"
+	if _hero > 0.0: want = "hero"
 	if want != _wish: _wish = want; _since = 0.0
-	var fight := want in ["battle", "siege"]; var fought := _state in ["battle", "siege"]
-	if _state == "" or want != _state and _held > (40.0 if fight and fought else HOLD) and (fight and not fought and _since > 1.0 or _since > CALM): music(want)
-	elif _tracks[_on].stream and not _tracks[_on].stream.loop and _tracks[_on].get_playback_position() > _tracks[_on].stream.get_length() - FADE: music(_state) # another one of the same mood
-	var fade := dt / (FADE * .5 if fought else FADE) # a fight comes in faster
-	for i in 2: _part[i] = move_toward(_part[i], 1.0 if i == _on else 0.0, fade); _tracks[i].volume_db = linear_to_db(maxf(.7 * sin(_part[i] * PI / 2), .0005)) # equal power, no hole between two pieces
+	var fight: bool = RANK[want] >= 2; var fought: bool = RANK.get(_state, 0) >= 2; var hotter: bool = RANK[want] > RANK.get(_state, -1)
+	var t := _tracks[_on]
+	if _state == "": music(want)
+	elif want != _state and (hotter and (fight and _held > (4.0 if not fought else 15.0) and _since > .6 or _held > HOLD and _since > 3.0) or _held > (30.0 if fought else HOLD) and _since > CALM):
+		if _on_beat(dt, 1 if fight else 4): music(want)
+	elif not t.playing or t.stream and not t.stream.loop and t.get_playback_position() > t.stream.get_length() - FADE: _left.erase(_state); music(_state) # another one of the same mood
+	var fade := dt / (FADE * .4 if fight else FADE) # a fight comes in faster
+	for i in 2: _even[i] = move_toward(_even[i], _lack(i), dt * 3.0); _part[i] = move_toward(_part[i], 1.0 if i == _on else 0.0, fade); _tracks[i].volume_db = linear_to_db(maxf(sin(_part[i] * PI / 2), .0005)) + _even[i] # equal power, no hole between two pieces
+	var low: float = DUCK.get(_state, 0.0) * clampf(Settings.music * 2.0, 0.0, 1.0)
+	for d in _duck: d.volume_db = move_toward(d.volume_db, low, dt * 2.0)
+
+## Decibels a player needs now. The pieces open 5 to 7 dB under their mean and were lost in the noise of battle; their quiet places are lifted most of the way.
+func _lack(i: int) -> float:
+	var cue: Array = _cues.get(_piece[i], []); var lift: float = LIFT.get(_state, 0.0) if i == _on else 0.0
+	return lift + clampf((LEVEL - float(cue[3][clampi(int(_tracks[i].get_playback_position() / 2.0 + .5), 0, cue[3].size() - 1)])) * .8, -1.0, 7.0) if cue else lift
+
+## The piece that plays reaches the end of a beat or bar in this picture.
+func _on_beat(dt: float, beats: int) -> bool:
+	var beat: float = _cues.get(_heard.get("", ""), [0.0])[0] * beats; var t := _tracks[_on]
+	return beat <= 0.0 or not t.playing or fmod(t.get_playback_position() + dt, beat) < fmod(t.get_playback_position(), beat)
 
 func _by_castle() -> bool:
 	if not ear: return false
@@ -108,12 +159,20 @@ func _by_castle() -> bool:
 	return false
 
 func music(state: String) -> void:
+	if _state: _left[_state] = [_heard[_state], _tracks[_on].get_playback_position(), _clock]
 	_state = state; _held = 0.0; _on = 1 - _on
-	# Any of the mood's pieces, but never the one heard last.
-	var list: Array = _music[state].filter(func(id: String) -> bool: return id != _heard.get(state, "") and id != _heard.get("", ""))
-	_heard[state] = (list if list else _music[state]).pick_random(); _heard[""] = _heard[state]
+	var from := 0.0; var back: Array = _left.get(state, [])
+	if back and _clock - back[2] < AGAIN and _stream(back[0]).get_length() - back[1] > 25.0: # goes on where it was, from the start of a bar
+		_heard[state] = back[0]; var bar: float = _cues.get(back[0], [0.0])[0] * 4.0; from = floorf(back[1] / bar) * bar if bar > 0.0 else back[1]
+	else:
+		# Any of the mood's pieces, but never the one heard last.
+		var list: Array = _music[state].filter(func(id: String) -> bool: return id != _heard.get(state, "") and id != _heard.get("", ""))
+		_heard[state] = (list if list else _music[state]).pick_random()
+		var cue: Array = _cues.get(_heard[state], [0.0, 0.0])
+		if OPEN.has(state): from = maxf(cue[1] + OPEN[state] * cue[0] * 4.0, 0.0)
+	_heard[""] = _heard[state]
 	var s: AudioStreamOggVorbis = _stream(_heard[state]); s.loop = _music[state].size() == 1 # the pieces are seamless loops
-	_tracks[_on].stream = s; _tracks[_on].play()
+	_tracks[_on].stream = s; _tracks[_on].play(from); _piece[_on] = _heard[state]; _even[_on] = _lack(_on)
 
 func words(dt: float, pos: Vector3, friends: int, enemies: int) -> void:
 	_next_word -= dt

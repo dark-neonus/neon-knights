@@ -33,6 +33,7 @@ var _near_far := Vector2i.ZERO
 var _match := {}
 var _down := -1.0 # seconds since the player died
 var _ended := false
+var _foes := 0.0 # most enemies there were
 var _view: Image # what the player saw before the pause, for the list of saves
 var _size := 512.0
 var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame: player, simulation, events, drawing, sound and interface
@@ -176,7 +177,7 @@ func _process(dt: float) -> void:
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
 	if world is WorldView and world.day_cycle:
 		world.hour = WeatherPresets.hour_of(_match.get("time", 0.0)); sounds.night = world.is_night()
-	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0); sounds.words(dt, p, _near.x, _near.y)
+	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0, player.state.get("hp", 100.0) / player.state.get("hp_max", 100.0) if player.state.get("alive", false) else 1.0, _won()); sounds.words(dt, p, _near.x, _near.y)
 	_hud()
 	t.append(Time.get_ticks_usec())
 	for i in 5: spent[i] = t[i + 1] - t[i]
@@ -189,6 +190,12 @@ func _process(dt: float) -> void:
 func _ahead() -> void:
 	if get_tree().paused: return
 	_acc -= TICK; sim.step_beside()
+
+## How near the victory is, 0 to 1, for the music.
+func _won() -> float:
+	if _match.is_empty(): return 0.0
+	var foes: float = _match.alive.y + maxi(_match.pool.y, 0); _foes = maxf(_foes, foes)
+	return maxf(1.0 - foes / maxf(_foes, 1.0), float(_match.score.x) / _match.limit if _match.limit > 0 and _match.mode < 2 else 0.0)
 
 ## Ten times a second is enough for what the interface and the music need to know.
 func _look() -> void:
