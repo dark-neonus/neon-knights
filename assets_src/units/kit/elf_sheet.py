@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from .layout import CELL, STRIP_H, STRIP_W
 from .elf_names import CELLS, LAYOUT
+from . import heads
 from . import sheet as S
 
 UNITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -53,22 +54,31 @@ def main(out):
     leaf, autumn, bark, gold, wood, leather, weave, fur, feather = map(sw, range(9))
     m = lambda s, **k: S.material(s, CELL, **k)
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
-    p = {"leaf": m(leaf, keep=.3, contrast=.85, gain=.95), "autumn": m(autumn, keep=.3, contrast=.8, gain=1.05), "bark": m(bark, keep=.3, contrast=.85, gain=1.3),
-         "gold": m(gold, keep=.15, contrast=.9, tint=(204, 154, 56)), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(140, 98, 50)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(102, 78, 48)),
-         "leather": m(leather, keep=.2, contrast=.8, tint=(108, 74, 46)), "wood": m(wood, keep=.2, contrast=1.2, tint=(128, 92, 56)),
-         "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .2), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(78, 100, 52)),
-         "fur": m(fur, keep=.3, contrast=.6, gain=1.15), "muzzle": m(fur, keep=.3, contrast=.5, tint=(140, 100, 64)), "feather": m(feather, keep=.4, gain=1.1),
-         "bone": m(wood, keep=.2, contrast=.5, tint=(226, 214, 186)), "hair": m(wood, keep=.2, contrast=.9, tint=(222, 204, 158)),
-         "moss": m(fur, keep=.3, contrast=1.0, tint=(92, 110, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(116, 112, 40))}
+    p = {"leaf": m(leaf, keep=.3, contrast=.85, gain=.95), "autumn": m(autumn, keep=.3, contrast=.8, gain=1.05), "bark": m(bark, keep=.3, contrast=.85, gain=.95),
+         "gold": np.clip(m(gold, keep=.15, contrast=.9, tint=(146, 114, 58)) * (.72 + .8 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(104, 76, 46)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(72, 56, 38)),
+         "leather": m(leather, keep=.2, contrast=.8, tint=(78, 55, 38)), "wood": m(wood, keep=.2, contrast=1.2, tint=(90, 66, 45)),
+         "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .2), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(40, 62, 44)),
+         "fur": m(fur, keep=.3, contrast=.6, gain=1.0), "muzzle": m(fur, keep=.3, contrast=.5, tint=(122, 94, 68)), "feather": m(feather, keep=.4, gain=1.1),
+         "bone": m(wood, keep=.2, contrast=.5, tint=(190, 178, 150)), "hair": m(wood, keep=.2, contrast=.9, tint=(184, 168, 128)),
+         "moss": m(fur, keep=.3, contrast=1.0, tint=(66, 77, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(82, 84, 44))}
     tall = bark[:bark.shape[0] // 2]  # long calm grain for trunks and limbs
-    p["trunk"] = m(S.resize(tall, bark.shape[1], bark.shape[0]), keep=.2, contrast=.5, gain=1.4)
-    p["jerkin"] = m(leather, keep=.2, contrast=.8, tint=(60, 78, 44))
-    p["crown_d"] = m(leaf, keep=.3, contrast=.6, tint=(66, 76, 28))
-    p["crown_g"] = m(leaf, keep=.3, contrast=.8, tint=(162, 132, 42))
+    p["trunk"] = m(S.resize(tall, bark.shape[1], bark.shape[0]), keep=.2, contrast=.5, gain=1.0)
+    p["jerkin"] = m(leather, keep=.2, contrast=.8, tint=(48, 60, 38))
+    p["crown_d"] = m(leaf, keep=.3, contrast=.6, tint=(46, 54, 30))
+    p["crown_g"] = m(leaf, keep=.3, contrast=.8, tint=(122, 100, 48))
     s = np.tile(scales(CELL // 2, 32), (2, 2))
     p["scale"] = (np.dstack([s] * 3), .2)
-    p["leafshield"] = leaf_veins(CELL)
-    p["black"], p["glow"], p["white"], p["skin"] = flat((18, 16, 14)), flat((255, 184, 56)), flat((238, 236, 222)), flat((184, 140, 110))
+    def muted(a, sat, val):  # the drawings are dark and quiet
+        grey = a @ (.3, .55, .15)
+        return np.clip((grey[..., None] + (a - grey[..., None]) * sat) * val, 0, 1)
+    for name, sat, val in (("leaf", .72, .74), ("autumn", .75, .72), ("leafshield", .72, .72), ("feather", .8, .78), ("scale", 1, 1)):
+        if name == "leafshield":
+            p[name] = leaf_veins(CELL)
+        if name != "scale":
+            p[name] = muted(p[name], sat, val)
+    p["coat"] = m(fur, keep=.1, contrast=.3, tint=(132, 124, 110))  # the grey horse of the wood
+    p["coat_d"] = m(fur, keep=.15, contrast=.4, tint=(70, 64, 57))
+    p["black"], p["glow"], p["white"], p["skin"] = flat((18, 16, 14)), flat((255, 184, 56)), m(fur, keep=.1, contrast=.25, tint=(196, 190, 172)), flat((184, 140, 110))
     steel = p["gold"].mean(2, keepdims=True)
     p["steel"] = np.clip(steel / steel.mean() * np.array((172, 170, 164)) / 255, 0, 1)
     p["iron"] = p["steel"] * .48
@@ -83,18 +93,20 @@ def main(out):
     p["tree_b"] = S.put(blue * .8, .2, tree, .96)
     p["leaf_e"] = S.put(p["bronze"], 1, leaf_o, .92)
     p["leaf_au"] = S.put(p["gold"], 1, (leaf_o[0] * .66, leaf_o[1]), .92)
-    p["flower_l"] = S.put(p["leather"], 1, flower, .96)
-    p["moon_b"] = S.put(blue, .2, moon, .85)
+    p["bearhead"], p["owlhead"] = heads.cell("bear"), heads.cell("owl")  # the sculpted heads of kit/heads
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
         band = S.resize(band, w, STRIP_H)
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
+    # the queen's face, hair and crown, painted for the older models: copied, so a new face there arrives here by a rebuild
+    hero = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float)[3072:4096, 1024:2048] / 255
+    p["hero"] = hero[..., :3], hero[..., 3]
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row
-    like = {"gold": (.46, .32), "bronze": (.48, .35), "bronze_d": (.52, .30), "steel": (.52, .22), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
+    like = {"gold": (.55, .30), "bronze": (.56, .30), "bronze_d": (.52, .30), "steel": (.52, .22), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
             "leafshield": (.55, .15), "leather": (.66, 0), "skin": (.75, 0)}
-    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
+    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.75, 0)] * 3 + [(.6, .1)]  # the last row: the hero's sheet and the hems
     with open(out[:-4] + ".json", "w") as f:
         json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)
     print("wrote", out, LAYOUT.size)
