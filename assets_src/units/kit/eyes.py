@@ -6,7 +6,7 @@ budget survives, so white, iris, pupil, lid line and brow are laid on the face i
 import numpy as np
 
 # Middle of an eye (x to one side, height, front of the eyeball) on the two base bodies.
-MALE, FEMALE = (.0325, 1.699, .079), (.0325, 1.657, .073)
+MALE, FEMALE = (.0325, 1.699, .079), (.0325, 1.703, .071)
 
 
 def surface(v, f):
