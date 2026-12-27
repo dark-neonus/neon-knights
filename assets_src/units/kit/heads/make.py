@@ -89,17 +89,18 @@ def strokes(c, p, centre, freq, amount, seed=3):
 
 # --- lion ----------------------------------------------------------------------------------------------------------------------
 def lion_locks():
+    """Two rings of a few broad locks."""
     out = []
-    for j, (z, r0, length, count, thick) in enumerate(((.030, .100, .085, 12, .030), (-.030, .128, .100, 13, .034), (-.085, .112, .120, 10, .036))):
+    for j, (z, r0, length, count, thick) in enumerate(((.020, .104, .095, 10, .040), (-.055, .120, .130, 11, .046))):
         for i in range(count):
             a = 2 * np.pi * (i + .5 * (j % 2) + .25) / count  # 0 = top
             d = V(np.sin(a), np.cos(a), 0)
             if j == 0 and d[1] < -.80:
                 continue  # the open mouth stays free
-            turn = V(np.cos(a), -np.sin(a), 0) * .018 * np.sign(d[0])  # the locks sweep down at both sides
-            long = length * (1 + .45 * max(-d[1], 0) + .15 * (i % 2)) * (.6 if j == 0 and abs(abs(np.arctan2(d[0], d[1])) - .72) < .35 else 1)
-            pts = [d * r0 * .70 + (0, -.01, z + .015), d * (r0 + long * .38) + turn + (0, -long * .12, z - .030), d * (r0 + long * .55) + turn * 2.2 + (0, -long * .55, z - .075)]
-            out.append((pts, (thick, thick * .75, .006)))
+            turn = V(np.cos(a), -np.sin(a), 0) * .020 * np.sign(d[0])  # the locks sweep down at both sides
+            long = length * (1 + .45 * max(-d[1], 0))
+            pts = [d * r0 * .68 + (0, -.01, z + .015), d * (r0 + long * .36) + turn + (0, -long * .12, z - .028), d * (r0 + long * .56) + turn * 2.2 + (0, -long * .52, z - .070)]
+            out.append((pts, (thick, thick * .74, .004), j))
     return out
 
 
@@ -134,61 +135,56 @@ def lion(p):
     d = join(.003, d, ell(q, (.041, .029, .089), (.015, .012, .013)))
     d = join(.030, d, ell(p, (0, -.020, -.070), (.140, .158, .095)), chain(p, [(0, -.11, -.02), (0, -.19, -.05)], [.070, .022]))
     ear = carve(.006, ell(q, (.112, .098, .010), (.032, .034, .019)), ell(q, (.112, .098, .032), (.019, .021, .015)))
-    for pts, radii in LOCKS:
-        d = join(.011, d, chain(p, pts, radii))
+    for pts, radii, _ in LOCKS:
+        d = join(.005, d, lock(p, pts, radii))
     return join(.008, d, ear)
 
 
+def lock(p, pts, radii):
+    """A flattened lock: a clear plane to the front."""
+    z0 = pts[1][2]
+    flat = np.stack([p[..., 0], p[..., 1], z0 + (p[..., 2] - z0) * 1.45], -1)
+    return chain(flat, [(x, y, z0 + (z - z0) * 1.45) for x, y, z in pts], radii)
+
+
 def lion_paint(p, n):
+    """A few flat calm colours; the shape does the rest."""
     p = lion_short(p)
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     q = mirrored(p)
-    tan, cream, dark, mid = rgb(184, 146, 99), rgb(218, 198, 160), rgb(80, 54, 34), rgb(146, 108, 68)
-    # mane: golden beside the face, dark brown outside and behind
-    r = np.hypot(x, y + .01)
-    k = np.clip((r - .115) / .075 + np.clip((-z - .02) / .10, 0, 1) * .5, 0, 1)
-    c = mix(np.tile(mid * 1.12, (len(p), 1)), dark, k)
-    c = strokes(c, p, (0, 0, -.02), 16, .55)
-    for i, (pts, radii) in enumerate(LOCKS):  # every lock its own tone
-        on = soft(chain(p, pts, radii) - .004, .006)
-        t = np.clip(np.linalg.norm(p - pts[0], axis=1) / np.linalg.norm(np.asarray(pts[2]) - pts[0]), 0, 1)
-        c = mix(c, c * (.80 if i % 3 == 0 else 1.22 if i % 3 == 1 else 1.0), on * .7)
-        c = c * (1 - on * (.42 * (1 - t) ** 1.5 - .14 * t))[:, None]  # dark at the root, sandy at the tip
-    face = soft(ell(p, (0, -.022, .085), (.100, .112, .100)), .030) * soft(-(z - .030), .02)
-    f = strokes(np.tile(tan, (len(p), 1)), p, (0, 0, .05), 26, .20, 9)
-    f = mix(f, mid, soft(cap(p, (0, .085, .080), (0, .012, .172), .026, .014), .016))  # darker stripe down the nose
-    f = mix(f, cream, soft(ell(q, (.030, -.040, .160), (.040, .030, .045)), .012))  # whisker pads
-    f = mix(f, cream, soft(ell(p, (0, -.130, .120), (.050, .030, .060)), .010))  # chin
-    f = mix(f, cream * 1.03, soft(ell(q, (.042, .012, .104), (.022, .008, .022)), .006) * .8)  # under the eyes
-    c = mix(c, f, face)
-    for k, wy in enumerate((.050, .036, .022)):
-        c = mix(c, dark, soft(chain(q, [(0, wy - .006, .150 + .006 * k), (.030, wy + .004, .128)], [.0030, .0015]) - .002, .003) * .75)
-    ear = soft(ell(q, (.112, .098, .010), (.036, .038, .023)), .006)
-    c = mix(c, tan * .9, ear)
-    c = mix(c, rgb(80, 45, 32), soft(ell(q, (.112, .098, .028), (.020, .022, .019)), .006))
-    # nose, lips, mouth, whisker dots
-    c = mix(c, rgb(48, 26, 20), soft(ell(q, (0, .006, .184), (.027, .016, .020)), .003))
-    c = mix(c, rgb(48, 26, 20), soft(cap(q, (0, -.004, .192), (0, -.034, .186), .0035, .0035), .002))
+    tan, cream, mane, deep, dark = rgb(170, 132, 88), rgb(202, 182, 144), rgb(128, 92, 58), rgb(90, 64, 42), rgb(44, 28, 20)
+    c = np.tile(deep, (len(p), 1))
+    best = np.full(len(p), 9.0)
+    for i, (pts, radii, ring) in enumerate(LOCKS):
+        d = lock(p, pts, radii)
+        sel = (d < .006) & (d < best)
+        best[sel] = d[sel]
+        t = np.clip(np.linalg.norm(p[sel] - pts[0], axis=1) / np.linalg.norm(np.asarray(pts[2]) - pts[0]), 0, 1)
+        c[sel] = (mane if ring == 0 else deep * 1.12) * ((.80 if i % 2 else .92) + .30 * t)[:, None]
+    face = soft(ell(p, (0, -.022, .085), (.100, .112, .100)), .012) * soft(-(z - .030), .006)
+    c = mix(c, tan, face)
+    c = mix(c, tan * .82, soft(cap(p, (0, .085, .080), (0, .012, .172), .024, .013), .006) * face)  # the bridge of the nose
+    c = mix(c, cream, soft(ell(q, (.030, -.040, .160), (.040, .030, .045)), .005))  # whisker pads
+    c = mix(c, cream, soft(ell(p, (0, -.130, .120), (.050, .030, .060)), .005))  # chin
+    c = mix(c, tan, soft(ell(q, (.112, .098, .010), (.036, .038, .023)), .004))
+    c = mix(c, dark * 1.5, soft(ell(q, (.112, .098, .028), (.020, .022, .019)), .003))
+    c = mix(c, dark, soft(ell(q, (0, .006, .184), (.029, .018, .022)), .003))
+    c = mix(c, dark, soft(cap(q, (0, -.004, .192), (0, -.034, .186), .0035, .0035), .002))
     m = lion_mouth(q)
-    c = mix(c, rgb(38, 20, 16), soft(m - .013, .003))  # lips
-    c = mix(c, rgb(104, 28, 24), soft(m - .006, .002))
-    c = mix(c, rgb(40, 8, 8), soft(m + .012, .010) * soft(z - .12, .03))  # throat
-    c = mix(c, rgb(150, 76, 70), soft(ell(p, (0, -.108, .110), (.024, .014, .048)), .004) * soft(m - .010, .003))  # tongue
-    for sx in (.020, .032, .043):
-        for sy in (-.026, -.038):
-            c = mix(c, rgb(90, 58, 36), soft(np.linalg.norm(q - (sx, sy, .183 - (sx - .02) * .5), axis=1) - .003, .002))
-    # eyes: dark rim, amber, black pupil, seen from the front
+    c = mix(c, dark, soft(m - .012, .002))
+    c = mix(c, rgb(108, 38, 32), soft(m - .005, .002))
+    c = mix(c, rgb(42, 12, 10), soft(m + .012, .008) * soft(z - .12, .02))
+    c = mix(c, rgb(150, 82, 74), soft(ell(p, (0, -.108, .110), (.024, .014, .048)), .003) * soft(m - .010, .003))
     ex, ey = np.abs(x) - .041, y - .029 - (np.abs(x) - .041) * .28
-    front = soft(ell(q, (.042, .029, .095), (.028, .024, .030)), .004)
+    front = soft(ell(q, (.042, .029, .095), (.028, .024, .030)), .003)
     e = np.hypot(ex / 1.55, ey)
-    c = mix(c, rgb(34, 16, 10), soft(e - .0145, .0015) * front)
-    c = mix(c, rgb(214, 170, 72), soft(e - .0105, .0012) * front)
-    c = mix(c, rgb(16, 8, 6), soft(np.hypot(ex, ey) - .0046, .001) * front)
-    c = mix(c, rgb(255, 244, 214), soft(np.hypot(ex + .003, ey - .003) - .0016, .001) * front)
-    c = mix(c, dark, soft(chain(q, [(.014, .040, .112), (.040, .050, .108), (.070, .044, .088)], [.004, .008, .003]) - .002, .006) * .75)  # frowning brow
+    c = mix(c, dark, soft(e - .0145, .0012) * front)
+    c = mix(c, rgb(196, 148, 56), soft(e - .0095, .0012) * front)
+    c = mix(c, rgb(14, 8, 6), soft(np.hypot(ex, ey) - .0048, .001) * front)
+    c = mix(c, dark, soft(chain(q, [(.014, .042, .112), (.040, .052, .108), (.070, .045, .088)], [.004, .009, .003]) - .002, .003) * .85)  # frowning brow
     for a, b, w in FANGS:
         a, b = lion_short(V(*a)), lion_short(V(*b))
-        c = mix(c, rgb(232, 222, 194), soft(cap(p, a, b, w, .0005) - .0015, .0015))
+        c = mix(c, rgb(222, 212, 184), soft(cap(p, a, b, w, .0005) - .0015, .0015))
     return c
 
 
@@ -247,7 +243,7 @@ def onto(fn, origin, d, far=.35):
 def owl_skull(p):
     """Round full back that widens onto the neck, a face of two planes that meet in a ridge."""
     q = mirrored(p)
-    d = join(.05, ell(q, (0, .028, -.006), (.132, .142, .136)), np.maximum(chain(p, [(0, .000, -.030), (0, -.095, -.036), (0, -.175, -.042)], [.120, .130, .158]), -(p[..., 1] + .192)))
+    d = join(.05, ell(q, (0, .028, -.006), (.132, .142, .136)), np.maximum(chain(p, [(0, .000, -.030), (0, -.100, -.030), (0, -.205, -.028)], [.122, .100, .074]), -(p[..., 1] + .235)))
     d = carve(.010, d, .140 - .34 * np.abs(p[..., 0]) - p[..., 2])
     return join(.02, d, ell(p, (0, -.008, .004), (.108, .146, .128)))  # the man's head stays inside
 
@@ -287,11 +283,11 @@ def owl_rows(lod):
     """Three rows of large flat feather tips about the neck."""
     out = []
     step = (1, 2, 0)[lod]
-    for j, (y, count) in enumerate(((-.030, 9), (-.078, 10), (-.122, 11))):
+    for j, (y, count) in enumerate(((-.012, 9), (-.058, 9))):
         for i in range(count)[::step] if step else ():
             a = 1.35 + (2 * np.pi - 2.7) * (i + .5) / count
             top = onto(owl_skull, (0, y, -.020), (np.sin(a), 0, np.cos(a)))
-            out.append((j,) + lay(owl_skull, top, (0, -1, 0), .085, .062 * (1 + .6 * lod), .012 + .003 * j))
+            out.append((j,) + lay(owl_skull, top, (0, -1, 0), .068, .058 * (1 + .6 * lod), .002))
     return out
 
 
@@ -318,7 +314,7 @@ def owl_paint(p, n):
     breast = soft(y + .070 - .3 * x, .012) * soft(.055 + .5 * (x - .05) - z, .020)
     c = mix(c, rgb(138, 114, 82), breast)
     which, t = on_feathers(p, [f[1:] for f in ROWS[0]])
-    for j, col in enumerate((brown * .92, brown * .76, dark)):
+    for j, col in enumerate((brown * .92, brown * .72)):
         sel = np.isin(which, [i for i, f in enumerate(ROWS[0]) if f[0] == j])
         c[sel] = col * (.84 + .34 * t[sel])[:, None]
     d = owl_disc(p)
@@ -503,8 +499,8 @@ def bear_paint(p, n):
 
 # name: field, paint, box, cell of the grid, triangles of the three levels, loose teeth
 HEADS = {
-    "lion": (lion, lion_paint, (-.27, -.30, -.22), (.27, .24, .22), .0042, (1750, 300, 70), FANGS),
-    "owl": (owl, owl_paint, (-.22, -.24, -.20), (.22, .27, .21), .0036, (560, 220, 70), lambda lod: [f[1:3] for f in ROWS[lod]] + [owl_beak()]),
+    "lion": (lion, lion_paint, (-.27, -.30, -.22), (.27, .24, .22), .0046, (1100, 300, 70), FANGS),
+    "owl": (owl, owl_paint, (-.22, -.27, -.20), (.22, .27, .21), .0036, (600, 220, 70), lambda lod: [f[1:3] for f in ROWS[lod]] + [owl_beak()]),
     "raven": (raven, raven_paint, (-.23, -.20, -.23), (.18, .24, .28), .0036, (1100, 260, 70), []),
     "bear": (bear, bear_paint, (-.21, -.21, -.18), (.21, .28, .30), .0040, (1100, 250, 60), []),
 }
