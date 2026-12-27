@@ -141,9 +141,9 @@
    "name": "Elven Archer",
    "race": "Elf",
    "tris": [
-    8406,
-    1919,
-    440
+    8641,
+    1803,
+    419
    ],
    "clips": [
     "u03_bow_idle",
@@ -187,8 +187,8 @@
    "name": "Ranger",
    "race": "Elf",
    "tris": [
-    8356,
-    1842,
+    8283,
+    1961,
     418
    ],
    "clips": [
@@ -233,9 +233,9 @@
    "name": "Golden Knight",
    "race": "Elf",
    "tris": [
-    8849,
-    1919,
-    415
+    8851,
+    1915,
+    419
    ],
    "clips": [
     "u05_block",
@@ -326,9 +326,9 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8947,
-    1947,
-    431
+    8934,
+    1967,
+    438
    ],
    "clips": [
     "u07_great_idle",

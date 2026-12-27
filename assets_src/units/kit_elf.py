@@ -249,6 +249,11 @@ def owl_head():
         for j, (dx, L) in enumerate(((.085, .14), (.062, .10))):
             ps.append(kept(leaf(K, o + (q * dx, .100 - .012 * j, .055 - .02 * j), (q * (.55 - .2 * j), 1, -.15), (0, 0, 1), L, .050, "feather" if j else "wood", "Head")))
     ps.append(kept(K.tube([face + (0, -.002, .030), face + (0, -.024, .055), face + (0, -.052, .048)], [.016, .012, .001], "bronze_d", K.n(7, 5, 3), w="Head", up=(0, 0, 1))))
+    if K.lod < 2:  # rows of feathers over the crown and the back of the head
+        for j, (y, r, n) in enumerate(((.125, .060, 6), (.085, .112, 10), (.035, .134, 12), (-.015, .130, 12))):
+            for a in np.linspace(.95, 2 * np.pi - .95, K.n(n, max(n - 4, 4))):
+                d = V(np.sin(a), 0, np.cos(a))
+                ps.append(leaf(K, o + d * r + (0, y, -.015), d * .45 + (0, -1, -.1), d + UP * .5, .09, .058, ("feather", "muzzle")[(j + int(a * 3)) % 2], "Head", two=False))
     if K.lod < 2:  # feathers falling over the neck, close to it
         for i, a in enumerate(np.linspace(-2.8, 2.8, K.n(15, 9))):
             d = V(np.sin(a), 0, np.cos(a))
@@ -390,7 +395,7 @@ def bell(at, r=.026, bone="Head"):
 
 def stag_mask():
     """The skull of a stag: a long narrow muzzle that tapers straight forward and down, eye sockets at its sides."""
-    ps = E.skull("cloth_g", 1.05, (0, 0, -.012))
+    ps, hood = [], E.skull("leather", .86, (0, -.015, -.03))
     o = HEAD + (0, .025, .035)
     ps.append(kept(K.ball(o + (0, .035, .035), .074, .066, .072, "bone", K.n(12, 9, 6), K.n(8, 5, 3), w="Head")))
     path = [o + (0, .040, .070), o + (0, -.015, .118), o + (0, -.085, .150), o + (0, -.150, .172), o + (0, -.178, .178)]
@@ -402,7 +407,8 @@ def stag_mask():
         if K.lod < 2:
             ps.append(leaf(K, o + (q * .006, -.130, .192), (q * .35, -1, .20), (q * .2, .3, 1), .048, .014, "black", "Head", two=False))
             ps.append(K.tube([o + (q * .008, .085, .092), o + (q * .012, .000, .140), o + (q * .006, -.110, .178)], [.003, .004, .002], "wood", 4, w="Head"))
-    crown = o + (0, .085, -.005)
+    ps = hood + [{**p, "v": o + (p["v"] - o) * 1.25} for p in ps]  # larger than the head it covers
+    crown = o + (0, .095, .03)
     ps += antlers(crown, 1.15, "wood")
     if K.lod < 2:
         for q in (-1, 1):
@@ -634,12 +640,12 @@ def u07():
         ps.append(kept(K.tube([(0, 1.668, .11), (0, 1.655, .19), (0, 1.650, .245)], [.090, .064, .046], "muzzle", K.n(12, 9, 6), w="Head", flat=.82, up=(0, 1, 0), smooth=180)))
         ps.append(kept(K.ball((0, 1.668, .252), .040, .028, .026, "black", K.n(10, 7, 5), K.n(6, 4, 3), w="Head")))
         for q in (-1, 1):
-            ps.append(kept(K.ball((q * .058, 1.728, .166), .013, .012, .010, "black", 8, 5, w="Head")))
+            ps.append(kept(K.ball((q * .058, 1.728, .178), .015, .013, .011, "black", 8, 5, w="Head")))
             ear = (q * .118, 1.818, .012)
             ps.append(kept(K.ball(ear, .044, .044, .026, "fur", K.n(11, 8, 5), K.n(7, 5, 3), w="Head")))
             ps.append(K.ball((ear[0], ear[1], ear[2] + .020), .022, .022, .010, "black", K.n(9, 6, 4), 4, w="Head"))
-            ps.append(K.tube([(q * .012, 1.750, .170), (q * .048, 1.772, .160), (q * .098, 1.768, .128)], [.005, .009, .002], "cloth_b", 5, w="Head", flat=.4))
-            ps.append(K.tube([(q * .052, 1.700, .172), (q * .094, 1.684, .146), (q * .132, 1.655, .092)], [.005, .010, .002], "cloth_b", 5, w="Head", flat=.4))
+            ps.append(K.tube([(q * .012, 1.752, .188), (q * .050, 1.778, .178), (q * .102, 1.774, .142)], [.007, .012, .002], "cloth_b", 5, w="Head", flat=.5))
+            ps.append(K.tube([(q * .054, 1.702, .192), (q * .100, 1.684, .166), (q * .142, 1.652, .104)], [.007, .013, .002], "cloth_b", 5, w="Head", flat=.5))
             ps.append(K.tube([(q * .024, 1.622, .200), (q * .050, 1.632, .215)], [.006, .002], "black", 4, w="Head"))
 
     armour = []
