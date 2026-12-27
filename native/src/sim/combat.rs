@@ -11,7 +11,7 @@ impl Sim {
             let def = &DEFS[o.kind as usize];
             let l = gap(o, def, at[0], at[2]);
             if o.alive && o.team != team && l < radius && at[1] > o.pos[1] - 3.0 && at[1] < o.pos[1] + 1.2 + def.tall {
-                near.push((j, damage * (1.15 - 0.6 * l / radius)));
+                near.push((j, damage * (1.15 - 0.6 * l / radius) * if fire.is_some() { siege::FIRE_MEN } else { 1.0 }));
             }
         });
         for (j, dmg) in near {
@@ -28,7 +28,7 @@ impl Sim {
         for k in gates {
             self.hurt_gate(k, damage * if fire.is_some() { siege::FIRE_GATE } else { 1.0 });
         }
-        self.hurt_engines(at, radius, damage * 0.5, team);
+        self.hurt_engines(at, radius, damage * if fire.is_some() { 0.8 } else { 0.5 }, team);
     }
 
     /// Breath of a mage of ice: hurts and slows whoever is before him, and freezes those close by.
@@ -196,6 +196,7 @@ impl Sim {
         self.arrows.push(Arrow {
             pos: from,
             prev: from,
+            from: from[1],
             vel: [aim[0] / time, aim[1] / time + 0.5 * GRAVITY * if fire { FLOAT } else { 1.0 } * (time + DT), aim[2] / time],
             team: u.team,
             damage: def.damage,
@@ -214,24 +215,28 @@ impl Sim {
             a.vel[1] -= GRAVITY * DT * if a.fire { FLOAT } else { 1.0 };
             a.life -= DT;
             // Sub-steps of at most about 0.7 m so fast arrows cannot pass through a body.
-            for _ in 0..3 {
+            let own = a.by == self.player.id;
+            let parts = if own && !a.fire { 5 } else { 3 };
+            for _ in 0..parts {
                 let old = a.pos;
                 for k in 0..3 {
-                    a.pos[k] += a.vel[k] * DT / 3.0;
+                    a.pos[k] += a.vel[k] * DT / parts as f32;
                 }
                 // The player's shots meet the buildings as they look, those of the soldiers only their outlines.
-                let own = a.by == self.player.id && !self.solid.is_empty();
+                let own = own && !self.solid.is_empty();
                 let wall = if own { self.solid.crossing(old, a.pos) } else { None };
                 if let Some(k) = wall {
                     a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * (k - 0.05).max(0.0));
                 }
                 let mut hit = NONE;
                 let units = &self.units;
-                self.bodies(a.pos[0], a.pos[2], 0.5, |j| {
+                // A hand's breadth beside him is still a hit of the player's arrow.
+                let near = if a.by == self.player.id && !a.fire { 0.70 } else { 0.45 };
+                self.bodies(a.pos[0], a.pos[2], near + 0.05, |j| {
                     let o = &units[j];
                     let def = &DEFS[o.kind as usize];
                     let y = a.pos[1] - o.pos[1];
-                    if o.team != a.team && y > 0.0 && y < 1.08 * def.tall && gap(o, def, a.pos[0], a.pos[2]) < 0.45 {
+                    if o.team != a.team && y > 0.45 - near && y < 1.08 * def.tall + near - 0.45 && gap(o, def, a.pos[0], a.pos[2]) < near {
                         hit = j as u32;
                     }
                 });
@@ -255,7 +260,9 @@ impl Sim {
                     }
                     let armour = self.defs[o.team as usize][o.kind as usize].armour;
                     let through = if a.pierce { (1.0 - armour * 0.5) / (1.0 - armour) } else { 1.0 };
-                    self.hurt(hit as usize, a.damage * through * if head { HEADSHOT } else { 1.0 }, Some(a.prev), a.by);
+                    // From above it falls harder.
+                    let height = 1.0 + ((a.from - o.pos[1] - 3.0) * 0.012).clamp(0.0, 0.35);
+                    self.hurt(hit as usize, a.damage * through * height * if head { HEADSHOT } else { 1.0 }, Some(a.prev), a.by);
                     return false;
                 }
                 if wall.is_some() {

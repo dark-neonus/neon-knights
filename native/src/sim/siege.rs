@@ -7,8 +7,10 @@ const WALL_HP: [f32; 3] = [4000.0, 1600.0, 4000.0];
 /// Share of a blast that a wall feels, and what one sweep of a beast does to it.
 pub const WALL_HARM: f32 = 0.5;
 /// Fire bites deeper into walls, houses and gates.
-pub const FIRE_HARM: f32 = 4.0;
-pub const FIRE_GATE: f32 = 2.0;
+pub const FIRE_HARM: f32 = 3.2;
+pub const FIRE_GATE: f32 = 1.6;
+/// Share of a fire that living beings feel.
+pub const FIRE_MEN: f32 = 0.6;
 const HOUSE: f32 = 700.0;
 const RAM: f32 = 2000.0;
 /// Metres a second on a ladder, and seconds to raise one.
@@ -671,7 +673,7 @@ mod tests {
                 let b = s.breach_work(gone)();
                 s.take_breach(b);
                 println!("race {race}, house {house}: {n} fireballs of the hero; ground open: {}", !s.terrain.is_blocked(p[0], p[2]));
-                assert!(n <= 5 && (!house || !s.terrain.is_blocked(p[0], p[2])));
+                assert!(n <= 7 && (!house || !s.terrain.is_blocked(p[0], p[2])));
             }
         }
     }
