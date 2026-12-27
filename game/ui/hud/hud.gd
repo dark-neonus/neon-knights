@@ -69,6 +69,8 @@ var edge_amount := 0.
 var trail := 1.        # health bar part that was just lost
 var hurt_flash := 0.
 var hit_left := 0.
+var glint_left := 0.          # the charge is full
+var _hit_frame := -1
 var kill_left := 0.
 var streak := 0
 var streak_left := 0.
@@ -312,14 +314,30 @@ func head() -> void:
 	items.queue_redraw()
 
 
-func hit(kill: bool) -> void:
-	hit_left = .25
+func hit(kill: bool, grade := 1) -> void:
+	if _hit_frame != Engine.get_process_frames(): # of several men in one sweep the first counts
+		_hit_frame = Engine.get_process_frames()
+		_mark(grade, [.16, .22, .4, .28, .4][grade])
 	if kill:
 		kill_left = 1.4
 		streak = streak + 1 if streak_left > 0. else 1
 		streak_left = 5.
 		slain.show()
 		slain.queue_redraw()
+
+
+func parry() -> void:
+	_mark(5, .5)
+
+
+func glint() -> void:
+	glint_left = .25
+
+
+## The shape of the hit mark, see aim.gdshader.
+func _mark(grade: int, time: float) -> void:
+	hit_left = time
+	aim.material.set_shader_parameter("grade", grade)
 
 
 ## angle in radians: 0 = from the front, positive = from the left.
@@ -362,6 +380,8 @@ func _process(delta: float) -> void:
 	hurt_left = (hurt_left - Vector4.ONE * delta).max(Vector4.ZERO)
 	var mat: ShaderMaterial = aim.material
 	mat.set_shader_parameter("hit", minf(1., hit_left / .12))
+	glint_left = maxf(0., glint_left - delta)
+	mat.set_shader_parameter("glint", glint_left / .25)
 	mat.set_shader_parameter("kill", 1. if kill_left > 1. else 0.)
 	mat.set_shader_parameter("hurt_angles", hurt_angles)
 	mat.set_shader_parameter("hurt_alphas", (hurt_left / .7).min(Vector4.ONE))

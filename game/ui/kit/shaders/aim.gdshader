@@ -8,6 +8,8 @@ uniform float charge = 0.0;
 uniform float blocking = 0.0;
 uniform float hit = 0.0;            // opacity of the hit marker
 uniform float kill = 0.0;
+uniform int grade = 1;              // 0 weak, 1 good, 2 perfect, 3 stopped, 4 head, 5 parry
+uniform float glint = 0.0;          // from 1: the charge has just become full
 uniform vec4 hurt_angles = vec4(0.0);
 uniform vec4 hurt_alphas = vec4(0.0);
 uniform vec3 blood : source_color = vec3(0.55, 0.01, 0.0);
@@ -34,7 +36,7 @@ void fragment() {
 	float aa = fwidth(p.x) * 1.4;
 	float r = length(p);
 	vec4 c = vec4(0.0);
-	if (r < 48.0) {
+	if (r < 62.0) {
 		vec2 q = abs(p.x) > abs(p.y) ? abs(p) : abs(p.yx);   // one arm of the cross
 		vec3 light = vec3(0.98, 0.95, 0.88);
 		if (blocking > 0.5) {
@@ -59,9 +61,32 @@ void fragment() {
 		if (hit > 0.0) {
 			vec2 d = abs(vec2(p.x + p.y, p.x - p.y)) * 0.70711;
 			d = d.x > d.y ? d : d.yx;
-			float far = mix(25.0, 36.0, kill);
-			put(c, INK, stroke(d, 9.5, far + 2.0, 4.2, aa) * 0.6 * hit);
-			put(c, mix(light, vec3(0.85, 0.06, 0.03), kill), stroke(d, 11.0, far, 2.6, aa) * hit);
+			float dia = abs(p.x) + abs(p.y);
+			if (kill > 0.5) {
+				put(c, INK, stroke(d, 9.5, 38.0, 4.2, aa) * 0.6 * hit);
+				put(c, vec3(0.85, 0.06, 0.03), stroke(d, 11.0, 36.0, 2.8, aa) * hit);
+			} else if (grade == 0) { // weak: short thin grey ticks
+				put(c, INK, stroke(d, 10.0, 18.0, 2.6, aa) * 0.4 * hit);
+				put(c, vec3(0.6), stroke(d, 11.0, 17.0, 1.3, aa) * hit);
+			} else if (grade == 2 || grade == 4) { // long gold strokes, with a diamond for the best, a ring for the head
+				put(c, INK, stroke(d, 9.5, 36.0, 4.8, aa) * 0.6 * hit);
+				put(c, full, stroke(d, 11.0, 34.0, 3.2, aa) * hit);
+				float mark = grade == 2 ? ring(dia, 40.0, 2.0, aa) : ring(r, 37.0, 2.0, aa);
+				put(c, full, mark * hit);
+			} else if (grade == 3) { // stopped: a steel square, no cross
+				put(c, INK, ring(dia, 22.0, 4.5, aa) * 0.6 * hit);
+				put(c, vec3(0.55, 0.72, 0.9), ring(dia, 22.0, 2.6, aa) * hit);
+			} else if (grade == 5) { // parry: two rings, open above and below
+				float side = smoothstep(0.35, 0.55, abs(p.x) / max(r, 0.001));
+				put(c, INK, ring(r, 36.0, 6.0, aa) * 0.5 * hit * side);
+				put(c, full, (ring(r, 33.0, 2.4, aa) + ring(r, 43.0, 1.6, aa)) * hit * side);
+			} else {
+				put(c, INK, stroke(d, 9.5, 27.0, 4.2, aa) * 0.6 * hit);
+				put(c, light, stroke(d, 11.0, 25.0, 2.6, aa) * hit);
+			}
+		}
+		if (glint > 0.0) { // a ring that closes on the middle
+			put(c, full, ring(r, 30.0 + 26.0 * glint, 2.2, aa) * min(1.0, glint * 2.5));
 		}
 	} else if (r > 150.0) {
 		for (int i = 0; i < 4; i++) {

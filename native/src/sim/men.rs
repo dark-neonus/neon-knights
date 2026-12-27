@@ -272,6 +272,13 @@ impl Sim {
             let wary = squad.is_some_and(|s| s.fire > self.tick);
             u.target = self.find_target(&u, far, !def.ranged, wing, wary, None);
             let mut open = u.target == NONE || self.sees(terrain, &u, &self.units[u.target as usize], &def, u.kind);
+            // Told to, bowmen all shoot at what the hero looks at.
+            if let Some(s) = squad.filter(|s| def.ranged && s.bid == groups::VOLLEY) {
+                let at = self.coarse.nearest(1 - u.team as usize, s.mark.0, s.mark.1, 15.0, 1.0, |o, d| ((o.x - u.pos[0]).hypot(o.z - u.pos[2]) < far).then_some(d));
+                if at != NONE && self.sees(terrain, &u, &self.units[at as usize], &def, u.kind) {
+                    (u.target, open) = (at, true);
+                }
+            }
             if !open && def.ranged && !self.solid.is_empty() {
                 // The nearest is hidden: perhaps one who stands elsewhere is not.
                 let other = self.find_target(&u, far, false, wing, wary, Some(self.units[u.target as usize].pos));
@@ -339,7 +346,8 @@ impl Sim {
                     u.guard = u.guard.max(0.3);
                 }
             }
-            let together = !def.ranged || leads || dist < 16.0 || group.is_none_or(|s| self.volley(&u, s, def.interval * 1.1 + skill.react * 0.33));
+            let bid = squad.filter(|s| s.bid == groups::VOLLEY);
+            let together = !def.ranged || (leads || dist < 16.0) && bid.is_none() || bid.or(group).is_none_or(|s| self.volley(&u, s, def.interval * 1.1 + skill.react * 0.33));
             if in_range && together && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 && (u.guard <= 0.0 || u.cooldown < -0.3) {
                 (u.guard, u.bow) = (0.0, 0.0);
                 u.cooldown = def.interval * (0.9 + 0.2 * dice.roll()) + skill.react * 0.33;
@@ -388,6 +396,7 @@ impl Sim {
             let holds = self.game.as_ref().filter(|_| leads).and_then(|m| m.front(&m.squads[u.squad as usize])).is_some_and(|q| q.stage == FORM);
             let order = group.and_then(|s| if leads { self.ahead(&u, s, if holds { 0.0 } else { skill.sight }) } else { self.beside(&u, s) });
             let order = order.or_else(|| ride.and_then(|p| self.straight(&u, p, f32::MAX)));
+            let order = order.or_else(|| squad.and_then(|s| self.bound(&u, s)));
             let station = order.or_else(|| self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged)));
             if let Some(v) = station {
                 want = v;

@@ -425,6 +425,12 @@ impl BattleSim {
         };
     }
 
+    /// The hero's order to the groups around him, see groups.rs. How many heard him.
+    #[func]
+    fn hero_order(&mut self, bid: u8) -> u32 {
+        self.sim.as_mut().map_or(0, |s| s.hero_order(bid))
+    }
+
     #[func]
     fn player_state(&self, f: f32) -> VarDictionary {
         let s = self.sim.as_ref().expect("setup first");
@@ -437,7 +443,7 @@ impl BattleSim {
         // Share of the waiting time left for each of the hero's arms.
         let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / if matches!(u.kind, sim::PEASANT | sim::WOMAN) { sim::folk_arms(*def, k) } else { sim::hero_arms(*def, k) }.interval).clamp(0.0, 1.0)).collect();
         vdict! {
-            "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
+            "waits" => &waits, "blows" => s.player.blows, "chain" => s.player.chain as i32, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
             "ready" => u.cooldown <= 0.0, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,

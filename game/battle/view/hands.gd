@@ -163,10 +163,13 @@ func _model(id: String) -> Node3D:
 		mi.material_override = _mats[r[0]]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
-func release() -> void:
+func release(third := false) -> void:
 	_strike = 0.0; _combo = _move((_combo + 1) % 4)
+	if third and _combo < 2: _combo = 2 # the third blow of a chain comes from above
 
-func hit() -> void: _freeze = .06
+func hit(time := .06) -> void: _freeze = time
+## Which way the sword sweeps: 1 to the left, -1 to the right, 0 down or ahead.
+func swing_side() -> float: return [1.0, -1.0][_combo] if _combo < 2 else 0.0
 func kick(v: Vector3) -> void: _kick += v
 func look(d: Vector2) -> void: _sway = (_sway + d * .0006).limit_length(.06)
 

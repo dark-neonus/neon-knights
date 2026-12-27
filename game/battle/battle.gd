@@ -10,7 +10,7 @@ const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .002] # shares 
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE, CHAMPION } # order of `What` in sim/mod.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE, CHAMPION, PARRY } # order of `What` in sim/mod.rs
 var _horn := 0 # no other horn of a battle line before this time
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false}
 var sim := BattleSim.new()
@@ -73,6 +73,10 @@ func _ready() -> void:
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
+	player.ordered.connect(func(order: int, heard: int):
+		if heard == 0: hud.order("No captain hears you", 0); return
+		hud.announce(["Follow me!", "Hold the line here!", "Charge!", "Volley!"][order - 1], 0); sounds.own("horn", -9.0))
+	player.charged.connect(func(): hud.glint(); sounds.own("draw", -19.0, 1.8))
 	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
 	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS
 	if respawn.has_signal("chosen"): respawn.connect("chosen", _enter)
@@ -309,6 +313,14 @@ func _order(kind: int, flag: int, team: int) -> void:
 	if text and hud.has_method("order"): hud.order(text, team)
 	if team == 0 or text: sounds.own("horn", -13.0 if team == 0 else -17.0)
 
+## What the player's hit looks, sounds and feels like. grade: 0 weak, 1 good, 2 perfect or third, 3 stopped, 4 head.
+const HITS := [["flesh", -14.0, 1.25], ["flesh", -9.0, 1.0], ["flesh", -5.0, .8], ["block", -8.0, 1.15], ["flesh", -6.0, 1.35]]
+func _struck(grade: int, kill: bool) -> void:
+	hud.hit(kill, grade); player.struck(grade, kill)
+	player.hands.hit(.1 if kill or grade == 2 or grade == 4 else .03 if grade == 0 else .06)
+	sounds.own(HITS[grade][0], HITS[grade][1], HITS[grade][2])
+	if kill or grade == 2: sounds.own("steel", -9.0 if kill else -13.0, 1.0 if kill else .8)
+
 var _pieces: Array[Dictionary] = []
 func _fallen(piece: int) -> void:
 	if _pieces.is_empty(): _pieces = sim.castle_pieces()
@@ -320,7 +332,10 @@ func _events(e: PackedFloat32Array) -> void:
 		var pos := Vector3(e[i + 1], e[i + 2], e[i + 3]); var a := e[i + 4]; var b := e[i + 5]
 		var far := pos.distance_to(ear); var what := int(e[i])
 		match what:
-			PLAYER_HIT: hud.hit(a > 0); player.hands.hit(); sounds.own("steel" if a > 0 else "flesh", -9.0); player.bloodied(effects, pos); continue
+			PLAYER_HIT: _struck(int(b), a > 0); player.bloodied(effects, pos); continue
+			PARRY:
+				hud.parry(); player.struck(2, false); player.hands.hit(.1); sounds.own("block", -4.0, 1.5); sounds.own("steel", -8.0, 1.35); effects.burst("spark", pos + Vector3(0, 1.3, 0))
+				continue
 			HEAD: hud.head(); continue
 			PLAYER_HURT: hud.hurt(a); player.hurt(a, b); continue
 			PLAYER_DIED: _down = 0.0; sounds.own("fall", -4.0); continue

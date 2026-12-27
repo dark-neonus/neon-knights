@@ -80,6 +80,19 @@ impl Sim {
         }
         // The player blocks on purpose.
         let guard = mine && self.player.input.block;
+        // A shield raised just in time turns a blow: nothing gets through, and the attacker staggers.
+        let p = &self.player;
+        if guard && p.guard > 0.0 && p.guard <= PARRY && !from_arrow(from, self.units[i].pos) {
+            let u = self.units[i];
+            if let Some((_, a)) = from.zip(self.units.get_mut(by as usize)).filter(|(f, a)| a.kind != BEAST && dist2(&a.pos, &u.pos) < 25.0 && (f[0] - u.pos[0]) * u.yaw.sin() + (f[2] - u.pos[2]) * u.yaw.cos() > 0.25 * dist2(f, &u.pos).sqrt()) {
+                (a.stun, a.poise, a.strike, a.anim, a.anim_t) = (1.0, 0.0, -1.0, ANIM_HIT, 0.0);
+                let pos = a.pos;
+                (self.player.parried, self.player.open) = (by, tick + 30);
+                self.tell(What::Parry, pos, 0.0, 0.0);
+                return;
+            }
+        }
+        let damage = if by == self.player.id && i == self.player.parried as usize && tick < self.player.open { damage * 1.5 } else { damage };
         #[cfg(test)]
         let bare = self.bare;
         #[cfg(not(test))]
@@ -142,7 +155,9 @@ impl Sim {
             self.events.push(Event { what: What::PlayerHurt, pos, a: facing, b: dmg });
         }
         if by == self.player.id && by != NONE && team != 0 {
-            self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: dmg });
+            let grade = std::mem::replace(&mut self.player.grade, 1);
+            let stopped = blocked || def.armour >= 0.4 && grade < 2;
+            self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: if stopped { 3.0 } else { grade as f32 } });
             self.player.kills += dead as u32;
         }
         if dead {
@@ -220,6 +235,7 @@ impl Sim {
             blast: MAGE_FIRE[0],
             pierce: u.kind == 3,
             through: 0,
+            grade: 1,
         });
     }
 
@@ -278,6 +294,9 @@ impl Sim {
                     let through = if a.pierce { (1.0 - armour * 0.5) / (1.0 - armour) } else { 1.0 };
                     // From above it falls harder.
                     let height = 1.0 + ((a.from - o.pos[1] - 3.0) * 0.012).clamp(0.0, 0.35);
+                    if a.by == self.player.id {
+                        self.player.grade = if head { 4 } else { a.grade };
+                    }
                     self.hurt(hit as usize, a.damage * through * height * if head { HEADSHOT } else { 1.0 }, Some(a.prev), a.by);
                     if own_shot(a, &self.player) && self.gifted(places::PIERCE) {
                         (a.through, a.damage) = (hit + 1, a.damage * 0.8);

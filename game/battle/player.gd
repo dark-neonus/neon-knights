@@ -15,6 +15,9 @@ var _dash := false # dashes through the air as long as the button is held
 var _attack := 0.0
 var _shake := 0.0
 var _roll := 0.0
+var _punch := Vector3.ZERO # the camera thrown by a blow: pitch, yaw, roll
+var _full := 0.0 # seconds the charge has been full
+var _blows := 0 # blows the simulation has let go
 var _hover := 0.0
 var _drop := 0.0
 var _eye := EYE
@@ -38,13 +41,15 @@ var wings: Node3D # set by MagicView: he flies while wings.on
 signal stepped
 signal taken
 signal mounted
+signal charged # the moment of full strength
+signal ordered(order: int, heard: int) # the hero to the groups around him
 
 func _ready() -> void:
 	add_child(cam); cam.add_child(hands); cam.near = .04; cam.far = 3000
 	horse = GhostHorse.new(hands.race); add_child(horse)
 
 func spawned() -> void:
-	state = sim.player_state(1.0); yaw = state.yaw; pitch = -.2 if state.reins else 0.0; _dead = 0.0; _held = false; _attack = 0.0
+	state = sim.player_state(1.0); yaw = state.yaw; pitch = -.2 if state.reins else 0.0; _dead = 0.0; _held = false; _attack = 0.0; _blows = state.blows
 	hands.item = state.item; hands.equip(state.kind); hands.visible = true
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -59,6 +64,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F: _raise = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C: _reins = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R: sim.give_up()
+	elif e is InputEventKey and e.pressed and not e.echo and state.kind == HERO and e.physical_keycode >= KEY_6 and e.physical_keycode <= KEY_9:
+		var order: int = e.physical_keycode - KEY_6 + 1
+		ordered.emit(order, sim.hero_order(order))
 	elif e is InputEventKey and e.pressed and not e.echo and ARMS.has(e.physical_keycode): take(ARMS[e.physical_keycode])
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: take(posmod(hands.item + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), 2 if state.kind in FOLK else 4))
 
@@ -75,9 +83,9 @@ func press(down: bool) -> void:
 	if down: _held = true
 	elif _held:
 		_held = false
-		if hands.charge > 0.0 and state.get("ready", false):
-			_attack = maxf(hands.charge, .02); hands.release(); _shake += .15 * hands.charge
-		hands.charge = 0.0
+		# The simulation keeps a click that comes a little early. Above 1: let go just as it was full.
+		_attack = 1.5 if _full > 0.0 and _full <= .25 else maxf(hands.charge, .02)
+		hands.charge = 0.0; _full = 0.0
 
 func update(dt: float, f: float) -> void:
 	state = sim.player_state(f)
@@ -98,7 +106,14 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	if riding and not _riding: mounted.emit()
 	_riding = riding
 	var guard: bool = block and not state.ranged and not _held
-	if _held and state.ready: hands.charge = minf(hands.charge + dt / (.9 if state.ranged else .45 if state.kind == HERO and state.item == 2 else .65), 1.0)
+	if _held and state.ready:
+		hands.charge = minf(hands.charge + dt / (.9 if state.ranged else .45 if state.kind == HERO and state.item == 2 else .65), 1.0)
+		if hands.charge >= 1.0:
+			if _full == 0.0: charged.emit()
+			_full += dt
+	if hands.charge == 0.0: _full = 0.0
+	if state.blows != _blows:
+		_blows = state.blows; hands.release(state.chain == 3); _shake += .06
 	# The simulation looks along +Z at yaw 0, the camera along -Z.
 	var ahead := Vector2(sin(yaw), cos(yaw)); var side := Vector2(-cos(yaw), sin(yaw))
 	sim.player_input(ahead * walk.y + side * walk.x, yaw, pitch, keys | int(guard) << 3, _attack); _attack = 0.0
@@ -114,8 +129,10 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	hands.update(dt, 0.0 if floats else minf(speed / 1.5, 6.5), running and not riding, guard)
 	if speed > .5 and signf(before) != signf(sin(hands._bob)): stepped.emit()
 	_shake = move_toward(_shake * exp(-7 * dt), 0, dt * .05); _roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
+	_punch *= exp(-11 * dt)
+	var shake: float = Settings.shake / .7 # 1 at the usual setting
 	cam.position = state.pos + Vector3(0, _eye - _drop + _hover - (0.0 if floats else absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5)), 0)
-	cam.rotation = Vector3(pitch + (randf() - .5) * _shake * .12, yaw + PI + (randf() - .5) * _shake * .12, _roll + (randf() - .5) * _shake * .1)
+	cam.rotation = Vector3(pitch + (_punch.x + (randf() - .5) * _shake * .12) * shake, yaw + PI + (_punch.y + (randf() - .5) * _shake * .12) * shake, _roll + (_punch.z + (randf() - .5) * _shake * .1) * shake)
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
 	if wings: wings.ride(self, dt)
 	var near := 1.5 if state.kind == HERO and state.item == 3 or state.kind == FIRE_MAGE else 1.0 if state.kind == ICE_MAGE else 3.0 # how much closer things look while he aims
@@ -128,8 +145,17 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 func bloodied(effects: Effects, at: Vector3) -> void:
 	if not state.get("ranged", true) and at.distance_to(cam.position) < 7: effects.blade = minf(1., effects.blade + .22)
 
+## His blow went home: a short throw of the view along the swing, stronger the better it was.
+func struck(grade: int, kill: bool) -> void:
+	var k: float = 3.5 if kill else [1.0, 2.0, 3.5, 2.0, 3.0][grade]
+	var side := hands.swing_side()
+	_punch = Vector3(-.004 if side != 0.0 else -.009, side * .009, side * -.006) * k
+	_shake += .03 * k
+
+## Away from the blow. angle: 0 = from the front, positive = from the left.
 func hurt(angle: float, damage: float) -> void:
-	_shake += clampf(damage / 45.0, .15, .9); _roll += .10 * signf(angle) * minf(absf(angle), 1.0); _drop += minf(damage * .004, .16)
+	_shake += clampf(damage / 45.0, .15, .9); _roll += .10 * signf(angle) * minf(absf(angle), 1.0) * Settings.shake / .7; _drop += minf(damage * .004, .16)
+	_punch = Vector3(cos(angle), -sin(angle), 0) * clampf(damage / 500.0, .02, .08)
 	hands.kick(Vector3(signf(angle) * .05, -.05, .08))
 
 func _fall(dt: float) -> void:
