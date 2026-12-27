@@ -40,7 +40,8 @@ Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `ga
 | E-U04 E-U06 to E-U11, N-U04 N-U06 to N-U11 and their arms | `assets_src/units/elf2.py`, `necropolis2.py`, `more.py`, `giants.py` (`scripts/races.sh`) | Dendroid, bears, abomination, ghost, unicorn, black horse and spider generated; elf bodies and hair from the packs above |
 | E-U01 E-U02 E-U03 E-U05, N-U01 N-U01b N-U02 N-U03 N-U05 and their arms | `assets_src/units/` (`scripts/races.sh`) | Elf bodies, hair and part of the clothes from the packs above; skeletons, armour, leaves, ears and textures generated |
 | Proportions, stance, gait and own clips of every unit; robes of the lich, the ghost and Dracula; baked shade | `assets_src/base/forms.py` | One row of numbers per unit (`FORMS`). The mesh and its bones are stretched together, then all 16 clips are made again for that body. `COLOR.r` = shade, `COLOR.g` = worn edges, `COLOR.b` = height in a flame |
-| N-U12 Dracula | `n_dracula` in `assets_src/units/necropolis2.py` | Own model in the spirit of the character; no asset copied. Hands from the packs above |
+| H-U12 King, E-U12 Elf Queen, N-U12 Dracula | `assets_src/units/heroes.py`, their cloth, plate and faces painted by `hero_paint.py` (last row of `beasts.png`), shade of the near model baked by Cycles into `hero_shade.png` | Own models, no asset copied; hands of the queen and of Dracula from the packs above |
+| `game/assets/shared/cues.json` | `assets_src/audio/cues.py` | Beat, first strong place and loudness curve of each piece, measured |
 | H-U11-rig E-U11-rig N-U11-rig | `giants.py`, `more.py` | Beasts with real bones; their legs are described in `rig` of meta.json |
 | E-W, N-W 01 02 03 05 06 07 | `assets_src/units/` | Weapons and shields |
 | H-B 01 to 19, X-S01 to X-S04 | `assets_src/buildings/` (`scripts/buildings.sh`) | Human castle pieces and siege engines with their textures; no third-party parts |

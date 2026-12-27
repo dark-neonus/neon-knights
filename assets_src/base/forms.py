@@ -293,6 +293,7 @@ def veil(ps, cape=()):
 
 # --- baked shade -------------------------------------------------------------------------------------------------------------
 RAYS = [Vector(norm(q)) for q in np.random.default_rng(5).normal(size=(20, 3))]
+FINE = [Vector(norm(q)) for q in np.random.default_rng(5).normal(size=(96, 3))]  # heroes
 
 
 def shade(d, light=None, tip=None):
@@ -310,7 +311,7 @@ def shade(d, light=None, tip=None):
     for n, i in enumerate(first):
         nn, p = Vector(d["nor"][i]), Vector(pos[i])
         o, free, tot = p + nn * reach * .035, 0.0, 0.0
-        for r in RAYS:
+        for r in FINE if d.get("fine") else RAYS:
             c = r.dot(nn)
             if c < 0:
                 r, c = -r, -c

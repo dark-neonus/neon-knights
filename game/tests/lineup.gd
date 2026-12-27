@@ -23,6 +23,10 @@ func _ready() -> void:
 	var cam := Camera3D.new(); cam.fov = 24; cam.far = 2000; add_child(cam)
 	var size := get_viewport().get_visible_rect().size; var deep := rows.size() - 1; var far := maxf(wide * step / (size.x / size.y), (rows.size() * .62 + .45) * step) / 2 / tan(deg_to_rad(12.0)) * 1.04
 	var mid := Vector3(0, step * .42, -deep * step * .55); cam.look_at_from_position(mid + Vector3(0, .32 if deep else .10, 1).normalized() * far, mid)
-	if OS.has_environment("FACES"): mid = Vector3(0, 1.66, 0); cam.look_at_from_position(mid + Vector3(0, .02, far), mid); ground.hide() # FACES=1: heads from close by
 	for i in 12: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args[0]); get_tree().quit()
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args[0])
+	for i in int(OS.get_environment("FACES")): # FACES=3: then the heads of the first three from close by, <picture>.<n>.png
+		var head := Vector3((i - (wide - 1) / 2.0) * step, 1.66, 0); cam.fov = 14; cam.look_at_from_position(head + Vector3(0, .05, 2.6), head)
+		for k in 3: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s.%d.png" % [args[0], i])
+	get_tree().quit()

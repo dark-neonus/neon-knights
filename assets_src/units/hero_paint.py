@@ -9,7 +9,7 @@ rng = np.random.default_rng(12)
 LOOK = {
     "H": dict(ground=(.60, .60, .62), gold=(.96, .72, .28), damask=(.74, .69, .58), metal=(.56, .60, .67), lining=(.62, .07, .08), hair=(.40, .29, .20), skin=(.80, .57, .44), iris=(.24, .45, .66), lip=(.62, .32, .28), brow=(.24, .16, .10)),
     "E": dict(ground=(.60, .64, .60), gold=(.98, .80, .42), damask=(.86, .87, .78), metal=(.88, .72, .40), lining=(.24, .42, .20), hair=(.90, .80, .56), skin=(.92, .73, .62), iris=(.16, .62, .34), lip=(.78, .33, .34), brow=(.52, .38, .20)),
-    "N": dict(ground=(.40, .40, .44), gold=(.86, .60, .26), damask=(.115, .10, .125), metal=(.25, .25, .29), lining=(.52, .02, .04), hair=(.80, .80, .84), skin=(.80, .79, .82), iris=(.95, .08, .04), lip=(.45, .08, .10), brow=(.30, .29, .33)),
+    "N": dict(ground=(.40, .40, .44), gold=(.86, .60, .26), damask=(.115, .10, .125), metal=(.25, .25, .29), lining=(.52, .02, .04), hair=(.80, .80, .84), skin=(.87, .80, .77), iris=(.72, .10, .06), lip=(.56, .20, .21), brow=(.20, .17, .19)),
 }[WHO]
 
 
@@ -199,7 +199,7 @@ def damask(d, w, h):
         for i in range(-1, n + 1):
             x, y = (i + .5 + .5 * (j % 2)) * g, j * g * 1.2
             SMALL(d, x, y, g * .26)
-            for k in (-1, 1): d.line([(x, y - g * .62), (x + k * g * .5, y), (x, y + g * .62)], fill=170, width=max(1, int(g * .025)), joint="curve")
+            for k in (-1, 1): d.line([(x, y - g * .62), (x + k * g * .5, y), (x, y + g * .62)], fill=70, width=max(1, int(g * .025)), joint="curve")
 
 
 def filigree(d, w, h):
@@ -233,9 +233,9 @@ def face():
     ax = np.abs(X); c = np.ones((n, n, 3)) * np.array(LOOK["skin"])
     g = lambda x, y, sx, sy: np.exp(-((ax - x) / sx) ** 2 - ((Y - y) / sy) ** 2)[..., None]
     mix = lambda c, col, a: c * (1 - np.clip(a, 0, 1)) + np.array(col) * np.clip(a, 0, 1)
-    red = {"H": (.74, .40, .31), "E": (.93, .52, .46), "N": (.60, .55, .66)}[WHO]; dark = np.array(LOOK["skin"]) * {"H": (.55, .47, .45), "E": (.70, .55, .52), "N": (.38, .32, .42)}[WHO]
+    red = {"H": (.74, .40, .31), "E": (.93, .52, .46), "N": (.80, .62, .62)}[WHO]; dark = np.array(LOOK["skin"]) * {"H": (.55, .47, .45), "E": (.70, .55, .52), "N": (.60, .52, .56)}[WHO]
     c = mix(c, red, .45 * g(.048, 1.680, .022, .018) + .35 * g(0, 1.688, .014, .014))
-    c = mix(c, dark, (.62 if WHO == "N" else .40) * g(.030, 1.724, .024, .013) + .55 * g(.022, 1.716, .010, .012) * (WHO == "N") + .45 * g(.0155, 1.708, .006, .022) + .35 * g(0, 1.627, .016, .005) + (.65 if WHO == "N" else .28) * g(.064, 1.655, .014, .030))
+    c = mix(c, dark, (.50 if WHO == "N" else .40) * g(.030, 1.724, .024, .013) + .20 * g(.022, 1.716, .010, .012) * (WHO == "N") + .45 * g(.0155, 1.708, .006, .022) + .35 * g(0, 1.627, .016, .005) + (.38 if WHO == "N" else .28) * g(.064, 1.655, .014, .030))
     c = mix(c, np.minimum(np.array(LOOK["skin"]) * 1.22, 1), .55 * g(0, 1.705, .006, .028) + .45 * g(.050, 1.700, .016, .008) + .30 * g(0, 1.775, .040, .018) + .3 * g(0, 1.612, .012, .008))
     c = c * (1 + .05 * (noise(n, n, 300) - .5) + .07 * (noise(n, n, 40) - .5))[..., None]
     px = lambda x, y: ((x + .11) / .22 * n * 2, (1.805 - y) / .22 * n * 2)
@@ -264,7 +264,7 @@ def face():
     c = mix(c, dark, layer(lambda d: [line(d, [(x, y + .0040) for x, y in top(k)], .0012) for k in S2], 1.5) * .75)
     def brows(d):
         q = np.random.default_rng(3)
-        arch = {"H": (.0010, .0100, .0050), "E": (.0110, .0040, .0018), "N": (.0175, .0040, .0036)}[WHO]  # rise, thickness, end
+        arch = {"H": (.0010, .0100, .0050), "E": (.0110, .0040, .0018), "N": (.0095, .0060, .0028)}[WHO]  # rise, thickness, end
         for k in S2:
             for _ in range(170):
                 u = q.random(); x = .012 + .040 * u; y = 1.7365 + arch[0] * u + .004 * np.sin(np.pi * u) + (q.random() - .5) * (arch[1] * (1 - u) + arch[2] * u) * .8
@@ -277,7 +277,7 @@ def face():
     c = mix(c, LOOK["lip"], lips * .85); c = mix(c, np.minimum(np.array(LOOK["lip"]) * 1.5, 1), lips * .5 * g(.004, 1.6365, .010, .0018))
     c = mix(c, np.array(LOOK["lip"]) * .30, layer(lambda d: line(d, [(-hw * 1.05 + 2.1 * hw * q, m + (.0016 if WHO == "E" else -.0004) * (2 * q - 1) ** 2) for q in t], .0012), .8))
     c = mix(c, dark * .5, layer(lambda d: [d.ellipse([*px(k * .0062 - .0026, 1.6765), *px(k * .0062 + .0026, 1.6735)], fill=255) for k in S2], 2) * .8)
-    if WHO != "E":  # folds of age
+    if WHO == "H":  # folds of age
         c = mix(c, dark * .8, layer(lambda d: [line(d, [(k * (.015 + .017 * q ** .8), 1.678 - .036 * q) for q in t], .0014) for k in S2] + [line(d, [(k * .0045, 1.735), (k * .0060, 1.748)], .0012) for k in S2] + [line(d, [(x * .036, y + .002 * np.cos(x * 2.2)) for x in np.linspace(-1, 1, 14)], .0010) for y in (1.764, 1.774)] + [line(d, [(k * .050, 1.716 + a), (k * .060, 1.717 + 2.2 * a)], .0009) for k in S2 for a in (-.003, .001, .005)], 1.8) * .60)
     if WHO == "H":  # beard on the skin under the tufts, and a scar
         b = np.clip((1.668 - Y) / .012, 0, 1) * np.clip((ax - .020 + np.clip(1.632 - Y, 0, 1) * 6) / .008, 0, 1) + np.exp(-((Y - 1.6535) / .0050) ** 2) * (ax < .030)
@@ -305,8 +305,8 @@ rgb, tint = embroider(metal(1024, 256, np.array(g) * .42), np.zeros((256, 1024))
 put(1536, 512, 512, 128, rgb, tint)
 put(1536, 640, 512, 128, metal(1024, 256, np.array(g) * 1.02, .2), np.zeros((256, 1024)))
 y, x = np.mgrid[0:256, 0:1024]
-hair = np.repeat(noise(256, 1024, 230)[:1], 256, 0) * .55 + np.repeat(noise(256, 1024, 120)[:1], 256, 0) * .5 + .12 * noise(256, 1024, 60)
-put(1536, 768, 512, 128, np.array(LOOK["hair"])[None, None] * (.45 + hair)[..., None], np.zeros((256, 1024)))
+hair = np.repeat(noise(256, 1024, 230)[:1], 256, 0) * .32 + np.repeat(noise(256, 1024, 120)[:1], 256, 0) * .36 + .12 * noise(256, 1024, 60)
+put(1536, 768, 512, 128, np.array(LOOK["hair"])[None, None] * (.60 + hair)[..., None], np.zeros((256, 1024)))
 rgb, tint = embroider(fabric(1024, 256, LOOK["lining"], .12), np.zeros((256, 1024)), sheet(1024, 256, lambda d, w, h: [SMALL(d, (i + .5) * w / 9, h * (.3 if i % 2 else .7), h * .10) for i in range(9)]), np.array(LOOK["lining"]) * 1.5, shadow=.2)
 put(1536, 896, 512, 128, rgb, tint)
 Image.fromarray((np.clip(np.vstack([OUT, np.repeat(TINT[..., None], 3, 2)]), 0, 1) * 255).astype("u1")).save(sys.argv[2])

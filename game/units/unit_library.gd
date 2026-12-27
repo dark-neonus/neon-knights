@@ -39,6 +39,7 @@ func _init(race := "human") -> void:
 	material.set_shader_parameter("bones", ImageTexture.create_from_image(img))
 	material.set_shader_parameter("atlas", load(dir + "atlas.png"))
 	material.set_shader_parameter("beasts", load(dir + "beasts.png"))
+	if ResourceLoader.exists(dir + "hero_shade.png"): material.set_shader_parameter("shade", load(dir + "hero_shade.png"))
 	ghost = material.duplicate(); ghost.shader = load("res://shaders/ghost.gdshader")
 
 ## What a unit is drawn with: ghosts let the light through.
@@ -81,8 +82,11 @@ func mesh(id: String, lod: int) -> ArrayMesh:
 	var out := []; out.resize(Mesh.ARRAY_MAX)
 	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]: out[k] = a[k]
 	out[Mesh.ARRAY_CUSTOM0] = custom
+	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if a[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array and a[Mesh.ARRAY_CUSTOM0].size() == n * 2: # the hero's place on his baked shade
+		out[Mesh.ARRAY_CUSTOM1] = a[Mesh.ARRAY_CUSTOM0]; flags |= Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, flags)
 	root.free()
 	_cache[key] = m
 	return m

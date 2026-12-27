@@ -8,18 +8,41 @@ HEAD_ONLY = lambda v: np.eye(len(BONES))[[IDX["Head"]] * len(v)]
 
 
 # --- heads: the face is painted from the front and lies on x -.11 to .11, y 1.585 to 1.805 ------------------------------------
-def visage(fn, hair, lod, tris=(2100, 420, 90)):
+def true(p, fn):
+    """Collapsed corners go back onto the sculpted surface and take its own normals, so that few triangles look smooth."""
+    def slope(v, e=.0022):
+        g = np.stack([fn((v + d)[None, None])[0, 0] - fn((v - d)[None, None])[0, 0] for d in np.eye(3) * e], -1)
+        return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+    v = p["v"].copy()
+    for _ in range(3):
+        v -= slope(v) * np.clip(fn(v[None, None])[0, 0], -.004, .004)[:, None] * .8
+    return {**p, "v": v, "nor": slope(v, .0035)}
+
+
+def visage(fn, hair, lod, tris=(2300, 460, 90)):
     """Sculpted head: fn = distance function, hair(x, y, z) -> where the scalp is."""
     def names(c, n):
         return np.where(hair(np.abs(c[:, 0]), c[:, 1], c[:, 2]), "locks", "face")
     p = sculpt(fn, (-.19, 1.47, -.17), (.19, 1.88, .15), pick(lod, .0050, .0065, .0075), pick(lod, *tris), names, "Head", smooth=70)
+    p = true(p, fn)
     t = p["v"][p["f"]]
     on = names(t.mean(1), None) == "face"
     uv = np.stack([(t[..., 0] + .11) / .22, (1.805 - t[..., 1]) / .22], -1)
     p["uv"][on] = atlas.remap(np.clip(uv, .004, .996), "face")[on]
     low = on & (t[..., 1].mean(1) < 1.592)
     p["uv"][low] = atlas.remap(np.clip(np.stack([t[..., 0] * 3 + .5, (1.60 - t[..., 1]) * 6], -1), .02, .98), "flesh")[low]
-    return keep(p) if lod == 0 else p
+    return keep(p) if lod == 0 else {k: q for k, q in p.items() if k != "nor"}  # the others are collapsed once more
+
+
+def placed(p, m):
+    q = S.place(p, m)
+    return {**q, "nor": p["nor"] @ m[:3, :3].T} if len(p.get("nor", ())) > 300 else {k: x for k, x in q.items() if k != "nor"}
+
+
+def elbow(s, lod, mat, r):
+    """Fills the sleeve where the arm bends."""
+    p = S.lathe([(0, -r), (r * .75, -r * .66), (r, 0), (r * .75, r * .66), (0, r)][:: pick(lod, 1, 1, 2)], pick(lod, 10, 6, 4), mat, center=B["lowerarm_" + s], smooth=80)
+    return skin(p, lambda v: (np.eye(len(BONES))[[IDX["upperarm_" + s]] * len(v)] + np.eye(len(BONES))[[IDX["lowerarm_" + s]] * len(v)]) / 2)
 
 
 def drift(v):
@@ -35,7 +58,7 @@ def lock(path, r, lod, w=drift, mat="locks", flat=.45, segs=(5, 4, 3)):
     if lod > 1:
         k = np.unique(np.r_[np.arange(0, len(path), 2), len(path) - 1])
         path, r = path[k], r[k]
-    return sweep(path, r, pick(lod, *segs), mat, w, flat=flat)
+    return sweep(path, r, pick(lod, *segs), mat, w, flat=flat, smooth=85)
 
 
 def mane(lod, length, count, layers=2, front=.62, wide=1.0, wave=.012, r=.024, seed=4):
@@ -122,6 +145,11 @@ def coat(lod, mat, y0, gap, r=(.158, .132), flare=.17, y1=1.03, folds=.03, edge=
     return ps
 
 
+def neck(lod, r):
+    p = S.lathe([(r * 1.35, 1.455), (r * 1.05, 1.50), (r, 1.55), (r, 1.63)], pick(lod, 14, 8, 5), "flesh", center=(0, 0, -.022), smooth=80)
+    return [skin(p, between("neck_01", "Head", 1.53, 1.60))]
+
+
 def ring(lod, r, y, h, mat, bone, rz=.84, z=-.03):
     return S.rigid(S.lathe([(r, -h), (r + .004, 0), (r, h)], pick(lod, 20, 12, 6), mat, rz=rz, center=(0, y, z), smooth=50), bone)
 
@@ -197,7 +225,7 @@ def king_head(lod):
             k = np.cos(a) ** 1.5
             o = V3(np.sin(a) * .072, 1.655 - .046 * k - .004 * t, .012 + .072 * np.cos(a) + .004 * t)
             e = V3(np.sin(a) * (.050 - .014 * k), o[1] - .055 - .125 * k + .018 * t, .034 + .092 * np.cos(a) + .012 * t)
-            ps.append(lock([o, o * .55 + e * .45 + V3(np.sin(a) * .010, 0, .014), o * .2 + e * .8 + V3(.004 * np.sin(i * 2), 0, .006), e], [.016, .0185, .013, .0015], lod, HEAD_ONLY, flat=.62))
+            ps.append(lock([o, o * .55 + e * .45 + V3(np.sin(a) * .010, 0, .014), o * .2 + e * .8 + V3(.004 * np.sin(i * 2), 0, .006), e], [.016, .0185, .013, .0015], lod, HEAD_ONLY, flat=.62) | ({"keep": True} if lod == 0 else {}))
     if lod < 2:
         for s in (-1, 1):
             ps.append(sweep([(s * .001, 1.6610, .1010), (s * .018, 1.6580, .0980), (s * .036, 1.6440, .0820), (s * .047, 1.6240, .0720), (s * .056, 1.6200, .0700)], [.0065, .0085, .0075, .0050, .001], pick(lod, 6, 4), "locks", "Head", flat=.75))
@@ -221,7 +249,7 @@ def lion_mask(lod):
         d = carve(.004, d, ell(q, (.021, .010, .054), (.010, .006, .010)))
         d = carve(.004, d, cap(q, (0, -.034, .076), (.018, -.036, .060), .0060))
         return join(.004, d, cap(q, (.010, -.030, .076), (.010, -.046, .074), .0045, .001))
-    return strip(sculpt(f, (-.14, -.14, -.05), (.14, .14, .11), .0058, pick(lod, 760, 150), "bright", "hand_r", smooth=50))
+    return strip(true(sculpt(f, (-.14, -.14, -.05), (.14, .14, .11), .0046, pick(lod, 620, 150), "bright", "hand_r", smooth=50), f))
 
 
 def crown_royal(lod):
@@ -259,7 +287,7 @@ def royal_sword(lod=0):
 def human_king(lod):
     """King in engraved plate: closed crown, long beard, ermine, golden lions on the shoulders, tabard and a great cape with the cross of the city."""
     limb_, torso_, n = U.limb, firm(U.torso, lod), pick(lod, 16, 10, 6)
-    ps = king_head(lod) + crown_royal(lod)
+    ps = king_head(lod) + crown_royal(lod) + neck(lod, .060)
     ps += [torso_([(-.02, .036), (.18, .040), (.42, .052), (.66, .066), (.86, .054), (.98, .020)], pick(lod, 13, 8, 4), "engraved", arc=(-1.55, 1.55), smooth=50),
            torso_([(-.02, .036), (.45, .044), (.86, .044), (.98, .018)], pick(lod, 9, 6, 3), "engraved", arc=(1.55, 2 * np.pi - 1.55), smooth=50), ring(lod, .176, 1.005, .030, "braid", "pelvis", rz=.90)]
     if lod < 2:
@@ -276,8 +304,8 @@ def human_king(lod):
             w[:, IDX["thigh_" + s]], w[:, IDX["pelvis"]] = t, 1 - t
             ps.append({**p, "w": w})
         ps += dome(s, lod, .122, "engraved", lift=.004, out=.012) + (dome(s, lod, .108, "engraved", lift=-.040, out=.050, low=1.5) if lod < 2 else [])
-        ps.append((keep if lod == 0 else dict)(skin(S.place(lion_mask(lod), aim(B["upperarm_" + s] + [sg * .070, .070, .030], (-sg * .35, 1, -.1), (sg * .80, .22, .75))), shoulder(s))))
-        ps += plated_arm(limb_, s, lod, "mail", "engraved") + plated_leg(limb_, s, lod, "engraved") + [sabaton(s, lod)]
+        ps.append((keep if lod == 0 else dict)(skin(placed(lion_mask(lod), aim(B["upperarm_" + s] + [sg * .070, .070, .030], (-sg * .35, 1, -.1), (sg * .80, .22, .75))), shoulder(s))))
+        ps += [elbow(s, lod, "mail", .064)] + plated_arm(limb_, s, lod, "mail", "engraved") + plated_leg(limb_, s, lod, "engraved") + [sabaton(s, lod)]
     # Ermine: a thick collar with black tails, the chain of the kingdom upon it.
     k = pick(lod, 22, 12, 7)
     fur = [[(q * 1.04 * np.sin(a) * (1 + .020 * (-1) ** i * (lod == 0)), y - .045 * np.cos(a) * (j < 2) * (np.cos(a) > 0), q * z * np.cos(a) - .028) for i, a in enumerate(np.arange(k) * 2 * np.pi / k)] for j, (q, y, z) in enumerate(((.236, 1.392, .80), (.258, 1.425, .80), (.225, 1.488, .78), (.145, 1.545, .82), (.098, 1.560, .92), (.088, 1.535, .92)))]
@@ -304,8 +332,8 @@ def human_king(lod):
 def queen_head(lod):
     def f(p):
         q = mirrored(p)
-        d = join(.028, ell(q, (0, 1.745, -.020), (.076, .097, .100)), ell(q, (0, 1.668, .024), (.052, .074, .060)))
-        d = join(.016, d, cap(q, (.043, 1.691, .058), (.064, 1.700, .012), .0125), cap(q, (0, 1.604, .070), (.006, 1.606, .066), .0125))
+        d = join(.028, ell(q, (0, 1.745, -.020), (.076, .097, .100)), ell(q, (0, 1.668, .022), (.055, .074, .061)))
+        d = join(.016, d, cap(q, (.043, 1.691, .058), (.064, 1.700, .012), .0125), cap(q, (0, 1.607, .066), (.008, 1.609, .062), .0150))
         d = join(.010, d, cap(q, (.012, 1.7400, .076), (.054, 1.747, .054), .0085))
         d = carve(.010, d, ell(q, (.0315, 1.7155, .100), (.020, .0110, .022)))
         d = join(.004, d, ell(q, (.0315, 1.7155, .0630), (.0165, .0145, .0145)))
@@ -387,9 +415,10 @@ def elf_queen(fit, body, lod):
         for i in range(pick(lod, 4, 3, 1)):  # shoulders of golden leaves that rise like wings
             p = S.place(leaf((.235, .205, .175, .15)[i], .115 * pick(lod, 1, 1, 1.4), "bright" if i % 2 == 0 else "leaf", bend=(-.10, .22, .50, .75)[i], n=pick(lod, 5, 3, 2)), aim(B["upperarm_" + s] + [sg * (-.050 + .020 * i), .050 - .016 * i, -.010], (sg, .62 - .30 * i, -.12), (0, -1, 0)))
             ps.append(skin(p, shoulder(s)))
-        ps += [limb_("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.08, .007), (.5, .009), (1.04, .010)], m, "damask", s, smooth=65), limb_("lowerarm", "hand", ["lowerarm"], [(-.05, .010), (.5, .009), (.97, .008)], m, "damask", s, smooth=65)]
+        ps += [limb_("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.26, .012), (-.05, .016), (.2, .011), (.5, .009), (1.04, .010)], m, "damask", s, smooth=65), limb_("lowerarm", "hand", ["lowerarm"], [(-.05, .010), (.5, .009), (.97, .008)], m, "damask", s, smooth=65)]
         if lod < 2:
             ps += [limb_("lowerarm", "hand", ["lowerarm"], [(.42, .016), (.55, .017), (.80, .015), (.95, .022)], m, "engraved", s, smooth=50), limb_("upperarm", "lowerarm", ["upperarm"], [(.62, .014), (.66, .020), (.70, .014)], m, "bright", s, smooth=50)]
+        ps.append(elbow(s, lod, "damask", .046))
         # Long open sleeve that falls from the elbow.
         e, h = B["lowerarm_" + s], B["hand_" + s]
         g = np.array([[e + (h - e) * (-.10 + u) + V3(0, .010 - q * (.10 + .38 * u ** 1.6), -.035 - .05 * q) for u in np.linspace(0, 1, pick(lod, 6, 4, 2) + 1)] for q in np.linspace(1, 0, pick(lod, 4, 2, 1) + 1)])[:, ::1 if s == "r" else -1]
@@ -408,10 +437,10 @@ def count_head(lod):
         q = mirrored(p)
         d = join(.030, ell(q, (0, 1.745, -.020), (.079, .100, .103)), ell(q, (0, 1.660, .024), (.055, .082, .062)))
         d = join(.014, d, cap(q, (.046, 1.690, .062), (.068, 1.697, .014), .0140), cap(q, (0, 1.596, .072), (.017, 1.603, .061), .0165))
-        d = join(.009, d, cap(q, (.010, 1.7360, .081), (.058, 1.7525, .056), .0115))
+        d = join(.009, d, cap(q, (.010, 1.7385, .080), (.056, 1.7450, .057), .0105))
         d = carve(.010, d, ell(q, (.0315, 1.7155, .102), (.0200, .0100, .024)))
         d = join(.004, d, ell(q, (.0315, 1.7155, .0645), (.0155, .0135, .0145)))
-        d = carve(.014, d, ell(q, (.064, 1.648, .052), (.014, .032, .030)))
+        d = carve(.014, d, ell(q, (.070, 1.646, .052), (.013, .030, .028)))
         d = join(.007, d, cap(q, (0, 1.734, .083), (0, 1.706, .106), .0080, .0098), cap(q, (0, 1.706, .106), (0, 1.684, .112), .0098, .0080), ell(q, (.0100, 1.6825, .099), (.0080, .0070, .0110)))
         d = join(.005, d, cap(q, (0, 1.6460, .0850), (.018, 1.6430, .0765), .0058), cap(q, (0, 1.6355, .0835), (.013, 1.6365, .0765), .0064))
         return join(.006, d, cap(q, (.078, 1.688, -.012), (.116, 1.768, -.050), .0150, .0025))
@@ -419,9 +448,7 @@ def count_head(lod):
     ps += mane(lod, .46, 19, 2, front=.95, wave=.012, r=.025, seed=21)
     for s in (-1, 1) if lod < 2 else ():
         ps.append(sweep([(s * .001, 1.6600, .0995), (s * .018, 1.6565, .0955), (s * .034, 1.6420, .0800), (s * .042, 1.6200, .0700)], [.0045, .0060, .0045, .0008], pick(lod, 6, 4), "locks", "Head", flat=.7))
-        ps.append(sweep([(s * .010, 1.7385, .0935), (s * .032, 1.7490, .0880), (s * .060, 1.7640, .0620)], [.0045, .0050, .0008], pick(lod, 5, 3), "black", "Head", flat=.7))
-        ps.append(spike((s * .0095, 1.6425, .0905), (s * .0095, 1.6245, .0930), .0034, "white", "Head", 4))
-        ps.append(keep(lit(S.rigid(S.lathe([(0, -.0042), (.0052, 0), (0, .0042)], pick(lod, 7, 4), "leaf", rz=.45, center=(s * .0315, 1.7165, .0790)), "Head"), .9)))
+        ps.append(sweep([(s * .012, 1.7385, .0925), (s * .032, 1.7465, .0870), (s * .057, 1.7455, .0635)], [.0032, .0040, .0008], pick(lod, 5, 3), "black", "Head", flat=.7))
     n = pick(lod, 5, 3, 1)
     for i in range(n):  # pointed beard
         x = (i - (n - 1) / 2) * pick(lod, .0095, .014)
@@ -482,6 +509,7 @@ def dracula(lod, hands, sword):
             ps.append(S.rigid(cloth(np.array([[(x * (.034 + .010 * i), 1.450 - .040 * i, .112 + .020 * i + .008 * (-1) ** k) for k, x in enumerate(np.linspace(-1, 1, 7))], [(x * .020, 1.515 - .040 * i, .092 + .020 * i) for x in np.linspace(-1, 1, 7)]]), "white", smooth=40), "spine_03"))
         ps += [disc((0, 1.480, .134), [(.020, -.004), (.024, .002), (.016, .008)], lod, "bright", "spine_03"), gem((0, 1.480, .142), .0165, lod, "lining", "spine_03", .9)]
         ps.append(sweep([(.118 * x, 1.452 - .070 * (1 - x * x), .104 + .050 * (1 - x * x)) for x in np.linspace(-1, 1, pick(lod, 9, 5))], .0062, pick(lod, 5, 3), "bright", "spine_03"))
+    ps += neck(lod, .052) + [S.rigid(S.lathe([(.090, 1.468), (.074, 1.500), (.062, 1.535), (.056, 1.552)], pick(lod, 14, 8, 5), "white", center=(0, 0, -.022), smooth=60), "neck_01")]
     ps += [ring(lod, .152, 1.005, .026, "braid", "pelvis", rz=.90), gem((0, 1.005, .112), .021, lod, "lining", "pelvis", .8, rz=.5), robe(lod, "black", 0, .03, .07, seed=81, r=(.120, .098), folds=.03)]
     ps.append(panel(lod, "tabard", 1.0, .07, .055, .085, .118, .185, .60))
     ps += coat(lod, "damask", .035, .42, r=(.150, .124), flare=.18, folds=.035, turns=8, back=.05)
@@ -499,7 +527,7 @@ def dracula(lod, hands, sword):
         ps.append(sweep(np.vstack([r[:-1, 0], r[-1], r[-2::-1, -1]]), .0068, pick(lod, 5, 3), "bright", "spine_03"))
     for s in "lr":
         sg, m = 1 if s == "l" else -1, pick(lod, 11, 7, 4)
-        ps += bat_pauldron(s, lod)
+        ps += bat_pauldron(s, lod) + [elbow(s, lod, "damask", .062)]
         ps += [limb_("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.02, .030), (.06, .038), (.25, .026), (.6, .018), (1.03, .016)], m, "damask", s, smooth=65), limb_("lowerarm", "hand", ["lowerarm"], [(-.03, .016), (.5, .018), (.80, .024)], m, "damask", s, smooth=65),
                limb_("lowerarm", "hand", ["lowerarm"], [(.62, .032), (.72, .040), (.97, .068)], m, "lining", s, smooth=60, double=lod < 2)]
         if lod < 2:
