@@ -13,7 +13,7 @@ META = json.load(open(f"{A}/{FOLDER}/meta.json"))["units"]
 IDS = {m[2]: m[1] for m in (re.fullmatch(r"(\w+)-(U\d+)", k) for k in META) if m}     # U07: H
 L = next(iter(IDS.values()))
 # Colours of the known races; a new race gets neutral ones until it is listed here.
-TEAM = {"human": (.02, .1, .63), "elf": (.02, .3, .09), "necropolis": (.16, .03, .33)}.get(RACE, (.35, .03, .02))
+TEAM = {"human": (.010, .034, .135), "elf": (.012, .068, .030), "necropolis": (.065, .018, .13)}.get(RACE, (.14, .015, .01))  # deep dyes, as in the game
 SUN = {"human": (1, .62, .32), "elf": (1, .88, .5), "necropolis": (.3, 1, .55)}.get(RACE, (1, .75, .5))
 HAZE = {"human": (.34, .34, .44), "elf": (.2, .33, .24), "necropolis": (.014, .03, .032)}.get(RACE, (.3, .3, .34))
 SUNDIR = Vector((.42, 1, {"human": .07, "elf": .34, "necropolis": .1}.get(RACE, .1))).normalized()    # towards the light
@@ -207,6 +207,8 @@ for u in (ONLY or sorted(IDS)) if "portraits" in PARTS else ():
     else:
         place(me, 0, 0, 0, math.radians(58 if u == "U17" else (24 if RACE == "necropolis" else 14) if u == "U07" and RACE != "human" else 18))  # clubs must not hide the face
         top = max((v.co.z for v in me.vertices if abs(v.co.x) < .16 and abs(v.co.y) < .3), default=1.85)
+        if RACE == "human" and u == "U13":
+            top = min(top, 1.8)  # the pole of his banner is no head
         if u in ("U04", "U06", "U07", "U09", "U10"):
             top = min(top, 1.95)  # tall hats and plumes may leave the picture
     # Painted dark ground behind the bust.
@@ -218,12 +220,14 @@ for u in (ONLY or sorted(IDS)) if "portraits" in PARTS else ():
     bpy.context.object.name = "i_back"
     bpy.context.object.data.materials.append(back.m)
     look = (0, 0, top - .33)
-    area((-1.6, -2.0, top + 1.1), look, .8, 95, (1, .9, .78))
+    # a key from lower and more in front where hair or a wide brim would throw a hard shadow over the face
+    low = (RACE, u) in (("necropolis", "U12"), ("elf", "U16"))
+    area((-.7, -2.4, top) if low else (-1.6, -2.0, top + 1.1), look, 1.8 if low else .8, 95, (1, .9, .78))
     area((1.7, 1.4, top + .6), look, .6, 130, SUN)
     area((1.5, -2, top - .8), look, 2, 14, (.55, .7, 1))
     if u == "U17":
         look = (.06, 0, top - .33)  # the edge of the tall shield belongs to him
-    camera((-.25, -3.4, top - .12), look, 122)
+    camera((-.25, -3.4, top - (.85 if (RACE, u) == ("elf", "U16") else .12)), look, 122)  # hers looks up under the hat
     shot(f"unit_{u}", 400, 490)
 
 # ---------- key picture ----------

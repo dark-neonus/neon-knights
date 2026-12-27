@@ -30,6 +30,25 @@ def main(out):
         c = c * (1 + .035 * np.sin((y * 34 - np.abs(a) * 3) * 2 * np.pi))[..., None]
         shaft = np.clip(1 - np.abs(a) / (.09 * (1.2 - y)), 0, 1)[..., None]
         return np.clip(c * (1 - shaft) + .93 * shaft, 0, 1)
+    def calm_horse(old):
+        """The horse's painting as flat planes: brown, a white blaze and socks, dark hooves, muzzle and eyes, only the broad
+        shade of the old fur left. Places are those of his unwrapped hide, in 768ths."""
+        from PIL import ImageDraw
+        lum = gaussian_filter(old @ (.3, .59, .11), 26)
+        shade = np.clip(1 + (lum / np.median(lum[300:720, 450:850]) - 1) * .45, .86, 1.10)[..., None]
+        hide = Image.new("RGB", (768, 768), (108, 72, 50))
+        d = ImageDraw.Draw(hide)
+        white, hoof, dark = (198, 190, 176), (64, 54, 46), (52, 38, 30)
+        for x0, x1 in ((230, 470), (600, 767)):  # the legs
+            for y0, y1, h0, h1 in ((0, 138, 0, 72), (630, 767, 696, 767)):
+                d.rectangle((x0, y0, x1, y1), fill=white)
+                d.rectangle((x0, h0, x1, h1), fill=hoof)
+        d.polygon([(52, 372), (130, 366), (196, 344), (210, 384), (198, 412), (130, 394), (52, 388)], fill=white)
+        d.rectangle((0, 300, 46, 470), fill=dark)
+        for y in (343, 415):
+            d.ellipse((120, y - 8, 142, y + 8), fill=dark)
+        return np.clip(np.asarray(hide.resize((1024, 1024), Image.LANCZOS), float) / 255 * shade, 0, 1)
+
     def pelt(tint):  # short soft fur without long streaks
         rng = np.random.default_rng(5)
         noise = lambda sy, sx: (lambda a: a / a.std())(gaussian_filter(rng.standard_normal((CELL, CELL)), (sy, sx), mode="wrap"))
@@ -75,7 +94,7 @@ def main(out):
     # the horse and the king's face, painted for the older models: copied, so a new face there arrives here by a rebuild
     im = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float) / 255
     part = lambda n: im[PARTS[n][1] - 2048:PARTS[n][1] - 2048 + PARTS[n][3], PARTS[n][0]:PARTS[n][0] + PARTS[n][2]]
-    p["horse"] = im[:1024, :1024, :3], im[:1024, :1024, 3]
+    p["horse"] = calm_horse(im[:1024, :1024, :3]), im[:1024, :1024, 3]
     rgb, a = np.zeros((CELL, CELL, 3)), np.ones((CELL, CELL))
     for n, (x, y, w, h) in KHEAD.items():
         rgb[y:y + h, x:x + w] = S.resize(part(n)[..., :3], w, h)
@@ -93,7 +112,15 @@ def main(out):
     p["red"], p["red_lion"], p["red_sun"] = fit(p["red"], "red"), (fit(p["red_lion"][0], "red_lion"), S.resize(np.dstack([p["red_lion"][1]] * 3), 256, 256)[..., 0]), (fit(p["red_sun"][0], "red_sun"), S.resize(np.dstack([p["red_sun"][1]] * 3), 256, 256)[..., 0])
     p["lionhead"], p["ravenhood"] = heads.cell("lion"), heads.cell("raven")
     p["grey"] = S.resize(pelt((112, 108, 104)), 256, 256)
-    p["flame"] = np.clip(np.ones((256, 256, 3)) * np.array((226, 74, 6)) / 255, 0, 1)
+    p["flame"] = np.clip(np.ones((128, 256, 3)) * np.array((226, 74, 6)) / 255, 0, 1)
+    flat = lambda c: np.ones((128, 64, 3)) * np.array(c) / 255
+    p["hide"] = flat((75, 69, 62)) * np.linspace(.45, 1.0, 64)[None, :, None]  # the elephant: warm grey, dark to light across
+    p["ivory"] = flat((186, 170, 134))
+    noise = np.random.default_rng(7).uniform(.84, 1.08, (16, 8))
+    course = np.kron(noise, np.ones((8, 8)))
+    course[::8] *= .72
+    p["stone"] = flat((76, 68, 56)) * course[..., None]  # weathered courses
+    p["slate"] = flat((32, 38, 54))
     p["ice"] = S.resize(m(steel, keep=.1, contrast=1.3, tint=(182, 212, 232)), 256, 256)
     p["icerobe"] = S.resize(m(wool, repeat=2, contrast=.25, tint=(68, 94, 124)), 256, 256)
     p["wing"] = plumes(512)

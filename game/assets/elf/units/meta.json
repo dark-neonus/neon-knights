@@ -462,9 +462,9 @@
    "name": "Dryad",
    "race": "Elf",
    "tris": [
-    8616,
-    1827,
-    420
+    8602,
+    1775,
+    430
    ],
    "clips": [
     "u10_staff_idle",
@@ -915,9 +915,9 @@
    "name": "Elf Woman",
    "race": "Elf",
    "tris": [
-    6606,
-    1728,
-    390
+    6458,
+    1735,
+    391
    ],
    "clips": [
     "u16_idle",

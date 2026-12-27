@@ -35,6 +35,8 @@ and add a line to the log at the end when you find something new, also when it d
 | 2026-12-27 | Unit builds taken out of the graphics card's queue, three lanes | Several builds at once, load 7 to 9. The gain in minutes was not measured |
 | 2026-12-27 | One unit measured (H-U01) | 40 s; with the profiler 54 s, of which shade baking 19, movements 9.5, loading modules 9 (it builds horse and giant clips every time) |
 | 2026-12-27 | Blender with 6 threads instead of 2 | **No.** Not finished after 170 s with other builds running, against 40 s with 2 threads. More builds at once, not more threads for each |
+| 2026-12-28 | Battle tests (`rust_tests.sh`) beside running builds | **No.** Load 38 of 12, everything slows down. Run them when no build is running |
+| 2026-12-28 | Unit cards of finished units made while the last units were still being built | Good: they use the graphics card, builds use the processor |
 | 2026-12-27 | Closing Chrome | Not needed: 7 % of one thread |
 
 Not tried yet: baking shade on the graphics card; loading horse and giants only for units that need them; keeping finished movements on disk for all builds.
