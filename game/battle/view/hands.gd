@@ -10,10 +10,11 @@ const POSES := {
 	"wind4": [Vector3(.30, .10, -.66), Vector3(38, 0, -10)], "hit4": [Vector3(.06, -.34, -.78), Vector3(-112, 2, 4)], "end4": [Vector3(.06, -.42, -.74), Vector3(-116, 2, 4)],
 	"palm": [Vector3(.24, -.20, -.52), Vector3(24, 62, 4)], "wind5": [Vector3(.30, -.13, -.50), Vector3(58, 34, -8)], "hit5": [Vector3(.10, -.10, -.80), Vector3(52, -62, 10)], "end5": [Vector3(.12, -.22, -.78), Vector3(24, -50, 24)],
 	"block": [Vector3(.10, -.20, -.52), Vector3(-6, 10, 66)], "run": [Vector3(.33, -.36, -.46), Vector3(-16, 24, -16)],
+	"fist": [Vector3(.21, -.25, -.46), Vector3(-8, 8, 24)], "wind6": [Vector3(.27, -.20, -.34), Vector3(-4, 4, 34)], "hit6": [Vector3(.05, -.13, -.86), Vector3(-6, 6, 62)], "end6": [Vector3(.14, -.20, -.62), Vector3(-8, 6, 40)], "guard": [Vector3(.13, -.12, -.44), Vector3(8, 6, 10)],
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],
 }
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
-const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
+const GEAR := {0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""], 13: ["W05", ""], 14: ["", ""], 24: ["W13", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
 const STAND_IN := {"W04": "W03", "W08": "W05", "W09": "W14", "W10": "W05", "W11": "", "W12": ""} # while a weapon has no model of its own
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
 ## The atlas tile says what a surface is made of; grain and small bumps are added by position. COLOR.r: shade, COLOR.g: worn edges (assets_src/units/first_person.py).
@@ -110,13 +111,15 @@ func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
-	var gear: Array = GEAR[k if k != 11 else k + item * 10].duplicate()
+	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k > 13 else k].duplicate()
+	_spear = k == 1 or k == 13 and race == "elf"; if _spear and k == 13: gear[0] = "W02"
+	_fists = k > 13 and item == 0
 	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists("U%02d-arms" % (k + 1)) else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
 	_level = gear[0] == "W04"; var bow := _is_bow()
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
 	var l := Node3D.new(); l.rotation.y = PI; left.add_child(l)
-	var arms: Node3D = _model("U%02d-arms" % (k + 1) if _exists("U%02d-arms" % (k + 1)) else ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12"][k] + "-arms")
+	var arms: Node3D = _model("U%02d-arms" % (k + 1) if k != 13 and _exists("U%02d-arms" % (k + 1)) else ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U13", "U13", "U15", "U16"][k] + "-arms")
 	for part in ["hand_r", "arm_r", "hand_l", "arm_l"]:
 		var n: Node3D = arms.find_child(part, true, false)
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
@@ -141,14 +144,16 @@ func equip(k: int) -> void:
 	if gear[1] != "":
 		var s := _model(gear[1]); s.position = Vector3(0, .04, .09); l.add_child(s)
 	if bow: arrow = _model("X-W01"); left.add_child(arrow)
-	left.visible = bow or gear[1] != ""
+	left.visible = bow or gear[1] != "" or _fists
 
+var _spear := false
+var _fists := false
 var _level := false # a crossbow, held level
 func _exists(id: String) -> bool: return ResourceLoader.exists(Assets.arms("%s-%s" % [UnitLibrary.RACES[race][1], id]))
 func _is_bow() -> bool: return kind == 2 or kind == 3 and not _level or kind == 11 and item == 1
 
 ## Which pair of movements the weapon in hand uses.
-func _move(n: int) -> int: return 3 if kind == 1 else 2 if kind == 6 else 5 if kind in [8, 9] else n if kind != 11 or item == 0 else item + 2
+func _move(n: int) -> int: return 3 if _spear else 6 + n % 2 if _fists else 2 if kind > 13 else 5 if _flame else 2 if kind == 6 else 5 if kind in [8, 9] else n if kind != 11 or item == 0 else item + 2
 
 func _model(id: String) -> Node3D:
 	var r: Array = UnitLibrary.RACES[race]; var path := Assets.arms("%s-%s" % [r[1], id]) if not id.begins_with("X-") else ""
@@ -171,12 +176,13 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 	_bob += dt * speed * 1.75
 	var bob := Vector3(sin(_bob) * .012, -absf(cos(_bob)) * .016, 0) * minf(speed / 3.0, 1.6) + Vector3(0, sin(Time.get_ticks_msec() * .0016) * .004, 0)
 	position = bob + Vector3(-_sway.x, _sway.y, 0) + _kick
-	var rest: Array = POSES[("spear_run" if running else "spear") if kind == 1 else "run" if running else "palm" if _flame else "idle"]
+	var rest: Array = POSES[("spear_run" if running else "spear") if _spear else "fist" if _fists and not running else "run" if running else "palm" if _flame else "idle"]
 	if _flame: _burn(dt)
 	if _level:
 		if _strike >= 0.0: _strike += dt; _strike = -1.0 if _strike > .3 else _strike
 		_go(right, [Vector3(.02, -.17, -.42), Vector3.ZERO] if charge > 0.0 else [Vector3(.20, -.30, -.40), Vector3(-24 if running else -4, 16, 0)] if loaded else [Vector3(.16, -.46, -.36), Vector3(-38, 10, 14)], 14.0, dt)
 	elif _is_bow(): _bow(dt, running)
+	elif _fists: _box(dt, rest, blocking)
 	else:
 		var goal := rest; var rate := 12.0; var c := str(_move((_combo + 1) % 4))
 		if _strike >= 0.0:
@@ -189,7 +195,7 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		elif blocking and not left.visible: goal = POSES.block; rate = 18.0
 		_go(right, goal, rate, dt)
 		if charge > .95 and _strike < 0: right.position += Vector3(randf() - .5, randf() - .5, 0) * .004
-	if left.visible and not _is_bow(): _go(left, SHIELD["block" if blocking else "run" if running else "idle"], 16.0, dt)
+	if left.visible and not _is_bow() and not _fists: _go(left, SHIELD["block" if blocking else "run" if running else "idle"], 16.0, dt)
 	# The forearm always comes from the shoulder, however the wrist turns.
 	for i in _arms.size():
 		var arm := _arms[i]; var side := 1.0 if i == 0 else -1.0
@@ -208,6 +214,17 @@ func _burn(dt: float) -> void:
 	if _palm:
 		_palm.set_blend_shape_value(0, 1 - absf(_open * 2 - 1)); _palm.set_blend_shape_value(1, maxf(_open * 2 - 1, 0))
 		_palm.material_override.set_shader_parameter("fire", Vector4(_flame.position.x, _flame.position.y, _flame.position.z, (.55 + 1.1 * charge) * flicker if _flame.visible else 0.0))
+
+## Bare hands: a blow with the right one, then with the left.
+func _box(dt: float, rest: Array, guard: bool) -> void:
+	if _strike >= 0.0: _strike += dt; _strike = -1.0 if _strike > .34 else _strike
+	var next := _combo if _strike >= 0.0 else _move((_combo + 1) % 4)
+	for i in 2:
+		var pose := rest; var rate := 13.0
+		if _strike >= 0.0 and next == 6 + i: pose = POSES["hit6" if _strike < .13 else "end6"]; rate = 30.0 if _strike < .13 else 16.0
+		elif _strike < 0.0 and charge > 0.0 and next == 6 + i: pose = POSES.wind6; rate = 18.0
+		elif guard or charge > 0.0 or _strike >= 0.0: pose = POSES.guard
+		_go(left if i else right, [pose[0] * Vector3(-1, 1, 1), pose[1] * Vector3(1, -1, -1)] if i else pose, rate, dt)
 
 func _bow(dt: float, running: bool) -> void:
 	if _strike >= 0.0:

@@ -14,6 +14,7 @@ func _ready() -> void:
 		_battle(h.options(args.slice(2)), h)
 	elif args.size() > 0 and args[0] == "siege": var s: Node = load("res://tests/siege_test.gd").new(); add_child(s); s.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "beast": var g: Node = load("res://tests/beast_test.gd").new(); add_child(g); g.run(args.slice(1))
+	elif args.size() > 0 and args[0] == "folk": var g: Node = load("res://tests/folk_test.gd").new(); add_child(g); g.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "engine": var g: Node = load("res://tests/engine_test.gd").new(); add_child(g); g.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "skill": load("res://tests/skill_test.gd").run(self, args[1], args[2])
 	elif args.size() > 0 and args[0] == "climb": var c: Node = load("res://tests/climb_test.gd").new(); add_child(c); c.run(args.slice(1))

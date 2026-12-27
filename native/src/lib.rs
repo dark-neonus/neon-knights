@@ -396,7 +396,7 @@ impl BattleSim {
         let l = |i: usize| u.prev[i] + (u.pos[i] - u.prev[i]) * f;
         let def = &s.player_def(u);
         // Share of the waiting time left for each of the hero's arms.
-        let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / sim::hero_arms(*def, k).interval).clamp(0.0, 1.0)).collect();
+        let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / if matches!(u.kind, sim::PEASANT | sim::WOMAN) { sim::folk_arms(*def, k) } else { sim::hero_arms(*def, k) }.interval).clamp(0.0, 1.0)).collect();
         vdict! {
             "waits" => &waits, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,

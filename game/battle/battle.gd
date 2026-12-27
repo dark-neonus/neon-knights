@@ -4,13 +4,13 @@ signal over(result: Dictionary)
 signal left
 signal load_file(file: String)
 const TICK := 1.0 / 30.0
-const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11} # what the player can be; the hero is only for him; as U11 he rides a beast of his own
+const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
 const BEAST := 10
 const MIX := [.28, .18, .16, .08, .10, .05, .03, .07, .025, .02, .005] # shares of the kinds if the setup page gives no numbers
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER } # order of `What` in sim/mod.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, CHAMPION } # order of `What` in sim/mod.rs
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false}
 var sim := BattleSim.new()
 var magic := MagicView.new()
@@ -218,12 +218,19 @@ func _hud() -> void:
 	if _match.is_empty(): return
 	var s := player.state; var alive: bool = s.get("alive", false)
 	var flags: Array = _match.flags
-	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", ""][s.kind], "ammo": -1, "active": true, "key": ""}]
+	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", ""][s.kind], "ammo": -1, "active": true, "key": ""}]
 	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
 		item.clear()
 		for k: int in 4: item.append({"wait": s.waits[k], "name": ["Sword", "Bow", "Hammer", "Fireball"][k], "ammo": -1, "active": k == s.item, "key": ["1", "2", "4", "5"][k]})
-	if alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.kind in Player.FOLK:
+		item.clear()
+		for k: int in 2: item.append({"wait": s.waits[k], "name": ["Fists", "Hoe"][k], "ammo": -1, "active": k == s.item, "key": str(k + 1)})
+	if alive and s.kind == Player.FLYER:
+		var m := sim.magic_state(); var up := m[4] > 0
+		if up: item[0].name = "Dash"; item[0].wait = m[6]
+		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": "Space"})
+	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount beast", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
@@ -290,6 +297,10 @@ func _events(e: PackedFloat32Array) -> void:
 				continue
 			SKILL: magic.show_skill(int(a), pos, b); continue
 			BOLT: magic.bolt(pos, a == 0, b > 0); continue
+			CHAMPION:
+				var whose := "The enemy's" if b > 0 else "Our"
+				hud.announce("%s %s %s" % [whose, libs[int(b)].name_of(HERO), ["takes the field", "has fallen", "is back"][int(a)]], int(b) if a != 1 else 1 - int(b)); sounds.own("horn", -8.0)
+				continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
 				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)

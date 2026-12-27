@@ -9,7 +9,7 @@ const ROOTS := [0, 7, 14, 21] # these have three ranks
 const WINGS := 28 # every hero has them from the start
 const SUMMONS := [6, 16, 19, 20, 25, 27]
 ## The active ones in the order of ACTIVE in magic.rs: seconds until the same one is ready again, and mana.
-const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 28: [1.5, 20]}
+const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 28: [1.5, 0]}
 const PLACES := 8 # in the book
 const KEYS := ["Z", "X", "V", "B", "G", "T", "H", "N"]
 const CODES := [KEY_Z, KEY_X, KEY_V, KEY_B, KEY_G, KEY_T, KEY_H, KEY_N]
@@ -45,7 +45,7 @@ const ALL := [
 	["mirror", "Mirror Images", "Three images of you fight on for 14 seconds, while nobody sees you for the first six."],
 	["fog", "Night Fog", "A bank of black fog, 36 metres wide, for 18 seconds. Enemies cannot see or shoot into it, out of it or through it."],
 	["raising", "Raise the Dead", "Up to twelve fallen soldiers of either side get up and fight for you for 35 seconds."],
-	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms all in its way while nothing harms you. It takes mana; the same key brings you back down."],
+	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms all in its way while nothing harms you. From the air your blows do half their harm, and you take a quarter less; the same key brings you back down."],
 ]
 
 const VERSION := 2 # of the tree

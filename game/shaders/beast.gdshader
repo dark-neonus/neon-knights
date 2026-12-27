@@ -19,7 +19,7 @@ void fragment() {
 	float k = max(UV2.x, (1.0 - t.a) / 0.8);
 	vec3 c = mix(t.rgb, team * (0.35 + 1.5 * dot(t.rgb, vec3(0.3, 0.59, 0.11))), k);
 	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;
-	float open = baked ? COLOR.r : 1.0;
+	float open = baked ? (hide ? COLOR.r : max(COLOR.r, 0.5)) : 1.0; // the deck has a floor one can see
 	if (baked) {
 		c = mix(c, c * 1.45 + 0.025, COLOR.g * 0.45);
 		c *= mix(vec3(0.20, 0.165, 0.19), vec3(1.0), smoothstep(0.12, 0.98, open));

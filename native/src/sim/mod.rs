@@ -141,7 +141,7 @@ pub const PEASANT: u8 = 14;
 pub const WOMAN: u8 = 15;
 
 /// What the player as a peasant does: 0 quick fists, 1 the hoe.
-fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
+pub fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
     let (damage, interval, range) = if item == 1 { (24.0, 1.5, 2.6) } else { (11.0, 0.55, 1.6) };
     UnitDef { damage, interval, range, ..def }
 }

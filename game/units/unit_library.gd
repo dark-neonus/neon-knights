@@ -56,6 +56,8 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for state in names.size():
 		var c: Dictionary = meta.clips[names[state]]
 		sim.set_clip(team, kind, state, c.start, c.frames, FPS, c.loop)
+	if kind == 11 and meta.clips.has("hero_seat"):
+		var c: Dictionary = meta.clips.hero_seat; sim.set_clip(team, kind, 16, c.start, c.frames, FPS, true)
 	if SHIELDS.has(kind):
 		for k in 4:
 			var c: Dictionary = meta.clips[SHIELDS[kind][k]]
