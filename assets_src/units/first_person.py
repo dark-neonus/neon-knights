@@ -1,7 +1,7 @@
 """Close-up versions of the arms, weapons and shields for the first-person view, made from the finished unit models:
 rounder shapes, closed wrists, new human swords, shield backs, baked shade (COLOR.r) and worn edges (COLOR.g).
 Run: scripts/first_person.sh [ids]"""
-import glob, os, sys
+import glob, json, os, shutil, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "base"))
 import bmesh, bpy
@@ -305,6 +305,10 @@ SWORDS = {"H-W01": (.85, .055, .2, .17, False), "H-W05": (.95, .06, .24, .19, Tr
 
 def make(path):
     uid = os.path.basename(path)[:-4]
+    meta = json.load(open(os.path.dirname(path) + "/meta.json"))["units"]
+    if uid.endswith("arms") and meta.get(uid[:-5], {}).get("kit"):  # made from the kit: smooth already, and rounding would slide its picture
+        shutil.copy(path, place(uid, "glb", kind="arms"))
+        return print(uid, "copied", flush=True)
     w, tris = GlbWriter(), []
     nodes = list(read(path))
     size = lambda ps: sum(len(p["f"]) for p in ps)
