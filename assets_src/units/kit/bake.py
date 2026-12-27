@@ -3,20 +3,22 @@ import hashlib, os, subprocess
 import numpy as np
 from common import U, bake_shade
 
-SIZE, CELL = 2048, 682  # nine units on one picture
+SIZE, CELL = 2048, 682  # three units in a row
+HEIGHT = SIZE  # nine units; a people with more sets more rows (its units are then all built anew)
 GREY = ["-f", "rawvideo", "-pix_fmt", "gray"]
 
 
 def join(path, cells):
     """Puts the cells (number -> CELL x CELL bytes) on the shared picture; the others stay."""
-    full = np.full((SIZE, SIZE), 255, "u1")
+    full = np.full((HEIGHT, SIZE), 255, "u1")
     if os.path.exists(path):
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, *GREY, "-"], capture_output=True, check=True).stdout
-        full = np.frombuffer(raw, "u1").reshape(SIZE, SIZE).copy()
+        old = np.frombuffer(raw, "u1").reshape(-1, SIZE)[:HEIGHT]
+        full[:len(old)] = old
     for index, cell in cells.items():
         x, y = index % 3 * CELL, index // 3 * CELL
         full[y:y + CELL, x:x + CELL] = cell
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *GREY, "-s", f"{SIZE}x{SIZE}", "-i", "-", path], input=full.tobytes(), check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *GREY, "-s", f"{SIZE}x{HEIGHT}", "-i", "-", path], input=full.tobytes(), check=True)
 
 
 def _lift(p, v):
@@ -48,7 +50,7 @@ def pack(pieces, lod, cache, cell):
         a = {k: v[got["v0"]] for k, v in a.items() if k != "idx"} | {"idx": got["idx"], "raw_near": got["near"]}
     parts = [x for x in (a, b) if x]
     if lod == 0:  # from the place within the cell to the place on the picture
-        a["near"] = (a.pop("raw_near") * CELL + (cell % 3 * CELL, cell // 3 * CELL)) / SIZE
+        a["near"] = (a.pop("raw_near") * CELL + (cell % 3 * CELL, cell // 3 * CELL)) / (SIZE, HEIGHT)
         if b:
             b["near"] = np.zeros((len(b["pos"]), 2))
     out = {k: np.concatenate([x[k] for x in parts]) for k in parts[0] if k != "idx"}

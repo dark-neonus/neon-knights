@@ -278,8 +278,8 @@
    "name": "Grave Knight",
    "race": "Necropolis",
    "tris": [
-    8724,
-    1929,
+    8732,
+    1933,
     491
    ],
    "clips": [
@@ -418,9 +418,9 @@
    "name": "Black Knight",
    "race": "Necropolis",
    "tris": [
-    5730,
-    1738,
-    422
+    7049,
+    2408,
+    765
    ],
    "clips": [
     "ride_idle",
@@ -453,8 +453,9 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Generated horse, rider and armour",
-   "own_rig": true
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "own_rig": true,
+   "kit": true
   },
   "N-U09": {
    "name": "Lich",
@@ -797,9 +798,9 @@
    "name": "Dracula",
    "race": "Necropolis",
    "tris": [
-    9971,
-    2600,
-    774
+    9882,
+    2551,
+    766
    ],
    "clips": [
     "u12_count_idle",
@@ -837,15 +838,16 @@
     "u12_death_thrown",
     "u12_death_crumple"
    ],
-   "source": "Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U13": {
    "name": "Captain of the Dead",
    "race": "Necropolis",
    "tris": [
-    4218,
-    1766,
-    604
+    8863,
+    2133,
+    776
    ],
    "clips": [
     "u13_sword_idle",
@@ -883,15 +885,16 @@
     "u13_death_thrown",
     "u13_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U13r": {
    "name": "Captain of the Dead on his horse",
    "race": "Necropolis",
    "tris": [
-    7068,
-    2573,
-    868
+    7449,
+    2616,
+    850
    ],
    "clips": [
     "ride_idle",
@@ -924,8 +927,9 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
-   "own_rig": true
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "own_rig": true,
+   "kit": true
   },
   "N-U14": {
    "name": "Vampire",
@@ -1089,9 +1093,9 @@
    "name": "Bone Pikeman",
    "race": "Necropolis",
    "tris": [
-    4785,
-    1284,
-    318
+    8817,
+    2182,
+    661
    ],
    "clips": [
     "u17_pike_idle",
@@ -1129,7 +1133,8 @@
     "u17_death_thrown",
     "u17_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   }
  },
  "weapons": {
