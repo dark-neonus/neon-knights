@@ -451,6 +451,10 @@ struct Squad {
     ride: (f32, f32),
     ride_end: u32,
     rest: u32,
+    /// The hero's order, see groups.rs, until this tick, and where he looked as he gave it.
+    bid: u8,
+    until: u32,
+    mark: (f32, f32),
 }
 
 /// How the squads of one side go about one flag: they march, form up out of reach and storm it together.

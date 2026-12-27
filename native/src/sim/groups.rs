@@ -45,6 +45,13 @@ pub(super) const STEP: f32 = 5.5;
 const RIDE: u32 = 16 * 30;
 const RIDE_REST: u32 = 45 * 30;
 
+/// The hero's orders to the groups within reach of his voice, and the seconds they last.
+const FOLLOW_ME: u8 = 1;
+const CHARGE: u8 = 3;
+pub(super) const VOLLEY: u8 = 4;
+const HEARD: f32 = 60.0;
+const BID: [u32; 4] = [60, 60, 15, 15];
+
 /// Men side by side in a battle line.
 fn abreast(all: u32) -> u32 {
     ((all as f32 * 4.5).sqrt().ceil() as u32).clamp(4, 14)
@@ -182,6 +189,7 @@ impl Sim {
             s.wait = if whole { 0 } else { s.wait + 15 };
         }
         self.form_lines(m, &tally.iter().map(|t| t.0[0]).collect::<Vec<_>>(), &seen, &mut calls);
+        self.obey(m);
         for (p, a, team) in calls {
             self.tell(What::Cry, p, a, team as f32);
         }
@@ -239,13 +247,76 @@ impl Sim {
         }
     }
 
+    /// The hero orders the groups around him: 1 follow me, 2 hold the line here, 3 charge, 4 shoot where I look. How many heard him.
+    pub fn hero_order(&mut self, bid: u8) -> u32 {
+        let Some(h) = self.units.get(self.player.id as usize).filter(|h| h.kind == HERO).copied() else { return 0 };
+        let Some(mut m) = self.game.take().filter(|_| (1..=4).contains(&bid)) else { return 0 };
+        // The first ground along his view, or far ahead.
+        let (pitch, mut mark) = (self.player.input.pitch, (h.pos[0], h.pos[2]));
+        for d in (2..=80).step_by(2).map(|d| d as f32) {
+            mark = (h.pos[0] + h.yaw.sin() * d, h.pos[2] + h.yaw.cos() * d);
+            if h.pos[1] + 1.6 + pitch.tan() * d <= self.terrain.height(mark.0, mark.1) {
+                break;
+            }
+        }
+        let near: Vec<usize> = (0..m.squads.len()).filter(|k| {
+            let s = &m.squads[*k];
+            s.team == 0 && s.lead != 0 && s.lead - 1 != self.player.id && dist2(&self.units[s.lead as usize - 1].pos, &h.pos) < HEARD * HEARD
+        }).collect();
+        for (n, &k) in near.iter().enumerate() {
+            let s = &mut m.squads[k];
+            let c = self.units[s.lead as usize - 1].pos;
+            // Side by side across his view; bowmen told to shoot stay where they are.
+            let x = (n as f32 - (near.len() - 1) as f32 * 0.5) * 14.0;
+            s.spot = if bid == VOLLEY { (c[0], c[2]) } else { (h.pos[0] + h.yaw.cos() * x, h.pos[2] - h.yaw.sin() * x) };
+            (s.bid, s.until, s.mark, s.face, s.charge) = (bid, self.tick + BID[bid as usize - 1] * 30, mark, (h.yaw.sin(), h.yaw.cos()), 0);
+            self.tell(What::Cry, c, -1.0, 0.0);
+        }
+        self.obey(&mut m);
+        self.game = Some(m);
+        near.len() as u32
+    }
+
+    /// Keeps the groups to the hero's orders until they run out or he falls, then their captains decide again.
+    fn obey(&self, m: &mut Match) {
+        let hero = self.units.get(self.player.id as usize).filter(|h| h.kind == HERO);
+        let mut n = 0;
+        for s in m.squads.iter_mut().filter(|s| s.bid != 0) {
+            let Some(h) = hero.filter(|_| s.lead != 0 && self.tick < s.until) else {
+                (s.bid, s.spot, s.charge) = (0, (0.0, 0.0), 0);
+                continue;
+            };
+            (s.line, s.lined, s.press, s.split, s.halt) = (false, 0, 0, false, false);
+            (s.charge, s.pace) = (if s.bid == CHARGE { s.until } else { 0 }, 9.0);
+            s.form = match s.bid { FOLLOW_ME => CROWD, CHARGE => OPEN, _ => WALL };
+            if s.bid == FOLLOW_ME {
+                // Behind him, side by side.
+                let (sin, cos) = h.yaw.sin_cos();
+                let x = if n % 2 == 0 { n as f32 } else { -(n as f32 + 1.0) } * 6.0;
+                (s.face, s.spot) = ((sin, cos), (h.pos[0] - sin * 8.0 + cos * x, h.pos[2] - cos * 8.0 - sin * x));
+                n += 1;
+            }
+        }
+    }
+
+    /// Way to where the hero wants them, even with no room for order.
+    pub(super) fn bound(&self, u: &Unit, s: &Squad) -> Option<[f32; 2]> {
+        let to = match s.bid { FOLLOW_ME => s.spot, CHARGE => s.mark, _ => return None };
+        let (dx, dz) = (to.0 - u.pos[0], to.1 - u.pos[2]);
+        let l = dx.hypot(dz);
+        if l < 5.0 {
+            return Some([0.0; 2]);
+        }
+        Some(self.straight(u, to, f32::MAX).unwrap_or([dx / l, dz / l]))
+    }
+
     /// Groups near each other before an enemy become one line: each captain gets his place in it, the line goes on once it is straight.
     /// Riders near it go around the enemy's flank.
     fn form_lines(&self, m: &mut Match, men: &[u32], seen: &[(f32, (f32, f32))], calls: &mut Vec<([f32; 3], f32, u8)>) {
         let at = |s: &Squad| { let p = self.units[s.lead as usize - 1].pos; (p[0], p[2]) };
         let fit: Vec<usize> = (0..m.squads.len()).filter(|k| {
             let s = &m.squads[*k];
-            if s.lead == 0 || s.lead - 1 == self.player.id || !s.shape || s.form == WIDE || men[*k] < 8 || seen[*k].0 >= SEEN {
+            if s.bid != 0 || s.lead == 0 || s.lead - 1 == self.player.id || !s.shape || s.form == WIDE || men[*k] < 8 || seen[*k].0 >= SEEN {
                 return false;
             }
             // Only before a horde, and with open ground up to it: no river, no rocks.
@@ -344,6 +415,9 @@ impl Sim {
 
     /// Bowmen of a group let fly together. How long one round takes depends on the bow.
     pub(super) fn volley(&self, u: &Unit, s: &Squad, every: f32) -> bool {
+        if s.bid == VOLLEY {
+            return self.tick % 90 < 9; // all at once, whatever they shoot with
+        }
         !matches!(u.kind, 2 | 3) || (self.tick + u.squad * 37) % ((every * 30.0) as u32 + 7) < 9 || s.magic > self.tick
     }
 
@@ -370,6 +444,11 @@ impl Sim {
     pub(super) fn ahead(&self, u: &Unit, s: &Squad, sight: f32) -> Option<[f32; 2]> {
         if s.halt {
             return Some([0.0; 2]);
+        }
+        if s.bid != 0 && s.bid != CHARGE {
+            // To his place, and there he stays.
+            let close = (s.spot.0 - u.pos[0]).hypot(s.spot.1 - u.pos[2]) < 1.5;
+            return if close { Some([0.0; 2]) } else { self.straight(u, s.spot, f32::MAX) };
         }
         if s.spot != (0.0, 0.0) && sight > 0.0 {
             if let Some(v) = self.straight(u, s.spot, f32::MAX) {

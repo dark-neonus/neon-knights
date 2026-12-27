@@ -425,6 +425,12 @@ impl BattleSim {
         };
     }
 
+    /// The hero's order to the groups around him, see groups.rs. How many heard him.
+    #[func]
+    fn hero_order(&mut self, bid: u8) -> u32 {
+        self.sim.as_mut().map_or(0, |s| s.hero_order(bid))
+    }
+
     #[func]
     fn player_state(&self, f: f32) -> VarDictionary {
         let s = self.sim.as_ref().expect("setup first");

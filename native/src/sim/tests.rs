@@ -875,3 +875,30 @@ fn rhythm_beats_spam() {
     println!("harm a second: spam {spam:.1}, rhythm {rhythm:.1}, held {full:.1}, perfect {best:.1}");
     assert!(rhythm > 1.5 * spam && best > full * 1.15);
 }
+
+#[test]
+fn a_group_follows_the_hero() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let mut own = vec![0u32; KINDS];
+    (own[0], own[4], own[12]) = (20, 12, 1);
+    s.start_counts(&m.flags, [own, vec![6]], [0, 0], 1e9);
+    for _ in 0..30 * 5 { s.step(); }
+    let c = s.units.iter().position(|u| u.team == 0 && groups::named(u.kind) == 12).unwrap();
+    assert!(s.enter(HERO, 0));
+    let id = s.player.id as usize;
+    // He stands a way off, towards his own base.
+    let from = s.units[c].pos;
+    let b = s.base[0];
+    let (dx, dz) = (b.0 - from[0], b.1 - from[2]);
+    let l = dx.hypot(dz).max(1.0);
+    let k = 35.0 / l;
+    let p = [from[0] + dx * k, from[1], from[2] + dz * k];
+    s.units[id].pos = [p[0], s.terrain.height(p[0], p[2]), p[2]];
+    s.player.input.yaw = dx.atan2(dz);
+    s.step();
+    assert_eq!(s.hero_order(1), 1);
+    for _ in 0..30 * 20 { s.step(); s.events.clear(); }
+    let away = dist2(&s.units[c].pos, &s.units[id].pos).sqrt();
+    assert!(away < 16.0, "the captain is {away} m off");
+}
