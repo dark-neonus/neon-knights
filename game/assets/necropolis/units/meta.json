@@ -232,9 +232,9 @@
    "name": "Bone Crossbowman",
    "race": "Necropolis",
    "tris": [
-    8747,
-    1968,
-    484
+    8757,
+    1979,
+    497
    ],
    "clips": [
     "u04_xbow_idle",
@@ -1094,8 +1094,8 @@
    "race": "Necropolis",
    "tris": [
     8817,
-    2182,
-    661
+    2198,
+    670
    ],
    "clips": [
     "u17_pike_idle",
