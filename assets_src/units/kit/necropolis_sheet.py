@@ -2,7 +2,7 @@
 tools/voice/env/bin/python -m kit.necropolis_sheet (from assets_src/units)"""
 import json, os, sys
 import numpy as np
-from scipy.ndimage import median_filter, gaussian_filter
+from scipy.ndimage import gaussian_filter
 from .layout import CELL, STRIP_H, STRIP_W
 from .necropolis_names import CELLS, LAYOUT
 from . import sheet as S
@@ -51,8 +51,10 @@ def main(out):
          "silver": calm(m(iron, keep=.0, contrast=.25, tint=(116, 111, 102)), 4)}
     k = orn.shape[0] / 2048
     # ornaments as if painted with a broad brush: no sharper than the plain surfaces beside them
-    soft = median_filter(orn, size=(int(9 * k), int(9 * k), 1))
-    cut = lambda *b: S.cut_out(soft, [int(v * k) for v in b])
+    def cut(*b):
+        c, a = S.cut_out(orn, [int(v * k) for v in b])
+        return S.strokes(c, 6), a
+    soft = S.strokes(orn[int(1300 * k):int(1950 * k)], 4)
     skull, bat, rose = cut(145, 102, 538, 650), cut(630, 212, 1418, 590), cut(1462, 145, 1946, 638)
     coffin, cross = cut(182, 748, 474, 1258), cut(1070, 738, 1457, 1266)
     p["coffin_w"] = S.put(p["wood"], 1, (coffin[0] * (.66, .52, .38), coffin[1]), .995)
@@ -62,7 +64,7 @@ def main(out):
     p["bat_t"] = S.put(p["cloth_t"][0], .2, bat, .94)
     p["cross_t"] = S.put(p["cloth_t"][0], .2, cross, .8)
     for name, (top, bottom) in {"band_goth": (1358, 1556), "band_thorn": (1637, 1792), "band_bone": (1876, 1924)}.items():
-        band = soft[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
+        band = soft[int((top - 1300) * k):int((bottom - 1300) * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
         band = S.resize(band, w, STRIP_H)
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]

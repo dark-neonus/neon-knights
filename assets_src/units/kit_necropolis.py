@@ -4,13 +4,13 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import necropolis2
-from common import U, S, IDX, BONES, write, keep, trunk, aim, sweep
+from common import U, S, IDX, BONES, keep, trunk, aim, sweep
 from necropolis import rusted_sword, bone_bow
 from more import crossbow, lit, burning
 from giants import man_segs
 from body import body_of
 from giant_bodies import Abomination
-from kit import bake
+from kit import build
 from kit import necropolis_parts as P
 from kit.core import merge, move, facing, draped, unit
 from kit.necropolis_parts import SIDES, HEAD
@@ -474,9 +474,6 @@ def maker(fn):
     def make(lod):
         K.lod, K.count = lod, 0
         ps = fn()
-        if lod == 1:  # nothing may hang lower than the soles: the pose would lift the man to it
-            low = min(p["v"][:, 1].min() for p in ps)
-            print("lowest", fn.__name__, round(float(low), 3), flush=True)
         if lod == 2:  # far away: small things are not seen
             ps = [p for p in ps if "keep" in p or "part" in p or np.ptp(p["v"], axis=0).max() > .24]
         return [clean(p) for p in ps]
@@ -484,13 +481,12 @@ def maker(fn):
 
 
 if __name__ == "__main__":
-    meta = json.load(open(U.OUT + "/meta.json"))
-    units = {}
-    for cell, (uid, name, fn) in enumerate(UNITS_):
-        states = [s.split("_", 1)[1] for s in meta["units"][uid]["states"][:6]]  # the same movements as before
-        units[uid] = dict(name=name, make=maker(fn), pack=lambda ps, lod, i=cell: bake.pack(ps, lod, U.OUT + "/kit_shade.png", i), states=states,
-                          budget=BUDGETS.get(uid, (9000, 2000, 500)), extra={"kit": True},
-                          source="Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted")
-    if len(sys.argv) <= sys.argv.index("--") + 2:
-        sys.argv += list(units)  # only these: every other unit, weapon and clip stays
-    write(U.OUT, "Necropolis", necropolis2.RIG, None, None, units, {}, None)
+    with open(U.OUT + "/meta.json") as f:
+        OLD = json.load(f)["units"]
+
+    def entry(uid):
+        name, fn = next((n, f) for i, n, f in UNITS_ if i == uid)
+        states = [s.split("_", 1)[1] for s in OLD[uid]["states"][:6]]  # the same movements as before
+        return dict(name=name, make=maker(fn), states=states, budget=BUDGETS.get(uid, (9000, 2000, 500)), extra={"kit": True},
+                    source="Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted")
+    build.run("Necropolis", necropolis2.RIG, [i for i, *_ in UNITS_], entry)
