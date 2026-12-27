@@ -175,12 +175,14 @@ for u in (ONLY or sorted(IDS)) if "portraits" in PARTS else ():
     bpy.context.object.name = "i_back"
     bpy.context.object.data.materials.append(back.m)
     look = (0, 0, top - .33)
-    area((-1.6, -2.0, top + 1.1), look, .8, 95, (1, .9, .78))
+    # a key from lower and more in front where hair or a wide brim would throw a hard shadow over the face
+    low = (RACE, u) in (("necropolis", "U12"), ("elf", "U16"))
+    area((-.7, -2.4, top) if low else (-1.6, -2.0, top + 1.1), look, 1.8 if low else .8, 95, (1, .9, .78))
     area((1.7, 1.4, top + .6), look, .6, 130, SUN)
     area((1.5, -2, top - .8), look, 2, 14, (.55, .7, 1))
     if u == "U17":
         look = (.06, 0, top - .33)  # the edge of the tall shield belongs to him
-    camera((-.25, -3.4, top - .12), look, 122)
+    camera((-.25, -3.4, top - (.85 if (RACE, u) == ("elf", "U16") else .12)), look, 122)  # hers looks up under the hat
     shot(f"unit_{u}", 400, 490)
 
 # ---------- key picture ----------
