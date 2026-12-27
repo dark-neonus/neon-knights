@@ -1,12 +1,55 @@
 {
  "units": {
+  "N-G01": {
+   "name": "Spirit horse of the dead",
+   "race": "Necropolis",
+   "tris": [
+    4106,
+    1304,
+    334
+   ],
+   "clips": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "states": [
+    "ride_idle",
+    "ride_run",
+    "ride_slash_right",
+    "ride_slash_left",
+    "ride_thrust",
+    "ride_rear_strike",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_hit_b",
+    "ride_hit_a",
+    "ride_rear_back",
+    "ride_death_left",
+    "ride_death_right",
+    "ride_death_left",
+    "ride_death_right"
+   ],
+   "source": "Horse by Lyndon (CC0), adapted",
+   "own_rig": true,
+   "spirit": true
+  },
   "N-U01": {
    "name": "Skeleton",
    "race": "Necropolis",
    "tris": [
-    3757,
-    1157,
-    288
+    8293,
+    1998,
+    458
    ],
    "clips": [
     "u01_sword_idle",
@@ -44,7 +87,8 @@
     "u01_death_thrown",
     "u01_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U01b": {
    "name": "Zombie",
@@ -95,9 +139,9 @@
    "name": "Bone Spearman",
    "race": "Necropolis",
    "tris": [
-    3882,
-    1152,
-    298
+    8534,
+    1934,
+    496
    ],
    "clips": [
     "u02_spear_idle",
@@ -135,15 +179,16 @@
     "u02_death_thrown",
     "u02_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U03": {
    "name": "Skeleton Archer",
    "race": "Necropolis",
    "tris": [
-    3887,
-    1132,
-    296
+    8378,
+    1997,
+    472
    ],
    "clips": [
     "u03_bow_idle",
@@ -180,107 +225,16 @@
     "u03_death_thrown",
     "u03_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
-  },
-  "N-U05": {
-   "name": "Grave Knight",
-   "race": "Necropolis",
-   "tris": [
-    3819,
-    1175,
-    297
-   ],
-   "clips": [
-    "u05_block",
-    "u05_shield_run",
-    "u05_attack_chop",
-    "u05_attack_overhead",
-    "u05_attack_finisher",
-    "u05_attack_bash",
-    "u05_hit_front",
-    "u05_hit_head",
-    "u05_hit_left",
-    "u05_hit_right",
-    "u05_hit_back",
-    "u05_knockdown",
-    "u05_death_forward",
-    "u05_death_twist",
-    "u05_death_thrown",
-    "u05_death_crumple"
-   ],
-   "states": [
-    "u05_block",
-    "u05_shield_run",
-    "u05_attack_chop",
-    "u05_attack_overhead",
-    "u05_attack_finisher",
-    "u05_attack_bash",
-    "u05_hit_front",
-    "u05_hit_head",
-    "u05_hit_left",
-    "u05_hit_right",
-    "u05_hit_back",
-    "u05_knockdown",
-    "u05_death_forward",
-    "u05_death_twist",
-    "u05_death_thrown",
-    "u05_death_crumple"
-   ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
-  },
-  "N-U12": {
-   "name": "Dracula",
-   "race": "Necropolis",
-   "tris": [
-    9971,
-    2600,
-    774
-   ],
-   "clips": [
-    "u12_count_idle",
-    "u12_count_run",
-    "u12_count_slash",
-    "u12_count_back",
-    "u12_count_claw",
-    "u12_count_pierce",
-    "u12_hit_front",
-    "u12_hit_head",
-    "u12_hit_left",
-    "u12_hit_right",
-    "u12_hit_back",
-    "u12_knockdown",
-    "u12_death_forward",
-    "u12_death_twist",
-    "u12_death_thrown",
-    "u12_death_crumple"
-   ],
-   "states": [
-    "u12_count_idle",
-    "u12_count_run",
-    "u12_count_slash",
-    "u12_count_back",
-    "u12_count_claw",
-    "u12_count_pierce",
-    "u12_hit_front",
-    "u12_hit_head",
-    "u12_hit_left",
-    "u12_hit_right",
-    "u12_hit_back",
-    "u12_knockdown",
-    "u12_death_forward",
-    "u12_death_twist",
-    "u12_death_thrown",
-    "u12_death_crumple"
-   ],
-   "source": "Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U04": {
    "name": "Bone Crossbowman",
    "race": "Necropolis",
    "tris": [
-    3846,
-    1125,
-    299
+    8747,
+    1968,
+    484
    ],
    "clips": [
     "u04_xbow_idle",
@@ -317,15 +271,63 @@
     "u04_death_thrown",
     "u04_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
+  },
+  "N-U05": {
+   "name": "Grave Knight",
+   "race": "Necropolis",
+   "tris": [
+    8724,
+    1929,
+    491
+   ],
+   "clips": [
+    "u05_block",
+    "u05_shield_run",
+    "u05_attack_chop",
+    "u05_attack_overhead",
+    "u05_attack_finisher",
+    "u05_attack_bash",
+    "u05_hit_front",
+    "u05_hit_head",
+    "u05_hit_left",
+    "u05_hit_right",
+    "u05_hit_back",
+    "u05_knockdown",
+    "u05_death_forward",
+    "u05_death_twist",
+    "u05_death_thrown",
+    "u05_death_crumple"
+   ],
+   "states": [
+    "u05_block",
+    "u05_shield_run",
+    "u05_attack_chop",
+    "u05_attack_overhead",
+    "u05_attack_finisher",
+    "u05_attack_bash",
+    "u05_hit_front",
+    "u05_hit_head",
+    "u05_hit_left",
+    "u05_hit_right",
+    "u05_hit_back",
+    "u05_knockdown",
+    "u05_death_forward",
+    "u05_death_twist",
+    "u05_death_thrown",
+    "u05_death_crumple"
+   ],
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U06": {
    "name": "Dread Guard",
    "race": "Necropolis",
    "tris": [
-    3547,
-    1151,
-    289
+    8673,
+    1887,
+    450
    ],
    "clips": [
     "u06_great_idle",
@@ -363,15 +365,16 @@
     "u06_death_thrown",
     "u06_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U07": {
    "name": "Abomination",
    "race": "Necropolis",
    "tris": [
-    4350,
-    1680,
-    568
+    8937,
+    2170,
+    687
    ],
    "clips": [
     "u07_great_idle",
@@ -408,7 +411,8 @@
     "u07_death_thrown",
     "u07_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U08": {
    "name": "Black Knight",
@@ -789,48 +793,51 @@
     }
    }
   },
-  "N-G01": {
-   "name": "Spirit horse of the dead",
+  "N-U12": {
+   "name": "Dracula",
    "race": "Necropolis",
    "tris": [
-    4106,
-    1304,
-    334
+    9971,
+    2600,
+    774
    ],
    "clips": [
-    "ride_idle",
-    "ride_run",
-    "ride_slash_right",
-    "ride_slash_left",
-    "ride_thrust",
-    "ride_rear_strike",
-    "ride_hit_a",
-    "ride_hit_b",
-    "ride_rear_back",
-    "ride_death_left",
-    "ride_death_right"
+    "u12_count_idle",
+    "u12_count_run",
+    "u12_count_slash",
+    "u12_count_back",
+    "u12_count_claw",
+    "u12_count_pierce",
+    "u12_hit_front",
+    "u12_hit_head",
+    "u12_hit_left",
+    "u12_hit_right",
+    "u12_hit_back",
+    "u12_knockdown",
+    "u12_death_forward",
+    "u12_death_twist",
+    "u12_death_thrown",
+    "u12_death_crumple"
    ],
    "states": [
-    "ride_idle",
-    "ride_run",
-    "ride_slash_right",
-    "ride_slash_left",
-    "ride_thrust",
-    "ride_rear_strike",
-    "ride_hit_a",
-    "ride_hit_b",
-    "ride_hit_a",
-    "ride_hit_b",
-    "ride_hit_a",
-    "ride_rear_back",
-    "ride_death_left",
-    "ride_death_right",
-    "ride_death_left",
-    "ride_death_right"
+    "u12_count_idle",
+    "u12_count_run",
+    "u12_count_slash",
+    "u12_count_back",
+    "u12_count_claw",
+    "u12_count_pierce",
+    "u12_hit_front",
+    "u12_hit_head",
+    "u12_hit_left",
+    "u12_hit_right",
+    "u12_hit_back",
+    "u12_knockdown",
+    "u12_death_forward",
+    "u12_death_twist",
+    "u12_death_thrown",
+    "u12_death_crumple"
    ],
-   "source": "Horse by Lyndon (CC0), adapted",
-   "own_rig": true,
-   "spirit": true
+   "source": "Generated, except the hands (Quaternius, CC0); animations Quaternius (CC0), adapted"
   },
   "N-U13": {
    "name": "Captain of the Dead",
