@@ -447,12 +447,7 @@ def count_head(lod):
     ps = [visage(f, lambda x, y, z: ((y > 1.792 - .62 * np.maximum(x - .014, 0) - 1.1 * np.maximum(.014 - x, 0)) & (z > -.02) & (x < .086)) | ((z < -.010) & (y > 1.60) & (x < .084)), lod)]
     ps += mane(lod, .46, 19, 2, front=.95, wave=.012, r=.025, seed=21)
     for s in (-1, 1) if lod < 2 else ():
-        ps.append(sweep([(s * .001, 1.6600, .0995), (s * .018, 1.6565, .0955), (s * .034, 1.6420, .0800), (s * .042, 1.6200, .0700)], [.0045, .0060, .0045, .0008], pick(lod, 6, 4), "locks", "Head", flat=.7))
-        ps.append(sweep([(s * .012, 1.7385, .0925), (s * .032, 1.7465, .0870), (s * .057, 1.7455, .0635)], [.0032, .0040, .0008], pick(lod, 5, 3), "black", "Head", flat=.7))
-    n = pick(lod, 5, 3, 1)
-    for i in range(n):  # pointed beard
-        x = (i - (n - 1) / 2) * pick(lod, .0095, .014)
-        ps.append(lock([(x, 1.6180, .0800 - abs(x) * .6), (x * 1.1, 1.590, .0930 - abs(x) * .6), (x * .7, 1.550, .100), (x * .2, 1.500 + abs(x) * 1.4, .108)], [.009, .0125, .0085, .001], lod, HEAD_ONLY, flat=.8))
+        ps.append(sweep([(s * .012, 1.7385, .0925), (s * .032, 1.7465, .0870), (s * .057, 1.7455, .0635)], [.0032, .0040, .0008], pick(lod, 5, 3), "locks", "Head", flat=.7))
     return ps
 
 
@@ -495,7 +490,7 @@ def bat_pauldron(s, lod):
 
 
 def dracula(lod, hands, sword):
-    """The count: silver hair, crown of black thorns, wings of steel on the shoulders, coat of black damask lined with blood, high collar, cape cut like a bat's wing."""
+    """The count: iron-grey hair, crown of black thorns, wings of steel on the shoulders, coat of black damask lined with blood, high collar, cape cut like a bat's wing."""
     limb_, torso_, n = U.limb, firm(U.torso, lod), pick(lod, 18, 11, 7)
     ps = count_head(lod) + crown_of_thorns(lod) + hands
     ps += [torso_([(-.08, .018), (.2, .016), (.45, .017), (.72, .022), (.92, .016), (1.04, .004)], n, "damask", smooth=70), torso_([(.02, .023), (.30, .022), (.60, .028), (.90, .026)], pick(lod, 7, 5, 2), "tabard", arc=(-.44, .44), smooth=70),
@@ -510,12 +505,9 @@ def dracula(lod, hands, sword):
         ps += [disc((0, 1.480, .134), [(.020, -.004), (.024, .002), (.016, .008)], lod, "bright", "spine_03"), gem((0, 1.480, .142), .0165, lod, "lining", "spine_03", .9)]
         ps.append(sweep([(.118 * x, 1.452 - .070 * (1 - x * x), .104 + .050 * (1 - x * x)) for x in np.linspace(-1, 1, pick(lod, 9, 5))], .0062, pick(lod, 5, 3), "bright", "spine_03"))
     ps += neck(lod, .052) + [S.rigid(S.lathe([(.090, 1.468), (.074, 1.500), (.062, 1.535), (.056, 1.552)], pick(lod, 14, 8, 5), "white", center=(0, 0, -.022), smooth=60), "neck_01")]
-    ps += [ring(lod, .152, 1.005, .026, "braid", "pelvis", rz=.90), gem((0, 1.005, .112), .021, lod, "lining", "pelvis", .8, rz=.5), robe(lod, "black", 0, .03, .07, seed=81, r=(.120, .098), folds=.03)]
-    ps.append(panel(lod, "tabard", 1.0, .07, .055, .085, .118, .185, .60))
-    ps += coat(lod, "damask", .035, .42, r=(.150, .124), flare=.18, folds=.035, turns=8, back=.05)
-    k = pick(lod, 14, 8, 5)  # shadow under the hem, he has no legs
-    p = S.grid(np.array([[(q * .27 * np.sin(a), .10, q * .25 * np.cos(a) - .05) for a in np.arange(k) * 2 * np.pi / k] for q in (.02, 1)]), "black")
-    ps.append({**p, "w": legs_follow(p["v"], .05, 1.03, .62)})
+    ps += [ring(lod, .152, 1.005, .026, "braid", "pelvis", rz=.90), gem((0, 1.005, .112), .021, lod, "lining", "pelvis", .8, rz=.5)]
+    ps.append(panel(lod, "tabard", 1.0, .42, .055, .080, .124, .175, .55, point=.06))
+    ps += coat(lod, "damask", .10, .80, r=(.150, .124), flare=.17, folds=.035, turns=8, back=.05, follow=.82)
     # Collar: a tall fan with points on each side.
     r = []
     for t in np.linspace(0, 1, pick(lod, 5, 3, 2)):
@@ -527,11 +519,11 @@ def dracula(lod, hands, sword):
         ps.append(sweep(np.vstack([r[:-1, 0], r[-1], r[-2::-1, -1]]), .0068, pick(lod, 5, 3), "bright", "spine_03"))
     for s in "lr":
         sg, m = 1 if s == "l" else -1, pick(lod, 11, 7, 4)
-        ps += bat_pauldron(s, lod) + [elbow(s, lod, "damask", .062)]
+        ps += bat_pauldron(s, lod) + [elbow(s, lod, "damask", .062), sabaton(s, lod)] + plated_leg(limb_, s, lod, "engraved")
         ps += [limb_("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.02, .030), (.06, .038), (.25, .026), (.6, .018), (1.03, .016)], m, "damask", s, smooth=65), limb_("lowerarm", "hand", ["lowerarm"], [(-.03, .016), (.5, .018), (.80, .024)], m, "damask", s, smooth=65),
                limb_("lowerarm", "hand", ["lowerarm"], [(.62, .032), (.72, .040), (.97, .068)], m, "lining", s, smooth=60, double=lod < 2)]
         if lod < 2:
             ps += [limb_("lowerarm", "hand", ["lowerarm"], [(q, o), (q + .035, o + .006), (q + .07, o + .004)], m, "braid", s, smooth=40) for q, o in ((.62, .036), (.91, .062))]
             ps.append(gem((sg * .118, 1.452, .098), .015, lod, "lining", "spine_03", .8))
     cape_ = great_cape(lod, top=(.205, .150), hem=(.50, .56), wide=(2.00, 1.55), y1=1.485, folds=5, hem_fn=lambda u: .20 * abs(np.cos(u * np.pi * 2.5)) ** .8, trim=("bright", .0070))
-    return veil(ps + cape_, range(len(ps), len(ps) + len(cape_))) + [keep(S.place(sword, GR, "hand_r"))]
+    return ps + cape_ + [keep(S.place(sword, GR, "hand_r"))]

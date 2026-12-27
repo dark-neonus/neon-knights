@@ -375,7 +375,7 @@ def _forms():
         "N-U07": F(hips=(1.12, 1, 1.10), belly=(1.14, 1.0, 1.12), chest=(1.24, 1.04, 1.16), shoulder=1.16, arm=(1.12, 1.18), fore=(1.18, 1.28), leg=(.70, 1.12), foot=1.12, head=.78, hunch=.34, neck=.75, stance=.09, speed=.84, slow=1.2, sway=.22, bob=.025, limp=.03, breath=.034, heft=1.6, two=True),
         "N-U09": F(belly=(.88, 1.08, .88), chest=(.95, 1.10, .95), shoulder=1.05, arm=(1.16, .92), leg=(1.12, 1.0), head=1.05, hunch=.12, neck=.8, veil=.06, speed=2.1, lean=.12, sway=.05, breath=.016),
         "N-U10": F(belly=(.86, 1.05, .86), chest=(.88, 1.05, .88), arm=(1.26, .85), leg=(1.06, 1.0), head=1.05, veil=.14, speed=2.1, sway=.34, wind=2.2, lean=.10),
-        "N-U12": F(hips=(.92, 1.04, .92), belly=(.88, 1.10, .88), chest=(1.0, 1.10, .94), shoulder=1.08, arm=(1.12, .94), leg=(1.14, 1.0), head=.96, veil=.05, speed=2.58, lean=.10, sway=.02, breath=.006, heft=.4)}
+        "N-U12": F(hips=(.92, 1.04, .92), belly=(.88, 1.10, .88), chest=(1.0, 1.10, .94), shoulder=1.08, arm=(1.12, .94), leg=(1.10, .98), head=.96, speed=2.58, lean=.05, sway=.02, breath=.006, heft=.4)}
 
     out |= {
         "H-U13": F(hips=(1.06, 1, 1.06), belly=(1.06, 1, 1.06), chest=(1.18, 1.03, 1.12), shoulder=1.10, arm=(1.03, 1.10), leg=(1.02, 1.10), head=.95, stance=.04, speed=2.93, sway=.05, breath=.016, heft=.7),
