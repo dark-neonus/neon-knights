@@ -1,6 +1,7 @@
 """Parts of the dead, for all their units: bones (skeletons), black plate (armoured dead), rags, cloaks, chains, lights.
 `K` (the Kit, with its level of detail) and `M` (regions of a man's body) are set once by body()."""
 import numpy as np
+from common import B as BIND, BONES
 from common import U, S, B, HEAD as SKULL, IDX, BONES, atlas, trunk, sweep, spike, sculpt, ell, cap, join, carve, mirrored, keep, aim
 import necropolis as N
 from more import lit, burning
@@ -95,8 +96,9 @@ def hero_head(ps):
             hit = ~done & (c[:, 0] >= x) & (c[:, 0] <= x + w) & (c[:, 1] >= y) & (c[:, 1] <= y + h)
             if hit.any():
                 st = np.clip((p["uv"][hit] * atlas.SIZE - (x, y)) / (w, h), 0, 1)
-                if name == "flesh":  # the underside of the chin: the colour of the chin
-                    st = st * (.06, .04) + (.47, .84)
+                if name == "flesh":  # plain skin: a strip along the top of the face's own square
+                    fx, fy, fw, fh = atlas.PARTS["face"]
+                    st = (np.array((x, y)) - (fx, fy) + st * (w, h)) / (fw, fh)
                 uv[hit] = K.fit_uv(cell, st)
                 done |= hit
         rest = ~done
@@ -271,6 +273,32 @@ def panel(a0, a1, y1, y0, r0, r1, mat="cloth_t", tear=.07, seed=1, w=None, most=
     else:
         p = K.cloth(rows, mat, out=None)
     return p if w else draped(p, y0, 1.03, most)
+
+
+def thigh_cloth(y0=.62, mat="cloth_t", seed=3, top=1.02, r=(.088, .112)):
+    """A torn cloth wrapped round each thigh that moves with it: no bare bone comes through the skirt."""
+    rng, ps = np.random.default_rng(seed), []
+    for s, q in SIDES:
+        hip, knee = BIND["thigh_" + s], BIND["calf_" + s]
+        n = K.n(13, 9, 6)
+        a = np.linspace(0, 2 * np.pi, n)
+        rows = []
+        for t in K.n((0, .3, .6, .84, 1), (0, .5, 1), (0, 1)):
+            y = top + (y0 - top) * t
+            c = hip + (knee - hip) * (hip[1] - y) / (hip[1] - knee[1])
+            rr = r[0] + (r[1] - r[0]) * t + np.where(np.arange(n) % 2, .006, -.004) * t
+            ys = np.full(n, y)
+            if t == 1:
+                ys -= .07 * np.where(np.arange(n) % 2, rng.uniform(.3, 1.4, n), rng.uniform(-.5, .2, n))
+                ys[-1] = ys[0]
+            rows.append(np.stack([c[0] + np.sin(a) * rr, ys, c[2] + np.cos(a) * rr * 1.1], 1))
+        p = merge([creased(K.cloth(rows[:-1], mat, out=None), n), K.cloth(rows[-2:], "cloth_d", out=None)]) if K.lod < 2 else K.cloth(rows, mat, out=None)
+        w = np.zeros((len(p["v"]), len(BONES)))
+        h = np.clip((p["v"][:, 1] - (hip[1] - .12)) / .22, 0, .75)
+        w[:, IDX["pelvis"]] = h
+        w[:, IDX["thigh_" + s]] = 1 - h
+        ps.append(free({**p, "w": w}, .3))
+    return ps
 
 
 def rags(y0=.62, mat="cloth_t", seed=1, r0=(.155, .115), r1=(.19, .16), arcs=((-.75, .62), (1.0, 2.1), (2.3, 3.95), (4.3, 5.2)), y1=1.02):

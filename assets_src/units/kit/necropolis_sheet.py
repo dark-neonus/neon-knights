@@ -52,20 +52,20 @@ def main(out):
     bone, iron, black, bronze, flesh, wood, cloth, leather, stone = map(sw, range(9))
     m = lambda s, **k: S.material(s, CELL, **k)
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
-    p = {"bone": m(bone, keep=.45, contrast=1.1, tint=(164, 138, 92)), "bone_d": m(bone, keep=.3, tint=(108, 86, 60)),
-         "iron": calm(m(iron, keep=.05, contrast=.35, gain=1.2), 3), "plate": calm(m(black, keep=.0, contrast=.3, tint=(66, 62, 61)), 5),
-         "bronze": m(bronze, keep=.3, contrast=.75, gain=1.35), "corpse": calm(m(flesh, keep=.05, contrast=.4, tint=(108, 108, 90)), 4),
-         "wood": m(wood, keep=.3, contrast=.8, gain=1.1), "leather": m(leather, keep=.2, contrast=.7, gain=1.5),
-         "stone": m(stone, keep=.75, contrast=1.15, gain=.72), "cloth_t": (dirty(m(cloth, repeat=2, contrast=.4, gain=.80), .34), .2), "cloth_d": (dirty(m(cloth, repeat=2, contrast=.4, gain=.33), .55), .45),
-         "rag": m(cloth, repeat=2, contrast=.6, tint=(108, 100, 96)), "feather": m(leather, keep=.2, contrast=.5, tint=(42, 45, 60)), "feather2": m(leather, keep=.2, contrast=.5, tint=(58, 64, 86)),
-         "seam": m(flesh, keep=.2, contrast=.8, tint=(150, 92, 90)),
-         "mail": calm(m(black, repeat=4, keep=.0, contrast=.35, tint=(86, 82, 80)), 3), "black": flat((16, 14, 18)), "wax": flat((206, 188, 140)),
-         "silver": calm(m(iron, keep=.0, contrast=.25, tint=(116, 111, 102)), 4)}
+    p = {"bone": dirty(m(bone, keep=.45, contrast=1.1, tint=(116, 102, 80)), .4), "bone_d": dirty(m(bone, keep=.3, tint=(72, 61, 47)), .4),
+         "iron": calm(m(iron, keep=.05, contrast=.35, gain=.62), 3), "plate": calm(m(black, keep=.0, contrast=.3, tint=(40, 38, 40)), 5),
+         "bronze": m(bronze, keep=.3, contrast=.75, gain=.78), "corpse": calm(m(flesh, keep=.05, contrast=.4, tint=(94, 94, 80)), 4),
+         "wood": m(wood, keep=.3, contrast=.8, gain=.75), "leather": m(leather, keep=.2, contrast=.7, gain=.9),
+         "stone": m(stone, keep=.75, contrast=1.15, gain=.55), "cloth_t": (dirty(m(cloth, repeat=2, contrast=.4, gain=.74), .5), .2), "cloth_d": (dirty(m(cloth, repeat=2, contrast=.4, gain=.33), .55), .45),
+         "rag": m(cloth, repeat=2, contrast=.6, tint=(70, 65, 62)), "feather": m(leather, keep=.2, contrast=.5, tint=(30, 32, 42)), "feather2": m(leather, keep=.2, contrast=.5, tint=(40, 44, 58)),
+         "seam": m(flesh, keep=.2, contrast=.8, tint=(104, 62, 60)),
+         "mail": calm(m(black, repeat=4, keep=.0, contrast=.35, tint=(54, 52, 52)), 3), "black": flat((16, 14, 18)), "wax": flat((158, 142, 106)),
+         "silver": calm(m(iron, keep=.0, contrast=.25, tint=(84, 80, 74)), 4)}
     k = orn.shape[0] / 2048
     # ornaments as if painted with a broad brush: no sharper than the plain surfaces beside them
     def cut(*b):
         c, a = S.cut_out(orn, [int(v * k) for v in b])
-        return S.strokes(c, 6), a
+        return S.strokes(c, 6) * (.70, .68, .64), a  # old and grimy
     soft = S.strokes(orn[int(1300 * k):int(1950 * k)], 4)
     skull, bat, rose = cut(145, 102, 538, 650), cut(630, 212, 1418, 590), cut(1462, 145, 1946, 638)
     coffin, cross = cut(182, 748, 474, 1258), cut(1070, 738, 1457, 1266)
