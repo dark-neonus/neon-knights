@@ -118,6 +118,8 @@ def great_cape(lod, top=(.225, .150), hem=(.50, .52), wide=(1.75, 1.45), y1=1.47
                 x = w[:, IDX["thigh_" + s]] * k
                 w[:, IDX["thigh_" + s]] -= x
                 w[:, IDX["calf_" + s]] += x
+            for b in ("thigh_", "calf_"):  # both legs carry it alike, so that it does not tear between them
+                w[:, [IDX[b + "l"], IDX[b + "r"]]] = w[:, [IDX[b + "l"], IDX[b + "r"]]].mean(1, keepdims=True)
         return {**p, "w": w}
     s = sheet(0)
     ps = [hang(S.grid(s, "cape", closed=False, smooth=75)), hang(S.grid(sheet(-.010)[:, ::-1], "lining", closed=False, smooth=75))]
@@ -674,7 +676,7 @@ def dracula(lod, hands, sword):
         sg, m = 1 if s == "l" else -1, pick(lod, 12, 7, 4)
         ps += [limb_("thigh", "calf", ["thigh"], [(.10, .012), (.35, .022), (.70, .036), (1.03, .040)], m, "damask", s, smooth=75), limb_("calf", "foot", ["calf"], [(-.03, .040), (.08, .046), (.17, .030), (.22, .012)], m, "damask", s, smooth=75)]
         ps += boot(s, lod, limb_, "damask", top=.24, fat=.014)
-        ps += [limb_("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.05, .022), (.06, .028), (.25, .022), (.6, .018), (1.03, .016)], m, "damask", s, smooth=70), elbow(s, lod, "damask", .058), limb_("lowerarm", "hand", ["lowerarm"], [(-.03, .016), (.5, .018), (.72, .022)], m, "damask", s, smooth=70),
+        ps += [limb_("upperarm", "lowerarm", ["upperarm", "clavicle"], [(-.05, .004), (.06, .006), (.25, .012), (.6, .016), (1.03, .016)], m, "damask", s, smooth=70), elbow(s, lod, "damask", .058), limb_("lowerarm", "hand", ["lowerarm"], [(-.03, .016), (.5, .018), (.72, .022)], m, "damask", s, smooth=70),
                limb_("lowerarm", "hand", ["lowerarm"], [(.66, .030), (.80, .034), (.93, .040)], m, "lining", s, smooth=60, double=lod < 2)]
         if lod < 2:
             ps += [limb_("lowerarm", "hand", ["lowerarm"], [(.64, .028), (.665, .036), (.69, .030)], m, "bright", s, smooth=50), limb_("lowerarm", "hand", ["lowerarm"], [(.90, .024), (.98, .028), (1.06, .046)], pick(lod, 16, 7), "plain", s, smooth=40, double=True)]
@@ -683,7 +685,7 @@ def dracula(lod, hands, sword):
     ps += [skin(S.grid(g, "damask", closed=False, smooth=80), "spine_03")] + ([skin(S.grid(g[:, ::-1] * [.96, 1, .96], "lining", closed=False, smooth=80), "spine_03")] if lod < 2 else [])
     for s in "lr":
         sg, o, m = 1 if s == "l" else -1, B["upperarm_" + s], pick(lod, 18, 9, 5)
-        rows = [[(sg * x, y + ry * np.cos(a), z + rz * np.sin(a)) for a in np.arange(m) * 2 * np.pi / m] for x, y, z, ry, rz in ((.070, 1.420, -.030, .050, .070), (.130, 1.408, -.030, .088, .128), (o[0] * sg, o[1] - .022, o[2], .084, .118), (o[0] * sg + .070, o[1] - .014, o[2], .080, .102), (o[0] * sg + .160, o[1] - .010, o[2], .086, .094), (o[0] * sg + .260, o[1] - .016, o[2], .100, .104))]
+        rows = [[(sg * x, y + ry * np.cos(a), z + rz * np.sin(a)) for a in np.arange(m) * 2 * np.pi / m] for x, y, z, ry, rz in ((.070, 1.425, -.030, .072, .080), (.130, 1.410, -.030, .080, .124), (o[0] * sg, o[1] - .024, o[2], .070, .114), (o[0] * sg + .070, o[1] - .014, o[2], .072, .098), (o[0] * sg + .160, o[1] - .010, o[2], .086, .094), (o[0] * sg + .260, o[1] - .016, o[2], .100, .104))]
         p = S.grid(np.array(rows)[:, :: sg], "damask", smooth=85, double=lod < 2)
         w, t = np.zeros((len(p["v"]), len(BONES))), np.clip((abs(p["v"][:, 0]) - .11) / (o[0] * sg + .03 - .11), 0, 1)
         w[:, IDX["upperarm_" + s]], w[:, IDX["clavicle_" + s]], w[:, IDX["spine_03"]] = t * t, t * (1 - t), 1 - t

@@ -26,7 +26,7 @@ func _ready() -> void:
 	for i in 12: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(args[0])
 	for i in int(OS.get_environment("FACES")): # FACES=3: then the heads of the first three from close by, <picture>.<n>.png
-		var head := Vector3((i - (wide - 1) / 2.0) * step, 1.66, 0); cam.fov = 14; cam.look_at_from_position(head + Vector3(0, .05, 2.6), head)
+		var head := Vector3((i - (wide - 1) / 2.0) * step, 1.72, 0); cam.fov = 17; cam.look_at_from_position(head + Vector3(0, .05, 2.6), head)
 		for k in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s.%d.png" % [args[0], i])
 	get_tree().quit()
