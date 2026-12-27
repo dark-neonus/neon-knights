@@ -43,3 +43,7 @@ Reference: `worktrees.local/shots/ref_pikemen_preview.png` (or the full picture 
 - In first person the shield must not hide the view: low at the side while walking, up only while blocking.
 - They stand in the front row of battle lines; riders who charge into them from the front are stopped and hurt.
 - First unit made with the finest mesh only, the coarser ones by script; the outline of shield and pike must survive.
+
+### New look of all units (player, 2026-12-27)
+References in `worktrees.local/shots/`: `ref2_army_<race>_1.png` (U01 to U07), `ref2_army_<race>_2.png` (U08, U09, U10, U13, U14, U15, U16), `ref2_army_giants.png`; the first, calmer versions are `ref_army_*`. One strong idea for each unit, by the mood of its people: Humans are a holy kingdom of Sun and Lion, Elves an old and eerie forest, the Necropolis a Gothic graveyard whose dead still serve.
+Way of working: details are painted panels cut from the reference, only the silhouette is mesh, coarser levels by script. Order: foot units of the three peoples, then riders, mages, captains, flyers and peasants, giants last.
