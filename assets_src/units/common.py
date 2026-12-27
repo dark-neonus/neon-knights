@@ -419,6 +419,81 @@ def fit_budget(ps, budget):
     raise RuntimeError(f"over budget: {n[fixed].sum()} fixed of {n.sum()} for {budget}")
 
 
+# --- automatic levels of detail: only the finest model is made by hand ------------------------------------------------------
+PIKE = (5000, 1300, 320)
+SMALL = (0, .075, .15)  # metres: smaller pieces are not seen at that level
+HEADS = .2  # guaranteed share of the head and helmet
+
+
+def tag(ps, part):
+    """head: guaranteed share of the budget; gear: never dropped or collapsed."""
+    out = []
+    for x in ps:
+        p, t = x if isinstance(x, tuple) else (x, 0)
+        p = {**p, "part": part}
+        out.append((keep(p), 999) if part == "gear" else (p, t or 999))
+    return out
+
+
+def loft(rows, mat, near=None, far=None, fat=1.0, **k):
+    """S.grid which the coarser levels rebuild from fewer rows and columns (near, far), so its outline stays."""
+    rows = np.asarray(rows, float)
+    return {**S.grid(rows, mat, **k), "loft": (rows.shape[:2], mat, k, (near, far), fat)}
+
+
+def coarse(p, lod):
+    (r, s), mat, k, goals, fat = p["loft"]
+    if goals[lod - 1] is None:
+        return p
+    nr, ns = goals[lod - 1]
+    rows = p["v"][:r * s].reshape(r, s, 3)
+    ri = np.unique(np.linspace(0, r - 1, nr).round().astype(int))
+    si = np.arange(ns) * s // ns if k.get("closed", True) else np.unique(np.linspace(0, s - 1, ns).round().astype(int))
+    rows = rows[np.ix_(ri, si)]
+    if lod == 2 and fat != 1:
+        mid = rows.mean(1, keepdims=True)
+        rows = mid + (rows - mid) * fat
+    q = S.grid(rows, mat, **k)
+    return {**p, "v": q["v"], "f": q["f"], "uv": q["uv"], "tint": q["tint"], "w": np.repeat(p["w"][:1], len(q["v"]), 0)}
+
+
+def core(mat, width, bone="spine_02"):
+    """A plain trunk that only the farthest level shows, where thin armour and ribs are gone."""
+    return (keep(sweep([(0, 1.0, -.02), (0, 1.22, -.01), (0, 1.45, -.02)], [width * .9, width, width * .85], 5, mat, bone, flat=.7)) | {"far": 2, "part": "gear"}, 999)
+
+
+def auto_level(made, lod, budget):
+    """Level 1 or 2 from the pieces of level 0: small ones go, lofts are rebuilt, the rest is collapsed."""
+    k = 1.0
+    while True:
+        head, rest = [], []
+        for x in made:
+            p = x[0] if isinstance(x, tuple) else x
+            part, size = p.get("part"), np.ptp(p["v"][np.unique(p["f"])], axis=0).max()
+            if p.get("far", 0) > lod or part != "gear" and size < SMALL[lod] * k * (.5 if part == "head" else 1) or lod > p.get("last", 9):
+                continue
+            p = coarse(p, lod) if "loft" in p else p
+            (head if part == "head" else rest).append(p)
+        n = np.array([len(p["f"]) for p in head], float) ** .75
+        head = [shrink(p, max(4, int(HEADS * budget * q / n.sum()))) for p, q in zip(head, n)]
+        try:
+            return fit_budget([keep(p) for p in head] + [p if "keep" in p else (p, 9999) for p in rest], budget)
+        except RuntimeError:
+            if k > 4:
+                raise
+            k *= 1.2  # too many pieces for the budget: drop more of the small ones
+
+
+def held(rig, uid, ps, bone, clip, frame, at):
+    """Places pieces on a bone so that they stand as at(joint positions) says, a matrix in the man's own space, at that moment of the clip."""
+    form = FORMS[uid].fit(rig)
+    form.probe = {"pos": np.array([[0, 1.0, 0]]), "j": np.array([[1, 1]]), "w": np.array([[1.0, 0]])}  # one point, to put no feet on the ground
+    pose = form.clips(rig, rig.made, [clip] * 6)[1][clip][0][frame]
+    i = IDX[bone]
+    m = np.linalg.inv(pose[i]) @ at(lambda b: pose[IDX[b]][:3, :3] @ form.p1[IDX[b]] + pose[IDX[b]][:3, 3])
+    return [S.rigid({**p, "v": form.p0[i] + (p["v"] @ m[:3, :3].T + m[:3, 3] - form.p1[i]) / form.s[i]}, bone) for p in ps]
+
+
 def add_mesh(w, name, d):
     """Like the Human one, but TEXCOORD_1.y is 1 on glowing parts (the glow tile). Flames (tint 3) carry their height in COLOR.b."""
     x, y, s = atlas.RECT["glow"]
@@ -566,9 +641,14 @@ def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
             u["beast"].write(out, uid, u, race, meta)
             own.update(u["beast"].baked())
             continue
-        packs = []
-        for lod, budget in enumerate(u.get("budget", BUDGET)):
-            made = u["make"](lod)
+        packs, auto = [], u.get("auto")
+        for lod, budget in enumerate(PIKE if auto else u.get("budget", BUDGET)):
+            if auto and lod:
+                packs.append(U.pack(auto_level(fine, lod, budget)))
+                continue
+            made = fine = u["make"](lod)
+            if auto:  # stand-ins for far away are no part of the finest model
+                made = [x for x in made if not (x[0] if isinstance(x, tuple) else x).get("far")]
             if lod == 0:  # seen from close by, so they keep four times the detail
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in made])
             packs.append(U.pack(fit_budget(made, budget)))
