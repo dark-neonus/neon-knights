@@ -276,6 +276,11 @@ func _arms_material() -> ShaderMaterial:
 	m.shader = s
 	m.set_shader_parameter("grain", grain)
 	m.set_shader_parameter("atlas", _people_atlas())
+	var dir: String = item.file.get_base_dir().get_base_dir() + "/units/" # the unit's own picture: that of its people's beasts, or of their kit
+	if ResourceLoader.exists(dir + "beasts.png"):
+		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json"))
+		var kit: bool = meta.units.get(item.file.get_file().get_basename().trim_suffix("-arms"), {}).get("kit", false)
+		m.set_shader_parameter("beasts", load(dir + ("kit.png" if kit else "beasts.png")))
 	m.set_shader_parameter("team", TEAMS[team])
 	return m
 
