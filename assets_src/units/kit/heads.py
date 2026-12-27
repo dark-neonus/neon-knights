@@ -18,7 +18,7 @@ HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "heads")
 PLACE = {"lion": ((-.272, 1.668, .075), "spine_03"), "owl": ((0, 1.705, -.008), "Head"), "raven": ((0, 1.705, -.008), "Head"), "bear": ((0, 1.61, .015), "Head")}
 
 
-SMOOTH = {"owl": 42}  # clear planes
+SMOOTH = {"owl": 42, "lion": 42}  # clear planes
 
 
 def cell(name, size=512):
