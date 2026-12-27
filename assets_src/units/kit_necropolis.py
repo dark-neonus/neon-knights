@@ -1168,7 +1168,6 @@ def ghost_face(wail):
     if wail:
         tone[(np.hypot(x / .017, (y - 1.612) / .031) < 1.05) & (z > .03)] = 2
     else:
-        tone[(x < .026) & (np.abs(y - (1.630 - 14 * x * x)) < .0075) & (z > .05)] = 2  # a shut mouth, drooping
         tone[(y > 1.688) & (tone == 0)] = 1  # under the hood
         tone[y > 1.745] = 2
     if wail:
@@ -1178,6 +1177,10 @@ def ghost_face(wail):
     at[2] = atlas.RECT["black"][0] + 120, atlas.RECT["black"][1] + 120
     uv = (at[tone][:, None] + px) / atlas.SIZE
     ps = [{**p, "uv": uv, "tint": np.full(len(f), 1.55)}]
+    if not wail:  # a shut mouth, its corners down
+        front = lambda x, y: c[(np.hypot(c[:, 0] - x, c[:, 1] - y) < .012) & (c[:, 2] > 0), 2].max(initial=.06)
+        lip = sweep([(x, y, front(x, y) + .001) for x, y in ((q * .022, 1.630 - 14 * (q * .022) ** 2) for q in (-1, -.5, 0, .5, 1))], [.0012, .0028, .0030, .0028, .0012], 3, "black", "Head")
+        ps.append({**lip, "tint": np.full(len(lip["f"]), 1.55)})
     for q in (-1, 1):
         eye_ = lit(S.rigid(S.lathe([(.001, -.0065), (.0075, 0), (.001, .0065)], K.n(6, 4, 3), "glow", center=(q * .033, 1.697, .066 + .010 * lod)), "Head"), .9)
         ps.append(eye_)
