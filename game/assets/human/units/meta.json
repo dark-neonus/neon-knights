@@ -1884,8 +1884,8 @@
    "name": "Swordsman",
    "race": "Human",
    "tris": [
-    8178,
-    1951,
+    8211,
+    1965,
     414
    ],
    "clips": [
@@ -1978,9 +1978,9 @@
    "name": "Archer",
    "race": "Human",
    "tris": [
-    8788,
-    1978,
-    428
+    8255,
+    1962,
+    430
    ],
    "clips": [
     "u03_bow_idle",
@@ -2117,9 +2117,9 @@
    "name": "Heavy Knight",
    "race": "Human",
    "tris": [
-    8880,
-    1951,
-    431
+    8780,
+    2000,
+    439
    ],
    "clips": [
     "u06_great_idle",
@@ -2210,9 +2210,9 @@
    "name": "Horseman",
    "race": "Human",
    "tris": [
-    8895,
-    2195,
-    714
+    8864,
+    2167,
+    716
    ],
    "clips": [
     "ride_idle",
@@ -2253,9 +2253,9 @@
    "name": "Fire Mage",
    "race": "Human",
    "tris": [
-    3604,
-    1171,
-    290
+    8459,
+    1976,
+    425
    ],
    "clips": [
     "u09_staff_idle",
@@ -2293,15 +2293,16 @@
     "u09_death_thrown",
     "u09_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "H-U10": {
    "name": "Ice Mage",
    "race": "Human",
    "tris": [
-    3538,
-    1179,
-    286
+    8312,
+    1923,
+    423
    ],
    "clips": [
     "u10_staff_idle",
@@ -2339,7 +2340,8 @@
     "u10_death_thrown",
     "u10_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, clothes and animations; armour, robes and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "H-U11": {
    "name": "War Elephant",
@@ -2558,9 +2560,9 @@
    "name": "Captain",
    "race": "Human",
    "tris": [
-    7123,
-    1857,
-    621
+    7131,
+    1888,
+    631
    ],
    "clips": [
     "u13_sword_idle",
@@ -2605,9 +2607,9 @@
    "name": "Captain on his horse",
    "race": "Human",
    "tris": [
-    8913,
-    2680,
-    872
+    8859,
+    2681,
+    887
    ],
    "clips": [
     "ride_idle",
@@ -2648,9 +2650,9 @@
    "name": "Angel Knight",
    "race": "Human",
    "tris": [
-    6936,
-    1968,
-    598
+    8943,
+    2153,
+    731
    ],
    "clips": [
     "fly_idle",
@@ -2680,16 +2682,17 @@
     "fly_death_a",
     "fly_death_b"
    ],
-   "source": "Generated wings and armour; body Quaternius (CC0)",
-   "own_rig": true
+   "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "H-U15": {
    "name": "Peasant",
    "race": "Human",
    "tris": [
-    3142,
-    1182,
-    297
+    7854,
+    1967,
+    431
    ],
    "clips": [
     "u15_idle",
@@ -2737,7 +2740,8 @@
     "u15_death_thrown",
     "u15_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, clothes and animations; hat and apron generated",
+   "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true,
    "work": {
     "walk": "u15_walk",
     "carry": "u15_carry",
@@ -2756,9 +2760,9 @@
    "name": "Peasant Woman",
    "race": "Human",
    "tris": [
-    3257,
-    1156,
-    297
+    7468,
+    1967,
+    430
    ],
    "clips": [
     "u16_idle",
@@ -2806,7 +2810,8 @@
     "u16_death_thrown",
     "u16_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, clothes and animations; skirt and scarf generated",
+   "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true,
    "work": {
     "walk": "u16_walk",
     "carry": "u16_carry",
@@ -2825,8 +2830,8 @@
    "name": "Pikeman",
    "race": "Human",
    "tris": [
-    8354,
-    1955,
+    8404,
+    1957,
     419
    ],
    "clips": [

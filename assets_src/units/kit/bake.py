@@ -40,9 +40,10 @@ def pack(pieces, lod, cache, cell, count=9):
         corner_lift = np.concatenate([_lift(p, low)[p["f"].reshape(-1)] for p in ps])
         lift = np.zeros(len(d["pos"]))
         np.maximum.at(lift, d["idx"], corner_lift)
-        hood = np.zeros(len(d["pos"]), bool)  # a face deep in a hood: dark down to the nose
-        hood[d["idx"][np.concatenate([np.full(p["f"].size, bool(p.get("hood"))) for p in ps])]] = True
-        dim = np.where(hood, np.interp(d["pos"][:, 1], (1.705, 1.742), (1.0, .32)), 1.0)
+        # a face deep in a hood: dark down to the nose; "hood" below 1 shades the whole of it by that much
+        hood = np.zeros(len(d["pos"]))
+        np.maximum.at(hood, d["idx"], np.concatenate([np.full(p["f"].size, float(p.get("hood", 0))) for p in ps]))
+        dim = np.where(hood > 0, np.interp(d["pos"][:, 1], (1.705, 1.742), (1.0, .32)) * hood, 1.0)
         return d | {"lift": lift, "dim": dim}
     body = [p for p in pieces if not p.get("free")]
     a, b = packed(body, .15 if lod == 0 else .35), packed([p for p in pieces if p.get("free")], .62)
@@ -50,7 +51,9 @@ def pack(pieces, lod, cache, cell, count=9):
         key = hashlib.sha1(np.round(a["pos"], 4).tobytes() + a["idx"].tobytes()).hexdigest()
         if not os.path.exists(cache) or str(np.load(cache)["key"]) != key:
             tmp = cache + ".png"
-            baked = bake_shade({"pos": a["pos"], "nor": a["nor"], "idx": a["idx"], "v0": np.arange(len(a["pos"]))}, tmp, size=CELL, samples=56, reach=.16, margin=4)
+            t = a["idx"].reshape(-1, 3)  # triangles with no area are never seen and can keep the unwrapping busy for ever
+            flat = np.linalg.norm(np.cross(a["pos"][t[:, 1]] - a["pos"][t[:, 0]], a["pos"][t[:, 2]] - a["pos"][t[:, 0]]), axis=1) < 2e-10
+            baked = bake_shade({"pos": a["pos"], "nor": a["nor"], "idx": t[~flat].ravel(), "v0": np.arange(len(a["pos"]))}, tmp, size=CELL, samples=56, reach=.16, margin=4)
             raw = subprocess.run(["ffmpeg", "-v", "error", "-i", tmp, *GREY, "-"], capture_output=True, check=True).stdout
             np.savez(cache, key=key, v0=baked["v0"], idx=baked["idx"], near=baked["near"], cell=np.frombuffer(raw, "u1").reshape(CELL, CELL))
             os.remove(tmp)

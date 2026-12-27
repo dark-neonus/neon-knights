@@ -18,6 +18,9 @@ HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "heads")
 PLACE = {"lion": ((-.272, 1.668, .075), "spine_03"), "owl": ((0, 1.705, -.008), "Head"), "raven": ((0, 1.705, -.008), "Head"), "bear": ((0, 1.61, .015), "Head")}
 
 
+SMOOTH = {"owl": 42, "lion": 42}  # clear planes
+
+
 def cell(name, size=512):
     """The picture of a head for the race's sheet: (rgb, alpha) from 0 to 1."""
     from PIL import Image  # the sheets are built outside Blender
@@ -35,7 +38,7 @@ def piece(K, name, mat, at=None, turn=None, scale=1.0, w=None):
     v = v + (spot if at is None else at)
     size = np.array(K.L.rect[mat][2:], float)
     st = (d[f"uv{K.lod}"] * size - 4) / (size - 8)  # fit_uv keeps 4 px free at the rim; the picture fills the whole cell
-    return K.piece(v, d[f"f{K.lod}"], mat, st=st, w=w or bone, smooth=80)
+    return K.piece(v, d[f"f{K.lod}"], mat, st=st, w=w or bone, smooth=SMOOTH.get(name, 80))
 
 
 if __name__ == "__main__":  # example call without a kit: python3 assets_src/units/kit/heads.py
