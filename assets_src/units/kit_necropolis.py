@@ -4,13 +4,17 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import necropolis2
-from common import U, S, IDX, BONES, keep, trunk, aim, sweep
+import heroes
+import pikemen
+from heroes import sculpt, ell, cap, join, carve, mirrored
+from common import FORMS, U, S, IDX, BONES, keep, trunk, aim, sweep, held
 from necropolis import rusted_sword, bone_bow
 from more import crossbow, lit, burning
 from giants import man_segs
 from body import body_of
 from giant_bodies import Abomination
 from kit import build
+from folk import ON_BACK
 from kit import necropolis_parts as P
 from kit.core import merge, move, facing, draped, unit
 from kit.necropolis_parts import SIDES, HEAD
@@ -29,7 +33,7 @@ def wraps(s, y0, y1, mat="leather"):
 def u01():
     """Skeleton: gravestone strapped to the back, a ghost light in the ribs, rags, a notched rusty sword."""
     ps = P.skeleton(glow=True)
-    ps += P.rags(.66, seed=3) + P.cord(1.0, .155, .112) + P.cord(.975, .158, .116, .012)
+    ps += P.rags(.68, seed=3, r0=(.165, .13), r1=(.22, .20)) + P.thigh_cloth(.64, seed=4) + P.cord(1.0, .17, .135) + P.cord(.975, .173, .138, .012)
     ps += wraps("l", .14, .24) + wraps("r", .30, .42, "rag")
     top = [(np.sin(a) * .25, .20 + np.cos(a) * .20) for a in np.linspace(np.pi / 2, -np.pi / 2, K.n(11, 7, 4))]
     stone = K.plate([(-.24, -.38), (.24, -.38), *top], "stone", .09, .01, emblem="cross_st", rim="stone", back="stone", w="spine_03")
@@ -67,41 +71,53 @@ def raven_head():
     return P.part(ps)
 
 
+def hood():
+    """One deep hood, a clean opening round the bird skull."""
+    n = K.n(23, 13, 7)
+    rows = []
+    for y, rx, rz, z, gap in ((.262, .012, .03, -.06, 1.0), (.238, .095, .125, -.022, .95), (.18, .140, .185, -.012, .92), (.085, .155, .195, -.015, .90), (-.02, .145, .175, -.03, .82), (-.11, .140, .150, -.045, .62), (-.19, .20, .175, -.05, .45)):
+        a = np.linspace(gap, 2 * np.pi - gap, n)
+        rows.append(np.stack([np.sin(a) * rx, np.full(n, HEAD[1] + y), np.cos(a) * rz + z], 1))
+    rows = np.array(rows)
+    ps = [K.cloth(rows, "cloth_d", "black", out=None, w="Head", gap=.010, smooth=80)]
+    if K.lod < 2:
+        for c in (0, -1):
+            ps.append(K.tube(rows[1:, c], .011, "feather2", K.n(5, 3), w="Head", caps=(False, False)))
+    return P.part(ps)
+
+
+def quiver(foot, way, bone, n, length):
+    """A leather quiver with its arrows standing out of it."""
+    foot, way = np.array(foot, float), unit(np.array(way, float))
+    side = unit(np.cross(way, (0, 0, 1.0)))
+    front = np.cross(side, way)
+    at = lambda x, y, z=0: foot + side * x + way * y + front * z
+    ps = [K.tube([at(0, 0), at(0, length * .3), at(0, length * .93), at(0, length)], [.040, .055, .066, .076], "leather", K.n(8, 5, 4), w=bone)]
+    if K.lod < 2:
+        for y in (.18, .86):
+            ps.append(K.tube([at(0, length * y), at(0, length * y + .03)], [.072 if y > .5 else .058] * 2, "iron", K.n(8, 5), w=bone))
+    for i in range(K.n(n, n, 3)):
+        a = i * 2.4
+        x, z, h = np.cos(a) * .042, np.sin(a) * .032, length + .12 + .05 * (i % 3)
+        ps.append(K.tube([at(x * .5, length * .8, z * .5), at(x * 1.5, h, z * 1.5)], .008, "wood", 3, w=bone))
+        ps.append(K.tube([at(x * 1.35, h - .10, z * 1.35), at(x * 1.5, h - .05, z * 1.5), at(x * 1.65, h + .03, z * 1.65)], [.008, .030, .004], "wax" if i % 3 else "rag", 4, w=bone, flat=.3))
+    return [P.free(p, .35) for p in ps]
+
+
 def u03():
     """Skeleton archer: raven-skull hood, black feather mantle, bone bow, green arrows."""
     ps = P.skeleton(glow=False, head=False)
     ps += P.skull(eyes=False, k=1.1) + raven_head()
-    ps += P.rags(.60, seed=11) + P.cord(1.0, .155, .112) + wraps("l", .12, .24) + wraps("r", .12, .24)
-    hood = [(.235, .012, .03, -.03), (.222, .085, .125, .0), (.175, .145, .185, .005), (.08, .165, .195, -.01), (-.05, .15, .17, -.035), (-.15, .185, .17, -.045)]
-    n = K.n(21, 12, 7)
-    rows = []
-    for y, rx, rz, z in hood:
-        gap = .80 if y < .1 else .35
-        a = np.linspace(gap, 2 * np.pi - gap, n)
-        rows.append(np.stack([np.sin(a) * rx, np.full(n, HEAD[1] + y), np.cos(a) * rz + z], 1))
-    ps += P.part([K.cloth(rows, "feather", out=None, w="Head", gap=.012, smooth=80)])
-    if K.lod < 2:  # feathers lie over the hood too
-        for i in range(K.n(11, 7)):
-            a = .55 + (2 * np.pi - 1.1) * i / (K.n(11, 7) - 1)
-            at = HEAD + (np.sin(a) * .125, .165, np.cos(a) * .165 - .01)
-            ps += P.part([P.feather(at, (np.sin(a) * .8, -.9, np.cos(a) * .5 - .25), (np.sin(a), .7, np.cos(a)), .17 if i % 2 else .13, .085, "feather2" if i % 2 else "feather", "Head")])
-    for tier, (y, rx, rz, L, m) in enumerate(((1.58, .17, .15, .20, 11), (1.535, .265, .19, .27, 13), (1.45, .29, .215, .36, 13), (1.28, .23, .22, .40, 9))):
+    ps += P.rags(.66, seed=11, r0=(.165, .13), r1=(.22, .20)) + P.thigh_cloth(.63, seed=12) + P.cord(1.0, .17, .135) + wraps("l", .12, .24) + wraps("r", .12, .24)
+    ps += hood()
+    for tier, (y, rx, rz, L, m) in enumerate(((1.555, .235, .17, .24, 13), (1.475, .285, .215, .34, 13), (1.36, .24, .215, .26, 9))):
         m = K.n(m, m * 2 // 3, m // 3 + 1)
         for i in range(m):
-            a = (.55 if tier < 2 else 1.5) + (2 * np.pi - (1.1 if tier < 2 else 3.0)) * (i + .5) / m
+            a = (.75 if tier < 2 else 1.9) + (2 * np.pi - (1.5 if tier < 2 else 3.8)) * (i + .5) / m
             at = np.array((np.sin(a) * rx, y, np.cos(a) * rz - .035))
             out = np.array((np.sin(a), .5, np.cos(a)))
-            ps.append(P.feather(at, (np.sin(a) * .55, -1, np.cos(a) * .35), out, L * (1.15 if i % 2 else .9), .13 if K.lod == 0 else .2, "feather2" if (i + tier) % 3 == 0 else "feather"))
-    # quiver with glowing points
-    q = aim((-.08, 1.33, -.20), (-.45, 1, 0), (0, 0, -1))
-    at = lambda x, y, z: (q @ (x, y, z, 1))[:3]
-    ps.append(K.tube([at(0, -.30, 0), at(0, -.1, 0), at(0, .22, 0), at(0, .24, 0)], [.040, .052, .062, .068], "leather", K.n(8, 5, 4), w="spine_03"))
-    for x, z, h in ((-.03, -.02, .40), (.025, -.015, .44), (0, .03, .37)):
-        ps.append(K.tube([at(x * .5, .15, z * .5), at(x, h, z)], .006, "wood", 3, w="spine_03"))
-        if K.lod < 2:
-            ps.append(lit(K.tube([at(x, h - .02, z), at(x, h + .03, z), at(x * 1.1, h + .11, z)], [.012, .022, .001], "wax", 4, w="spine_03", flat=.35), .3))
-            ps[-1] = P.kitted(S.place(S.lathe([(.001, -.04), (.022, -.01), (.001, .09)], 4, "glow"), aim(at(x, h, z), at(x, h + .1, z) - at(x, h, z), (0, 0, 1)), "spine_03"))
-    ps = [P.free(p, .25) if p["v"][:, 2].max() < -.12 else p for p in ps]
+            ps.append(P.feather(at, (np.sin(a) * .55, -1, np.cos(a) * .35), out, L * (1.15 if i % 2 else .9), .12 if K.lod == 0 else .2, "feather2" if (i + tier) % 3 == 0 else "feather"))
+    ps += quiver((-.12, 1.22, -.28), (-.42, 1, -.08), "spine_03", 6, .54) + quiver((-.24, .93, -.11), (-.35, 1, -.45), "pelvis", 4, .40)
     bow = P.kitted(S.place(bone_bow(K.lod), U.GL, "hand_l"))
     arrow = [S.rod((0, 0, -.26), (0, 0, .36), .007, .007, "glow", K.n(5, 4, 3)), S.rod((0, 0, .34), (0, 0, .47), .030, .001, "glow", K.n(5, 4, 3))]
     ps.append(P.free(keep(bow), .3))
@@ -134,7 +150,7 @@ def u04():
     ps = P.skeleton(glow=False, feet="", hands="lr")
     ps += P.part(bell(HEAD + (0, .058, -.02), 1.12, crack=True))
     ps += P.pauldron("l", 1.12, 2, 4, "iron", "silver")
-    ps += P.rags(.62, seed=21) + P.cord(1.0, .155, .112) + P.cord(.97, .16, .118, .012)
+    ps += P.rags(.68, seed=21, r0=(.165, .13), r1=(.22, .20)) + P.thigh_cloth(.64, seed=22) + P.cord(1.0, .17, .135) + P.cord(.97, .175, .14, .012)
     ps += P.capelet("cloth_t", 1.37, .215, .06, seed=23, y1=1.52)
     for s, _ in SIDES:
         ps += M.boot(s, "leather", .36, .008)
@@ -216,41 +232,56 @@ def u02():
     return ps + [fence_spear()]
 
 
+def square(y0, y1, half0, half1, mat, z=0.0):
+    """A block with four flat sides facing front, back and sides."""
+    c = HEAD + (0, 0, z)
+    return K.tube([c + (0, y0, 0), c + (0, y1, 0)], [half0 * 1.4142, half1 * 1.4142], mat, 4, w="Head", up=(.7071, 0, .7071), smooth=12, caps=(True, True))
+
+
 def spire_helm():
-    """A helmet like a chapel: a glowing rose window and lancets, a tall slim spire with pinnacles and a cross."""
-    ps = P.helm([(.124, .12), (.122, .0), (.115, -.09), (.14, -.155)], "plate", 1.1, caps=(False, False))
-    ps += P.helm([(.001, .66), (.018, .52), (.040, .38), (.070, .24), (.130, .14), (.122, .115)], "plate", 1.0, caps=(False, False))
-    ps.append(P.ring("silver", .134, .13, .014))
-    for y, r in ((.30, .060), (.45, .030)):
-        ps.append(P.ring("silver", r, y, .009, 1.0))
-    front = HEAD + (0, .085, .146)
-    gable = K.plate([(-.092, -.085), (.092, -.085), (.088, .04), (0, .21), (-.088, .04)], "iron", .03, .004, rim="silver", w="Head")
-    ps.append(move(gable, at=front, bone="Head"))
+    """A helmet like a cathedral tower: four flat walls, buttresses with pinnacles, pointed gables, a rose window over lancets,
+    a steep four-sided spire with a cross."""
+    h = .122
+    ps = [square(-.155, -.11, .140, .132, "iron"), square(-.11, .20, h, h, "plate"), square(.20, .235, .140, .140, "iron")]
+    ps.append(square(.235, .70, .100, .004, "plate"))
+    for x in (-h, h):
+        for z in (-h, h):
+            ps.append(square_at(x, z, -.14, .25, .026, .022, "iron"))
+            ps.append(square_at(x, z, .25, .40, .024, .001, "silver" if z > 0 else "iron"))
+    for k in range(4):
+        q = k * np.pi / 2
+        out = np.array((np.sin(q), 0, np.cos(q)))
+        gable = K.plate([(-.105, -.02), (.105, -.02), (0, .175)], "iron", .016, .002, rim="silver", w="Head")
+        ps.append(move(gable, facing((0, 1, 0), out), HEAD + out * (h + .012) + (0, .235, 0), bone="Head"))
+        if k and K.lod < 2:  # tall windows on the other walls
+            side = np.cross((0, 1.0, 0), out)
+            for x in (-.04, .04):
+                o = HEAD + out * (h + .004) + side * x
+                ps.append(S.rigid(S.rod(o + (0, -.04, 0), o + (0, .12, 0), .011, .003, "glow", 4), "Head"))
+    front = HEAD + (0, .105, h + .004)
     n = K.n(16, 10, 6)
-    ps.append(P.free(lit(move(K.plate(P.round_outline(.066, n), "black", .006, .01, w="Head"), at=front + (0, 0, .014), bone="Head"), 0), .6))
-    ps.append(S.rigid(S.lathe([(.001, -.012), (.056, -.004), (.001, .012)], n, "glow", center=(0, 0, 0)), "Head"))
-    disc = ps.pop()
+    disc = S.rigid(S.lathe([(.001, -.006), (.066, -.002), (.001, .008)], n, "glow", center=(0, 0, 0)), "Head")
     m = np.eye(4)
     m[:3, :3] = [[1, 0, 0], [0, 0, -1], [0, 1, 0]]
-    m[:3, 3] = front + (0, 0, .024)
+    m[:3, 3] = front
     ps.append(P.free(S.place(disc, m, "Head"), .6))
     a = np.linspace(0, 2 * np.pi, n + 1)
-    ps.append(K.tube(front + np.stack([np.sin(a) * .066, np.cos(a) * .066, 0 * a + .034], 1), .012, "silver", K.n(5, 4, 3), w="Head", caps=(False, False)))
+    ps.append(K.tube(front + np.stack([np.sin(a) * .070, np.cos(a) * .070, 0 * a + .006], 1), .012, "silver", K.n(5, 4, 3), w="Head", caps=(False, False)))
     if K.lod < 2:
         for i in range(8):
             b = i * np.pi / 4
-            ps.append(K.tube([front + (0, 0, .040), front + (np.sin(b) * .064, np.cos(b) * .064, .036)], .0055, "iron", 3, w="Head"))
-    for x, top in ((-.044, -.028), (0, -.010), (.044, -.028)):
-        ps.append(S.rigid(S.rod(HEAD + (x, -.11, .138 - abs(x) * .25), HEAD + (x, top, .144 - abs(x) * .25), .015, .007, "glow", K.n(6, 4, 3)), "Head"))
-    for i in range(4):
-        b = np.pi / 4 + i * np.pi / 2
-        o = HEAD + (np.sin(b) * .128, .10, np.cos(b) * .136)
-        ps.append(K.tube([o, o + (0, .17, 0), o + (0, .32, 0)], [.024, .019, .001], "iron", K.n(5, 4, 3), w="Head", smooth=20))
-        if K.lod == 0:
-            ps.append(K.ball(o + (0, .17, 0), .027, .012, .027, "silver", 6, 3, w="Head"))
-    for p0, p1 in (((0, .63, 0), (0, .80, 0)), ((-.055, .745, 0), (.055, .745, 0))):
+            ps.append(K.tube([front + (0, 0, .013), front + (np.sin(b) * .068, np.cos(b) * .068, .010)], .0055, "iron", 3, w="Head"))
+    for x, top in ((-.052, -.005), (0, .022), (.052, -.005)):
+        o = HEAD + (x, -.10, h + .008)
+        ps.append(S.rigid(S.rod(o, (o[0], HEAD[1] + top, o[2]), .016, .004, "glow", K.n(6, 4, 3)), "Head"))
+    for p0, p1 in (((0, .68, 0), (0, .84, 0)), ((-.05, .785, 0), (.05, .785, 0))):
         ps.append(K.tube([HEAD + p0, HEAD + p1], .013, "silver", 4, w="Head", up=(0, 0, 1)))
     return P.part(ps)
+
+
+def square_at(x, z, y0, y1, half0, half1, mat):
+    c = HEAD + (x, 0, z)
+    return K.tube([c + (0, y0, 0), c + (0, y1, 0)], [half0 * 1.4142, half1 * 1.4142], mat, 4, w="Head", up=(.7071, 0, .7071), smooth=12, caps=(True, True))
 
 
 def u05():
@@ -270,38 +301,50 @@ def u05():
     return ps + [P.weapon(P.blade(.94, .064, .32, .22, "silver", .12, 5))]
 
 
+TALL = .13  # how far the guard's crown sits above a man's
+
+
 def chain_veil():
-    """No face: chains hang from the crown, two faint lights behind them."""
+    """No face: chains hang from the crown in front, two faint lights behind them; a hood falls from the crown into the cloak."""
     o = HEAD
-    ps = [K.revolve([(.001, .13), (.08, .11), (.095, .02), (.085, -.09), (.05, -.13)], o, "black", K.n(12, 8, 5), rz=1.1, w="Head", caps=(True, True))]
-    n = (17, 11, 8)[K.lod]
+    ps = [K.revolve([(.001, .25), (.075, .23), (.090, .12), (.088, 0), (.078, -.09), (.045, -.13)], o, "black", K.n(12, 8, 5), rz=1.12, w="Head", caps=(True, True))]
+    n = (11, 8, 5)[K.lod]
     for i in range(n):
-        a = -2.3 + 4.6 * i / (n - 1)
-        front = max(np.cos(a), 0)
-        low = -.20 - .14 * front - .025 * (i % 2)
-        path = [o + (np.sin(a) * r, y, np.cos(a) * r * 1.12 + z) for r, y, z in ((.112, .115, 0), (.128, .0, .005), (.132, -.10, .02 * front), (.14, low, .07 * front))]
-        ps += chain(path, .0145 if K.lod < 2 else .024, "Head", "silver" if i % 2 == 0 else "iron")
+        a = -1.05 + 2.1 * i / (n - 1)
+        low = -.24 - .14 * np.cos(a) - .025 * (i % 2)
+        path = [o + (np.sin(a) * r, y, np.cos(a) * r * 1.12 + z) for r, y, z in ((.104, .23, 0), (.110, .10, .004), (.112, -.05, .012), (.128, -.14, .030), (.135, low, .075))]
+        ps += chain(path, .0140 if K.lod < 2 else .026, "Head", "silver" if i % 2 == 0 else "iron")
     if K.lod < 2:
         for s in (-1, 1):
-            ps.append(P.orb(o + (s * .036, .025, .128), .011))
+            ps.append(P.orb(o + (s * .034, .045, .118), .011))
+    m = K.n(19, 11, 7)
+    rows = []
+    for y, rx, rz, z, gap in ((.250, .112, .125, -.004, 1.05), (.14, .135, .150, -.018, 1.05), (0, .140, .155, -.028, 1.10), (-.11, .165, .165, -.045, 1.10), (-.20, .25, .185, -.065, 1.15), (-.31, .30, .20, -.075, 1.30)):
+        a = np.linspace(gap, 2 * np.pi - gap, m)
+        rows.append(np.stack([np.sin(a) * rx, np.full(m, HEAD[1] + y), np.cos(a) * rz + z], 1))
+    hood_ = P.creased(K.cloth(np.array(rows), "cloth_t", "cloth_d", out=None, w="Head", gap=.010, smooth=75), m)
+    low = np.clip((HEAD[1] - .08 - hood_["v"][:, 1]) / .14, 0, 1)[:, None]
+    w = np.zeros((len(hood_["v"]), len(BONES)))
+    w[:, IDX["Head"]], w[:, IDX["spine_03"]] = 1 - low[:, 0], low[:, 0]
+    ps.append(P.free({**hood_, "w": w}, .25))
     return P.part(ps)
 
 
 def candle_crown():
-    ps = P.helm([(.124, .09), (.128, .12), (.138, .165), (.11, .16)], "iron", 1.1, caps=(False, False))
-    ps.append(P.ring("bronze", .132, .11, .014))
+    ps = P.helm([(.112, .09 + TALL), (.116, .12 + TALL), (.126, .165 + TALL), (.098, .16 + TALL)], "iron", 1.1, caps=(False, False))
+    ps.append(P.ring("bronze", .120, .11 + TALL, .014))
     n = (7, 7, 5)[K.lod]
     for i in range(n):
         a = 2 * np.pi * i / n
         h = .11 + .06 * (i % 3) + (.08 if i == 0 else 0)
-        b = HEAD + (np.sin(a) * .105, .13, np.cos(a) * .118)
+        b = HEAD + (np.sin(a) * .095, .13 + TALL, np.cos(a) * .106)
         ps.append(K.tube([b, b + (0, h * .6, 0), b + (0, h, 0)], [.030, .025, .025], "wax", K.n(8, 5, 3), w="Head"))
         if K.lod < 2:
             ps.append(K.tube([b + (.018, h + .005, 0), b + (.026, h - .05, 0)], [.011, .004], "wax", 4, w="Head"))
         ps += P.flame(b + (0, h - .005, 0), .065, .017, "Head")
     for i in range(n):
         a = 2 * np.pi * (i + .5) / n
-        b = HEAD + (np.sin(a) * .128, .15, np.cos(a) * .143)
+        b = HEAD + (np.sin(a) * .116, .15 + TALL, np.cos(a) * .130)
         ps.append(P.thorn(b, b + (np.sin(a) * .03, .085, np.cos(a) * .03), .018, "Head", "iron"))
     return P.part(ps)
 
@@ -346,9 +389,103 @@ def u06():
 
 
 # --- the abomination ----------------------------------------------------------------------------------------------------------
+def smoothed(v, f, rounds):
+    """Lumps run into each other: every point moves towards its neighbours (grown and shrunk in turn, so nothing gets thin)."""
+    _, ids = np.unique(np.round(v, 4), axis=0, return_inverse=True)
+    ids = ids.ravel()
+    n = ids.max() + 1
+    p = np.zeros((n, 3))
+    p[ids] = v
+    e = ids[f][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    e = np.vstack([e, e[:, ::-1]])
+    deg = np.maximum(np.bincount(e[:, 0], minlength=n), 1)[:, None]
+    for i in range(rounds * 2):
+        mean = np.zeros_like(p)
+        np.add.at(mean, e[:, 0], p[e[:, 1]])
+        p += (.55 if i % 2 == 0 else -.57) * (mean / deg - p)
+    return p[ids]
+
+
 def flesh():
     p = body_of(Abomination, "own2", man_segs(.09, .10, .18)).levels()[K.lod]
-    return {**p, "uv": K.uv("corpse", K.box_local(p["v"], p["f"])), "tint": np.zeros(len(p["f"])), "part": "body"}
+    v = smoothed(p["v"], p["f"], (14, 8, 3)[K.lod])
+    p = {k: q for k, q in p.items() if k != "nor"} | {"v": v}
+    return {**p, "uv": K.uv("corpse", K.box_local(v, p["f"])), "tint": np.zeros(len(p["f"])), "part": "body"}
+
+
+def on_skin(tris, spots, lift=.006):
+    """Points (height, angle round the trunk) laid on the skin."""
+    out = []
+    for y, a in spots:
+        c, d = np.array((0, y, -.02)), np.array((np.sin(a), 0, np.cos(a)))
+        r = K.radius(tris, c, d[None])[0]
+        out.append(c + d * (min(r if r > 0 else .24, .34) + lift))
+    return np.array(out)
+
+
+def stitched(path, w, out_from, gap=.05, half=.028, mat="seam"):
+    """A seam along the path with crosswise black stitches."""
+    path = np.asarray(path, float)
+    ps = [K.tube(path, .012, mat, K.n(6, 4), w=w, flat=.5)]
+    seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
+    run = np.r_[0, seg.cumsum()]
+    for t in np.arange(gap * .6, run[-1], gap * (1 if K.lod == 0 else 2)):
+        o = np.array([np.interp(t, run, path[:, k]) for k in range(3)])
+        j = min(np.searchsorted(run, t) - 1, len(seg) - 1)
+        out = unit(o - out_from)
+        e = unit(np.cross(path[j + 1] - path[j], out)) * half
+        ps.append(K.tube([o - e, o + out * .016, o + e], .0055, "black", 3, w=w))
+    return ps
+
+
+def zombie_head():
+    """A dead man's head: low skull, heavy brow, eyes deep in their sockets, a broken nose, a jaw hanging open with what teeth
+    are left, sunk in a neck as thick as itself."""
+    c = np.array((0, 1.79, .12))
+
+    def shape(p):
+        p = (p - c)
+        q = mirrored(p)
+        d = join(.045, ell(q, (0, .045, -.012), (.112, .108, .128)), ell(q, (0, -.035, .030), (.098, .082, .098)))
+        d = join(.020, d, cap(q, (.012, .040, .112), (.092, .030, .078), .028, .020), ell(q, (.072, -.028, .075), (.030, .024, .030)))  # brow, cheek bones
+        d = carve(.014, d, ell(q, (.048, .002, .112), (.036, .028, .034)))
+        d = join(.008, d, cap(p, (.004, .012, .112), (-.012, -.038, .140), .013, .020))  # the broken nose
+        d = join(.030, d, cap(q, (.085, -.055, -.005), (.038, -.150, .085), .028, .024), cap(q, (.038, -.150, .085), (0, -.156, .100), .026, .028))  # jaw
+        d = carve(.012, d, ell(p, (-.006, -.096, .112), (.060, .036, .068)))
+        d = join(.006, d, cap(q, (0, .150, .005), (0, .145, -.06), .006, .006))
+        return join(.055, d, cap(p, (0, -.075, -.020), (0, -.33, -.085), .098, .150))  # neck into the shoulders
+    body = sculpt(shape, c + (-.19, -.36, -.20), c + (.19, .19, .17), (.007, .011, .016)[K.lod], (1500, 600, 180)[K.lod], "plain", "Head", smooth=65)
+    body = {k: q for k, q in body.items() if k != "nor"}
+    v, f = body["v"], body["f"]
+    m = v[f].mean(1) - c
+    dark = (((np.abs(m[:, 0]) - .048) / .038) ** 2 + ((m[:, 1] - .002) / .030) ** 2 < 1) & (m[:, 2] > .045) & (m[:, 2] < .115)
+    dark |= (((m[:, 0] + .006) / .064) ** 2 + ((m[:, 1] + .096) / .040) ** 2 < 1) & (m[:, 2] > .035) & (m[:, 2] < .135)
+    uv = K.uv("corpse", K.box_local(v, f))
+    uv[dark] = K.uv("black", K.box_local(v, f[dark]))
+    low = np.clip((c[1] - .12 - v[:, 1]) / .14, 0, 1)
+    w = np.zeros((len(v), len(BONES)))
+    w[:, IDX["Head"]], w[:, IDX["spine_03"]] = 1 - low, low
+    ps = [{**body, "uv": uv, "w": w, "tint": np.zeros(len(f))}]
+    for s, k in ((-1, 1.0), (1, .8)):
+        ps.append(P.orb(c + (s * .046, .000, .090), (.012 if K.lod < 2 else .019) * k))
+    if K.lod < 2:
+        at = lambda *q: c + q
+        for x, y, z, l, r in ((-.040, -.067, .118, .026, .010), (-.014, -.064, .128, .014, .009), (.018, -.066, .126, .020, .010), (.040, -.070, .115, .011, .008)):
+            ps.append(P.thorn(at(x, y, z), at(x + .002, y - l, z + .002), r, "Head", "wax"))
+        for x, y, z, l, r in ((-.030, -.130, .118, .030, .010), (.002, -.134, .126, .016, .009), (.028, -.130, .118, .022, .010)):
+            ps.append(P.thorn(at(x, y, z), at(x, y + l, z + .004), r, "Head", "wax"))
+        for s in (-1, 1):
+            ps.append(K.ball(at(s * .112, -.010, -.010), .012, .030, .022, "seam", 6, 4, w="Head"))
+        top = c + (0, .01, -.01)
+
+        def skin(x, y, z):  # out from the middle of the head until the skin
+            d = unit(np.array((x, y, z), float))
+            t = np.linspace(.20, .03, 171)
+            q = top + d * t[:, None]
+            return top + d * (t[np.argmax(shape(q) < 0)] + .004)
+        ps += stitched([skin(*q) for q in ((-.9, .25, .5), (-.7, .7, .55), (-.2, .95, .45), (.25, 1, .15), (.6, .8, -.3), (.8, .4, -.55))], "Head", top, .034, .020)
+        ps += stitched([skin(*q) for q in ((.55, .45, .75), (.75, .1, .72), (.78, -.25, .62))], "Head", top, .030, .017)
+    return P.part([{**p, "v": c + (p["v"] - c) * 1.18 + (0, .02, .01)} for p in ps])
 
 
 def lantern(c, k=1.0):
@@ -362,35 +499,6 @@ def lantern(c, k=1.0):
         a = 2 * np.pi * (i + .5) / n
         ps.append(K.tube([c + (np.sin(a) * .09, y, np.cos(a) * .09) for y in (-.10, .10)], .009, "iron", 4, w="spine_02"))
     return ps
-
-
-def big_head():
-    """A bald dead head raised over the shoulders: heavy brow, small green eyes, a mouth hanging open."""
-    c = np.array((0, 1.775, .10))
-    at = lambda *p: c + p
-    ps = [K.ball(c, .125, .13, .13, "corpse", K.n(18, 11, 7), K.n(11, 7, 4), w="Head"),
-          K.ball(at(0, -.115, .030), .100, .050, .100, "corpse", K.n(14, 9, 6), K.n(7, 5, 3), w="Head"),
-          K.ball(at(0, -.062, .100), .068, .040, .045, "black", K.n(12, 8, 5), K.n(6, 4, 3), w="Head"),
-          K.tube([at(-.10, .035, .075), at(-.05, .045, .122), at(0, .030, .132), at(.05, .045, .122), at(.10, .035, .075)], [.014, .025, .018, .025, .014], "corpse", K.n(8, 5, 3), w="Head")]
-    for s in (-1, 1):
-        ps.append(K.ball(at(s * .048, .005, .116), .032, .024, .016, "black", K.n(9, 6, 4), 4, w="Head"))
-        ps.append(P.orb(at(s * .048, .004, .132), .0125 if K.lod < 2 else .02))
-        if K.lod < 2:
-            ps.append(K.ball(at(s * .125, -.01, .0), .014, .032, .024, "seam", 6, 4, w="Head"))
-    if K.lod < 2:
-        ps.append(K.ball(at(0, -.022, .133), .022, .030, .020, "corpse", 8, 5, w="Head"))
-        for x, l in ((-.042, .022), (-.015, .012), (.020, .018), (.045, .024)):
-            ps.append(P.thorn(at(x, -.035, .128), at(x, -.035 - l, .132), .010, "Head", "wax"))
-            ps.append(P.thorn(at(x * .9, -.092, .122), at(x * .9, -.092 + l * .8, .128), .009, "Head", "wax"))
-        path = np.array([at(-.09, .085, .055), at(-.03, .11, .085), at(.03, .085, .11), at(.085, .035, .10)])
-        ps.append(K.tube(path, .009, "seam", 5, w="Head", flat=.5))
-        for t in np.linspace(.1, .9, K.n(6, 3)):
-            k = t * (len(path) - 1)
-            j = min(int(k), len(path) - 2)
-            o, d = path[j] + (path[j + 1] - path[j]) * (k - j), unit(path[j + 1] - path[j])
-            e = unit(np.cross(d, o - c)) * .022
-            ps.append(K.tube([o - e, o + unit(o - c) * .013, o + e], .0045, "black", 3, w="Head"))
-    return P.part([{**p, "v": c + (p["v"] - c) * 1.18 + (0, .07, .02)} for p in ps])
 
 
 def grave_cross():
@@ -418,6 +526,40 @@ def grave_cross():
     return [P.weapon(merge(ps))]
 
 
+def more_dead(skin):
+    """Seams, scars, patches and chains over the body of the abomination."""
+    ps = []
+    mid = lambda p: np.array((0, p[:, 1].mean(), -.02))
+    if K.lod < 2:
+        for spots, bone in (([(1.45, -1.0), (1.32, -.75), (1.18, -.55), (1.08, -.25)], "spine_02"), ([(1.14, .15), (1.10, .55), (1.13, 1.0), (1.20, 1.4)], "spine_02"),
+                            ([(1.55, 2.3), (1.40, 2.8), (1.24, 3.1), (1.10, 3.5)], "spine_02"), ([(1.52, 3.9), (1.42, 3.5), (1.44, 3.0)], "spine_03")):
+            path = on_skin(skin, spots)
+            ps += stitched(path, bone, mid(path), .055, .030)
+        v = skin.reshape(-1, 3)
+        for side in (-1, 1):  # sewn-on legs: a seam round each thigh, another down the shin, a chain under one knee
+            def leg(y, a):
+                near = v[(np.abs(v[:, 1] - y) < .06) & (v[:, 0] * side > .02)]
+                c = np.array(((near[:, 0].min() + near[:, 0].max()) / 2, y, (near[:, 2].min() + near[:, 2].max()) / 2))
+                d = np.array((np.sin(a), 0, np.cos(a)))
+                return c + d * (np.max((near - c) @ d) + .004), c
+            ring = [leg(.66 + side * .03 + .03 * np.cos(a), a) for a in np.linspace(-1.9, 1.9, 7)]
+            ps += stitched([p for p, _ in ring], "thigh_" + "lr"[side < 0], ring[3][1], .07, .030, "black")
+            shin = [leg(y, side * .5) for y in (.40, .31, .22)]
+            ps += stitched([p for p, _ in shin], "calf_" + "lr"[side < 0], shin[1][1], .06, .026)
+            knee = [leg(.34 if side < 0 else .16, a)[0] for a in np.linspace(0, 2 * np.pi, K.n(13, 9))]
+            ps += chain(knee, .020, "calf_" + "lr"[side < 0])
+        for y, a, wide, tall in ((1.40, -.75, .30, .10), (1.15, .75, .26, .09), (1.33, 2.6, .34, .13)):  # patches of other skin, sewn on
+            rows = np.array([on_skin(skin, [(y + tall * t, a + wide * u) for u in (-.5, 0, .5)], .007) for t in (.5, 0, -.5)])
+            ps.append(K.cloth(rows, "leather", out=(np.sin(a), 0, np.cos(a)), w="spine_02", gap=.002))
+            edge = np.array([*rows[0], rows[1][-1], *rows[2][::-1], rows[1][0], rows[0][0]])
+            ps += stitched(edge, "spine_02", mid(edge), .06, .020, "black")
+    n = K.n(17, 11, 7)
+    around = lambda y, tilt: on_skin(skin, [(y + tilt * np.cos(a), a) for a in np.linspace(0, 2 * np.pi, n)], .022)
+    ps += chain(around(1.06, .02), .024, "pelvis")
+    ps += chain([(np.sin(a) * .175, 1.555 - .10 * max(np.cos(a), 0) ** 2, np.cos(a) * .185 + .02) for a in np.linspace(0, 2 * np.pi, n)], .028, "spine_03")
+    return ps
+
+
 def u07():
     """Abomination: a mountain of sewn dead flesh, a green lantern in the open chest, chains, a stone cross."""
     ps = [flesh()]
@@ -426,20 +568,9 @@ def u07():
             x = np.array((sg * .60, 1.43, -.07))
             a = np.linspace(0, 2 * np.pi, K.n(15, 7))
             ps += chain(x + np.stack([.035 * sg * np.sin(a), np.cos(a) * .122, np.sin(a) * .122], 1), .028, "lowerarm_" + s)
-    if K.lod < 2:
-        seams = [[(-.20, 1.40, .14), (-.13, 1.30, .185), (-.10, 1.19, .262), (-.03, 1.08, .31)], [(.20, 1.55, .09), (.30, 1.47, .12), (.36, 1.40, .09)], [(.16, 1.42, .15), (.22, 1.30, .14), (.19, 1.16, .21)]]
-        for i, path in enumerate(seams):  # stitches
-            path, b = np.array(path), "clavicle_l" if i == 1 else "spine_02"
-            ps.append(K.tube(path, .016, "seam", K.n(6, 4), w=b, flat=.5))
-            m = K.n(8, 4) - 2 * (i == 1)
-            for t in np.linspace(.08, .92, m):
-                k = t * (len(path) - 1)
-                j = min(int(k), len(path) - 2)
-                o, d = path[j] + (path[j + 1] - path[j]) * (k - j), unit(path[j + 1] - path[j])
-                e = unit(np.cross(d, (0, .15, 1))) * (.015 if i == 1 else .032)
-                ps.append(K.tube([o - e, o + (0, 0, .024), o + e], .0065, "black", 3, w=b))
     # the open chest and the lantern hung in it
-    ps += big_head()
+    ps += zombie_head()
+    ps += more_dead(ps[0]["v"][ps[0]["f"]])
     hole = K.plate([(-.11, -.16), (.11, -.16), (.135, .0), (.10, .14), (0, .18), (-.10, .14), (-.135, .0)], "black", .05, .0, rim="leather", w="spine_02")
     ps.append(move(hole, facing((0, 1, -.22), (0, 0, 1)), (0, 1.27, .212), bone="spine_02"))
     ps += P.part([{**p, "v": (p["v"] - (0, 1.24, .30)) * 1.0 + (-.12, 1.22, .35)} for p in lantern((0, 1.24, .30))], "gear")
@@ -458,9 +589,386 @@ def u07():
     return ps + grave_cross()
 
 
+# --- the leaders and the riders ------------------------------------------------------------------------------------------------
+def gauntlets(mat="plate", claws=False):
+    ps = []
+    for s, q in SIDES:
+        ps += M.hands(s, mat)
+        if claws and K.lod == 0:
+            for f in ("thumb", "index", "middle", "ring", "pinky"):
+                j = [(necropolis2.RIG.fingers[f"{f}_0{i}_{s}"] @ necropolis2.RIG.bind[f"{f}_0{i}_{s}"])[:3, 3] for i in (2, 3)]
+                d = unit(j[1] - j[0])
+                ps.append(P.thorn(j[1], j[1] + d * .065, .010, "hand_" + s, "iron", 4))
+    return ps
+
+
+def plume_cloth(path, width, mat, w="Head"):
+    return K.tube(path, [width * .4, width, width * .8, width * .08][:len(path)], mat, K.n(6, 4, 3), w=w, flat=.25, up=(1, 0, 0))
+
+
+def banner(mat="banner_sk", x=.17, top=2.55):
+    """A flag on the back of a leader, torn at the foot."""
+    o, t = np.array((x * .4, 1.20, -.26)), np.array((x, top, -.34))
+    ps = [K.tube([o, t], .016, "iron", K.n(6, 4, 3), w="spine_03"),
+          K.tube([t + (-.06, -.05, 0), t + (.50, -.05, 0)], .012, "iron", K.n(5, 4, 3), w="spine_03"),
+          P.thorn(t, t + (0, .17, 0), .035, "spine_03", "silver")]
+    rng = np.random.default_rng(7)
+    cols, rws = K.n(8, 5, 3), K.n(6, 4, 2)
+    rows = []
+    for i in range(rws):
+        v = i / (rws - 1)
+        y = np.full(cols, t[1] - .07 - .56 * v)
+        if i == rws - 1:
+            y += np.where(np.arange(cols) % 2, -.10, .03) * rng.uniform(.6, 1.3, cols)
+        xs = x + np.linspace(0, .46, cols)
+        rows.append(np.stack([xs, y, t[2] + .04 * np.sin(3 * v + np.linspace(0, 4.5, cols)) * (.3 + v)], 1))
+    cloth_ = K.cloth(rows, mat, None, out=(0, 0, -1), w="spine_03", fit=True)
+    ps.append(cloth_)
+    return [P.free(keep(p), .45) for p in ps]
+
+
+def iron_crown(r=.118, y=.125, h=.13, n=9, mat="iron", w="Head"):
+    ps = [P.ring(mat, r, y, .012, w=w)]
+    for i in range(K.n(n, n, 5)):
+        a = 2 * np.pi * i / K.n(n, n, 5)
+        b = HEAD + (np.sin(a) * r, y, np.cos(a) * r * 1.12)
+        ps.append(P.thorn(b, b + (np.sin(a) * .02, h * (1 if i % 2 == 0 else .65), np.cos(a) * .02), .018, w, mat))
+    return P.part(ps)
+
+
+def organ_pipes():
+    """A rank of organ pipes rising behind the shoulders."""
+    ps = []
+    n = K.n(11, 7, 5)
+    for i in range(n):
+        t = i / (n - 1) * 2 - 1
+        x, top, z = t * .34, 2.22 - .34 * t * t - .05 * (i % 2), -.25 + .07 * t * t
+        ps.append(K.tube([(x, 1.22, z), (x, top - .10, z), (x, top - .09, z), (x, top, z)], [.022, .026, .034, .031], "iron" if i % 2 else "bronze", K.n(8, 5, 4), w="spine_03", smooth=30))
+        if K.lod == 0:
+            ps.append(K.tube([(x, top - .20, z + .028), (x, top - .14, z + .028)], .009, "black", 4, w="spine_03"))
+    for y in (1.40, 1.72):
+        ps.append(K.tube([(t * .37, y - .04 * t * t, -.245 + .07 * t * t) for t in np.linspace(-1, 1, K.n(9, 5, 3))], .030, "wood", 4, w="spine_03"))
+    return [P.free(keep(p), .4) for p in ps]
+
+
+def knight_body(cloak_y=.30, seed=71, heavy=.004, spikes=3):
+    """Black plate from the neck down, with tabard and cloak."""
+    ps = P.plate_legs(heavy=heavy) + P.plate_arms(heavy=heavy) + P.cuirass(th=.032 + heavy) + P.tassets(n=3)
+    ps += P.pauldron("l", 1.3, 3, spikes, long=.08) + P.pauldron("r", 1.3, 3, spikes, long=.08)
+    ps += M.torso("mail", 0, rows=[(1.46, .036), (1.58, .016)])
+    ps += tabard(.42, seed=seed) + P.cloak("cloth_t", "cloth_t", cloak_y, top=.23, wide=.42, z0=-.23, z1=-.40, tear=.18, seed=seed + 1)
+    return ps
+
+
+def u13():
+    """Captain of the dead: a crowned skull, organ pipes on his back, a torn banner and a grave blade."""
+    ps = knight_body(.34, 81) + P.part(P.skull(k=1.16)) + iron_crown(.118, .155, .22, 9, "silver") + organ_pipes()
+    if K.lod < 2:
+        small = [{**p, "v": (p["v"] - (0, 1.75, 0)) * .42 + (0, 1.0, .185)} for p in P.skull(eyes=False, k=1.0)]
+        ps += [{**p, "w": np.tile(np.eye(len(BONES))[IDX["pelvis"]], (len(p["v"]), 1))} for p in small]
+        ps.append(K.tube([(x, 1.04 - .05 * (1 - (x / .16) ** 2), .165) for x in np.linspace(-.16, .16, 7)], .012, "iron", 4, w="pelvis"))
+    ps += banner(x=.22, top=2.62)
+    ps.append(P.free(keep(P.kitted(S.place(bone_bow(max(K.lod, 1)), ON_BACK, "spine_03"))), .4))
+    sword = P.blade(.96, .066, .34, .24, "silver", .14, 13)
+    return ps + [P.weapon(sword), P.weapon(S.box((.028, .46, .012), "glow", (0, .46, 0)))]
+
+
+def u13_rider():
+    """The captain in the saddle."""
+    ps = P.plate_legs(heavy=.004) + P.plate_arms(heavy=.004) + P.cuirass(th=.036) + P.tassets(n=2)
+    ps += P.pauldron("l", 1.3, 3, 3, long=.08) + P.pauldron("r", 1.3, 3, 3, long=.08)
+    ps += tabard(.60, seed=83, back=False) + P.cloak("cloth_t", "cloth_t", .72, top=.23, wide=.36, z0=-.23, z1=-.42, tear=.16, seed=84)
+    ps += P.part(P.skull(k=1.16)) + iron_crown(.118, .155, .22, 9, "silver") + organ_pipes() + banner(x=.22, top=2.62)
+    sword = P.blade(.96, .066, .34, .24, "silver", .14, 13)
+    return ps + [P.weapon(sword), P.weapon(S.box((.028, .46, .012), "glow", (0, .46, 0)))]
+
+
+def crown_helm():
+    """A closed helm crowned with tall iron spires, green eyes in the slit."""
+    ps = P.helm([(.001, .155), (.07, .14), (.122, .10), (.128, .0), (.118, -.09), (.14, -.155)], "plate", 1.12, caps=(False, False))
+    ps += M.arch("black", .130, .150, .025, .026, -.9, .9)
+    for s in (-1, 1):
+        ps.append(P.orb(HEAD + (s * .038, .025, .148), .012 if K.lod < 2 else .022))
+    ps.append(K.tube([HEAD + (0, .13, .13), HEAD + (0, .025, .157), HEAD + (0, -.12, .15)], .009, "silver", 4, w="Head"))
+    return P.part(ps) + iron_crown(.122, .10, .25, 9, "iron")
+
+
+def lance_of_chapel():
+    """Strapped behind the saddle: a lance that ends in a little chapel, a pennant and a green flame."""
+    x, z = -.34, -.30
+    foot, top = np.array((-.22, .75, -.24)), np.array((x, 2.30, z))
+    ps = [K.tube([foot, top], .022, "iron", K.n(7, 5, 3), w="spine_03")]
+    house = K.revolve([(.001, .30), (.085, .24), (.085, .02), (.105, .0), (.03, -.05)], top, "stone", 4, w="spine_03", smooth=10, caps=(True, True))
+    ps.append(house)
+    ps.append(K.revolve([(.001, .66), (.03, .48), (.09, .31)], top, "plate", K.n(6, 5, 4), w="spine_03", smooth=20, caps=(True, False)))
+    for i in range(4):
+        a = np.pi / 4 + i * np.pi / 2
+        o = top + (np.sin(a) * .09, .24, np.cos(a) * .09)
+        ps.append(P.thorn(o, o + (0, .16, 0), .018, "spine_03", "silver"))
+        a = i * np.pi / 2
+        ps.append(S.rigid(S.rod(top + (np.sin(a) * .062, .07, np.cos(a) * .062), top + (np.sin(a) * .062, .18, np.cos(a) * .062), .017, .012, "glow", 4), "spine_03"))
+    rows = [[top + (-.02 - .42 * u, -.08 - .16 * v * (1 - u) - .06 * u + .03 * np.sin(5 * u), .03 * np.sin(6 * u)) for u in np.linspace(0, 1, K.n(7, 4, 2))] for v in (0, 1)]
+    ps.append(K.cloth(rows, "cloth_t", out=(0, 0, 1), w="spine_03"))
+    ps += P.flame(top + (0, .60, 0), .24, .05, "spine_03")
+    return [P.free(keep(p), .4) for p in ps]
+
+
+def u08_rider():
+    ps = P.plate_legs(heavy=.004) + P.plate_arms(heavy=.004) + P.cuirass(th=.034) + P.tassets(n=2)
+    ps += P.pauldron("l", 1.28, 3, 3, long=.07) + P.pauldron("r", 1.28, 3, 3, long=.07)
+    ps += tabard(.60, seed=91, back=False) + P.cloak("cloth_t", "cloth_t", .70, top=.23, wide=.34, z0=-.23, z1=-.40, tear=.18, seed=92)
+    return ps + crown_helm() + lance_of_chapel() + [P.weapon(P.blade(.94, .064, .32, .22, "silver", .12, 5))]
+
+
+# --- the horse of the dead ------------------------------------------------------------------------------------------------------
+def horse_body():
+    """The beast of horse.py, its own picture put away: a dark coat, bare bone legs and skull, barding, lanterns."""
+    H, lod = necropolis2.HORSE, K.lod
+    at = lambda b: H.at[H.i[b]]
+    ps = H.flesh(lod, "hair", wild=False, locks=lod < 2)
+    body = ps[0]
+    v = body["v"].copy()
+    for s in "lr":
+        for a, b, c in (("fu_", "fl_", "ff_"), ("hu_", "hl_", "hf_")):
+            chain_ = [at(c + s) - (0, .17, 0), at(c + s), at(b + s), at(a + s)]
+            ys = [p[1] for p in chain_]
+            hit = (v[:, 1] < ys[-1] - .10) & (v[:, 0] * (1 if s == "l" else -1) > 0) & ((v[:, 2] > 0) == (a == "fu_"))
+            mid = np.stack([np.interp(v[:, 1], ys, [p[j] for p in chain_]) for j in (0, 2)], 1)
+            k = np.where(v[:, 1] > .14, np.interp(v[:, 1], (.14, .25, .75, ys[-1] - .10), (.80, .42, .50, 1.0)), 1.0)
+            v[hit, 0] = mid[hit, 0] + (v[hit, 0] - mid[hit, 0]) * k[hit]
+            v[hit, 2] = mid[hit, 1] + (v[hit, 2] - mid[hit, 1]) * k[hit]
+    body = {**body, "v": v}
+    skin_ = v[body["f"]]
+    c = v[body["f"]].mean(1)
+    bare = c[:, 1] < .50
+    uv = body["uv"].copy()
+    for hit, mat in ((bare, "bone_d"), (~bare, "velvet")):
+        uv[hit] = K.uv(mat, K.box_local(v, body["f"][hit]))
+    ps = [{**body, "uv": uv, "part": "body"}] + [P.kitted(p, hair="feather", black="black") for p in ps[1:]]
+    head, neck, trunk_ = H.w("head"), H.w("neck"), H.w("body")
+    for s, sx in (("l", 1), ("r", -1)):
+        eye = S.lathe([(.001, -.022), (.026, 0), (.001, .022)], K.n(8, 5, 4), "glow", center=(sx * .104, 1.925, 1.222))
+        ps.append({**eye, "w": head(eye["v"])})
+        socket = K.ball((sx * .082, 1.925, 1.215), .034, .058, .062, "black", K.n(9, 6, 4), K.n(6, 4, 3))
+        ps.append({**socket, "w": head(socket["v"])})
+        if lod < 2:
+            for a in ("fl_", "hl_", "ff_", "hf_"):  # knuckles of bare bone
+                knob = K.ball(at(a + s), .062 if a[1] == "l" else .05, .06, .065, "bone_d", K.n(9, 6), K.n(5, 4))
+                ps.append({**knob, "w": H.w(a + s)(knob["v"])})
+    tack = H.tack(lod, "leather", "darksteel", y0=.62, tear=.30, seed=71, length=.62)
+    ps += [P.kitted(p) for p in tack]
+
+    def on(p, w):
+        return {**p, "w": w(p["v"])}
+    face = K.plate([(-.085, .25), (-.11, .02), (-.05, -.28), (.05, -.28), (.11, .02), (.085, .25)], "bone_d", .016, .03, rim="iron")
+    ps.append(on(move(face, facing((0, .88, -.40), (0, .40, .88)), (0, 1.90, 1.325)), head))
+    for i in range(K.n(3, 2, 0)):
+        ps.append(on(P.thorn((0, 2.04 - .10 * i, 1.24 + .05 * i), (0, 2.15 - .10 * i, 1.37 + .05 * i), .022, "spine_03", "silver"), head))
+    if lod < 2:
+        for i in range(K.n(4, 2)):  # lames over the neck
+            t = i / K.n(4, 2)
+            o = np.array((0, 1.55 + .42 * t, .66 + .36 * t))
+            a = np.linspace(-1.75, 1.75, K.n(11, 7))
+            d = unit(np.array((0, .42, .36)))
+            side, up = np.array((1.0, 0, 0)), np.cross(d, (1.0, 0, 0))
+            up = up if up[1] > 0 else -up
+            rays = np.sin(a)[:, None] * side + np.cos(a)[:, None] * up
+            rows = []  # laid on the neck itself: nothing stands off it
+            for q, e in ((0, .022), (.15, .012)):
+                r = K.radius(skin_, o + d * q, rays)
+                rows.append(o + d * q + rays * (np.where(r > 0, r, .11) + e)[:, None])
+            ps.append(on(K.cloth(rows, "plate", out=None, w="spine_03", smooth=30), neck))
+            ps.append(on(K.tube(rows[0], .009, "silver", 4, w="spine_03", caps=(False, False)), neck))
+        for sx, up in ((0, 0), (-.03, -.09), (.03, -.09)):  # black plumes
+            path = [(sx, 2.07, 1.08), (sx * 2, 2.30 + up, 1.02), (sx * 3, 2.31 + up, .86), (sx * 3.5, 2.14 + up, .76)]
+            ps.append(on(plume_cloth(path, .10, "black", "spine_03"), head))
+    for sx in (-1, 1):  # lanterns at the saddle
+        c = np.array((sx * .46, .98, .12))
+        lamp = lantern(c)
+        ps += [on({**p, "v": c + (p["v"] - c) * .62}, trunk_) for p in lamp]
+        ps.append(on(K.tube([c + (0, .12, 0), (sx * .36, 1.36, .10)], .010, "iron", 3, w="spine_02"), trunk_))
+    return ps
+
+
+def rider(fn):
+    def make(lod):
+        K.lod, K.count = lod, 0
+        horse = horse_body()
+        K.lod = lod
+        return [clean(p) for p in horse + list(necropolis2.HORSE.mount(fn()))]
+
+    def arms(lod):
+        K.lod, K.count = 0, 0
+        return fn()
+    return make, arms
+
+
+# --- the pikeman -----------------------------------------------------------------------------------------------------------------
+def grave_hat():
+    """A wide iron hat like the roof of a chapel, a cross on top."""
+    ps = P.helm([(.001, .26), (.05, .20), (.095, .12), (.128, .065)], "plate", 1.1, caps=(False, False))
+    ps += P.helm([(.125, .075), (.215, .035), (.222, .020), (.13, .045)], "iron", 1.1, caps=(False, False))
+    ps.append(P.ring("silver", .218, .028, .010, 1.1))
+    for p0, p1 in (((0, .25, 0), (0, .40, 0)), ((-.05, .35, 0), (.05, .35, 0))):
+        ps.append(K.tube([HEAD + p0, HEAD + p1], .014, "silver", 4, w="Head"))
+    return P.part(ps)
+
+
+def ossuary_shield():
+    """As tall as the man: black iron, a rim of bones, a great skull."""
+    outline = [(-.22, -.92), (.22, -.92), (.34, -.55), (.34, .58), (.20, .84), (0, 1.00), (-.20, .84), (-.34, .58), (-.34, -.55)]
+    board = K.plate(outline, "shield_sk", .045, .05, rim="iron", back="wood", w="lowerarm_l", emblem="shield_sk")
+    ps = [move(board, at=(0, 0, 0))]
+    if K.lod < 2:
+        for x in (-.285, .285):
+            for y0 in (-.52, -.13, .26):
+                ps.append(K.tube([(x, y0, .022), (x, y0 + .03, .03), (x, y0 + .15, .022), (x, y0 + .27, .03), (x, y0 + .30, .022)], [.028, .038, .017, .038, .028], "bone", K.n(7, 4), w="lowerarm_l", flat=.7))
+        for y in (-.68, .66):
+            ps.append(K.tube([(-.24, y, .035), (0, y, .062), (.24, y, .035)], .018, "iron", 4, w="lowerarm_l"))
+    return merge(ps)
+
+
+def pike():
+    lo, hi = -4.2 * .24, 4.2 * .76
+    head = hi - .56
+    ps = [K.tube([(0, lo, 0), (0, 0, 0), (0, head, 0)], [.022, .023, .019], "wood", K.n(8, 5, 3), w="hand_r")]
+    ps.append(K.tube([(0, head, 0), (0, head + .10, 0), (0, head + .17, 0), (0, head + .34, 0), (0, hi, 0)], [.022, .062, .026, .040, .001], "silver", 4, w="hand_r", flat=.3, up=(1, 0, 0), smooth=15))
+    for s in (-1, 1):
+        ps.append(K.tube([(0, head + .06, 0), (0, head + .02, s * .10), (0, head - .12, s * .14)], [.018, .016, .001], "iron", K.n(5, 4, 3), w="hand_r", up=(1, 0, 0)))
+    ps.append(K.tube([(0, head - .14, 0), (0, head, 0)], [.032, .028], "iron", K.n(7, 5, 3), w="hand_r"))
+    return merge(ps)
+
+
+def u17():
+    """Bone pikeman: a skull under a chapel-roof hat, plate over the chest, a pike and a shield of bones."""
+    rig = necropolis2.RIG
+    if "pike_idle" not in rig.made:
+        pikemen.clips(rig)
+    ps = P.skeleton(glow=True, chest=K.lod < 2, upper="lr", fore="lr", hands="lr") + grave_hat()
+    ps += P.pauldron("l", 1.12, 3, 2, "plate", "silver") + P.pauldron("r", 1.12, 3, 2, "plate", "silver")
+    ps += M.torso("plate", 0, rows=[(1.22, .030), (1.33, .040), (1.44, .034), (1.50, .012)], ridge=.015) + M.torso("mail", 0, rows=[(1.14, .022), (1.23, .028)])
+    for s, _ in SIDES:
+        ps += M.legging(s, "plate", .11, .52, .012, ridge=.010) + M.cop(s, "knee", "plate", .06, "silver") + M.foot_shell(s, "leather", .010, .05)
+        ps += M.sleeve(s, "plate", .50, .69, .012)
+    ps += M.belt(1.03, .034, "leather", .06, "silver") + tabard(.55, "cloth_t", 101, True, .50) + P.thigh_cloth(.62, seed=103) + P.capelet("cloth_t", 1.40, .22, .05, seed=102)
+    if K.lod < 2:
+        ps += M.patch("cross_t", -.09, .09, 1.24, 1.42, .058, 1, 5, 5)
+
+    def stand(joint, turn=.22):
+        hand, m = joint("hand_l"), np.eye(4)
+        m[:3, :3] = [[np.cos(turn), 0, np.sin(turn)], [0, 1, 0], [-np.sin(turn), 0, np.cos(turn)]]
+        m[:3, 3] = (max(hand[0] + .10, .33), pikemen.TALL + .02, hand[2] + .11)
+        return m
+    ps += [P.free(keep(p), .3) for p in held(rig, "N-U17", [ossuary_shield()], "lowerarm_l", "spear_idle", 0, stand)]
+    return ps + [P.weapon(pike())]
+
+
+# --- Dracula -----------------------------------------------------------------------------------------------------------------------
+def head_of_count():
+    """His head comes from heroes.py, painted on the hero's sheet: the approved face, hair, moustache and beard as they are.
+    Like the king's on his kit, it takes no baked shade on the finest level (lifted), so the skin stays clean."""
+    ps = []
+    for p in P.hero_head(heroes.count_head(K.lod) + heroes.neck(K.lod, .052)):
+        p = {k: q for k, q in p.items() if k != "keep"}
+        ps.append({**p, "part": "head", "lift": .75, "free": True} if K.lod == 0 else {**p, "part": "head"})
+    return ps
+
+
+def count_collar():
+    """High collar, black outside and blood red within, its edge in gold points."""
+    rows = []
+    for t in np.linspace(0, 1, K.n(6, 4, 2)):
+        r = []
+        for u in np.linspace(-1, 1, K.n(25, 13, 7)):
+            a, b, k = np.pi + u * 2.45, np.pi + u * 1.95, abs(u)
+            lo = np.array((.130 * np.sin(a), 1.462 - .015 * k, .115 * np.cos(a) - .028))
+            top = np.array(((.18 + .14 * k ** 2) * np.sin(b), 1.70 + .10 * k ** 2.5, (.18 + .02 * k) * np.cos(b) - .045))
+            q = lo + (top - lo) * t
+            r.append(q + np.array((np.sin(b), 0, np.cos(b))) * -.022 * np.sin(np.pi * t))
+        rows.append(r)
+    r = np.array(rows)
+    ps = [K.cloth(r, "velvet", None, out=(0, 0, -1), w="spine_03"), K.cloth((r * (.95, 1, .95) + (0, .002, -.002))[:, ::-1], "blood", out=(0, 0, 1), w="spine_03")]
+    if K.lod < 2:
+        edge = r[-1]
+        ps.append(K.tube(edge, .010, "bronze", K.n(5, 3), w="spine_03", caps=(False, False)))
+        for i in range(1, len(edge) - 1, K.n(3, 2)):
+            d = unit(edge[i] - r[-2][i])
+            ps.append(P.thorn(edge[i], edge[i] + d * .075, .018, "spine_03", "bronze", 4))
+    return [keep(p) for p in ps]
+
+
+def bat_pauldron(s, q):
+    """Shoulder of black lames under a bat's wing."""
+    ps = P.pauldron(s, 1.22, 3, 0, "plate", "silver")
+    wing = [(.00, -.02), (.06, .085), (.13, .13), (.25, .135), (.215, .07), (.20, .015), (.155, .035), (.145, -.035), (.095, -.01), (.065, -.075), (.03, -.04)]
+    if K.lod < 2:
+        base = K.plate([(q * x, y) for x, y in wing][::int(q)], "plate", .014, .008, rim="silver", w="spine_03")
+        ps.append(move(base, facing((q * -.35, 1, 0), (0, .25, 1)), (q * .17, 1.585, -.03), bone="clavicle_" + s))
+    return ps
+
+
+def u12():
+    """Dracula: black armour with bat-wing shoulders, red-lined collar and cape, gold chains, a red sash, a long thin sword."""
+    straighten(necropolis2.RIG)  # the clips are made by now, and not yet written
+    ps = head_of_count() + iron_crown(.100, .150, .10, 11, "iron")
+    ps += P.plate_legs() + M.torso("velvet", .012)
+    ps += M.torso("plate", 0, rows=[(1.10, .026), (1.20, .030), (1.33, .040), (1.43, .034), (1.49, .014)], ridge=.018)
+    for s, q in SIDES:
+        ps += M.sleeve(s, "velvet", .14, .70, .012) + M.sleeve(s, "plate", .48, .70, 0, rows=[(.48, .022), (.54, .030), (.64, .018), (.70, .028)]) + M.cop(s, "elbow", "plate", .058)
+        ps += bat_pauldron(s, q)
+        if K.lod < 2:
+            ps += M.sleeve(s, "blood", .66, .71, .030) + M.sleeve(s, "bronze", .475, .49, .032)
+    ps += gauntlets("plate", True) + M.torso("mail", 0, rows=[(1.46, .030), (1.55, .012)])
+    # the coat: open in front, gold along the edges, red lapels
+    ps += [P.panel(a0, a1, 1.02, .34, (.165, .15), (.25, .24), "velvet", .10, 111 + i, most=.8) for i, (a0, a1) in enumerate(((.55, 1.7), (1.7, 3.14), (3.14, 4.58), (4.58, 5.73)))]
+    for s, q in SIDES:
+        if K.lod < 2:
+            rows = [[(q * x, y, P_front(x, y) + .062) for x in np.linspace(a, b, 3)][::int(q)] for y, a, b in ((1.05, .045, .075), (1.20, .05, .10), (1.34, .045, .15), (1.46, .035, .13))]
+            ps.append(K.cloth(rows, "blood", out=(0, 0, 1), w="body", gap=.004))
+            ps.append(K.tube([r[-1 if q > 0 else 0] for r in rows], .007, "bronze", 4, w="spine_02", caps=(False, False)))
+        ps.append(draped(K.tube([(q * x, y, z) for x, y, z in ((.085, 1.0, .165), (.11, .72, .19), (.15, .36, .215))], .009, "bronze", K.n(5, 4, 3), w="pelvis"), .34, 1.03, .8))
+    # sash and its hanging end
+    ps += M.torso("blood", 0, rows=[(.96, .040), (1.01, .050), (1.08, .040)])
+    ps += hang_end()
+    if K.lod < 2:  # cravat, gem, chains
+        for i, (y0, y1, w) in enumerate(((1.34, 1.50, .032), (1.41, 1.52, .045))):
+            rows = [[(x * w * (.6 + .4 * t), y0 + (y1 - y0) * t - .03 * (1 - abs(x)) * (1 - t), P_front(x * w, y0 + (y1 - y0) * t) + .058 + i * .008) for x in np.linspace(-1, 1, K.n(7, 4))] for t in (1, .5, 0)]
+            ps.append(K.cloth(rows, "wax", out=(0, 0, 1), w="spine_03", gap=.004))
+        ps.append(K.ball((0, 1.475, P_front(0, 1.475) + .085), .024, .030, .016, "blood", 8, 5, w="spine_03"))
+        for y, d, w in ((1.40, .07, .16), (1.45, .06, .10)):
+            path = [(x, y - d * (1 - (x / w) ** 2), P_front(x, y - d * (1 - (x / w) ** 2)) + .066) for x in np.linspace(-w, w, K.n(9, 5))]
+            ps += P.chain(path, .011, "spine_03", "bronze")
+        ps += P.chain([(x, 1.0 - .09 * (1 - (x / .18) ** 2), .20 - .9 * x * x) for x in np.linspace(-.18, .18, K.n(9, 5))], .012, "pelvis", "silver")
+    ps += count_collar()
+    ps += P.cloak("velvet", "blood", .14, top=.26, wide=.60, z0=-.22, z1=-.46, tear=.10, seed=113, y1=1.50, curl=.8, folds=.055)
+    # the sword: bats' wings for a guard, a red line down the black blade
+    ps.append(P.weapon(P.blade(1.02, .062, .10, .24, "silver", 0, 1, "iron")))
+    ps.append(P.weapon(K.tube([(0, .18, 0), (0, .80, 0)], [.014, .004], "blood", 4, w="hand_r")))
+    for s in (-1, 1):
+        wing = [(0, -.03), (s * .09, -.02), (s * .17, .05), (s * .185, .14), (s * .13, .07), (s * .10, .09), (s * .075, .03), (s * .04, .05), (0, .035)]
+        if K.lod < 2:
+            g = K.plate(wing[::s], "iron", .014, .004, rim="silver", w="hand_r")
+            ps.append(P.weapon(move(g, facing((0, 1, 0), (1, 0, 0)), (.008, .13, 0))))
+    return ps
+
+
+def P_front(x, y):
+    """How far forward the chest of the man lies at (x, y)."""
+    r = K.radius(M.trunk, np.array((x, y, -.022)), np.array([(0, 0, 1.0)]))[0]
+    return max(r, .08) - .022
+
+
+def hang_end():
+    """The free end of the sash at his right hip."""
+    rows = [[(-.10 - .02 * t + u * (.030 + .02 * t), 1.0 - .44 * t - (.04 if t == 1 and u > 0 else 0), .185 + .045 * t + .008 * np.cos(u * 4)) for u in np.linspace(-1, 1, K.n(5, 3, 2))] for t in np.linspace(0, 1, K.n(5, 3, 2))]
+    return [draped(K.cloth(rows, "blood", out=(0, 0, 1)), .5, 1.03, .8)]
+
+
 UNITS_ = (("N-U01", "Skeleton", u01), ("N-U02", "Bone Spearman", u02), ("N-U03", "Skeleton Archer", u03), ("N-U04", "Bone Crossbowman", u04),
-          ("N-U05", "Grave Knight", u05), ("N-U06", "Dread Guard", u06), ("N-U07", "Abomination", u07))
-BUDGETS = {"N-U07": (9000, 2200, 700)}
+          ("N-U05", "Grave Knight", u05), ("N-U06", "Dread Guard", u06), ("N-U07", "Abomination", u07),
+          ("N-U08", "Black Knight", u08_rider), ("N-U12", "Dracula", u12), ("N-U13", "Captain of the Dead", u13), ("N-U13r", "Captain of the Dead on his horse", u13_rider), ("N-U17", "Bone Pikeman", u17))
+HORSES = ("N-U08", "N-U13r")
+BUDGETS = {"N-U07": (9000, 2200, 700), "N-U12": (10000, 2600, 800), "N-U13": (9000, 2200, 800), "N-U17": (9000, 2200, 700), "N-U13r": (7600, 2700, 900), "N-U08": (7200, 2500, 800)}
 
 
 def clean(p):
@@ -480,6 +988,21 @@ def maker(fn):
     return make
 
 
+def straighten(rig):
+    """The count stands with his legs straight under him: the borrowed stance of his clips crosses them."""
+    FORMS["N-U12"].hover = None  # nor does he hang above the ground: both feet on it
+    for clip, (frames, loop) in list(rig.made.items()):
+        if not clip.startswith("count_"):
+            continue
+        frames = frames.copy()
+        for g in frames:
+            shift = (g[IDX["pelvis"], :3, 3] - rig.bind["pelvis"][:3, 3]) * (1, 0, 1)
+            for b in (f"{q}_{s}" for q in ("thigh", "calf", "foot", "ball") for s in "lr"):
+                g[IDX[b], :3, :3] = rig.bind[b][:3, :3]
+                g[IDX[b], :3, 3] = rig.bind[b][:3, 3] + shift
+        rig.made[clip] = (frames, loop)
+
+
 if __name__ == "__main__":
     with open(U.OUT + "/meta.json") as f:
         OLD = json.load(f)["units"]
@@ -487,6 +1010,10 @@ if __name__ == "__main__":
     def entry(uid):
         name, fn = next((n, f) for i, n, f in UNITS_ if i == uid)
         states = [s.split("_", 1)[1] for s in OLD[uid]["states"][:6]]  # the same movements as before
-        return dict(name=name, make=maker(fn), states=states, budget=BUDGETS.get(uid, (9000, 2000, 500)), extra={"kit": True},
-                    source="Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted")
+        u = dict(name=name, extra={"kit": True}, source="Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted")
+        if uid in HORSES:
+            make, arms = rider(fn)
+            u |= dict(beast=necropolis2.HORSE, make=make, arms=arms, states=necropolis2.HORSE_STATES)
+            return u | ({"budget": BUDGETS[uid]} if uid in BUDGETS else {})
+        return u | dict(make=maker(fn), states=states, budget=BUDGETS.get(uid, (9000, 2000, 500)))
     build.run("Necropolis", necropolis2.RIG, [i for i, *_ in UNITS_], entry)

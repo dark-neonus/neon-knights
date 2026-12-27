@@ -1,6 +1,7 @@
 """Parts of the dead, for all their units: bones (skeletons), black plate (armoured dead), rags, cloaks, chains, lights.
 `K` (the Kit, with its level of detail) and `M` (regions of a man's body) are set once by body()."""
 import numpy as np
+from common import B as BIND, BONES
 from common import U, S, B, HEAD as SKULL, IDX, BONES, atlas, trunk, sweep, spike, sculpt, ell, cap, join, carve, mirrored, keep, aim
 import necropolis as N
 from more import lit, burning
@@ -82,6 +83,29 @@ def kitted(p, **over):
 
 def old(ps, **over):
     return [kitted(p, **over) for p in ps]
+
+
+def hero_head(ps):
+    """Pieces of a head painted on the hero's sheet (heroes.py), moved to the cells of the kit that hold the same paint."""
+    out = []
+    for p in ps:
+        c = p["uv"].mean(1) * atlas.SIZE
+        uv, done = p["uv"].copy(), np.zeros(len(p["f"]), bool)
+        for name, cell in (("face", "face_h"), ("flesh", "face_h"), ("locks", "hair_h")):
+            x, y, w, h = atlas.PARTS[name]
+            hit = ~done & (c[:, 0] >= x) & (c[:, 0] <= x + w) & (c[:, 1] >= y) & (c[:, 1] <= y + h)
+            if hit.any():
+                st = np.clip((p["uv"][hit] * atlas.SIZE - (x, y)) / (w, h), 0, 1)
+                if name == "flesh":  # plain skin: a strip along the top of the face's own square
+                    fx, fy, fw, fh = atlas.PARTS["face"]
+                    st = (np.array((x, y)) - (fx, fy) + st * (w, h)) / (fw, fh)
+                uv[hit] = K.fit_uv(cell, st)
+                done |= hit
+        rest = ~done
+        if rest.any():
+            uv[rest] = K.uv("hair_h", K.box_local(p["v"], p["f"][rest]))
+        out.append({**p, "uv": uv, "tint": np.where(p["tint"] > 1.5, p["tint"], 0)})
+    return out
 
 
 # --- lights ------------------------------------------------------------------------------------------------------------------
@@ -221,6 +245,16 @@ def skeleton(glow=True, head=True, chest=True, upper="lr", thighs="lr", shins="l
 
 
 # --- cloth -------------------------------------------------------------------------------------------------------------------
+def creased(p, cols, mat="cloth_d"):
+    """Every third fold of a cloth of that many columns lies in shadow: cloth is not one flat colour."""
+    if cols < 4:
+        return p
+    hit = (np.arange(len(p["f"])) // 2) % (cols - 1) % 3 == 1
+    uv = p["uv"].copy()
+    uv[hit] = K.uv(mat, K.box_local(p["v"], p["f"][hit]))
+    return {**p, "uv": uv}
+
+
 def panel(a0, a1, y1, y0, r0, r1, mat="cloth_t", tear=.07, seed=1, w=None, most=.75, z=-.025, folds=.014):
     """A torn rag hanging from the waist between the angles a0 and a1 (0 is the front)."""
     rng = np.random.default_rng(seed)
@@ -235,10 +269,36 @@ def panel(a0, a1, y1, y0, r0, r1, mat="cloth_t", tear=.07, seed=1, w=None, most=
             y -= tear * np.where(np.arange(nx) % 2, rng.uniform(.3, 1.4, nx), rng.uniform(-.6, .1, nx))
         rows.append(np.stack([np.sin(a) * (rx + wave), y, np.cos(a) * (rz + wave) + z], 1))
     if mat == "cloth_t" and K.lod < 2:  # the torn hem is darker and dirty
-        p = merge([K.cloth(rows[:-1], mat, out=None), K.cloth(rows[-2:], "cloth_d", out=None)])
+        p = merge([creased(K.cloth(rows[:-1], mat, out=None), nx), K.cloth(rows[-2:], "cloth_d", out=None)])
     else:
         p = K.cloth(rows, mat, out=None)
     return p if w else draped(p, y0, 1.03, most)
+
+
+def thigh_cloth(y0=.62, mat="cloth_t", seed=3, top=1.02, r=(.088, .112)):
+    """A torn cloth wrapped round each thigh that moves with it: no bare bone comes through the skirt."""
+    rng, ps = np.random.default_rng(seed), []
+    for s, q in SIDES:
+        hip, knee = BIND["thigh_" + s], BIND["calf_" + s]
+        n = K.n(13, 9, 6)
+        a = np.linspace(0, 2 * np.pi, n)
+        rows = []
+        for t in K.n((0, .3, .6, .84, 1), (0, .5, 1), (0, 1)):
+            y = top + (y0 - top) * t
+            c = hip + (knee - hip) * (hip[1] - y) / (hip[1] - knee[1])
+            rr = r[0] + (r[1] - r[0]) * t + np.where(np.arange(n) % 2, .006, -.004) * t
+            ys = np.full(n, y)
+            if t == 1:
+                ys -= .07 * np.where(np.arange(n) % 2, rng.uniform(.3, 1.4, n), rng.uniform(-.5, .2, n))
+                ys[-1] = ys[0]
+            rows.append(np.stack([c[0] + np.sin(a) * rr, ys, c[2] + np.cos(a) * rr * 1.1], 1))
+        p = merge([creased(K.cloth(rows[:-1], mat, out=None), n), K.cloth(rows[-2:], "cloth_d", out=None)]) if K.lod < 2 else K.cloth(rows, mat, out=None)
+        w = np.zeros((len(p["v"]), len(BONES)))
+        h = np.clip((p["v"][:, 1] - (hip[1] - .12)) / .22, 0, .75)
+        w[:, IDX["pelvis"]] = h
+        w[:, IDX["thigh_" + s]] = 1 - h
+        ps.append(free({**p, "w": w}, .3))
+    return ps
 
 
 def rags(y0=.62, mat="cloth_t", seed=1, r0=(.155, .115), r1=(.19, .16), arcs=((-.75, .62), (1.0, 2.1), (2.3, 3.95), (4.3, 5.2)), y1=1.02):
@@ -284,12 +344,12 @@ def cloak(mat="cloth_t", lining="rag", y0=.20, top=.20, wide=.38, z0=-.20, z1=-.
                 y -= tear * (rng.uniform(.2, .9) if j % 2 else rng.uniform(-.5, 0))
             row.append((a * hw, y, z + curl * hw * a * a * (1 - .4 * t) + folds * (.25 + t) * np.sin(a * 11 + 1.3)))
         rows.append(row[::-1])
-    # rows run across after the turn: the last two of every row lie along the hem
-    if mat == "cloth_t" and lining and K.lod < 2:
+    if mat == "cloth_t" and lining and K.lod < 2:  # folds in shadow, and a dirty hem of uneven height
         a = np.array(rows)
-        mid = a[:, -2] * .45 + a[:, -1] * .55
-        up = np.concatenate([a[:, :-1], mid[:, None]], 1)
-        p = merge([K.cloth(up, mat, lining, out=(0, 0, -1)), K.cloth(np.stack([mid, a[:, -1]], 1), "cloth_d", "cloth_d", out=(0, 0, -1))])
+        k = rng.uniform(.25, .8, (nx, 1))
+        mid = a[-2] * k + a[-1] * (1 - k)
+        up = np.concatenate([a[:-1], mid[None]])
+        p = merge([creased(K.cloth(up, mat, lining, out=(0, 0, -1)), nx), K.cloth(np.stack([mid, a[-1]]), "cloth_d", "cloth_d", out=(0, 0, -1))])
     else:
         p = K.cloth(rows, mat, lining, out=(0, 0, -1))
     w = draped(p, y0, .98, .5)["w"]

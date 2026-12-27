@@ -9,5 +9,9 @@ for r in $races; do
 	code=$?
 	grep -vE '^Blender|^$' "$log"
 	[ $code -eq 0 ] || { rm "$log"; exit $code; }
+	if [ -f "assets_src/units/kit_$r.py" ]; then # the kit dresses its units anew, so the older look cannot come back
+		rm -rf "assets_src/units/kit_cache/$r"/*.key
+		scripts/kit_units.sh "$r" || { rm "$log"; exit 1; }
+	fi
 done
 rm "$log"
