@@ -22,12 +22,11 @@ def main(out):
          "mail": m(mail, repeat=4, keep=.0, contrast=.6, gain=1.15), "gold": m(gold, keep=.15, contrast=.55, gain=1.12),
          "leather": m(leather, keep=.2, contrast=.6, gain=.78), "linen": m(linen, repeat=2, contrast=.6, tint=(178, 162, 134)),
          "wool": (m(wool, repeat=2, contrast=.55, gain=.86), .2), "fur": m(fur, keep=.5),
-         "quilt": m(quilt, repeat=3, keep=.1, tint=(176, 158, 128)), "lionfur": m(fur, keep=.5, tint=(160, 112, 62)),
+         "quilt": m(quilt, repeat=3, keep=.1, tint=(176, 158, 128)), "lionfur": m(fur, keep=.5, tint=(124, 94, 56)),
          "feather": m(fur, keep=.3, tint=(62, 62, 74))}
     flat = lambda c: np.ones((CELL, CELL, 3)) * np.array(c) / 255
     p["skin"] = np.clip(flat((188, 138, 110)) * (.96 + .08 * m(linen, repeat=2)[..., :1] / .8), 0, 1)
     black = flat((14, 12, 14))
-    black[CELL // 2:] = np.array((58, 38, 24)) / 255  # hair and eyes under it
     p["black"], p["wax"], p["fire"] = black, flat((226, 214, 180)), flat((255, 196, 80))
     base = Gltf(BASE + "Godot - UE/Superhero_Male_FullBody.gltf")
     skin = max(base.prims(), key=lambda q: len(q["v"]))
@@ -39,6 +38,8 @@ def main(out):
     # ornaments, boxes on the 2048 sheet
     k = orn.shape[0] / 2048
     cut = lambda *b: S.cut_out(orn, [int(v * k) for v in b])
+    orn_cut = cut
+    cut = lambda *b: (lambda c, a: (S.strokes(c, 6), a))(*orn_cut(*b))
     lion, ramp, sun = cut(64, 106, 690, 806), cut(763, 122, 1272, 811), cut(1330, 117, 1985, 790)
     star, rosette, lily, seal = cut(99, 904, 525, 1333), cut(581, 906, 1005, 1333), cut(1079, 901, 1444, 1336), cut(1519, 906, 1948, 1333)
     wool_, gold_, steel_, linen_ = p["wool"][0], p["gold"], p["steel"], p["linen"]
@@ -48,6 +49,7 @@ def main(out):
     p["lily_w"], p["seal_l"] = S.put(wool_, .2, lily, .8), S.put(linen_, 1, seal, .8)
     p["quilt_w"] = (np.clip(m(quilt, repeat=3, keep=.1) * .92, 0, 1), .2)
     p["sun_s"] = S.put(steel_, 1, sun, .98)
+    p["white"] = m(steel, keep=.05, contrast=.35, tint=(184, 174, 152))
     for name, (top, bottom) in {"band_sun": (1444, 1587), "band_vine": (1640, 1783), "band_zig": (1839, 1948)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1945 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
@@ -55,7 +57,7 @@ def main(out):
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row; soft broad highlights, nothing mirrors
-    like = {"steel": (.46, .35), "dark": (.50, .35), "mail": (.55, .30), "gold": (.44, .40), "ramp_g": (.46, .35), "star_s": (.46, .35), "sun_s": (.46, .35), "leather": (.66, 0), "rosette": (.6, .1), "skin": (.75, 0), "face": (.75, 0)}
+    like = {"steel": (.46, .35), "dark": (.50, .35), "mail": (.55, .30), "gold": (.44, .40), "ramp_g": (.46, .35), "star_s": (.46, .35), "sun_s": (.46, .35), "leather": (.66, 0), "rosette": (.6, .1), "skin": (.75, 0), "white": (.40, .12), "face": (.75, 0)}
     surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:
         json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)

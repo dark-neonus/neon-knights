@@ -96,7 +96,7 @@ class Man:
     def foot_shell(self, s, mat, th=.012, point=0.0, lames=0.0):
         """Boot or sabaton from heel to toe; point lengthens the toe."""
         k, q = self.k, dict(SIDES)[s]
-        zs = (-.125, -.09, -.045, .0, .045, .09, .125) if k.lod == 0 else (-.12, -.04, .05, .12) if k.lod == 1 else (-.11, .1)
+        zs = (-.125, -.09, -.05, -.015, .02, .05, .08, .105, .128) if k.lod == 0 else (-.12, -.04, .05, .12) if k.lod == 1 else (-.11, .1)
         cs, dirs, r = k.rings(self.foot[s], "z", lambda z: (q * .114, .055, z), zs, k.n(12, 8, 4))
         r = r + th + lames * (np.arange(len(zs)) % 2)[:, None]
         rows = cs[:, None] + r[..., None] * dirs[None]
@@ -116,9 +116,9 @@ class Man:
             ps += self.legging(s, mat, top - .06, top + .01, th + .012, rows=[(top - .06, th + .012), (top + .01, th + .018)])
         return ps
 
-    def sabaton(self, s, mat="steel", top=.50, th=.022, point=.07):
+    def sabaton(self, s, mat="steel", top=.50, th=.022, point=.12):
         k = self.k
-        return self.legging(s, mat, .08, top, th, rows=[(.08, th * .8), (.11, th * 1.2), (.14, th * .7), (.30, th * .9), (.40, th), (top, th)], ridge=.008) + self.foot_shell(s, mat, .014, point, .004)
+        return self.legging(s, mat, .08, top, th, rows=[(.08, th * .8), (.11, th * 1.2), (.14, th * .7), (.30, th * .9), (.40, th), (top, th)], ridge=.008) + self.foot_shell(s, mat, .012, point, .008)
 
     def cop(self, s, joint, mat="steel", r=.062, boss=None):
         """Dome on the knee or elbow with a side wing."""

@@ -13,3 +13,4 @@ __pycache__/
 /tools/.turn.lock
 /tools/.progress.lock
 /tools/vsco/
+assets_src/units/kit_cache/

@@ -31,13 +31,13 @@ def image(name):
     return im
 
 
-def soldier_mat():
+def soldier_mat(own_picture="beasts.png"):
     """The game's soldier colours: team tint from the second UV and the atlas alpha."""
     n = Nodes("soldier")
     t = n("TexImage", image=image("atlas.png"))
     # Heroes and beasts have a sheet of their own: their UVs lie below the atlas, see soldier.gdshader.
     uv = n("UVMap", uv_map="UVMap").outputs[0]
-    b = n("TexImage", image=image("beasts.png"))
+    b = n("TexImage", image=image(own_picture))
     n.t.links.new(n("VectorMath", {0: uv, 1: (1, .5, 1), 2: (0, 1, 0)}, operation="MULTIPLY_ADD").outputs[0], b.inputs[0])
     own = n.math("LESS_THAN", n("SeparateXYZ", {0: uv}).outputs[1], 0.0)
     rgb, alpha = n.mix(own, t.outputs["Color"], b.outputs["Color"]), n.math("ADD", n.math("MULTIPLY", t.outputs["Alpha"], n.math("SUBTRACT", 1.0, own)), n.math("MULTIPLY", b.outputs["Alpha"], own))
@@ -51,6 +51,8 @@ def soldier_mat():
     met = n.math("MULTIPLY", n.ramp(hsv[1], .2, .1), n.math("SUBTRACT", 1.0, k))
     grime = n.noise(14, 7, .7)
     c = n.mix(n.math("MULTIPLY", n.ramp(grime, .5, .8), .5), c, (.03, .02, .012))
+    if own_picture == "kit.png":  # pale cloth and enamel must not pass for metal
+        met = n.math("MULTIPLY", met, .25)
     return n.done(Base_Color=c, Metallic=n.math("MULTIPLY", met, .85), Roughness=n.math("SUBTRACT", .8, n.math("MULTIPLY", met, .4)), Normal=n.bump(grime, .3, .01), Emission_Color=c, Emission_Strength=n.math("MULTIPLY", glow, 1.6, False))
 
 
@@ -62,6 +64,10 @@ def load(path):
 
 def posed(unit, clip, at, m):
     """Mesh of a unit frozen at a part (0..1) of a clip."""
+    if META[f"{L}-{unit}"].get("kit"):  # built from the kit of its race: kit.png in the place of the beasts' picture
+        if "kit" not in posed.__dict__:
+            posed.kit = soldier_mat("kit.png")
+        m = posed.kit
     if "clips" not in posed.__dict__:
         clips = f"{A}/{FOLDER}/clips.glb"
         posed.clips = load(clips) if os.path.exists(clips) else []
