@@ -64,6 +64,40 @@ impl Sim {
         }
     }
 
+    /// The standing pikeman onto whose pike this rider runs, from the front.
+    pub(super) fn piked(&self, u: &Unit) -> Option<u32> {
+        let v = u.vel[0].hypot(u.vel[1]);
+        if v < PIKE[1] {
+            return None;
+        }
+        let mut found = None;
+        self.fine.each(u.pos[0], u.pos[2], PIKE[0], |j| {
+            let o = &self.units[j];
+            if found.is_some() || o.kind != PIKEMAN || !o.alive || o.team == u.team || o.stun > 0.0 || o.chill > 0.0 || o.vel[0].hypot(o.vel[1]) > 2.0 || !level(u, o) {
+                return;
+            }
+            let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
+            let l = dx.hypot(dz).max(0.01);
+            if l < PIKE[0] && ahead_of(o, &u.pos) > 0.5 && (dx * u.vel[0] + dz * u.vel[1]) / (l * v) > 0.6 {
+                found = Some(j as u32);
+            }
+        });
+        found
+    }
+
+    /// Alone with an enemy at his side a pikeman can hardly use the pike.
+    pub(super) fn cramped(&self, u: &Unit, t: &Unit) -> f32 {
+        if u.kind != PIKEMAN || matches!(t.kind, RIDER | MOUNTED | BEAST) || gap(t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) > CLOSE[0] {
+            return 1.0;
+        }
+        let mut beside = false;
+        self.fine.each(u.pos[0], u.pos[2], 2.0, |j| {
+            let o = &self.units[j];
+            beside |= o.alive && o.team == u.team && o.seed != u.seed && groups::bears(o.kind) && dist2(&o.pos, &u.pos) < 4.0;
+        });
+        if beside { 1.0 } else { CLOSE[1] }
+    }
+
     pub fn hurt(&mut self, i: usize, damage: f32, from: Option<[f32; 3]>, by: u32) {
         if !self.units.get(i).is_some_and(|u| u.alive) {
             return;
@@ -97,6 +131,7 @@ impl Sim {
         let bare = self.bare;
         #[cfg(not(test))]
         let bare = false;
+        let foe_kind = self.units.get(by as usize).map(|a| a.kind);
         let u = &mut self.units[i];
         let kind_of = u.kind;
         let def = self.defs[u.team as usize][u.kind as usize];
@@ -116,6 +151,11 @@ impl Sim {
             blocked = raised || if mine { guard && ahead > 0.25 } else { ahead > 0.0 && roll < def.block * shield };
             if blocked {
                 dmg *= if !raised { 0.2 } else if from_arrow(from, u.pos) && damage < KNOCKDOWN_DAMAGE { 0.0 } else if damage < KNOCKDOWN_DAMAGE { 0.1 } else { 0.4 };
+            }
+            if kind_of == PIKEMAN {
+                // All his strength is in front: little helps him from the side. Claws from above meet the pikes.
+                let low = foe_kind.is_some_and(|k| k == BEAST || k == FLYER);
+                dmg *= if ahead < 0.3 { 1.3 } else if low { 0.75 } else { 1.0 };
             }
             if left.abs() > 0.6 {
                 side = if left > 0.0 { 2 } else { 3 };

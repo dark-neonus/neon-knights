@@ -52,6 +52,9 @@ pub(super) const VOLLEY: u8 = 4;
 const HEARD: f32 = 60.0;
 const BID: [u32; 4] = [60, 60, 15, 15];
 
+/// Metres between pikemen in a closed wall.
+const PIKE_GAP: f32 = 0.9;
+
 /// Men side by side in a battle line.
 fn abreast(all: u32) -> u32 {
     ((all as f32 * 4.5).sqrt().ceil() as u32).clamp(4, 14)
@@ -70,23 +73,23 @@ pub fn named(kind: u8) -> u8 {
 
 /// How fast he goes in a column, so that the shields come to its head.
 pub(super) fn haste(kind: u8) -> f32 {
-    [1.0, 0.97, 0.88, 0.82][row_of(kind)]
+    [1.0, 1.0, 0.97, 0.88, 0.82][row_of(kind)]
 }
 
 /// Who carries a shield.
 pub fn bears(kind: u8) -> bool {
-    matches!(kind, 1 | 4)
+    matches!(kind, 1 | 4 | PIKEMAN)
 }
 
 /// His place from front to back.
 fn row_of(kind: u8) -> usize {
-    match kind { 4 => 0, 1 => 1, k if DEFS[k as usize].ranged => 3, _ => 2 }
+    match kind { PIKEMAN => 0, 4 => 1, 1 => 2, k if DEFS[k as usize].ranged => 4, _ => 3 }
 }
 
 /// Men of every kind that go with captains: about two of three, fewer of the light and of those who shoot; the others roam, or man walls.
 pub(super) fn with_captains(counts: &[u32]) -> Vec<usize> {
     let caps = counts.get(CAPTAIN as usize).map_or(0, |n| *n as usize);
-    let part = |k: usize, n: u32| match k { 1 | 4 => n as usize * 5 / 6, 0 | 5 => n as usize * 3 / 5, 2 | 3 | 8 | 9 => n as usize * 2 / 5, _ => 0 };
+    let part = |k: usize, n: u32| match k as u8 { 1 | 4 | PIKEMAN => n as usize * 5 / 6, 0 | 5 => n as usize * 3 / 5, 2 | 3 | 8 | 9 => n as usize * 2 / 5, _ => 0 };
     let all: usize = counts.iter().enumerate().map(|(k, n)| part(k, *n)).sum();
     let most = caps * GROUP;
     counts.iter().enumerate().map(|(k, n)| if all > most { part(k, *n) * most / all } else { part(k, *n) }).collect()
@@ -102,7 +105,7 @@ impl Sim {
             }
         }
         // All near him, those with him, those at grips with the enemy; the slowest; how many stand in each part of the line.
-        let mut tally = vec![([0u32; 3], f32::MAX, [0u32; 4]); m.squads.len()];
+        let mut tally = vec![([0u32; 3], f32::MAX, [0u32; 5]); m.squads.len()];
         for (i, u) in self.units.iter().enumerate() {
             if !u.alive || u.squad == NONE || leads[u.squad as usize] == 0 || leads[u.squad as usize] == i as u32 + 1 {
                 continue;
@@ -158,7 +161,7 @@ impl Sim {
                 s.press = 0;
             }
             if n[2] * 6 > n[0] || foe.is_some_and(|p| p.0.hypot(p.1) < BREAK) {
-                let shields = tally[k].2[0] + tally[k].2[1];
+                let shields: u32 = tally[k].2[..3].iter().sum();
                 if s.press == 0 && s.line && s.charge <= self.tick && shields * 4 >= n[0] && n[1] >= 10 {
                     s.press = self.tick;
                 }
@@ -199,7 +202,7 @@ impl Sim {
             (u.anim, u.anim_t, u.arm, u.bow) = (ANIM_IDLE, 0.0, 0, 0.0);
         }
         // Everybody's place in the line.
-        let mut taken = vec![[0u32; 4]; m.squads.len()];
+        let mut taken = vec![[0u32; 5]; m.squads.len()];
         for i in 0..self.units.len() {
             let u = &self.units[i];
             if !u.alive || u.squad == NONE || leads[u.squad as usize] == 0 || leads[u.squad as usize] == i as u32 + 1 || u.post != NONE || u.mount != 0 || u.crew != 0 {
@@ -225,7 +228,9 @@ impl Sim {
             let (line, at) = (n / wide, n % wide);
             // The last line stands in the middle too.
             let full = wide.min(all - line * wide);
-            let mut across = (at as f32 - (full - 1) as f32 * 0.5) * gap[0];
+            // A line that begins with pikemen closes its shields.
+            let close = if s.form == WALL && line * wide < tally[k].2[0] { PIKE_GAP } else { gap[0] };
+            let mut across = (at as f32 - (full - 1) as f32 * 0.5) * close;
             let ranks = matches!(s.form, WALL | LINE);
             if line == 2 && ranks {
                 across += if across < 0.0 { -0.6 } else { 0.6 }; // room for the captain
@@ -234,11 +239,11 @@ impl Sim {
             let mut deep = if ranks { 2.6 } else { (all.div_ceil(wide) - 1) as f32 * 0.5 * gap[1] } - gap[1] * line as f32;
             across += (luck(u.seed) - 0.5) * 2.0 * uneven;
             deep += (luck(u.seed + 1) - 0.5) * 2.0 * uneven;
-            if s.split && row < 3 {
+            if s.split && row < 4 {
                 across += if u.seed % 2 == 0 { -13.0 } else { 13.0 };
-            } else if row == 3 && s.line && ranks {
+            } else if row == 4 && s.line && ranks {
                 deep -= 4.0;
-            } else if row == 3 && s.form == OPEN {
+            } else if row == 4 && s.form == OPEN {
                 deep -= 7.0;
             }
             // He goes over to a new place little by little.

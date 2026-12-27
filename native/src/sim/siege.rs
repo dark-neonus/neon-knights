@@ -441,7 +441,7 @@ impl Sim {
             return false;
         };
         let s = self.spot(l);
-        u.rung += way * CLIMB * DT;
+        u.rung += way * CLIMB * DT * if u.kind == PIKEMAN { 0.5 } else { 1.0 }; // the shield is heavy
         let high = s.rim[1] - s.foot[1];
         let out = [s.foot[0] - s.rim[0], s.foot[2] - s.rim[2]];
         let l = out[0].hypot(out[1]).max(0.1);

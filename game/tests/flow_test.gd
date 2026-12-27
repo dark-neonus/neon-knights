@@ -32,7 +32,7 @@ func run(main: Node, folder: String) -> void:
 	var b: Battle = _main._scene as Battle
 	_check("battle runs", b != null)
 	if not b: return _end()
-	_check("counts, heroes and day reach the battle", b.options.counts[0].size() == 16 and b.options.heroes == [true, false] and b.options.day_cycle == true)
+	_check("counts, heroes and day reach the battle", b.options.counts[0].size() == 18 and b.options.heroes == [true, false] and b.options.day_cycle == true)
 	_check("the day goes on in the battle", b.world.day_cycle and b.world.hour > 9.05 and not b.sounds.night)
 	_check("chosen race, map and weather reach the battle", b.options.race == "elf" and b.options.map == "L02" and b.options.weather == "W08")
 	_check("player lives", b.player.state.get("alive", false))

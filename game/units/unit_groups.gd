@@ -1,16 +1,21 @@
 class_name UnitGroups
 ## The order in which soldiers are offered everywhere: groups with headings, the weakest first in each. Only for the eye; the numbers of the kinds stay.
 
-## Kind numbers: 0 is U01. A new kind goes into its line here.
+## Kind numbers: 0 is U01; 16 is the captain in the saddle, so the pikemen (U17) are 17. A new kind goes into its line here.
+const PIKEMAN := 17
 const GROUPS := [
 	["People", [15, 14]],
-	["Foot", [0, 1, 4, 12, 5]],
+	["Foot", [0, 1, PIKEMAN, 4, 12, 5]],
 	["Bows and crossbows", [2, 3]],
 	["Mages", [9, 8]],
 	["Riders and flyers", [7, 13]],
 	["Giants", [6, 10]],
 	["Hero", [11]],
 ]
+
+## The model and picture number of a kind, and back.
+static func id(kind: int) -> String: return "U17" if kind == PIKEMAN else "U%02d" % (kind + 1)
+static func kind_of(unit: String) -> int: return PIKEMAN if unit == "U17" else int(unit.right(2)) - 1
 
 ## The groups with only the kinds in `kinds`; empty groups are left out.
 static func of(kinds: Array) -> Array:

@@ -119,9 +119,13 @@ impl Sim {
         }
         self.player.horse = u.kind == RIDER || self.player.horse != input.horse; // a horseman never leaves his own
         let riding = self.player.horse;
+        let speared = if riding && u.stun <= 0.0 { self.piked(&u) } else { None };
+        if speared.is_some() {
+            (u.vel, u.stun) = ([0.0; 2], PIKE[2]);
+        }
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding);
+        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding);
 
         // Blow or shot. A click a little before he is ready is kept; earlier ones are lost and break the rhythm.
         let mut breath = false;
@@ -285,6 +289,10 @@ impl Sim {
         if landing > 0.0 {
             self.hurt(i, landing, None, NONE);
         }
+        if let Some(by) = speared {
+            let p = self.units[by as usize];
+            self.hurt(i, self.defs[p.team as usize][PIKEMAN as usize].damage * PIKE[3], Some(p.pos), by);
+        }
         if u.strike < 0.0 && struck && !def.ranged && blows.is_empty() {
             if let Some(k) = self.engine_foe(&u, def.range) {
                 self.hurt_engine(k, def.damage * self.player.blow() * GATE_HARM * 2.0);
@@ -308,7 +316,7 @@ impl Sim {
         let charge = if u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 9.75 { 2.0 } else { 1.0 };
         let third = self.player.chain == 3;
         for (n, (_, j)) in blows.into_iter().take(if p > 0.7 || u.kind == 5 { 3 } else if third { 2 } else { 1 }).enumerate() {
-            let k = charge * against(u.kind, self.units[j].kind);
+            let k = charge * against(u.kind, self.units[j].kind) * self.cramped(&u, &self.units[j]);
             self.player.grade = grade;
             self.hurt(j, def.damage * k * self.player.blow() * [1.0, 0.7, 0.5][n], Some(u.pos), i as u32);
             if third {

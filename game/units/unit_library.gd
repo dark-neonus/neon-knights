@@ -2,8 +2,8 @@ class_name UnitLibrary
 ## Loads unit meshes and baked clips built by assets_src/build_units.py for the crowd renderer.
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
 const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
-## Stand-ins for kinds whose own model (U01 to U16) is missing.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13"]
+## Stand-ins for kinds whose own model (U01 to U17) is missing.
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13", "U02"]
 const WORK := ["hoe", "hammer", "talk", "sit", "sit_talk", "mend", "arms_folded"] # by kind of place, see ANIM_WORK in the simulation
 const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
 const BONES := 23
@@ -19,7 +19,8 @@ const STATES := {
 }
 const SUFFER := ["hit_front", "hit_head", "hit_left", "hit_right", "hit_back", "knockdown", "death_forward", "death_twist", "death_thrown", "death_crumple"]
 ## Shield bearers: standing and running with the shield low, then with it raised.
-const SHIELDS := {1: ["spear_rest", "u02_spear_run", "block", "guard_run_spear"], 4: ["u01_sword_idle", "u01_run", "u05_block", "guard_run"]}
+const SHIELDS := {1: ["spear_rest", "u02_spear_run", "block", "guard_run_spear"], 4: ["u01_sword_idle", "u01_run", "u05_block", "guard_run"],
+	17: ["u17_pike_idle", "u17_pike_run", "block", "guard_run_spear"]} # the pikemen take their own block clip `u17_block` once it is there
 const SPINE := 4
 const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
@@ -47,10 +48,10 @@ func _init(race := "human") -> void:
 func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else material
 
 func id_of(kind: int) -> String:
-	var own := "%s-U13r" % letter if kind == 16 else "%s-U%02d" % [letter, kind + 1]
+	var own := "%s-U13r" % letter if kind == 16 else "%s-%s" % [letter, UnitGroups.id(kind)]
 	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
 func name_of(kind: int) -> String:
-	return NAMES[letter][kind - 12] if kind > 11 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
+	return NAMES[letter][kind - 12] if kind > 11 and kind < 16 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
 
 func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	var names: Array = meta.units[id].get("states", STATES.get(id, []))
@@ -66,7 +67,7 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 		sim.set_clip(team, kind, 18 + k, c.start, c.frames, FPS, c.loop)
 	if SHIELDS.has(kind):
 		for k in 4:
-			var c: Dictionary = meta.clips[SHIELDS[kind][k]]
+			var c: Dictionary = meta.clips.get("u17_block", meta.clips.block) if kind == 17 and k == 2 else meta.clips[SHIELDS[kind][k]]
 			sim.set_clip(team, kind, [0, 1, 16, 17][k], c.start, c.frames, FPS, c.loop)
 
 ## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/base/forms.py.

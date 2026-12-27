@@ -258,7 +258,8 @@ impl Sim {
                         engaged[h] += b.n;
                         let h = away[h];
                         let p = if off(h.at, b.at) < 170.0 { h.at } else { ahead_of(&h, b.at) };
-                        if q.job != MEET || to.is_none_or(|t| off(t, p) > 45.0) {
+                        // Who has got there and sees nobody goes on to where they are now.
+                        if q.job != MEET || to.is_none_or(|t| off(t, p) > 45.0 || off(t, b.at) < 20.0 && off(t, p) > 8.0) {
                             way = self.way_to(p, 0.0);
                         }
                     }
@@ -730,6 +731,7 @@ impl Sim {
                 }
                 if main && (ready && hole && fresh || q.time > PATIENCE * 30) {
                     (q.stage, q.time, q.hold) = (STORM, 0, men[0]);
+                    q.fell = [self.kills[1 - team], self.kills[team]];
                     self.order(m, team, ASSAULT, goal);
                     self.tell(What::Cry, [q.at.0, self.terrain.height(q.at.0, q.at.1), q.at.1], -1.0, team as f32);
                 }
@@ -740,8 +742,12 @@ impl Sim {
                 for s in m.squads.iter_mut().filter(|s| s.team as usize == team && s.goal == goal && s.job == ATTACK && s.to == 0 && !s.bold) {
                     s.bold = self.units.get((s.lead as usize).wrapping_sub(1)).is_none_or(|u| edge(u.pos[0], u.pos[2]) < CAMP + 40.0);
                 }
-                // Fresh men gather for a second wave.
-                if q.time > 25 * 30 && m.pool[team] > 20 && men[0] * 3 < q.hold {
+                // Fresh men gather for a second wave. They come back so fast that the fallen are counted too: as many as went in,
+                // three for two of theirs, and hardly anybody at the flag, is a storm turned back.
+                let lost = [self.kills[1 - team] - q.fell[0].min(self.kills[1 - team]), self.kills[team] - q.fell[1].min(self.kills[team])];
+                let f = m.flags[goal].pos;
+                let beaten = lost[0] >= q.hold.max(40) && 2 * lost[0] > 3 * lost[1] && self.around(f.0, f.1, 40.0)[team] < 8;
+                if q.time > 25 * 30 && m.pool[team] > 20 && (men[0] * 3 < q.hold || beaten) {
                     (q.stage, q.time, q.hold) = (FORM, 0, 1);
                     self.order(m, team, REGROUP, goal);
                 }
@@ -771,12 +777,12 @@ impl Sim {
             let p = if self.is_open(hole) && groups::bears(u.kind) {
                 // Shield by shield across the opening, two or three deep.
                 let across = ((u.seed % 9) as f32 - 4.0) * 1.15;
-                let deep = 3.0 - (u.seed / 9 % 3) as f32 * 1.3;
+                let deep = if u.kind == PIKEMAN { 3.6 } else { 3.0 - (u.seed / 9 % 3) as f32 * 1.3 };
                 (h.at.0 + h.out.0 * deep + h.out.1 * across, h.at.1 + h.out.1 * deep - h.out.0 * across)
             } else {
                 // Behind the gate: spears nearest, bows further back.
                 let a = ((u.seed % 97) as f32 / 48.0 - 1.0) * 1.1;
-                let d = if ranged { 11.0 } else if u.kind == 1 { 4.0 } else { 6.0 } + (u.seed / 97 % 7) as f32 * 2.0;
+                let d = if ranged { 11.0 } else if matches!(u.kind, 1 | PIKEMAN) { 4.0 } else { 6.0 } + (u.seed / 97 % 7) as f32 * 2.0;
                 let (sin, cos) = a.sin_cos();
                 let inward = (-h.out.0 * cos + h.out.1 * sin, -h.out.1 * cos - h.out.0 * sin);
                 (h.at.0 + inward.0 * (d - 5.0), h.at.1 + inward.1 * (d - 5.0))
@@ -812,11 +818,12 @@ impl Sim {
                 let leads = groups::named(u.kind) == groups::CAPTAIN && s.lead != 0;
                 let across = if leads { (u.squad as f32 * 0.618).fract() * 2.0 - 1.0 } else { (u.seed % 101) as f32 / 50.0 - 1.0 } * wide;
                 // Shields in front, spears and blades behind them, bows at the back.
-                let deep = if ranged { -12.0 - (u.seed / 101 % rows) as f32 * 1.6 } else if leads { 1.0 } else if u.kind == 4 { 3.2 } else if u.kind == 1 { 2.0 } else { -1.5 - (u.seed / 101 % rows) as f32 * 1.6 };
+                let deep = if ranged { -12.0 - (u.seed / 101 % rows) as f32 * 1.6 } else if leads { 1.0 } else if u.kind == PIKEMAN { 4.0 } else if u.kind == 4 { 3.2 } else if u.kind == 1 { 2.0 } else { -1.5 - (u.seed / 101 % rows) as f32 * 1.6 };
                 let side = (face.1, -face.0);
                 (at.0 + face.0 * deep + side.0 * across, at.1 + face.1 * deep + side.1 * across)
             }
-            STORM if !ranged && s.wing != 0 && castle.is_none() && far(f) > 27.0 => {
+            // Out on the flank and then in: who has got there turns to the flag, or he would wait there for ever.
+            STORM if !ranged && s.wing != 0 && castle.is_none() && far(f) > 27.0 && (u.pos[0] - f.0) * q.face.0 + (u.pos[2] - f.1) * q.face.1 < -8.0 => {
                 let k = if s.wing == 1 { -30.0 } else { 30.0 };
                 (f.0 - q.face.0 * 6.0 + side.0 * k, f.1 - q.face.1 * 6.0 + side.1 * k)
             }

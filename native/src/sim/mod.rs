@@ -161,10 +161,15 @@ pub fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
     UnitDef { damage, interval, range, ..def }
 }
 
-/// Number of kinds. After the hero: general, flyer, peasant man and woman, and the general while he rides.
-pub const KINDS: usize = 17;
+/// Number of kinds. After the hero: general, flyer, peasant man and woman, the general while he rides, and the pikeman (model U17).
+pub const KINDS: usize = 18;
 pub const MOUNTED: u8 = 16;
-/// SPEC section 5, U01..U16.
+pub const PIKEMAN: u8 = 17;
+/// A pike stops a rider this far off, so fast, and then: seconds he is dazed, harm against a blow of the pike.
+const PIKE: [f32; 4] = [3.4, 5.0, 1.3, 2.5];
+/// A pikeman alone with an enemy within this reach, no shield beside him, does only this share of harm.
+const CLOSE: [f32; 2] = [1.6, 0.55];
+/// SPEC section 5, U01..U17.
 pub const DEFS: [UnitDef; KINDS] = [
     d(100.0, 0.15, 6.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
     d(110.0, 0.25, 5.1, 28.0, 1.3, 3.2, false, 0.25, 1.0),
@@ -183,6 +188,7 @@ pub const DEFS: [UnitDef; KINDS] = [
     d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
     d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
     body(d(200.0, 0.35, 9.0, 45.0, 1.0, 2.8, false, 0.1, 1.0), 2.7, 0.6, 0.9),
+    d(135.0, 0.30, 4.2, 34.0, 1.9, 4.0, false, 0.25, 1.0),
 ];
 
 /// What a level of difficulty changes about the enemy.
@@ -470,6 +476,8 @@ struct Front {
     men: u32,
     /// Besiegers: how many they were when they stormed.
     hold: u32,
+    /// And how many of each side had fallen by then.
+    fell: [u32; 2],
 }
 const MARCH: u8 = 0;
 const FORM: u8 = 1;
@@ -1178,9 +1186,15 @@ impl Sim {
     }
 }
 
-/// Spears are good against horses and beasts.
+/// Spears are good against horses and beasts, pikes moderately against flyers too.
 fn against(kind: u8, victim: u8) -> f32 {
-    if kind == 1 && matches!(victim, RIDER | BEAST) { 2.0 } else { 1.0 }
+    match (kind, victim) { (1, RIDER | BEAST) | (PIKEMAN, RIDER | MOUNTED | BEAST) => 2.0, (PIKEMAN, FLYER) => 1.5, _ => 1.0 }
+}
+
+/// How straight ahead of `u` a place lies, -1 behind to 1 in front.
+fn ahead_of(u: &Unit, p: &[f32; 3]) -> f32 {
+    let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
+    (dx * u.yaw.sin() + dz * u.yaw.cos()) / dx.hypot(dz).max(0.01)
 }
 
 /// A blow is given from the attacker's feet, an arrow from its last place in the air.

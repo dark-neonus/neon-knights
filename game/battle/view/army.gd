@@ -1,5 +1,6 @@
 class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
+const KINDS := 18 # of the simulation, see sim/mod.rs
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
 const CHILL := {"human": Color(.45, .72, 1), "elf": Color(.12, .42, .08), "necropolis": Color(.42, .30, .62)} # what ice, vines and fear do to a man's colour
 const FLAG := """
@@ -26,15 +27,15 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	for team in 2:
 		var lib := libs[team]
 		for m in [lib.material, lib.ghost]: m.set_shader_parameter("chill", CHILL[races[1 - team]])
-		for kind in 22: # after the peasants: captain in the saddle, captain with his bow, peasant man and woman with hoe and hammer
-			var folk := 14 + (kind - 18) / 2
-			var id := lib.id_of(kind if kind < 17 else 12 if kind == 17 else folk)
-			if kind != 17: lib.set_clips(sim, team, kind, id)
+		for kind in KINDS + 5: # after the kinds: captain with his bow, peasant man and woman with hoe and hammer
+			var folk := 14 + (kind - KINDS - 1) / 2; var tool: String = ["H-W13", "H-W14"][(kind - KINDS - 1) % 2]
+			var id := lib.id_of(kind if kind < KINDS else 12 if kind == KINDS else folk)
+			if kind != KINDS: lib.set_clips(sim, team, kind, id)
 			else: lib.set_bow_clips(sim, team, kind)
 			for lod in 6: # four to look at; the shadows are cast by the next coarser one
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 				var fine := lod if lod < 4 else lod - 3
-				mm.mesh = lib.mesh(id, fine) if kind < 17 else lib.with_bow(fine) if kind == 17 else lib.with_tool(id, ["H-W13", "H-W14"][kind % 2], fine)
+				mm.mesh = lib.mesh(id, fine) if kind < KINDS else lib.with_bow(fine) if kind == KINDS else lib.with_tool(id, tool, fine)
 				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.look(id), lod > 3, size)
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
 	var scene: Node = (load("res://assets/shared/units/X-W01.glb") as PackedScene).instantiate()
