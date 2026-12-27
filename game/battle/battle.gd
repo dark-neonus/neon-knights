@@ -104,7 +104,7 @@ static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 	for team in 2:
 		var n := PackedInt32Array(); n.resize(18)
 		if o.has("counts"):
-			for k in mini(o.counts[team].size(), 16): n[k] = maxi(o.counts[team][k], 0)
+			for k in mini(o.counts[team].size(), n.size()): n[k] = maxi(o.counts[team][k], 0)
 		else:
 			var side: float = o.army * (o.balance if team == 0 else 1.0 - o.balance)
 			for k in MIX.size(): n[k] = roundi(side * MIX[k])
@@ -112,7 +112,7 @@ static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 		n[HERO] = 0; total += _sum(n); all.append(n)
 	if total > MOST:
 		for n in 2:
-			for k in 16: all[n][k] = int(all[n][k] * float(MOST) / total)
+			for k in all[n].size(): all[n][k] = int(all[n][k] * float(MOST) / total)
 	if o.heroes[1]: all[1][HERO] = 1
 	return all
 
