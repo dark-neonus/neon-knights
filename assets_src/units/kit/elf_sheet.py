@@ -11,6 +11,22 @@ from . import sheet as S
 UNITS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def birch(base):
+    """Pale bark broken by dark cracks and short dashes."""
+    n = base.shape[0]
+    im = Image.new("L", (n, n), 0)
+    d, rng = ImageDraw.Draw(im), np.random.default_rng(7)
+    for _ in range(9):  # a few large cracks run down the grain
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        pts = [(x, y)]
+        for _ in range(int(rng.integers(3, 6))):
+            x, y = x + rng.uniform(-22, 22), y + rng.uniform(30, 60)
+            pts.append((x, y))
+        d.line(pts, fill=255, width=int(rng.integers(8, 13)), joint="curve")
+    k = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), float)[..., None] / 255
+    return base * (1 - k) + np.array((54, 44, 34)) / 255 * k
+
+
 def scales(n, step=48):
     """Rows of rounded scales, each with a lit lower rim and shade under the row above."""
     y, x = np.mgrid[0:n, 0:n].astype(float)
@@ -57,8 +73,8 @@ def main(out):
     p = {"leaf": m(leaf, keep=.3, contrast=.85, gain=.95), "autumn": m(autumn, keep=.3, contrast=.8, gain=1.05), "bark": m(bark, keep=.3, contrast=.85, gain=.95),
          "gold": np.clip(m(gold, keep=.15, contrast=.9, tint=(146, 114, 58)) * (.72 + .8 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze": np.clip(m(gold, keep=.2, contrast=.9, tint=(104, 76, 46)) * (.55 + 1.5 * m(bark, keep=.3).mean(2, keepdims=True)), 0, 1), "bronze_d": m(gold, keep=.2, contrast=.75, tint=(72, 56, 38)),
          "leather": m(leather, keep=.2, contrast=.8, tint=(78, 55, 38)), "wood": m(wood, keep=.2, contrast=1.2, tint=(90, 66, 45)),
-         "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .2), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(40, 62, 44)),
-         "fur": m(fur, keep=.3, contrast=.6, gain=1.0), "muzzle": m(fur, keep=.3, contrast=.5, tint=(122, 94, 68)), "feather": m(feather, keep=.4, gain=1.1),
+         "cloth_b": (m(weave, repeat=6, keep=.1, contrast=.3, tint=(112, 112, 112)), .36), "cloth_g": m(weave, repeat=6, keep=.1, contrast=.3, tint=(40, 62, 44)),
+         "fur": m(fur, keep=.3, contrast=.7, gain=.78), "muzzle": m(fur, keep=.3, contrast=.5, tint=(122, 94, 68)), "feather": m(feather, keep=.4, gain=1.1),
          "bone": m(wood, keep=.2, contrast=.5, tint=(190, 178, 150)), "hair": m(wood, keep=.2, contrast=.9, tint=(184, 168, 128)),
          "moss": m(fur, keep=.3, contrast=1.0, tint=(66, 77, 42)), "crown": m(leaf, keep=.3, contrast=.9, tint=(82, 84, 44))}
     tall = bark[:bark.shape[0] // 2]  # long calm grain for trunks and limbs
@@ -94,6 +110,12 @@ def main(out):
     p["leaf_e"] = S.put(p["bronze"], 1, leaf_o, .92)
     p["leaf_au"] = S.put(p["gold"], 1, (leaf_o[0] * .66, leaf_o[1]), .92)
     p["bearhead"], p["owlhead"] = heads.cell("bear"), heads.cell("owl")  # the sculpted heads of kit/heads
+    p["bearhead"] = (p["bearhead"][0] * .80, p["bearhead"][1])
+    p["teal"] = flat((64, 214, 190))
+    p["leaf_red"] = m(leaf, keep=.15, contrast=.4, tint=(160, 74, 32))
+    p["robe_red"] = m(weave, repeat=6, keep=.15, contrast=.25, tint=(92, 34, 26))
+    p["greygreen"] = m(wood, keep=.2, contrast=.4, tint=(128, 134, 104))
+    p["birch"] = birch(m(wood, keep=.2, contrast=.35, tint=(176, 170, 152)))
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])
@@ -102,11 +124,13 @@ def main(out):
     # the queen's face, hair and crown, painted for the older models: copied, so a new face there arrives here by a rebuild
     hero = np.asarray(Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA"), float)[3072:4096, 1024:2048] / 255
     p["hero"] = hero[..., :3], hero[..., 3]
+    del p["bark"]  # only a swatch: gold and the trunk grain come from it
     S.save(LAYOUT, p, out)
     # roughness and metalness of every cell, four to a row
     like = {"gold": (.55, .30), "bronze": (.56, .30), "bronze_d": (.52, .30), "steel": (.52, .22), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
             "leafshield": (.55, .15), "leather": (.66, 0), "skin": (.75, 0)}
-    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.75, 0)] * 3 + [(.6, .1)]  # the last row: the hero's sheet and the hems
+    surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.75, 0)] * 3 + [(.6, .1)]
+    surface = surface[:40]  # the shader has forty; what lies below the cells takes the last surface
     with open(out[:-4] + ".json", "w") as f:
         json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)
     print("wrote", out, LAYOUT.size)

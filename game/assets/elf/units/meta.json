@@ -141,8 +141,8 @@
    "name": "Elven Archer",
    "race": "Elf",
    "tris": [
-    8569,
-    1922,
+    8695,
+    1861,
     416
    ],
    "clips": [
@@ -326,9 +326,9 @@
    "name": "Great Bear",
    "race": "Elf",
    "tris": [
-    8622,
-    1981,
-    439
+    8949,
+    1994,
+    435
    ],
    "clips": [
     "u07_great_idle",
@@ -415,9 +415,9 @@
    "name": "Sun Druid",
    "race": "Elf",
    "tris": [
-    8470,
-    1866,
-    412
+    8650,
+    1821,
+    428
    ],
    "clips": [
     "u09_staff_idle",
@@ -462,9 +462,9 @@
    "name": "Dryad",
    "race": "Elf",
    "tris": [
-    8286,
-    1931,
-    422
+    8616,
+    1827,
+    420
    ],
    "clips": [
     "u10_staff_idle",
@@ -804,9 +804,9 @@
    "name": "Eagle Rider",
    "race": "Elf",
    "tris": [
-    7344,
-    2366,
-    679
+    7335,
+    2368,
+    683
    ],
    "clips": [
     "fly_idle",
@@ -844,9 +844,9 @@
    "name": "Elf",
    "race": "Elf",
    "tris": [
-    6997,
-    1744,
-    381
+    6869,
+    1691,
+    365
    ],
    "clips": [
     "u15_idle",
@@ -914,9 +914,9 @@
    "name": "Elf Woman",
    "race": "Elf",
    "tris": [
-    5974,
-    1746,
-    398
+    6960,
+    1745,
+    390
    ],
    "clips": [
     "u16_idle",
