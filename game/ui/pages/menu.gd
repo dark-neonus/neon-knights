@@ -198,9 +198,11 @@ func _setup_page() -> void:
 	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1496 + i * 134, 84, 128, 183), "cloth", 22, null, crest)
 	_head("You fight as", Vector2(1080, 330))
 	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
-	var units := []
-	for i in 16: if i != 12: units.push_back(["U%02d" % (i + 1), UNITS[race][i]]) # the captain is not for the player
-	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1080 + (i % 8) * 102, 350 + (i / 8) * 172, 98, 160), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	var places := UnitGroups.lay(UnitGroups.of(range(16).filter(func(k: int) -> bool: return k != 12)), 824., 10., 102.) # the captain is not for the player
+	for h: Array in places.heads:
+		_head(h[0], Vector2(1076 + h[1] + h[3] * .5, 362 + h[2] * 176), 18, true)
+	var units: Array = places.kinds.map(func(k: int) -> Array: return ["U%02d" % (k + 1), UNITS[race][k]])
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1078 + places.at[i].x, 370 + places.at[i].y * 176, places.wide - 4, 148), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
 			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:
@@ -238,9 +240,9 @@ func _gallery_page() -> void:
 	_put(g, Vector2.ZERO)
 
 
-func _head(s: String, at: Vector2) -> void:
+func _head(s: String, at: Vector2, font_size := 32, centred := false) -> void:
 	var c := Control.new()
-	c.draw.connect(func() -> void: Kit.text(c, Kit.title, Vector2.ZERO, s, 32, Kit.skin(race).light, Kit.LEFT, 8))
+	c.draw.connect(func() -> void: Kit.text(c, Kit.title, Vector2.ZERO, s, font_size, Kit.skin(race).light, Kit.CENTER if centred else Kit.LEFT, 8))
 	_put(c, at)
 
 

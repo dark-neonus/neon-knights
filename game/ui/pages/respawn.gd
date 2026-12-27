@@ -3,10 +3,10 @@ extends "veil.gd"
 
 signal chosen(unit: String, point: int)
 
-var units: Array = []
+var units := {}           # kind number -> {id, name}
 var points: Array = []
 var wait := 0.
-var unit := 0            # stays the same for the next time
+var unit := "U01"        # the soldier chosen
 var point := 0
 var ready_to_go := false
 var go: Button
@@ -17,14 +17,13 @@ func _start() -> void:
 	hide()
 
 
-## units: [{id, name}], points: [{name, owner}]; only points of side 0 can be chosen.
-func open(new_units: Array, new_points: Array, new_wait: float, new_race := "human") -> void:
+## units: see above, shown in the order of UnitGroups; points: [{name, owner}]; only points of side 0 can be chosen.
+func open(new_units: Dictionary, new_points: Array, new_wait: float, new_race := "human") -> void:
 	units = new_units
 	points = new_points
 	wait = new_wait
 	_set_race(new_race)
 	ready_to_go = false
-	unit = clampi(unit, 0, maxi(units.size() - 1, 0))
 	if point >= points.size() or points[point].owner != 0:
 		point = 0
 		while point < points.size() - 1 and points[point].owner != 0: point += 1
@@ -39,20 +38,24 @@ func _build() -> void:
 	head.size.x = 1760
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var group := ButtonGroup.new()
-	# Two rows of large pictures.
-	var row := ceili(units.size() / 2.) if units.size() > 6 else units.size()
-	var step := minf(244., 1600. / maxf(row, 1.))
-	for i in units.size():
-		var u: Dictionary = units[i]
-		var b := _button("portrait", u.name + (", 8 men" if u.id == "U11" else ""), Rect2(880. + (i % row - (row if i < row else units.size() - row) * .5) * step + 6, 104. + i / row * 292., step - 12, 282.), func() -> void: unit = i, 24, sheet, Kit.pic(race, "unit_" + u.id))
+	# Two rows of large pictures, under the headings of their groups.
+	var places := UnitGroups.lay(UnitGroups.of(units.keys()), 1640., 24., 190.)
+	for h: Array in places.heads:
+		var title: Label = sheet.write(h[0], Vector2(60. + h[1], 96. + h[2] * 300.), 28, Kit.title)
+		title.size.x = h[3]
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for i in places.kinds.size():
+		var u: Dictionary = units[places.kinds[i]]
+		var at: Vector2 = places.at[i]
+		var b := _button("portrait", u.name + (", 8 men" if u.id == "U11" else ""), Rect2(60. + at.x + 4, 138. + at.y * 300., places.wide - 8, 252.), func() -> void: unit = u.id, 24, sheet, Kit.pic(race, "unit_" + u.id))
 		b.toggle_mode = true
 		b.button_group = group
-		b.button_pressed = i == unit
+		b.button_pressed = u.id == unit
 		if u.id == "U11": b.tooltip_text = "You ride and steer a beast of your own. It costs eight men of the reserve."
-		if i == unit: _focus(b)
+		if u.id == unit: _focus(b)
 	sheet.write("Enter the battle at", Vector2(110, 770), 28, Kit.bold)
 	group = ButtonGroup.new()
-	step = minf(140., 800. / maxf(points.size(), 1.))
+	var step := minf(140., 800. / maxf(points.size(), 1.))
 	var x := 400.
 	for i in points.size():
 		var p: Dictionary = points[i]
@@ -78,4 +81,4 @@ func _process(delta: float) -> void:
 	if ready_to_go and wait <= 0. and point < points.size():
 		ready_to_go = false
 		hide()
-		chosen.emit(units[unit].id, point)
+		chosen.emit(unit, point)

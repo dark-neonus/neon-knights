@@ -270,7 +270,10 @@ func _ask() -> void:
 	var points := [{"name": "Base", "owner": 0}]
 	for f in _match.flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	respawn.visible = true; _capture(false)
-	if respawn.has_method("open"): respawn.open(KINDS.keys().filter(func(id: String) -> bool: return id != "U12" or options.heroes[0]).map(func(id: String) -> Dictionary: return {"id": id, "name": libs[0].name_of(KINDS[id])}), points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
+	var units := {}
+	for id: String in KINDS: if id != "U12" or options.heroes[0]: units[int(id.right(2)) - 1] = {"id": id, "name": libs[0].name_of(KINDS[id])}
+	respawn.unit = options.unit
+	if respawn.has_method("open"): respawn.open(units, points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
 
 func _hud() -> void:
 	if _match.is_empty(): return
