@@ -38,8 +38,10 @@ void fragment() {
 	c = mix(c, team * (0.5 + 1.6 * light) + pale * 0.06, dye * 0.85);
 	c = mix(c, chill * 0.8, state.z * 0.7);
 	c += pale * (0.95 * rim + 0.10 * mist) + t.rgb * UV2.y * (UV2.y > 0.9 ? 1.6 : 0.0);
+	float black = (1.0 - smoothstep(0.008, 0.03, light)) * (1.0 - dye); // mourning cloth stays black, only its outline shines
+	c = mix(c, t.rgb + pale * (0.30 * rim + 0.012), black);
 	ALBEDO = mix(c, vec3(1.0, 0.35, 0.3), state.x * 0.5);
 	float hem = smoothstep(0.02, 0.95, at.x);
 	float dark = 1.0 - smoothstep(0.02, 0.10, light); // eyes and mouth stay deep
-	ALPHA = clamp((0.30 + 0.16 * mist * hem + 0.60 * rim + 0.45 * dark + 0.12 * dye) * hem + step(0.9, UV2.y) * 0.5 * hem, 0.0, 0.94) * (1.0 - 0.55 * state.y);
+	ALPHA = clamp((0.30 + 0.16 * mist * hem + 0.60 * rim + 0.45 * dark + 0.12 * dye) * hem + step(0.9, UV2.y) * 0.5 * hem + 0.35 * black * hem, 0.0, 0.94) * (1.0 - 0.55 * state.y);
 }

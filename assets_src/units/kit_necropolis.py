@@ -18,6 +18,8 @@ from folk import ON_BACK, WORK
 from flyers import FLYER, Vampire
 from common import B, skin
 from kit import necropolis_parts as P
+from kit import necropolis_beast
+import giants
 from kit.core import merge, move, facing, draped, unit
 from kit.necropolis_parts import SIDES, HEAD
 
@@ -1098,6 +1100,10 @@ def u09():
     """Lich: a bishop of the dead in a tall mitre, ragged mantle with candles on it, long robe and embroidered stole."""
     ps = P.skeleton(glow=False, head=False, thighs="", shins="lr", feet="lr", upper="", chest=K.lod < 1)
     ps += P.part(P.skull(k=1.08)) + mitre()
+    if K.lod < 2:
+        o = np.array((0, 1.57, -.015))
+        for s in (-1, 1):
+            ps.append(P.free(K.ball(o + (np.array((s * .039, 1.694, .066)) - o) * 1.08, .031, .029, .010, "black", 10, 5, w="Head"), .1))
     ps += M.torso("cloth_t", 0, rows=[(.98, .030), (1.15, .026), (1.33, .040), (1.45, .040), (1.51, .014)])
     for s, _ in SIDES:  # wide sleeves
         ps += M.sleeve(s, "cloth_t", .12, .68, 0, rows=[(.12, .022), (.3, .026), (.5, .036), (.68, .066)])
@@ -1128,6 +1134,19 @@ def spirit(p, bone):
 def u10():
     """The ghost bride: a wreath of pale flowers, a long veil, tatters trailing away below."""
     ps = necropolis2.n_u10(K.lod)
+    gape = S.lathe([(.001, -.052), (.022, -.032), (.028, .0), (.020, .032), (.001, .048)], K.n(10, 7, 5), "black", center=(0, 0, 0))
+    ps.append(spirit({**gape, "v": gape["v"] * (1, 1, .35) + (0, 1.607, .084)}, "Head"))
+    n = K.n(12, 8, 5)
+    for i in range(n):  # strips of the hem, some torn loose and afloat below
+        a = 2 * np.pi * (i + .5) / n
+        d = np.array((np.sin(a), 0, np.cos(a)))
+        y0, long = (.46, .34) if i % 2 else (.34, .22)
+        o = d * (.19 + .05 * (i % 3)) + (0, y0, -.13)
+        path = [o, o + d * .07 + (0, -long * .5, -.07), o + d * .09 + (.02 * np.sin(3 * a), -long, -.17)]
+        ps.append(spirit(sweep(path, [.040, .022, .001], K.n(4, 3, 3), "white", "pelvis"), "pelvis"))
+        if i % 3 == 0:
+            q = o + d * .12 + (0, -long - .02, -.20)
+            ps.append(spirit(sweep([q, q + d * .02 + (0, -.05, -.02), q + d * .05 + (0, -.12, -.07)], [.002, .024, .001], 3, "white", "pelvis"), "pelvis"))
     if K.lod < 2:
         for i in range(K.n(13, 7)):
             a = 2 * np.pi * i / K.n(13, 7)
@@ -1187,9 +1206,6 @@ def u16():
         o = np.array((np.sin(a) * .56, .95 + .34 * ((i * 4) % 5) / 4, np.cos(a) * .46))
         ps.append(spirit(S.rod(o, o + (0, .11, 0), .022, .019, "white", K.n(6, 4, 3)), "spine_02"))
         ps.append(P.free(burning(S.rigid(sweep([o + (0, .115, 0), o + (0, .145, 0), o + (0, .19, 0)], [.008, .017, .001], K.n(4, 3, 3), "glow", "spine_02"), "spine_02")), .6))
-    for p in ps[3:]:
-        if "lit" not in p and np.ptp(p["v"], axis=0).max() > .3 and p["v"][:, 0].max() < .45:
-            p["tint"] = np.ones(len(p["f"]))
     return ps
 
 
@@ -1428,10 +1444,14 @@ def P_side(a, y):
     return K.radius(M.trunk, np.array((0, y, -.022)), np.array([(np.sin(a), 0, np.cos(a))]))[0]
 
 
+def u11():
+    """The great spider (kit/necropolis_beast.py); entry() gives it its own maker, this only names it for drive.py."""
+
+
 UNITS_ = (("N-U01", "Skeleton", u01), ("N-U02", "Bone Spearman", u02), ("N-U03", "Skeleton Archer", u03), ("N-U04", "Bone Crossbowman", u04),
           ("N-U05", "Grave Knight", u05), ("N-U06", "Dread Guard", u06), ("N-U07", "Abomination", u07),
           ("N-U08", "Black Knight", u08_rider), ("N-U12", "Dracula", u12), ("N-U13", "Captain of the Dead", u13), ("N-U13r", "Captain of the Dead on his horse", u13_rider), ("N-U17", "Bone Pikeman", u17),
-          ("N-U09", "Lich", u09), ("N-U10", "Ghost", u10), ("N-U14", "Vampire", vampire_man), ("N-U15", "Skeleton", u15), ("N-U16", "Ghost of the Town", u16), ("N-U01b", "Zombie", u01b))
+          ("N-U09", "Lich", u09), ("N-U10", "Ghost", u10), ("N-U14", "Vampire", vampire_man), ("N-U15", "Skeleton", u15), ("N-U16", "Ghost of the Town", u16), ("N-U01b", "Zombie", u01b), ("N-U11", "Black Widow", u11))
 GHOSTS = ("N-U10", "N-U16")  # drawn see-through by their own shader, which knows the race atlas only
 HORSES = ("N-U08", "N-U13r")
 BUDGETS = {"N-U07": (9000, 2200, 700), "N-U12": (10000, 2600, 800), "N-U13": (9000, 2200, 800), "N-U17": (9000, 2200, 700), "N-U13r": (7600, 2700, 900), "N-U08": (7200, 2500, 800)}
@@ -1481,6 +1501,10 @@ if __name__ == "__main__":
             u["extra"] = {"ghost": True}
             if uid == "N-U16":
                 u["work"] = {"walk": "ghost_run", "sit": "ghost_idle"}
+        if uid == "N-U11":  # the great beast: skeleton, gait, clips and deck of the old one (giants.py), only the look is new
+            beast = necropolis2.GIANT_
+            make = lambda lod: [clean(x) for x in necropolis_beast.spider(beast, lod, lambda l: necropolis2.n_u01(l)[:-1])]
+            return u | dict(beast=beast, make=make, states=giants.GIANT, extra=beast.extra() | {"kit": True}, pack=lambda ps, lod: U.pack(ps), budget=(14000, 4000, 1200))
         if uid == "N-U14":
             def fly(lod):
                 K.lod, K.count = lod, 0
@@ -1494,4 +1518,4 @@ if __name__ == "__main__":
             u |= dict(beast=necropolis2.HORSE, make=make, arms=arms, states=necropolis2.HORSE_STATES)
             return u | ({"budget": BUDGETS[uid]} if uid in BUDGETS else {})
         return u | dict(make=maker(fn), states=states, budget=BUDGETS.get(uid, (9000, 2000, 500)))
-    build.run("Necropolis", necropolis2.RIG, [i for i, *_ in UNITS_], entry)
+    build.run("Necropolis", necropolis2.RIG, [i for i, *_ in UNITS_ if i != "N-U11"], entry)  # the spider has no cell on kit_shade.png
