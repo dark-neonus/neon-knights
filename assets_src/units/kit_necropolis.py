@@ -910,7 +910,7 @@ def bat_pauldron(s, q):
 def u12():
     """Dracula: black armour with bat-wing shoulders, red-lined collar and cape, gold chains, a red sash, a long thin sword."""
     straighten(necropolis2.RIG)  # the clips are made by now, and not yet written
-    ps = head_of_count() + iron_crown(.098, .172, .10, 11, "iron")
+    ps = head_of_count() + iron_crown(.100, .150, .10, 11, "iron")
     ps += P.plate_legs() + M.torso("velvet", .012)
     ps += M.torso("plate", 0, rows=[(1.10, .026), (1.20, .030), (1.33, .040), (1.43, .034), (1.49, .014)], ridge=.018)
     for s, q in SIDES:
@@ -934,7 +934,7 @@ def u12():
         for i, (y0, y1, w) in enumerate(((1.34, 1.50, .032), (1.41, 1.52, .045))):
             rows = [[(x * w * (.6 + .4 * t), y0 + (y1 - y0) * t - .03 * (1 - abs(x)) * (1 - t), P_front(x * w, y0 + (y1 - y0) * t) + .058 + i * .008) for x in np.linspace(-1, 1, K.n(7, 4))] for t in (1, .5, 0)]
             ps.append(K.cloth(rows, "wax", out=(0, 0, 1), w="spine_03", gap=.004))
-        ps.append(lit(K.ball((0, 1.475, P_front(0, 1.475) + .085), .024, .030, .016, "blood", 8, 5, w="spine_03"), .45))
+        ps.append(K.ball((0, 1.475, P_front(0, 1.475) + .085), .024, .030, .016, "blood", 8, 5, w="spine_03"))
         for y, d, w in ((1.40, .07, .16), (1.45, .06, .10)):
             path = [(x, y - d * (1 - (x / w) ** 2), P_front(x, y - d * (1 - (x / w) ** 2)) + .066) for x in np.linspace(-w, w, K.n(9, 5))]
             ps += P.chain(path, .011, "spine_03", "bronze")
@@ -943,7 +943,7 @@ def u12():
     ps += P.cloak("velvet", "blood", .14, top=.26, wide=.60, z0=-.22, z1=-.46, tear=.10, seed=113, y1=1.50, curl=.8, folds=.055)
     # the sword: bats' wings for a guard, a red line down the black blade
     ps.append(P.weapon(P.blade(1.02, .062, .10, .24, "silver", 0, 1, "iron")))
-    ps.append(P.weapon(lit(K.tube([(0, .18, 0), (0, .80, 0)], [.014, .004], "blood", 4, w="hand_r"), .4)))
+    ps.append(P.weapon(K.tube([(0, .18, 0), (0, .80, 0)], [.014, .004], "blood", 4, w="hand_r")))
     for s in (-1, 1):
         wing = [(0, -.03), (s * .09, -.02), (s * .17, .05), (s * .185, .14), (s * .13, .07), (s * .10, .09), (s * .075, .03), (s * .04, .05), (0, .035)]
         if K.lod < 2:
