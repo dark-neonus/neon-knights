@@ -55,6 +55,8 @@ class Beast:
 		m.set_shader_parameter("atlas", load(lib.dir + "atlas.png")); m.set_shader_parameter("beasts", load(lib.dir + "beasts.png"))
 		m.set_shader_parameter("near", true); m.set_shader_parameter("skin", load(lib.dir + "beast_skin.png")); m.set_shader_parameter("bumps", load(lib.dir + "beast_bumps.png"))
 		m.set_shader_parameter("gloss", .55 if lib.letter == "N" else .12)
+		if lib.meta.units[lib.letter + "-U11"].get("kit", false): # built from the kit: its people's picture, with how each cell shines
+			m.set_shader_parameter("beasts", load(lib.dir + "kit.png")); m.set_shader_parameter("near", false); lib._dress(m)
 		return m
 
 	func live(at: Vector3, yaw: float, state: int, t: float, vel: Vector3, dt: float) -> void:

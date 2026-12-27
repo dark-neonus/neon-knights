@@ -462,8 +462,8 @@
    "name": "Lich",
    "race": "Necropolis",
    "tris": [
-    8583,
-    2000,
+    8631,
+    1988,
     482
    ],
    "clips": [
@@ -509,9 +509,9 @@
    "name": "Ghost",
    "race": "Necropolis",
    "tris": [
-    3560,
-    1614,
-    473
+    4000,
+    1868,
+    481
    ],
    "clips": [
     "u10_ghost_idle",
@@ -555,9 +555,9 @@
    "name": "Black Widow",
    "race": "Necropolis",
    "tris": [
-    10604,
-    3510,
-    976
+    12412,
+    3741,
+    1200
    ],
    "clips": [
     "giant_idle",
@@ -588,7 +588,7 @@
     "giant_death",
     "giant_death"
    ],
-   "source": "Generated",
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
    "own_rig": true,
    "deck": [
     2.03,
@@ -596,6 +596,7 @@
     1.89,
     -4.06
    ],
+   "kit": true,
    "rig": {
     "mesh": "body_mesh",
     "legs": [

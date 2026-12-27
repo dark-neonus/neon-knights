@@ -71,9 +71,9 @@ def main(out):
     coffin, cross = cut(182, 748, 474, 1258), cut(1070, 738, 1457, 1266)
     p["coffin_w"] = S.put(p["wood"], 1, (coffin[0] * (.66, .52, .38), coffin[1]), .995)
     p["glass"] = glass(rose, skull)
-    p["skull_i"] = S.put(p["plate"], 1, skull, .9)
+    p["chitin"] = calm(m(black, keep=.0, contrast=.12, tint=(17, 14, 17)), 8)  # the hide of the great spider
     p["cross_st"] = S.put(p["stone"], 1, cross, .9)
-    p["bat_t"] = S.put(p["cloth_t"][0], .2, bat, .94)
+    p["web"] = calm(m(cloth, repeat=2, contrast=.5, tint=(116, 122, 124)), 1)
     p["cross_t"] = S.put(p["cloth_t"][0], .2, cross, .8)
     for name, (top, bottom) in {"band_goth": (1358, 1556), "band_thorn": (1637, 1792), "band_bone": (1876, 1924)}.items():
         band = soft[int((top - 1300) * k):int((bottom - 1300) * k), int(103 * k):int(1943 * k)]
@@ -100,7 +100,7 @@ def main(out):
     p["membrane"] = dirty(m(leather, keep=.25, contrast=.8, tint=(80, 20, 28)), .5)
     p["membrane_d"] = dirty(m(leather, keep=.25, contrast=.8, tint=(46, 12, 20)), .5)
     S.save(LAYOUT, p, out)
-    like = {"iron": (.55, .35), "plate": (.46, .35), "bronze": (.42, .45), "silver": (.44, .40), "pale": (.72, 0), "straw": (.85, 0), "face_h": (.75, 0), "hair_h": (.6, 0), "skull_i": (.46, .35),
+    like = {"iron": (.55, .35), "plate": (.46, .35), "bronze": (.42, .45), "silver": (.44, .40), "pale": (.72, 0), "straw": (.85, 0), "face_h": (.75, 0), "hair_h": (.6, 0), "chitin": (.52, .0),
             "glass": (.30, .10), "mail": (.55, .30), "leather": (.66, 0), "bone": (.7, 0), "bone_d": (.75, 0), "wax": (.6, 0)}
     surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:

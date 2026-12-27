@@ -6,6 +6,9 @@ uniform bool near = false; // the beast alone, from close by: its skin in full s
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float gloss = 0.12;
+uniform bool own_picture = false; // built from the kit: kit.png in the place of beasts, roughness and metal by its cells
+uniform vec2 surface[40];
+uniform float kit_row = 0.125;
 uniform vec3 team : source_color = vec3(0.02, 0.1, 0.63);
 
 void fragment() {
@@ -25,6 +28,10 @@ void fragment() {
 		c *= mix(vec3(0.20, 0.165, 0.19), vec3(1.0), smoothstep(0.12, 0.98, open));
 	}
 	ALBEDO = c; ROUGHNESS = hide && near ? 0.8 - gloss : 0.8;
+	if (own_picture && hide) {
+		int cell = clamp(int((UV.y - 1.0) / 2.0 / kit_row) * 4 + int(UV.x * 4.0), 0, 39);
+		ROUGHNESS = surface[cell].x; METALLIC = surface[cell].y;
+	}
 	AO = open * open * (1.6 - 0.6 * open); AO_LIGHT_AFFECT = 0.5; // also in the sun, so that the shape reads
 	RIM = 0.35 * open; RIM_TINT = 0.6;
 	EMISSION = t.rgb * UV2.y * 1.6;

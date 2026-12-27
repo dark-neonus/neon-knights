@@ -41,7 +41,7 @@ def run(race, rig, ids, unit):
     out, cache, what, *rest = sys.argv[sys.argv.index("--") + 1:]
     _cached_clips(rig, cache)
     if what != "join":
-        u = unit(what) | {"pack": lambda ps, lod: bake.pack(ps, lod, f"{cache}/{what}.shade.npz", ids.index(what), len(ids))}
+        u = {"pack": lambda ps, lod: bake.pack(ps, lod, f"{cache}/{what}.shade.npz", ids.index(what), len(ids))} | unit(what)  # a great beast packs itself
         write(out, race, rig, None, None, {what: u}, {}, None, part=f"{cache}/{what}.part.npz")
         return
     with open(out + "/meta.json") as f:
