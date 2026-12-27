@@ -16,6 +16,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Models of pikemen for all three peoples: heavy armour, a shield as tall as a man and a pike of 4 metres.
 - Sieges start a short walk from the castle: besiegers wait in several places around it, out of bow shot of the walls, and return there; the garrison is split over several places inside.
 - Besiegers whose storm is beaten back think again instead of feeding the walls for ever, and the last men of a battle no longer stand waiting on a flank or at an empty meeting place.
+- Castle defenders get less protection than before, now that sieges start close to the walls.
 - Soldiers are offered in groups with headings (people, foot, bows, mages, riders and flyers, giants, hero), the weakest first.
 - A fallen player looks down on the place from above, not from inside the bodies, walls or ground.
 - Compass: a castle and the flag of its keep are one mark; crowded marks close up, the nearest on top.

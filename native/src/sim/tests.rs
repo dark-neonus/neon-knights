@@ -476,7 +476,7 @@ fn every_mode_ends() {
 #[test]
 #[ignore = "takes minutes"]
 fn castles_are_hard_to_hold() {
-    let (lives, seeds) = (240i32, [5, 6]);
+    let (lives, seeds) = (240i32, [5, 6, 7, 8]);
     let wins: Vec<_> = std::thread::scope(|t| {
         let hands: Vec<_> = (0..3).flat_map(|race| seeds.map(|seed| (race, seed))).map(|(race, seed)| t.spawn(move || {
             let m = crate::land::world::Map::of("L03D", seed, [race, 0]);
