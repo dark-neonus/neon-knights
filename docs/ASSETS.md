@@ -53,6 +53,7 @@ Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `ga
 | `game/assets/<people>/arms/` | `assets_src/units/first_person.py` (`scripts/first_person.sh`) | Close-up arms, weapons and shields made from the unit models above |
 | Interface frames, buttons, portraits, menu pictures | `assets_src/ui/` | Rendered in Blender from the game's own models and finished with `tools/art` |
 | H-W01 to H-W07, X-W01, X-P00 | `assets_src/base/shapes.py` | Weapons, shields, flag |
+| Portraits of the three heroes, `game/ui/art/skins/*/unit_U12.jpg` | Google Gemini, by the player, from our own renders (`assets_src/ui/scenes.py`) | Cut and scaled |
 | Bow, crossbow, spear and shield-run clips | `assets_src/base/rig.py` | Inverse kinematics on library clips |
 | H-T10 to H-T18, E-T10 to E-T18, N-T10 to N-T18, X-T10 | `assets_src/audio/build_music.py` (scores: `music_*.py` and the LMMS projects; moods and keys: `MUSIC.md`); instruments fetched by `scripts/fetch_orchestra.py` | Own compositions, played on recorded instruments of [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (CC0); choir made from its string recordings, quiet pads by LMMS. All at -16 LUFS |
 | H-T01, H-T08, E-T01, N-T01, X-F20 to X-F22 | `assets_src/audio/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
