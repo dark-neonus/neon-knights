@@ -372,8 +372,6 @@ def u03():
     ps += hang([(1.02, 1.0, .15), (.82, 1.2, .18), (.55, 1.35, .20)], -.16, .16, 0, "wool", -1, 7, tear=.08, seed=9, hem=None)
     ps += collar("wool", 1.39, 1.56)
     ps.append(free(keep(heads.piece(K, "raven", mat="ravenhood")), .6))  # one sculpted hood with a raven's skull
-    for i, (y, up, L, mat) in enumerate(((.095, .12, .27, "grey"), (.068, -.06, .29, "white"), (.042, -.24, .23, "grey"))[:K.n(3, 3, 1)]):
-        ps.append({**feather(K, HEAD + (-.140 - .006 * i, y, .005), (-.22, up, -1), (-1, .1, .1), L, .022, mat, "Head"), "keep": True})
     for tier, (y, rx, rz, L) in enumerate(((1.54, .17, .15, .18), (1.51, .26, .185, .22), (1.45, .30, .21, .27))):
         m = K.n(17, 9, 5)
         for i in range(m):

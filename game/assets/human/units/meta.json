@@ -1978,9 +1978,9 @@
    "name": "Archer",
    "race": "Human",
    "tris": [
-    8255,
-    1962,
-    430
+    8242,
+    1982,
+    437
    ],
    "clips": [
     "u03_bow_idle",

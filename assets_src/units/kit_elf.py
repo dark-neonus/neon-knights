@@ -17,7 +17,7 @@ from kit.eyes import eyes, FEMALE, surface
 from elf2 import HORSE, EAGLE, FLYER, WORK, GIANT_
 import giants
 from kit import elf_beast, beast_pack
-from elf import head, hands
+from elf import head, hands, FEM
 import atlas
 from more import HORSE_STATES
 from kit.elf_names import LAYOUT
@@ -1161,6 +1161,12 @@ def face_line(front, path, r, mat):
     return kept(K.tube(pts, r, mat, 4 if K.lod == 0 else 3, w="Head", caps=(False, False)))
 
 
+def bare_head(lod, she=False, helmet=False, **kw):
+    """The head without the pack's own eyeballs and brows: kit/eyes lays one pair, and one only."""
+    ps = head(lod, she, helmet, **kw)
+    return ps if lod >= 2 else ps[:3] + ps[3 + len(FEM if she else U.face):]
+
+
 def old_face():
     """An old man with skin of bark: the elf's own face, heavy brows over deep amber eyes, a moustache, grey hair, antlers."""
     ps = []
@@ -1510,7 +1516,7 @@ def u15():
     for t in np.linspace(-.16, .16, K.n(7, 5, 3)):
         o = head_ + across * t
         ps.append(kept(K.tube([o, o + (0, .02, .045), o + (0, -.055, .085)], [.012, .009, .002], "iron", 4, w="spine_02")))
-    ps += head(K.lod, False, True) + hands(K.lod) + eyes(K, HE["v"], HE["f"], iris="leather", brow="wood", white="white")
+    ps += bare_head(K.lod, False, True) + hands(K.lod) + eyes(K, HE["v"], HE["f"], iris="leather", brow="wood", white="white")
     o = HEAD + (0, .085, -.012)
     ps.append(kept(K.revolve([(.295, -.012), (.190, .022), (.108, .040), (.092, .095), (.050, .125), (.001, .132)], o, "leaf_au", K.n(18, 12, 8), w="Head", caps=(False, False))))
     ps.append(K.revolve([(.001, .030), (.110, .026), (.290, -.020)], o, "leather", K.n(18, 12, 8), w="Head", caps=(False, False)))
@@ -1539,6 +1545,9 @@ def mushroom_basket():
     return merge(ps)
 
 
+DROP = .032
+
+
 def u16():
     """Elf woman: a broad hat of one great leaf, dark hair, blue dress with apron, a basket of shining mushrooms, an owl."""
     K2.lod = K.lod
@@ -1559,17 +1568,18 @@ def u16():
         ps.append(kept(K.tube([x(.13), x(.22), x(.34), x(.44), x(.47)], [.052, .082, .066, .056, .040], "bone", K.n(12, 8, 5), w="body", caps=(False, False), up=(0, 1, 0))))
         ps += E2.sleeve(s, "skin", .45, .70, .0) + E2.cuff(s, "leather", .016, .64)
     ps += bare_hands(K.lod, True) + E2.neck("skin")
-    face = head(K.lod, True, tris=(640, 210, 46))
+    face = bare_head(K.lod, True, tris=(640, 210, 46))
+    low = lambda p: {**p, "v": p["v"] - (0, DROP, 0)}  # her head sits lower: the neck was long
     for i, x in enumerate(face):
         p, t = x if isinstance(x, tuple) else (x, None)
         if K.lod < 2 and i == len(face) - 1:  # her hair is dark
             p = as_mat(p, "wood")
-        ps.append(p if t is None else (p, t))
-    ps += eyes(K, SHE["v"], SHE["f"], at=FEMALE, iris="moss", brow="wood", white="white")
+        ps.append(low(p) if t is None else (low(p), t))
+    ps += [low(p) for p in eyes(K, SHE["v"], SHE["f"], at=FEMALE, iris="moss", brow="wood", white="white")]
     if K.lod < 2:
         ps.append(K.tube([(-.055, 1.50, .045), (-.03, 1.43, .125), (0, 1.39, .140), (.03, 1.43, .125), (.055, 1.50, .045)], .006, "gold", 4, w="spine_03"))
         ps.append(K.ball((0, 1.375, .142), .018, .022, .008, "gold", 7, 4, w="spine_03"))
-    o = HEAD + (0, .138, -.03)
+    o = HEAD + (0, .138 - DROP, -.03)
     n = K.n(28, 18, 10)
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
     wave = .030 * np.sin(a * 5 + 1) + .012 * np.sin(a * 11)

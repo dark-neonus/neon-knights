@@ -189,11 +189,12 @@ class Rig:
             return np.array(fr)
 
         def bow(g, draw):
-            self.twist(g, "spine_01", rot(up, -0.75))
-            self.twist(g, "neck_01", rot(up, 0.65))
+            # side-on, so that the drawing hand stays in front of the chest and its elbow points out and back
+            self.twist(g, "spine_01", rot(up, -1.05))
+            self.twist(g, "neck_01", rot(up, 0.95))
             c = g[IDX["spine_03"], :3, 3]
-            self.hold(g, "l", [0.05, c[1] + 0.12, 0.62], up, fwd, [1, -0.6, 0])
-            self.hold(g, "r", [-0.02 - 0.06 * draw, c[1] + 0.12, 0.48 - 0.42 * draw], [0.1, 0.4, 0.9], [0.9, 0, -0.3], [-1, 0.1, -0.2])
+            self.hold(g, "l", [0.05, c[1] + 0.16, 0.66], up, fwd, [1, -0.6, 0])
+            self.hold(g, "r", [-0.05 - 0.09 * draw, c[1] + 0.16 + 0.03 * draw, 0.50 - 0.27 * draw], [0.1, 0.4, 0.9], [0.9, 0, -0.3], [-1, 0.35, -0.7])
 
         def xbow(g, kick, reload):
             self.twist(g, "spine_01", rot(up, -0.35))
