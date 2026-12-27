@@ -31,7 +31,7 @@ An ID names its file: first letter the people (H, E, N, X shared), then the kind
 
 ## Rules
 
-- **Godot, Blender renders and browser screenshots** go through `scripts/turn.sh <command>`: one at a time, low priority, stopped after 170 s. Keep a run under a minute. The graphics card also records voices and gets hot. Only the lead runs benchmarks.
+- **Godot, Blender renders and browser screenshots** go through `scripts/turn.sh <command>`: one at a time (unit builds use only the processor and have three lanes), low priority, stopped after 170 s. Keep a run under a minute. The graphics card also records voices and gets hot. Only the lead runs benchmarks.
 - **Processor:** at most 3 processes per worker, started with `nice`. Start nothing that outlives your work, and stop only what you started.
 - **Git:** branch `dev`, no push. Commit only your own paths: `git add <paths> && git commit -m "..." -- <paths>`. If the index is locked, wait and retry. `README.md` was deleted by the user: never add or restore it.
 - **Licences:** CC0 or generated only. Report every new source to the lead for ASSETS.md. No assets taken from *War the Knights* or *Heroes 3*.

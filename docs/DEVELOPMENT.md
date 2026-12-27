@@ -24,7 +24,7 @@ Only for making models: [Blender 5.3](https://www.blender.org/download/) with it
 |---|---|
 | All tests of the battle (about 6 minutes) | `scripts/rust_tests.sh` |
 | Tests whose name contains a word | `scripts/rust_tests.sh siege` |
-| Start Godot or Blender for a test: silent, one at a time, at most 170 s | `scripts/turn.sh tools/godot/godot --path game ...` |
+| Start Godot or Blender for a test: silent, one at a time (unit builds: three at once, one in each worktree), at most 170 s | `scripts/turn.sh tools/godot/godot --path game ...` |
 | Walk through menus and a battle, saving pictures | `scripts/turn.sh tools/godot/godot --path game -- flow <folder>` |
 | Units side by side | `scripts/turn.sh tools/godot/godot --path game res://tests/lineup.tscn -- out.png 1.6 "H-U05,E-U05,N-U05"` |
 | Rebuild one unit | `scripts/more_units.sh H-U06`, `scripts/races.sh elf E-U06` |
