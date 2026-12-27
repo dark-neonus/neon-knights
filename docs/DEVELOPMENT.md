@@ -30,6 +30,7 @@ Only for making models: [Blender 5.3](https://www.blender.org/download/) with it
 | Rebuild one unit | `scripts/more_units.sh H-U06`, `scripts/races.sh elf E-U06` |
 | Unit cards, rendered in Blender from the game's own models, no paintings (after new or changed models) | `scripts/unit_cards.sh [race] [ids\|all]` |
 | Keep a labelled picture of progress | `scripts/progress.sh <picture> <name> "<label>"` |
+| See where agents lose time; how to work faster: [FASTER.md](FASTER.md) | `scripts/agent_time.py [minutes]` |
 
 Use an absolute path for `out.png`. In the running game the Gallery shows every model.
 

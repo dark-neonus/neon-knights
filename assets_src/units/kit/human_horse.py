@@ -100,19 +100,42 @@ def neck_cover(K, H):
     path = np.array([(0, 1.42, .50), (0, 1.60, .70), (0, 1.77, .83), (0, 1.90, .97), (0, 1.97, 1.07)])
     n = K.n(11, 7, 4)
 
-    def ring(c, d, r, a1=2.25):
+    def ring(c, d, r, a1=2.75):
         up = unit(np.cross(d, (1, 0, 0)))
         if up[1] < 0:
             up = -up
         a = np.linspace(-a1, a1, n)
         return c + np.outer(np.sin(a) * r, (1, 0, 0)) + np.outer(np.cos(a) * r * 1.18, up)
-    rad = (.265, .215, .175, .15, .135)
+    rad = (.29, .235, .19, .162, .145)
     rows = [ring(path[i], unit(path[min(i + 1, 4)] - path[max(i - 1, 0)]), rad[i]) for i in range(5)]
     ps = [K.cloth(rows, "wool", out=(0, 1, 0), w=body_w)]
     if K.lod < 2:
         for i in (1, 2, 3):
             a, b = rows[i], rows[i] + (rows[i + 1] - rows[i]) * .62
             ps.append(K.cloth([a[2:-2] * (1, 1, 1) + (0, .022, -.008), b[2:-2] + (0, .014, 0)], "gold", out=(0, 1, 0), w=body_w))
+    return ps
+
+
+def breast(K, H):
+    """Cloth of the side over the chest, hanging below it in a gold hem, a sun in the middle."""
+    H.mesh()
+    from mathutils import Vector
+    body_w = H.w("body")
+    xs = np.linspace(-.36, .36, K.n(9, 5, 3))
+
+    def at(x, y, off=.025):
+        hit = H.TREE.ray_cast(Vector((x * .8, max(y, 1.12), 2.0)), Vector((0, 0, -1)), 2.5)
+        z = hit[0].z if hit[0] is not None else .62
+        z = min(z, .84)
+        return np.array((x, y, max(z, .66 - 1.1 * x * x) + off))
+    ys = np.linspace(1.42, .84, K.n(7, 4, 3))
+    rows = [[at(x * (.75 if i == 0 else 1), y - .04 * abs(np.sin(x * 13)) * (i == len(ys) - 1)) for x in xs] for i, y in enumerate(ys)]
+    ps = [K.cloth(rows, "wool", out=(0, 0, 1), w=body_w)]
+    if K.lod < 2:
+        ps.append(K.tube(rows[-1], .020, "gold", 4, w=body_w, caps=(False, False)))
+        ps.append(K.tube([r[0] for r in rows], .016, "gold", 4, w=body_w, caps=(False, False)))
+        ps.append(K.tube([r[-1] for r in rows], .016, "gold", 4, w=body_w, caps=(False, False)))
+        ps.append(K.grid([[at(x, y, .075) for x in np.linspace(-.15, .15, 4)] for y in np.linspace(1.25, .96, 4)], "sun_w", closed=False, w=body_w, out=(0, 0, 1), fit=True))
     return ps
 
 
@@ -171,4 +194,4 @@ def saddle(K, H, leather="leather"):
 
 
 def dressed(K, H, **k):
-    return body(K, H) + barding(K, H, **k) + neck_cover(K, H) + chanfron(K, H) + saddle(K, H)
+    return body(K, H) + barding(K, H, **k) + neck_cover(K, H) + breast(K, H) + chanfron(K, H) + saddle(K, H)
