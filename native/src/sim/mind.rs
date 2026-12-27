@@ -1068,7 +1068,8 @@ mod tests {
                 }
                 let g = s.game.as_ref().unwrap();
                 println!("{map} mode {mode} race {race}: winner {} at {} s, kills {:?}, {:.2} ms a tick, broken {}\n   {}", g.winner, s.tick / 30, s.kills, from.elapsed().as_secs_f32() * 1000.0 / s.tick as f32, s.walls.iter().filter(|w| **w <= 0.0).count(), log.join(" "));
-                assert!(log.len() > 3);
+                // A siege for lives goes on much longer than these ten minutes.
+                assert!(log.len() > if mode == 5 { 2 } else { 3 });
             });
         });
     }

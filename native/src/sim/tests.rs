@@ -106,12 +106,16 @@ fn no_stand_offs() {
             }
         }
         let g = s.game.as_ref().unwrap();
+        // Slow, but men still fall: that is a battle. Longer than the rule for runaways allows, nobody: a stand-off.
+        if s.tick - g.blood.1 < 30 * 180 {
+            return None;
+        }
         let left: Vec<_> = s.units.iter().enumerate().filter(|(_, u)| u.alive).map(|(i, u)| {
             let goal = g.squads[u.squad as usize].goal;
             let f = &g.flags[goal];
             (u.team, u.kind, [u.pos[0] as i32, u.pos[2] as i32], goal, (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) as i32, (u.pos[0] - old[i][0]).hypot(u.pos[2] - old[i][2]) as i32, f.flow.ground[s.terrain.cell(u.pos[0], u.pos[2])], u.pos[1] as i32, u.deck as i32, u.post as i32, u.hunt as i32, s.terrain.is_blocked(u.pos[0], u.pos[2]))
         }).collect();
-        Some(format!("{map} seed {seed} flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, height, deck, post, hunt, blocked: {left:?}", g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
+        Some(format!("{map} seed {seed} at {} s, last blood {:?}, lives {:?}, flags {:?}\n   team, kind, place, goal, metres to it, moved in 10 s, flow, height, deck, post, hunt, blocked: {left:?}", s.tick / 30, g.blood, g.pool, g.flags.iter().map(|f| f.owner).collect::<Vec<_>>()))
     };
     let jobs: Vec<_> = ["L01", "L02", "L03", "L03D"].into_iter().flat_map(|m| (1..=8).map(move |s| (m, s))).collect();
     let bad: Vec<String> = std::thread::scope(|t| {

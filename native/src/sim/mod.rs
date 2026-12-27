@@ -990,7 +990,7 @@ impl Sim {
     fn crowd(&self, i: usize, u: &Unit, r: f32) -> [f32; 2] {
         let mut push = [0.0f32; 2];
         let (long, sin, cos) = (DEFS[u.kind as usize].long, u.yaw.sin(), u.yaw.cos());
-        self.fine.each_body(u.pos[0], u.pos[2], if r > 0.6 { r + 1.7 } else { r + 1.0 }, |o| {
+        self.fine.each_body(u.pos[0], u.pos[2], if long > 0.0 { r + 2.5 } else if r > 0.6 { r + 1.7 } else { r + 1.0 }, |o| {
             if o.id as usize == i || o.kind == BEAST || (o.y - u.pos[1]).abs() > LEVEL {
                 return; // men walk between the legs of a beast
             }
