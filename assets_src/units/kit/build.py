@@ -40,6 +40,7 @@ def run(race, rig, ids, unit):
     Arguments after "--": out folder, cache folder, then a unit id or "join" and ids."""
     out, cache, what, *rest = sys.argv[sys.argv.index("--") + 1:]
     _cached_clips(rig, cache)
+    bake.grid(len(ids))
     if what != "join":
         u = unit(what) | {"pack": lambda ps, lod: bake.pack(ps, lod, f"{cache}/{what}.shade.npz", ids.index(what))}
         write(out, race, rig, None, None, {what: u}, {}, None, part=f"{cache}/{what}.part.npz")

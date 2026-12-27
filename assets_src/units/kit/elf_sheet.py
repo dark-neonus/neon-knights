@@ -1,6 +1,6 @@
 """Writes game/assets/elf/units/kit.png from the two sheets (both generated with Gemini for this project):
 tools/voice/env/bin/python -m kit.elf_sheet (from assets_src/units)"""
-import json, os, sys
+import json, os, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from .layout import CELL, STRIP_H, STRIP_W
@@ -91,9 +91,15 @@ def main(out):
         band = S.resize(band, w, STRIP_H)
         p[name] = np.tile(band, (1, STRIP_W // w + 1, 1))[:, :STRIP_W]
     S.save(LAYOUT, p, out)
+    # The hero's face, hair and crown are painted on a sheet of their own at the foot of beasts.png: two pieces of it go along.
+    kit, beasts = Image.open(out).convert("RGBA"), Image.open(os.path.dirname(out) + "/beasts.png").convert("RGBA")
+    for name, (x, y) in (("hero_face", (1024, 3072)), ("hero_bits", (1536, 3584))):
+        kit.paste(beasts.crop((x, y, x + CELL, y + CELL)), LAYOUT.rect[name][:2])
+    kit.save(out)
     # roughness and metalness of every cell, four to a row
     like = {"gold": (.46, .32), "bronze": (.48, .35), "bronze_d": (.52, .30), "steel": (.52, .22), "scale": (.48, .30), "leaf_e": (.48, .35), "tree_b": (.6, .15),
-            "leafshield": (.55, .15), "leather": (.66, 0), "skin": (.75, 0)}
+            "leafshield": (.55, .15), "leather": (.66, 0), "skin": (.75, 0),
+            "hero_face": (.75, 0), "hero_bits": (.55, .2)}
     surface = [like.get(n, (.95, 0)) for n in CELLS] + [(.9, 0)] * (-len(CELLS) % 4) + [(.5, .3)] * 4
     with open(out[:-4] + ".json", "w") as f:
         json.dump({"row": CELL / LAYOUT.size[1], "surface": surface}, f)

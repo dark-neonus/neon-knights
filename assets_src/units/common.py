@@ -610,7 +610,7 @@ def write_unit(out, uid, rig, base, states, packs, own, more=()):
     """Model of a man in his own form, with his own clips. packs: mesh of every level. Returns the names of the states."""
     form, w, pre = FORMS[uid].fit(rig), GlbWriter(), "u" + uid[3:].lower() + "_"
     packs = [form.mesh(d) for d in packs]
-    if uid[2:] == "U12":
+    if uid[2:] == "U12" and "near" not in packs[0]:  # a hero on the kit comes with his shade
         packs = [bake_shade(packs[0], out + "/hero_shade.png")] + [{**d, "fine": True} for d in packs[1:]]
     form.probe = {k: packs[1][k] for k in ("pos", "j", "w")}
     names, made = form.clips(rig, base, states, more)

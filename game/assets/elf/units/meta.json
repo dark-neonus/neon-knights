@@ -372,9 +372,9 @@
    "name": "Unicorn Knight",
    "race": "Elf",
    "tris": [
-    5850,
-    1735,
-    417
+    6310,
+    1945,
+    485
    ],
    "clips": [
     "ride_idle",
@@ -407,8 +407,9 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Generated unicorn, clothes and sword; rider's body and hair Quaternius (CC0)",
-   "own_rig": true
+   "source": "Horse by Lyndon (CC0), adapted; Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "E-U09": {
    "name": "Sun Druid",
@@ -664,9 +665,9 @@
    "name": "Elf Queen",
    "race": "Elf",
    "tris": [
-    9960,
-    2555,
-    765
+    9878,
+    2510,
+    757
    ],
    "clips": [
     "u12_staff_idle",
@@ -704,15 +705,16 @@
     "u12_death_thrown",
     "u12_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U13": {
    "name": "Warden",
    "race": "Elf",
    "tris": [
-    4526,
-    1828,
-    604
+    8552,
+    1931,
+    609
    ],
    "clips": [
     "u13_sword_idle",
@@ -750,15 +752,16 @@
     "u13_death_thrown",
     "u13_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U13r": {
    "name": "Warden on a white horse",
    "race": "Elf",
    "tris": [
-    7283,
-    2583,
-    844
+    7530,
+    2378,
+    849
    ],
    "clips": [
     "ride_idle",
@@ -791,8 +794,9 @@
     "ride_death_left",
     "ride_death_right"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated",
-   "own_rig": true
+   "source": "Horse by Lyndon (CC0), adapted; Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "E-U14": {
    "name": "Eagle Rider",
@@ -975,9 +979,9 @@
    "name": "Glaive Guard",
    "race": "Elf",
    "tris": [
-    4302,
-    1273,
-    319
+    8698,
+    1963,
+    416
    ],
    "clips": [
     "u17_pike_idle",
@@ -1015,7 +1019,8 @@
     "u17_death_thrown",
     "u17_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, shield and pike generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   }
  },
  "weapons": {
