@@ -2,7 +2,7 @@ extends TextureRect
 ## A lit ground with one model on it, seen from a camera that the mouse turns. Units move as they do in battle.
 
 const Hands := preload("res://battle/view/hands.gd")
-const TEAMS := {"Blue": Color(.02, .10, .63), "Red": Color(.52, .02, .02), "Green": Color(.03, .28, .05), "Purple": Color(.18, .02, .36)}
+const TEAMS := {"Blue": Color(.030, .140, .38), "Red": Color(.38, .024, .020), "Green": Color(.03, .28, .05), "Purple": Color(.18, .02, .36)}
 ## In battle a blow carries the soldier; the same movement here: x, z, metres (SHOVE_DRAG of the simulation).
 const SHOVE := {"hit_front": [0., -1., .8], "hit_head": [.25, -.97, .8], "hit_left": [-1., 0., .8], "hit_right": [1., 0., .8],
 	"hit_back": [0., 1., .8], "knockdown": [0., -1., 2.4], "death_thrown": [0., -1., 3.]}

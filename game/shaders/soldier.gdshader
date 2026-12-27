@@ -6,8 +6,8 @@ uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // creatures with a picture of their own: their UVs lie below the atlas, y from 1 to 3; the last row is the hero's
 uniform sampler2D shade : filter_linear_mipmap, hint_default_white; // baked shade of the hero from close by, CUSTOM1 is the place on it
-uniform vec3 team_a : source_color = vec3(0.02, 0.1, 0.63);
-uniform vec3 team_b : source_color = vec3(0.52, 0.02, 0.02);
+uniform vec3 team_a : source_color = vec3(0.030, 0.140, 0.38);
+uniform vec3 team_b : source_color = vec3(0.38, 0.024, 0.020);
 varying flat vec3 team;
 varying vec2 near;
 varying flat float flash;
@@ -48,7 +48,9 @@ void fragment() {
 	vec4 t = UV.y > 1.0 ? textureGrad(beasts, vec2(UV.x, (UV.y - 1.0) / 2.0), dFdx(UV) * vec2(1.0, 0.5), dFdy(UV) * vec2(1.0, 0.5)) : textureGrad(atlas, UV, dFdx(UV), dFdy(UV));
 	float k = max(UV2.x, (1.0 - t.a) / 0.8);
 	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
-	vec3 c = mix(t.rgb, team * (0.35 + 1.5 * l), k);
+	vec3 dyed = team * (0.30 + 1.9 * l); // deep dye: folds and wear of the cloth stay, light places fade a little
+	dyed = mix(dyed, vec3(dot(dyed, vec3(0.3, 0.59, 0.11))) * vec3(1.15, 1.08, 0.95), 0.18 + 0.25 * smoothstep(0.35, 0.8, l));
+	vec3 c = mix(t.rgb, dyed, k);
 	c = mix(c, chill * (0.45 + 1.1 * dot(c, vec3(0.33))), cold * 0.8);
 	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;
 	float open = baked ? near.x > 0.0 ? textureGrad(shade, near, dFdx(near), dFdy(near)).r : COLOR.r : 1.0;

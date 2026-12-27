@@ -3,8 +3,8 @@ render_mode blend_mix, depth_draw_always, cull_back, unshaded, shadows_disabled;
 // Ghosts of the crowd: see-through, bright along the outline, fading towards the hem. Same data as soldier.gdshader.
 uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
-uniform vec3 team_a : source_color = vec3(0.02, 0.1, 0.63);
-uniform vec3 team_b : source_color = vec3(0.52, 0.02, 0.02);
+uniform vec3 team_a : source_color = vec3(0.030, 0.140, 0.38);
+uniform vec3 team_b : source_color = vec3(0.38, 0.024, 0.020);
 uniform vec3 chill : source_color = vec3(0.45, 0.72, 1.0);
 uniform vec3 pale : source_color = vec3(0.62, 0.90, 0.84);
 varying flat vec3 team;
