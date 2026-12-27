@@ -203,7 +203,9 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 			if _strike < .15: goal = POSES["hit" + c]; rate = 26.0 * fast
 			elif _strike < .30 / fast: goal = POSES["end" + c]; rate = 20.0
 			elif _strike > .55 / fast: _strike = -1.0
-		elif charge > 0.0: goal = POSES["wind" + c]; rate = 16.0
+		elif charge > 0.0:
+			goal = POSES["wind" + c]; rate = 16.0
+			if kind == 6: goal = [goal[0] + Vector3(.14, -.30, -.12), goal[1]] # the great forearms of the bear and the abomination must not fill the view
 		elif blocking and not left.visible: goal = POSES.block; rate = 18.0
 		_go(right, goal, rate, dt)
 		if charge > .95 and _strike < 0: right.position += Vector3(randf() - .5, randf() - .5, 0) * .004
