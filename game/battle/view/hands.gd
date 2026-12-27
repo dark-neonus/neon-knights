@@ -8,7 +8,7 @@ const POSES := {
 	"wind2": [Vector3(.24, .20, -.42), Vector3(38, 0, 6)], "hit2": [Vector3(.10, -.12, -.86), Vector3(-78, 4, 8)], "end2": [Vector3(.04, -.55, -.66), Vector3(-122, 6, 10)],
 	"wind3": [Vector3(.36, -.24, -.30), Vector3(-78, 8, 0)], "hit3": [Vector3(.08, -.18, -1.10), Vector3(-90, 4, 0)], "end3": [Vector3(.16, -.26, -.86), Vector3(-84, 6, 0)],
 	"wind4": [Vector3(.30, .10, -.66), Vector3(38, 0, -10)], "hit4": [Vector3(.06, -.34, -.78), Vector3(-112, 2, 4)], "end4": [Vector3(.06, -.42, -.74), Vector3(-116, 2, 4)],
-	"palm": [Vector3(.27, -.24, -.55), Vector3(-10, 14, 12)], "wind5": [Vector3(.36, .02, -.36), Vector3(30, -8, -14)], "hit5": [Vector3(.06, -.04, -.86), Vector3(-62, 8, 6)], "end5": [Vector3(.10, -.18, -.76), Vector3(-70, 8, 6)],
+	"palm": [Vector3(.24, -.20, -.52), Vector3(24, 62, 4)], "wind5": [Vector3(.30, -.13, -.50), Vector3(58, 34, -8)], "hit5": [Vector3(.10, -.10, -.80), Vector3(52, -62, 10)], "end5": [Vector3(.12, -.22, -.78), Vector3(24, -50, 24)],
 	"block": [Vector3(.10, -.20, -.52), Vector3(-6, 10, 66)], "run": [Vector3(.33, -.36, -.46), Vector3(-16, 24, -16)],
 	"spear": [Vector3(.36, -.30, -.42), Vector3(-76, 6, 0)], "spear_run": [Vector3(.42, -.42, -.40), Vector3(-40, 10, -8)],
 }
@@ -25,10 +25,13 @@ uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // se
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 team : source_color;
 uniform float gore = 0.0; // blood on the steel
+uniform vec4 fire = vec4(0.0); // fire in this hand: place and strength
+uniform vec3 fire_light : source_color = vec3(1.0, 0.4, 0.1);
 varying vec3 at;
+varying vec3 facing;
 varying vec3 side;
 void vertex() {
-	at = VERTEX; side = abs(NORMAL);
+	at = VERTEX; side = abs(NORMAL); facing = NORMAL;
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0); POSITION.z = mix(POSITION.w, POSITION.z, 0.25);
 }
 float noise(vec3 s) { vec3 w = side * side; return dot(vec3(texture(grain, at.zy * s.zy).r, texture(grain, at.xz * s.xz).r, texture(grain, at.xy * s.xy).r), w / (w.x + w.y + w.z)); }
@@ -63,6 +66,11 @@ void fragment() {
 	ROUGHNESS = clamp(rough + 0.25 * (n - 0.5) - 0.10 * COLOR.g * float(metal), 0.2, 1.0);
 	METALLIC = metal ? 0.30 : 0.0; SPECULAR = metal ? 0.5 : 0.3;
 	EMISSION = t.rgb * UV2.y * 0.45;
+	if (fire.w > 0.0) { // it lights the skin that looks at it, and shines through where the flesh is thin
+		vec3 d = fire.xyz - at; float l = length(d);
+		float lit = max(dot(normalize(facing), d / l), 0.0) + 0.10;
+		EMISSION += (c + 0.05) * fire_light * fire.w * lit * 5.0 / (1.0 + l * l * 900.0);
+	}
 }
 """
 var right := Node3D.new()
@@ -83,7 +91,10 @@ var _kick := Vector3.ZERO
 var _mats := {} # one material per race folder
 var race := "human"
 var item := 0 # what the hero holds
-var _flame: Node3D
+var _flame: Fireball
+var _palm: MeshInstance3D # the hand that can open, and how far it is open
+var _open := 0.0
+const HOLD := [Vector3(.002, .002, -.008), Vector3(.052, .012, .022)] # where the fire is in the fist, and over the open palm
 
 func _ready() -> void:
 	add_child(right); add_child(left)
@@ -111,8 +122,14 @@ func equip(k: int) -> void:
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)
 		if part.begins_with("arm"): _arms.append(n)
 	arms.queue_free()
-	_flame = null
-	if gear[0] == "" and k not in [5, 9]: _flame = Fireball.new(.055); _flame.race = race; _flame.position = Vector3(0, .13, .03); r.add_child(_flame)
+	_flame = null; _palm = null; _open = 0.0
+	if gear[0] == "" and k in [8, 11]:
+		_flame = Fireball.new(.05, false, true); _flame.race = race; r.add_child(_flame)
+		var id := "U%02d-palm" % (k + 1)
+		if _exists(id):
+			r.get_node("hand_r").free(); var hand := _model(id); r.add_child(hand)
+			_palm = hand.find_children("*", "MeshInstance3D", true, false)[0]
+			_palm.material_override = _palm.material_override.duplicate(); _palm.material_override.set_shader_parameter("fire_light", Fireball.HUES[race][3])
 	var weapon: Node3D = _model(gear[0]) if gear[0] else Node3D.new(); (l if bow else r).add_child(weapon)
 	if bow:
 		var cord := CylinderMesh.new(); cord.top_radius = .0016; cord.bottom_radius = .0016; cord.height = 1.0; cord.radial_segments = 6; cord.rings = 0
@@ -155,7 +172,7 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 	var bob := Vector3(sin(_bob) * .012, -absf(cos(_bob)) * .016, 0) * minf(speed / 3.0, 1.6) + Vector3(0, sin(Time.get_ticks_msec() * .0016) * .004, 0)
 	position = bob + Vector3(-_sway.x, _sway.y, 0) + _kick
 	var rest: Array = POSES[("spear_run" if running else "spear") if kind == 1 else "run" if running else "palm" if _flame else "idle"]
-	if _flame: _flame.scale = Vector3.ONE * ((.5 + 1.1 * charge) if loaded else .01)
+	if _flame: _burn(dt)
 	if _level:
 		if _strike >= 0.0: _strike += dt; _strike = -1.0 if _strike > .3 else _strike
 		_go(right, [Vector3(.02, -.17, -.42), Vector3.ZERO] if charge > 0.0 else [Vector3(.20, -.30, -.40), Vector3(-24 if running else -4, 16, 0)] if loaded else [Vector3(.16, -.46, -.36), Vector3(-38, 10, 14)], 14.0, dt)
@@ -179,6 +196,18 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		var z := (Vector3(.30 * side, -.52, .12) - global_transform.affine_inverse() * arm.global_position).normalized()
 		var x := Vector3.UP.cross(z).normalized()
 		arm.global_basis = global_basis * Basis(x, z.cross(x), z)
+
+## A small fire in the closed fist, seen between the fingers. It grows with the charge until the hand opens around it, and leaves with the throw.
+func _burn(dt: float) -> void:
+	var away := _strike >= 0.0
+	_open = lerpf(_open, 1.0 if away and _strike < .32 else smoothstep(.45, .95, charge), 1 - exp((-22 if away else -9) * dt))
+	var flicker := 1.0 + .12 * sin(Time.get_ticks_msec() * .021) + .08 * sin(Time.get_ticks_msec() * .047)
+	_flame.visible = loaded and not away
+	_flame.scale = Vector3.ONE * lerpf(.52 + .34 * charge, 1.05, _open); _flame.tongue(_open)
+	_flame.position = HOLD[0].lerp(HOLD[1], _open); _flame.glow((.12 + .7 * charge) * flicker)
+	if _palm:
+		_palm.set_blend_shape_value(0, 1 - absf(_open * 2 - 1)); _palm.set_blend_shape_value(1, maxf(_open * 2 - 1, 0))
+		_palm.material_override.set_shader_parameter("fire", Vector4(_flame.position.x, _flame.position.y, _flame.position.z, (.55 + 1.1 * charge) * flicker if _flame.visible else 0.0))
 
 func _bow(dt: float, running: bool) -> void:
 	if _strike >= 0.0:

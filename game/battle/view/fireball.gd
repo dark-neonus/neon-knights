@@ -43,18 +43,32 @@ var _mat := ShaderMaterial.new()
 var _tail := ShaderMaterial.new() # tongues that rise from the ball, or trail behind it in flight
 var _light: OmniLight3D
 static var _shader: Shader
+static var _held: Array[Shader] = [] # the same two, drawn in the front of the depth range like the hand around them
 
-func _init(radius: float, light := false) -> void:
+## Light of the fire in a hand.
+func glow(energy: float) -> void:
+	if _light: _light.light_energy = energy
+## How far the flame rises above the ball.
+func tongue(k: float) -> void:
+	_up.visible = k > .05; _up.scale = Vector3(1, k, 1)
+var _up: MeshInstance3D
+
+func _init(radius: float, light := false, held := false) -> void:
 	if not _shader: _shader = Shader.new(); _shader.code = CODE
-	_mat.shader = _shader
+	if held and not _held:
+		var near := " POSITION.z = mix(POSITION.w, POSITION.z, 0.25);"
+		for code: String in [CODE.replace("TIME * 6.0, 0.0)); }", "TIME * 6.0, 0.0)); POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);" + near + " }"), load("res://shaders/flame.gdshader").code.replace("POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);", "POSITION = PROJECTION_MATRIX * vec4(VERTEX, 1.0);" + near).replace("\"fire.gdshaderinc", "\"res://shaders/fire.gdshaderinc")]:
+			var s := Shader.new(); s.code = code; _held.append(s)
+	_mat.shader = _held[0] if held else _shader
 	var s := SphereMesh.new(); s.radius = radius; s.height = radius * 2; s.radial_segments = 20; s.rings = 12; s.material = _mat
 	var m := MeshInstance3D.new(); m.mesh = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
-	_tail.shader = load("res://shaders/flame.gdshader")
+	_tail.shader = _held[1] if held else load("res://shaders/flame.gdshader")
 	var q := QuadMesh.new(); q.size = Vector2(radius * 2.6, radius * 4.2); q.center_offset = Vector3(0, radius * 1.5, 0); q.material = _tail
-	var up := MeshInstance3D.new(); up.mesh = q; up.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(up)
+	var up := MeshInstance3D.new(); _up = up; up.mesh = q; up.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(up)
 	if light: # what it leaves behind on its way
 		var p := GPUParticles3D.new(); p.amount = 22; p.lifetime = .45; p.local_coords = false; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var w := ParticleProcessMaterial.new(); w.direction = Vector3.UP; w.spread = 30; w.initial_velocity_min = .4; w.initial_velocity_max = 1.6; w.gravity = Vector3(0, 2.5, 0); w.scale_min = .35; w.scale_max = .8
 		var thin := Curve.new(); thin.add_point(Vector2(0, 1)); thin.add_point(Vector2(1, .15)); var ct := CurveTexture.new(); ct.curve = thin; w.scale_curve = ct
 		p.process_material = w; p.draw_pass_1 = q; p.visibility_aabb = AABB(Vector3.ONE * -20, Vector3.ONE * 40); add_child(p)
 	if light: _light = OmniLight3D.new(); _light.light_color = Color(1, .5, .15); _light.light_energy = 5.0; _light.omni_range = 12; add_child(_light)
+	if held: _light = OmniLight3D.new(); _light.light_color = HUES.human[3]; _light.light_energy = .3; _light.omni_range = 3.5; add_child(_light)
