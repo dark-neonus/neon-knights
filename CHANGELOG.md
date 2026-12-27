@@ -25,6 +25,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - New weather, sandstorm: warm brown light, drifting sand, short sight.
 - Rain turns the ground to mud within three minutes; riders lose up to a quarter of their speed in it, beasts a fifth, men on foot a tenth. Paved streets, wall walks and bridges stay firm.
 
+### Fixed
+- Fewer freezes in big battles: blows and voices start at once (they are unpacked when the battle begins), the page of the fallen and the dust of a falling wall are prepared before the fight, and a cracking wall or a new ladder no longer reads its model from disk. `NK_SPIKES=40` in the environment prints where the time of every slower frame went.
+
 ## 0.7.0 (2026-12-27)
 
 ### Added
