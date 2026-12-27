@@ -2253,8 +2253,8 @@
    "name": "Fire Mage",
    "race": "Human",
    "tris": [
-    8459,
-    1976,
+    8484,
+    2000,
     425
    ],
    "clips": [
@@ -2347,9 +2347,9 @@
    "name": "War Elephant",
    "race": "Human",
    "tris": [
-    5280,
-    2121,
-    766
+    9549,
+    3717,
+    1055
    ],
    "clips": [
     "giant_idle",
@@ -2380,7 +2380,7 @@
     "giant_death",
     "giant_death"
    ],
-   "source": "Generated; driver's body Quaternius (CC0)",
+   "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
    "own_rig": true,
    "deck": [
     2.17,
@@ -2388,6 +2388,7 @@
     2.1,
     -1.19
    ],
+   "kit": true,
    "rig": {
     "mesh": "body_mesh",
     "legs": [

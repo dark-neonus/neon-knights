@@ -14,7 +14,7 @@ from kit import build, human_horse
 from kit.core import Kit, merge, move, facing, draped, unit
 from kit.layout import head_faces
 from kit.eyes import eyes, surface, MALE
-from kit import heads
+from kit import heads, human_elephant, beast_pack
 from kit.human_names import LAYOUT, KHEAD
 from kit.human_parts import Man, SIDES, HEAD, lion_head, feather
 
@@ -1068,13 +1068,20 @@ def u09():
             ps += flames(lamp + (q * .135, .17, 0), .11, .030, "Head", 2, q)
     if K.lod == 2:
         return ps + staff_of_fire()
-    hand = U.on_forearm(K.plate([(-.01, -.01), (.01, -.01), (.01, .01), (-.01, .01)], "leather", .01, 0, w="lowerarm_l"), .0)
-    at = np.array(hand["v"]).mean(0) + (-.02, .07, .09)
-    for q in (-1, 1):  # the open book: two boards in a shallow V, the pages on them
-        for wide, tall, up, mat in ((.135, .20, 0, "leather"), (.120, .178, .016, "wax")):
-            rows = [[at + (q * wide * t, up + .055 * t + (.012 * np.sin(np.pi * t) if mat == "wax" else 0), z) for t in (0, .5, 1)] for z in (tall / 2, -tall / 2)]
-            ps.append(free(keep(K.cloth(rows, mat, "leather", out=(0, 1, 0), w="lowerarm_l", gap=.008)), .7))
-    ps += [free(f, .7) for f in flames(at + (0, .03, 0), .22, .060, "lowerarm_l", 4)]
+    # The open book lies in the palm: it is laid out where the hand is while he stands, then taken back to the hand's rest
+    hold = human2.RIG.made["staff_idle"][0][0][IDX["hand_l"]] @ human2.RIG.inv["hand_l"]
+    back = np.linalg.inv(hold)
+    palm = (hold @ np.append(common.B["hand_l"] + (.085, -.01, .0), 1))[:3]
+    u, v, n = np.array((1.0, 0, 0)), np.array((0, .44, .90)), np.array((0, .90, -.44))  # across the pages, up the page, out of it
+    book = []
+    for q in (-1, 1):  # two boards in a shallow V, the pages on them
+        for wide, tall, up, mat in ((.125, .19, .030, "leather"), (.112, .170, .046, "wax")):
+            rows = [[palm + u * q * wide * t + n * (up + .050 * t + (.012 * np.sin(np.pi * t) if mat == "wax" else 0)) + v * z for t in (0, .5, 1)] for z in (tall / 2, -tall / 2)]
+            book.append(K.cloth(rows, mat, "leather", out=tuple(n), w="hand_l", gap=.008))
+    book += flames(palm + n * .075, .20, .055, "hand_l", 4)
+    for p in book:
+        rest = (np.c_[p["v"], np.ones(len(p["v"]))] @ back.T)[:, :3]
+        ps.append(free(keep({**p, "v": rest}), .7))
     return ps + staff_of_fire()
 
 
@@ -1387,9 +1394,14 @@ def u16():
     return ps
 
 
+def u11():
+    """War elephant: see kit/human_elephant.py."""
+    return human_elephant.dressed(K, human2.GIANT_, lambda lod: human2.soft(U.swordsman()[:-1]))
+
+
 UNITS_ = (("H-U01", "Swordsman", u01), ("H-U02", "Legionary", u02), ("H-U03", "Archer", u03), ("H-U04", "Crossbowman", u04), ("H-U05", "Knight", u05), ("H-U06", "Heavy Knight", u06), ("H-U07", "Paladin", u07),
           ("H-U08", "Horseman", u08), ("H-U12", "King", u12), ("H-U13", "Captain", u13), ("H-U13r", "Captain on his horse", u13r), ("H-U17", "Pikeman", u17_full),
-          ("H-U09", "Fire Mage", u09), ("H-U10", "Ice Mage", u10), ("H-U14", "Angel Knight", u14), ("H-U15", "Peasant", u15), ("H-U16", "Peasant Woman", u16))
+          ("H-U11", "War Elephant", u11), ("H-U09", "Fire Mage", u09), ("H-U10", "Ice Mage", u10), ("H-U14", "Angel Knight", u14), ("H-U15", "Peasant", u15), ("H-U16", "Peasant Woman", u16))
 
 
 def maker(fn):
@@ -1413,6 +1425,9 @@ if __name__ == "__main__":
     def entry(uid):
         name, fn = next((n, f) for i, n, f in UNITS_ if i == uid)
         budget = BUDGETS.get(uid, (9000, 2000, 440))
+        if uid == "H-U11":
+            make = lambda lod: (setattr(K, "lod", lod), setattr(K, "count", 0), u11())[2]
+            return dict(name=name, beast=human2.GIANT_, make=make, states=human2.GIANT, budget=(14000, 4000, 1200), extra=human2.GIANT_.extra() | {"kit": True}, pack=beast_pack.pack, source=SOURCE)
         if uid == "H-U14":
             return dict(name=name, beast=human2.ANGEL, make=lambda lod: (setattr(K, "lod", lod), setattr(K, "count", 0), angel())[2], states=human2.FLYER, budget=budget, extra={"kit": True}, source=SOURCE)
         if uid in ("H-U08", "H-U13r"):  # on the horse
