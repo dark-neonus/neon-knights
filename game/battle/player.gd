@@ -22,6 +22,8 @@ var _hover := 0.0
 var _drop := 0.0
 var _eye := EYE
 var _dead := 0.0
+var _from := Vector3.ZERO # where the eyes were when he fell
+var _rest := Vector3.ZERO
 var _jump := false
 var horse: GhostHorse
 var _call := false # use what is at hand, or call the ghost horse
@@ -158,11 +160,34 @@ func hurt(angle: float, damage: float) -> void:
 	_punch = Vector3(cos(angle), -sin(angle), 0) * clampf(damage / 500.0, .02, .08)
 	hands.kick(Vector3(signf(angle) * .05, -.05, .08))
 
+## The view of the fallen: it rises above the bodies, stays out of walls and ground, and looks down at the place.
 func _fall(dt: float) -> void:
-	hands.visible = false; horse.visible = false; _riding = false; _dead += dt
-	var k := 1 - exp(-5 * _dead)
-	cam.position.y = lerpf(cam.position.y, sim.floor(cam.position.x, cam.position.y, cam.position.z) + .28, k * .2)
-	cam.rotation.z = lerpf(cam.rotation.z, 1.2, k * .12); cam.rotation.x = lerpf(cam.rotation.x, .15, k * .1)
+	hands.visible = false; horse.visible = false; _riding = false
+	if _dead == 0.0:
+		_from = state.get("pos", cam.position - Vector3(0, EYE, 0)) + Vector3(0, EYE, 0)
+		_rest = _resting(state.get("room", 9.0))
+		cam.fov = fov; _eye = EYE
+	_dead += dt
+	var k := 1 - exp(-4 * dt)
+	cam.position = cam.position.lerp(_rest, k)
+	cam.quaternion = cam.quaternion.slerp(Basis.looking_at(_from - Vector3(0, 1.4, 0) - _rest).get_rotation_quaternion(), k)
+
+## Where that view comes to rest: behind and above the place, as far as there is room.
+func _resting(room: float) -> Vector3:
+	var back := Vector3(sin(yaw), 0, cos(yaw)) * -1.0
+	var to := _from + back * 3.5 + Vector3(0, 4.5, 0)
+	var beasts := sim.beasts(1.0) # too large to look over: step aside
+	for i in range(0, beasts.size(), 10):
+		var off := Vector3(to.x - beasts[i + 2], 0, to.z - beasts[i + 4])
+		if off.length() < 10.0 and beasts[i + 6] < 12: to += off.normalized() * (10.0 - off.length())
+	to.y = minf(to.y, _from.y + maxf(room - .5 - EYE, 0.0))
+	var hit := sim.strikes(_from, to)
+	if hit <= 1.0: to = _from.lerp(to, maxf(hit - .15, 0.0))
+	for i in range(1, 9): # a slope or a bank of earth
+		var p := _from.lerp(to, i / 8.0)
+		if sim.height(p.x, p.z) > p.y - .6: to = _from.lerp(to, (i - 1) / 8.0); break
+	to.y = maxf(to.y, sim.floor(to.x, to.y, to.z) + 1.2)
+	return to
 
 func _down(a: Key, b: Key = KEY_NONE) -> bool:
 	return Input.is_physical_key_pressed(a) or b != KEY_NONE and Input.is_physical_key_pressed(b)

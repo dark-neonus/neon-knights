@@ -13,6 +13,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - The hero commands captains within 60 m: 6 follow me, 7 hold the line here, 8 charge, 9 volley.
 - Sieges start a short walk from the castle: besiegers wait in several places around it, out of bow shot of the walls, and return there; the garrison is split over several places inside.
 - Soldiers are offered in groups with headings (people, foot, bows, mages, riders and flyers, giants, hero), the weakest first.
+- A fallen player looks down on the place from above, not from inside the bodies, walls or ground.
 
 ## 0.7.0 (2026-12-27)
 
