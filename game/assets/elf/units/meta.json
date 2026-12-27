@@ -509,9 +509,9 @@
    "name": "Gigantic Bear",
    "race": "Elf",
    "tris": [
-    12375,
-    3821,
-    1000
+    11583,
+    3603,
+    1110
    ],
    "clips": [
     "giant_idle",
@@ -542,7 +542,7 @@
     "giant_death",
     "giant_death"
    ],
-   "source": "Generated; driver's body Quaternius (CC0)",
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
    "own_rig": true,
    "deck": [
     2.1,
@@ -550,6 +550,7 @@
     1.96,
     -1.4
    ],
+   "kit": true,
    "rig": {
     "mesh": "body_mesh",
     "legs": [

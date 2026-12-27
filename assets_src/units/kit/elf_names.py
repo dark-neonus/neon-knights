@@ -7,3 +7,6 @@ CELLS = ["leaf", "autumn", "teal", "gold", "bronze", "bronze_d", "leather", "woo
 STRIPS = ["band_leaf", "band_root", "band_knot"]
 BLOCKS = ["hero"]  # the hero's sheet (face, hair, crown), copied from beasts.png
 LAYOUT = Layout(CELLS, STRIPS, BLOCKS)
+# the great beast's own cells stand beside the hero's sheet, so that no cell of the men moves
+for _i, _n in enumerate(("bearhead_w", "pelt", "pelt_d")):
+    LAYOUT.rect[_n] = (1024 + _i % 2 * 512, LAYOUT.rect["hero"][1] + _i // 2 * 512, 512, 512)

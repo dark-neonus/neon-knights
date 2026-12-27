@@ -116,6 +116,12 @@ def main(out):
     p["robe_red"] = m(weave, repeat=6, keep=.15, contrast=.25, tint=(78, 34, 26))
     p["greygreen"] = m(wood, keep=.2, contrast=.4, tint=(128, 134, 104))
     p["birch"] = birch(m(wood, keep=.2, contrast=.35, tint=(146, 134, 114)))
+    rgb, a = heads.cell("bear")  # the great beast: no blue war paint, and the cold dark brown of its drawing
+    blue = np.clip((rgb[..., 2] - rgb[..., 0] * .72) / (rgb[..., 0] * .35 + .05), 0, 1)[..., None]
+    brown = (rgb @ (.3, .55, .15))[..., None] * np.array((1.38, .88, .53))
+    p["bearhead_w"] = np.clip((rgb + (brown - rgb) * blue) * (.66, .72, .76), 0, 1), a
+    for name, tint in (("pelt", (70, 52, 36)), ("pelt_d", (48, 37, 27))):  # its fur: large calm planes, hardly any grain
+        p[name] = m(fur, keep=0, contrast=.14, tint=tint)
     for name, (top, bottom) in {"band_leaf": (1359, 1533), "band_root": (1596, 1770), "band_knot": (1834, 1959)}.items():
         band = orn[int(top * k):int(bottom * k), int(103 * k):int(1943 * k)]
         w = int(band.shape[1] * STRIP_H / band.shape[0])

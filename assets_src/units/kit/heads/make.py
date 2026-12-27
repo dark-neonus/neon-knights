@@ -373,7 +373,7 @@ def raven_paint(p, n):
     q = mirrored(p)
     cloth, deep, bone, goldc = rgb(128, 134, 150), rgb(92, 96, 110), rgb(166, 156, 132), rgb(166, 130, 66)  # cloth: the shader dyes it
     fold = noise(p * (1, .35, 1), 30, 2) - .5
-    c = np.tile(cloth, (len(p), 1)) * (1 + .26 * fold)[:, None] * (1 + .08 * (noise(p, 260, 6) - .5))[:, None]
+    c = np.tile(cloth, (len(p), 1)) * (1 + .10 * fold)[:, None]
     c = mix(c, deep, soft(y + .09, .06) * .6)
     c = mix(c, deep * .8, soft(chain(q, FOLD, [.004, .009, .003]) - .004, .012))
     c = mix(c, cloth * 1.18, soft(chain(q, [np.asarray(v) + (.014, .006, .012) for v in FOLD], [.004, .008, .003]) - .004, .012))
@@ -386,15 +386,14 @@ def raven_paint(p, n):
     open_k = np.sqrt((x / .094) ** 2 + ((y + .030) / .130) ** 2)
     ring = np.abs(open_k - 1.090) * .094
     front = soft(-(z - .045), .006) * (1 - inner)
-    low = (1 - inner) * soft(y + .12, .01)
-    edge = np.maximum(soft(ring - .0095, .0015) * front, soft(np.abs(y + .152) - .0100, .0015) * low)
-    trim = np.maximum(soft(ring - .0062, .0015) * front, soft(np.abs(y + .152) - .0065, .0015) * low)
+    edge = soft(ring - .0095, .0015) * front
+    trim = soft(ring - .0062, .0015) * front
     c = mix(c, rgb(34, 28, 22), edge)
-    c = mix(c, goldc * (.92 + .16 * noise(p, 90, 3))[:, None], trim)
+    c = mix(c, goldc, trim)
     dye *= (1 - edge) * (1 - inner)
     # beak of old bone, darker towards the tip, with its mouth line and nostrils
     b = soft(np.minimum(beak_field(p), ell(q, (0, .140, .058), (.062, .046, .066))) - .004, .003) * soft(-(z - .040), .01) * (1 - inner)
-    bc = mix(np.tile(bone, (len(p), 1)), rgb(70, 62, 52), np.clip((z - .150) / .075, 0, 1)) * (1 + .22 * np.round((noise(p * (1, 1, .3), 130, 9) - .5) * 4) / 4)[:, None]
+    bc = mix(np.tile(bone, (len(p), 1)), rgb(70, 62, 52), np.clip((z - .150) / .075, 0, 1))
     bc = mix(bc, rgb(52, 44, 36), soft(chain(q, [(.046, .124, .095), (.024, .130, .160), (.013, .102, .226), (0, .078, .253)], [.003, .003, .0025, .002]) - .001, .003))
     bc = mix(bc, rgb(30, 24, 20), soft(np.linalg.norm(q - (.017, .158, .163), axis=1) - .008, .002))
     c = mix(c, bc, b)
@@ -407,7 +406,7 @@ def raven_paint(p, n):
     for i, (pts, radii) in enumerate(PLUMES):
         on = soft(chain(p, pts, radii) - .003, .004)
         t = np.clip((-z + .02) / .25, 0, 1)
-        col = mix(np.tile(rgb(228, 226, 216), (len(p), 1)), rgb(62, 64, 72), np.clip(np.sin(t * 19 + i * 2) * 1.5, 0, 1) * .6 + np.clip((t - .72) * 5, 0, 1))
+        col = mix(np.tile(rgb(214, 210, 198) * (1.0, .9, 1.0)[i], (len(p), 1)), rgb(62, 64, 72), np.clip((t - .66) * 9, 0, 1))
         c = mix(c, col, on)
         dye *= 1 - on
     return c, dye
