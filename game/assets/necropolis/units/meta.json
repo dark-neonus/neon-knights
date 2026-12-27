@@ -94,9 +94,9 @@
    "name": "Zombie",
    "race": "Necropolis",
    "tris": [
-    3342,
-    1169,
-    293
+    8201,
+    1938,
+    468
    ],
    "clips": [
     "u01b_zombie_idle",
@@ -133,7 +133,8 @@
     "u01b_death_thrown",
     "u01b_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, clothes and animations, recoloured; wounds, eyes and rags generated"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U02": {
    "name": "Bone Spearman",
@@ -372,9 +373,9 @@
    "name": "Abomination",
    "race": "Necropolis",
    "tris": [
-    8713,
-    2135,
-    696
+    8676,
+    2198,
+    700
    ],
    "clips": [
     "u07_great_idle",
@@ -461,9 +462,9 @@
    "name": "Lich",
    "race": "Necropolis",
    "tris": [
-    3586,
-    1175,
-    300
+    8583,
+    2000,
+    482
    ],
    "clips": [
     "u09_staff_idle",
@@ -501,15 +502,16 @@
     "u09_death_thrown",
     "u09_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted"
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true
   },
   "N-U10": {
    "name": "Ghost",
    "race": "Necropolis",
    "tris": [
-    2980,
-    1090,
-    285
+    3560,
+    1614,
+    473
    ],
    "clips": [
     "u10_ghost_idle",
@@ -546,7 +548,7 @@
     "u10_death_thrown",
     "u10_death_crumple"
    ],
-   "source": "Generated; animations Quaternius (CC0), adapted",
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
    "ghost": true
   },
   "N-U11": {
@@ -935,9 +937,9 @@
    "name": "Vampire",
    "race": "Necropolis",
    "tris": [
-    6546,
-    1969,
-    572
+    7435,
+    2289,
+    666
    ],
    "clips": [
     "fly_idle",
@@ -967,16 +969,17 @@
     "fly_death_a",
     "fly_death_b"
    ],
-   "source": "Generated, except the hands (Quaternius, CC0)",
-   "own_rig": true
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "own_rig": true,
+   "kit": true
   },
   "N-U15": {
    "name": "Skeleton",
    "race": "Necropolis",
    "tris": [
-    3727,
-    1130,
-    288
+    8512,
+    1975,
+    496
    ],
    "clips": [
     "u15_idle",
@@ -1024,7 +1027,8 @@
     "u15_death_thrown",
     "u15_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
+   "kit": true,
    "work": {
     "walk": "u15_walk",
     "carry": "u15_carry",
@@ -1043,9 +1047,9 @@
    "name": "Ghost of the Town",
    "race": "Necropolis",
    "tris": [
-    2000,
-    906,
-    292
+    2786,
+    1328,
+    311
    ],
    "clips": [
     "u16_ghost_idle",
@@ -1082,7 +1086,7 @@
     "u16_death_thrown",
     "u16_death_crumple"
    ],
-   "source": "Generated skeleton, armour and weapons; animations Quaternius (CC0), adapted",
+   "source": "Generated bones, armour and weapons (assets_src/units/kit), picture from two sheets made with Gemini; animations Quaternius (CC0), adapted",
    "ghost": true,
    "work": {
     "walk": "u16_ghost_run",
