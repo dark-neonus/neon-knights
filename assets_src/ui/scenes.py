@@ -56,6 +56,45 @@ def soldier_mat(own_picture="beasts.png"):
     return n.done(Base_Color=c, Metallic=n.math("MULTIPLY", met, .85), Roughness=n.math("SUBTRACT", .8, n.math("MULTIPLY", met, .4)), Normal=n.bump(grime, .3, .01), Emission_Color=c, Emission_Strength=n.math("MULTIPLY", glow, 1.6, False))
 
 
+def ghost_mat():
+    """What game/shaders/ghost.gdshader does, for the cards: pale light, bright along the outline, thin in the middle, fading towards
+    the hem; faces (glow mark .1) nearly solid. Used for every unit with "ghost" in meta.json."""
+    n = Nodes("ghost")
+    t = n("TexImage", image=image("atlas.png"))
+    marks = n("SeparateXYZ", {0: n("UVMap", uv_map="UVMap.001").outputs[0]}).outputs
+    glow = n.math("SUBTRACT", 1.0, marks[1])
+    mul = lambda a, b: n.math("MULTIPLY", a, b)
+    add = lambda a, b: n.math("ADD", a, b)
+    lum = n("RGBToBW", {0: t.outputs["Color"]}).outputs[0]
+    facing = n("LayerWeight", {"Blend": .5}).outputs["Facing"]
+    rim = mul(facing, facing)
+    high = n("SeparateXYZ", {0: n("NewGeometry").outputs["Position"]}).outputs[2]
+    hem = n("MapRange", {"Value": high, "From Min": .05, "From Max": .95}).outputs[0]
+    black = n.math("LESS_THAN", lum, .02)
+    solid = n.math("LESS_THAN", n.math("ABSOLUTE", n.math("SUBTRACT", glow, .1, False)), .02)
+    pale = (.62, .90, .84)
+    tone = lambda k: n("CombineXYZ", {i: mul(k, pale[i]) for i in range(3)}).outputs[0]
+    cloth = tone(add(add(.10, mul(lum, .55)), mul(rim, .75)))
+    cloth = n.mix(black, cloth, tone(add(.015, mul(rim, .30))))
+    face = n("CombineXYZ", {i: add(mul(lum, k), mul(rim, .15)) for i, k in enumerate((1.25, 1.75, 1.3))}).outputs[0]
+    colour = n.mix(solid, cloth, face)
+    colour = n.mix(n.math("GREATER_THAN", glow, .3), colour, mul_colour(n, t.outputs["Color"], 1.6))
+    dark = n.math("LESS_THAN", lum, .06)
+    alpha = mul(add(add(.28, mul(rim, .60)), add(mul(dark, .45), mul(black, .12))), hem)
+    alpha = n.math("MINIMUM", alpha, .94)
+    alpha = n.math("MAXIMUM", alpha, mul(solid, .95))
+    alpha = n.math("MAXIMUM", alpha, mul(n.math("GREATER_THAN", glow, .9), .9))
+    mix = n("MixShader", {"Fac": alpha})
+    n.t.links.new(n("BsdfTransparent").outputs[0], mix.inputs[1])
+    n.t.links.new(n("Emission", {"Color": colour, "Strength": 1.0}).outputs[0], mix.inputs[2])
+    n.t.links.new(mix.outputs[0], n.out.inputs[0])
+    return n.m
+
+
+def mul_colour(n, colour, k):
+    return n("VectorMath", {0: colour, "Scale": k}, operation="SCALE").outputs[0]
+
+
 def load(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
@@ -68,6 +107,10 @@ def posed(unit, clip, at, m):
         if "kit" not in posed.__dict__:
             posed.kit = soldier_mat("kit.png")
         m = posed.kit
+    if META[f"{L}-{unit}"].get("ghost"):
+        if "ghost" not in posed.__dict__:
+            posed.ghost = ghost_mat()
+        m = posed.ghost
     if "clips" not in posed.__dict__:
         clips = f"{A}/{FOLDER}/clips.glb"
         posed.clips = load(clips) if os.path.exists(clips) else []
