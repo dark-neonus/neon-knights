@@ -1,7 +1,7 @@
 """Makes pictures of materials and ornaments from painted sheets (numpy and PIL, no Blender). Knows no people."""
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, shift, uniform_filter
 
 
 def read(path):
@@ -42,6 +42,21 @@ def material(swatch, size, repeat=1, keep=.3, contrast=1.0, tint=None, gain=1.0)
     k = -(-size // repeat)
     one = resize(seamless(a), k, k)
     return np.tile(one, (repeat, repeat, 1))[:size, :size]
+
+
+def strokes(a, r):
+    """Kuwahara filter (as assets_src/ui/post.py): flat strokes, sharp borders, so an emblem is no finer than the rest."""
+    best, out, lum = None, None, a.mean(-1)
+    for sy in (-1, 1):
+        for sx in (-1, 1):
+            box = lambda x: shift(uniform_filter(x, r + 1), (sy * ((r + 1) // 2), sx * ((r + 1) // 2)), order=0, mode="nearest")
+            m = box(lum)
+            var = box(lum * lum) - m * m
+            col = np.dstack([box(a[..., i]) for i in range(3)])
+            better = var < best if best is not None else np.ones_like(var, bool)
+            best = var if best is None else np.where(better, var, best)
+            out = col if out is None else np.where(better[..., None], col, out)
+    return out
 
 
 def cut_out(a, box, level=.11):

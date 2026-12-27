@@ -624,9 +624,9 @@ def write_unit(out, uid, rig, base, states, packs, own, more=()):
     return [pre + n for n in names]
 
 
-def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
+def write(out, race, rig, looks, recolour, units, weapons, pictures=None, part=None):
     """units: id -> dict(name, make(lod) -> pieces, states, clips, scale). weapons: id -> (name, piece)."""
-    only = [a for a in sys.argv[sys.argv.index("--") + 2:]]  # build just these units while working on them
+    only = [a for a in sys.argv[sys.argv.index("--") + 2:]] if not part else list(units)  # build just these units while working on them
     os.makedirs(out, exist_ok=True)
     meta = json.load(open(out + "/meta.json")) if only or not looks else {"units": {}, "weapons": {}, "clips": {}}
     own = old_clips(out, meta)
@@ -666,6 +666,11 @@ def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
         if work:
             meta["units"][uid]["work"] = dict(zip(work, states[16:]))
         print(uid, u["name"], meta["units"][uid]["tris"], flush=True)
+    if part:  # one unit built on its own: its entry and clips are joined to the others later (kit/build.py)
+        uid = next(iter(units))
+        clips = {n: c for n, c in own.items() if n.startswith("u" + uid[3:].lower() + "_")}
+        np.savez(part, meta=json.dumps(meta["units"][uid]), loops=json.dumps({n: c[1] for n, c in clips.items()}), **{"clip_" + n: c[0] for n, c in clips.items()})
+        return
     meta["clips"] = write_clips(rig, out + "/clips.glb", own)
     for wid, (title, p) in weapons.items():
         if only and wid not in only and "weapons" not in only:
