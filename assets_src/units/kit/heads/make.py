@@ -527,7 +527,7 @@ def smooth_normals(v, f):
 
 def far(v, f, target):
     """The far level: corners within one cube of a grid become one (thin locks do not collapse otherwise)."""
-    lo, hi = .005, .15
+    lo, hi = .005, .5
     for _ in range(24):
         h = (lo + hi) / 2
         _, k = np.unique(np.floor(v / h).astype(int), axis=0, return_inverse=True)
@@ -597,9 +597,9 @@ def make(name):
         else:
             if lod == 1:
                 q = sculpt(fn, lo, hi, cell * 1.7, target, "leaf", "Head", smooth=80)
-                v, f = q["v"], q["f"]
+                v, f = plain = q["v"], q["f"]
             else:
-                v, f = far(meshes[1][0], meshes[1][3], int(target * 1.6))
+                v, f = far(*plain, int(target * 1.6))
             nor = smooth_normals(v, f)
             if callable(teeth):  # horns and the like stay at every level
                 v, f, nor = attach(v, f, nor, teeth(lod))
