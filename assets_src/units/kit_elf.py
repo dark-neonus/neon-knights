@@ -14,7 +14,9 @@ import heroes, pikemen
 from elf import HE, SHE, FIT_SHE, hands as bare_hands
 from kit import heads
 from kit.eyes import eyes, FEMALE, surface
-from elf2 import HORSE, EAGLE, FLYER, WORK
+from elf2 import HORSE, EAGLE, FLYER, WORK, GIANT_
+import giants
+from kit import elf_beast, beast_pack
 from elf import head, hands
 import atlas
 from more import HORSE_STATES
@@ -1606,10 +1608,14 @@ def u16():
     return ps + shoulder_owl() + [weapon(mushroom_basket(), "l")]
 
 
+def u11():
+    """The great bear is made by kit/elf_beast.py."""
+
+
 UNITS_ = (("E-U01", "Blade Dancer", u01), ("E-U02", "Thorn Guard", u02), ("E-U03", "Elven Archer", u03), ("E-U04", "Ranger", u04),
           ("E-U05", "Golden Knight", u05), ("E-U06", "Dendroid", u06), ("E-U07", "Great Bear", u07),
           ("E-U08", "Unicorn Knight", u08), ("E-U09", "Sun Druid", u09), ("E-U10", "Dryad", u10), ("E-U14", "Eagle Rider", u14), ("E-U15", "Elf", u15), ("E-U16", "Elf Woman", u16),
-          ("E-U12", "Elf Queen", u12), ("E-U13", "Warden", u13), ("E-U13r", "Warden on a white horse", u13r), ("E-U17", "Glaive Guard", u17))
+          ("E-U12", "Elf Queen", u12), ("E-U13", "Warden", u13), ("E-U13r", "Warden on a white horse", u13r), ("E-U17", "Glaive Guard", u17), ("E-U11", "Gigantic Bear", u11))
 
 
 def maker(fn):
@@ -1628,7 +1634,7 @@ if __name__ == "__main__":
     with open(U.OUT + "/meta.json") as f:
         OLD = __import__("json").load(f)["units"]
 
-    mine = [i for i, *_ in UNITS_]
+    mine = [i for i, *_ in UNITS_ if i != "E-U11"]  # the great beast has no cell on kit_shade.png
     drawn = "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini"
 
     def entry(uid):
@@ -1637,6 +1643,9 @@ if __name__ == "__main__":
             arms = unicorn_knight if uid == "E-U08" else captain
             return dict(name=name, beast=HORSE, make=fn(), arms=lambda lod: maker(arms)(0), states=HORSE_STATES,
                         budget=(6500, 2000, 500) if uid == "E-U08" else (8000, 2700, 900), extra={"kit": True}, source="Horse by Lyndon (CC0), adapted; " + drawn)
+        if uid == "E-U11":  # skeleton, gait, clips and deck of the old bear (giants.py), only the look is new
+            make = lambda lod: elf_beast.bear(GIANT_, K, lod, lambda l: maker(u02)(l)[:-2])
+            return dict(name=name, beast=GIANT_, make=make, states=giants.GIANT, extra=GIANT_.extra() | {"kit": True}, pack=beast_pack.pack, budget=(14000, 4000, 1200), source=drawn)
         if uid == "E-U14":
             return dict(name=name, beast=EAGLE, make=fn, states=FLYER, budget=EAGLE.BUDGET, extra={"kit": True}, source=drawn)
         states = [s.split("_", 1)[1] for s in OLD[uid]["states"][:6]]  # the same movements as before
