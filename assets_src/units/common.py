@@ -506,7 +506,7 @@ def add_mesh(w, name, d):
     d["tint"][lit] = 0
     glow = np.maximum(((u >= [x, y]) & (u <= [x + s, y + s])).all(1), shine).astype(float)
     a = {"POSITION": w.acc(d["pos"], "VEC3", minmax=True, target=34962), "NORMAL": w.acc(d["nor"], "VEC3", target=34962),
-         "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962), "TEXCOORD_1": w.acc(np.c_[d["tint"], glow], "VEC2", target=34962), "COLOR_0": w.acc(shade(d, glow, tip), "VEC4", target=34962)}
+         "TEXCOORD_0": w.acc(d["uv"], "VEC2", target=34962), "TEXCOORD_1": w.acc(np.c_[d["tint"], glow], "VEC2", target=34962), "COLOR_0": w.acc(toned(d, shade(d, glow, tip)), "VEC4", target=34962)}
     if "near" in d:  # place on the picture of baked shade
         a["TEXCOORD_2"] = w.acc(d["near"], "VEC2", target=34962)
     if d.get("j") is not None:
@@ -514,6 +514,13 @@ def add_mesh(w, name, d):
         a["JOINTS_0"], a["WEIGHTS_0"] = w.acc(np.c_[d["j"], z], "VEC4", "u1", target=34962), w.acc(np.c_[d["w"], z], "VEC4", target=34962)
     mat = 0 if w.j.get("materials") else w.add("materials", {"name": "atlas", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.8}})
     return w.add("meshes", {"name": name, "primitives": [{"attributes": a, "indices": w.acc(d["idx"], "SCALAR", "<u4", target=34963), "material": mat}]})
+
+
+def toned(d, col):
+    """Units on a kit: "lift" keeps their shade from going black, "tone" (colour a) darkens from top to bottom."""
+    if "lift" in d:
+        col[:, 0], col[:, 1], col[:, 3] = np.maximum(col[:, 0], d["lift"]), np.minimum(col[:, 1] * 1.5, 1), d["tone"]
+    return col
 
 
 def arm_piece(ps, bones, side, m):
@@ -557,7 +564,7 @@ def old_clips(out, meta):
     return got
 
 
-def bake_shade(d, path, size=2048, samples=56, reach=.22):
+def bake_shade(d, path, size=2048, samples=56, reach=.22, margin=8):
     """Soft shade of a hero from close by: his mesh gets UVs of its own and Cycles bakes how open every spot lies to the sky."""
     import bpy
     from body import unwrap
@@ -585,10 +592,10 @@ def bake_shade(d, path, size=2048, samples=56, reach=.22):
     n.image, m.node_tree.nodes.active = im, n
     me.materials.append(m)
     sc.render.engine, sc.cycles.samples, sc.cycles.device = "CYCLES", samples, "CPU"
-    sc.render.threads_mode, sc.render.threads = "FIXED", 5
+    sc.render.threads_mode, sc.render.threads = "FIXED", 4
     sc.world = sc.world or bpy.data.worlds.new("w")
     sc.world.light_settings.distance = reach  # folds and seams darken, a cloak half an arm away does not
-    bpy.ops.object.bake(type="AO", margin=8, margin_type="EXTEND")
+    bpy.ops.object.bake(type="AO", margin=margin, margin_type="EXTEND")
     a = np.empty(size * size * 4, "f4")
     im.pixels.foreach_get(a)
     a = a.reshape(size, size, 4)[::-1, :, 0]
@@ -651,7 +658,8 @@ def write(out, race, rig, looks, recolour, units, weapons, pictures=None):
                 made = [x for x in made if not (x[0] if isinstance(x, tuple) else x).get("far")]
             if lod == 0:  # seen from close by, so they keep four times the detail
                 write_arms(f"{out}/{uid}-arms.glb", [shrink(x[0], 4 * x[1]) if isinstance(x, tuple) else x for x in made])
-            packs.append(U.pack(fit_budget(made, budget)))
+            made = fit_budget(made, budget)
+            packs.append(u["pack"](made, lod) if "pack" in u else U.pack(made))
         work = u.get("work", {})  # what a peasant does all day: name -> clip
         states = write_unit(out, uid, rig, rig.made, u["states"], packs, own, list(work.values()))
         meta["units"][uid] = {"name": u["name"], "race": race, "tris": [len(d["idx"]) // 3 for d in packs], "clips": list(dict.fromkeys(states)), "states": states[:16], "source": u["source"], **u.get("extra", {})}

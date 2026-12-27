@@ -367,15 +367,15 @@ def shade(d, light=None, tip=None):
 def _forms():
     F = Form
     out = {
-        # Humans: drilled soldiers; the great ones broad, the wizards tall and stout.
-        "H-U01": F(sway=.03, speed=4.0),
-        "H-U02": F(hips=(1.05, 1, 1.05), belly=(1.06, .98, 1.06), chest=(1.08, .98, 1.08), leg=(.95, 1.10), arm=(1, 1.08), stance=.03, speed=3.4, sway=.02),
+        # Humans: the seven foot units are of natural build (their armour makes them heavy); the wizards tall and stout.
+        "H-U01": F(belly=(.94, 1, .95), chest=(.93, 1, .94), shoulder=.97, arm=(1, .94), leg=(1.03, .95), head=.95, sway=.03, speed=4.0),
+        "H-U02": F(chest=(.98, 1, .98), leg=(1.02, 1.0), head=.95, stance=.01, speed=3.4, sway=.02),
         "H-U17": F(hips=(1.08, 1, 1.08), belly=(1.09, .98, 1.09), chest=(1.12, .99, 1.10), shoulder=1.04, leg=(.95, 1.13), arm=(1.02, 1.12), stance=.035, speed=3.4, sway=.02),
-        "H-U03": F(belly=(.92, 1.02, .92), chest=(.94, 1.02, .92), leg=(1.05, .92), arm=(1.03, .92), head=.97, speed=4.0, lean=.05),
-        "H-U04": F(hips=(1.10, .98, 1.12), belly=(1.12, .96, 1.20), chest=(1.06, .96, 1.10), leg=(.88, 1.10), arm=(.96, 1.08), head=1.04, stance=.03, speed=3.4, sway=.05, hunch=.08),
-        "H-U05": F(chest=(1.10, 1.02, 1.08), belly=(1.04, 1, 1.04), arm=(1.02, 1.08), leg=(1.0, 1.08), head=.95, stance=.03, speed=2.67, sway=.05, heft=.5),
-        "H-U06": F(hips=(1.10, 1, 1.10), belly=(1.14, .98, 1.14), chest=(1.24, 1.02, 1.18), shoulder=1.12, arm=(1.05, 1.18), leg=(.93, 1.20), foot=1.12, head=.90, neck_=.9, stance=.07, speed=1.87, sway=.09, bob=.012, breath=.018, heft=1.0, two=True),
-        "H-U07": F(hips=(1.14, 1, 1.14), belly=(1.14, 1, 1.14), chest=(1.30, 1.06, 1.22), shoulder=1.18, arm=(1.08, 1.22), leg=(.95, 1.22), foot=1.15, head=.80, neck_=.9, stance=.08, speed=.96, slow=1.15, sway=.13, bob=.020, breath=.026, heft=1.5, two=True),
+        "H-U03": F(belly=(.90, 1.02, .90), chest=(.91, 1.02, .92), leg=(1.05, .92), arm=(1.02, .90), head=.94, speed=4.0, lean=.05),
+        "H-U04": F(chest=(.98, .99, 1.0), arm=(.99, 1.0), leg=(1.0, 1.0), head=.96, stance=.01, speed=3.4, sway=.05, hunch=.05),
+        "H-U05": F(chest=(1.02, 1.02, 1.02), arm=(1.02, 1.02), leg=(1.04, 1.02), head=.94, stance=.01, speed=2.67, sway=.05, heft=.5),
+        "H-U06": F(chest=(1.10, 1.03, 1.08), shoulder=1.08, arm=(1.04, 1.08), leg=(1.04, 1.08), foot=1.05, head=.95, stance=.04, speed=1.87, sway=.09, bob=.012, breath=.018, heft=1.0, two=True),
+        "H-U07": F(chest=(1.06, 1.04, 1.04), shoulder=1.08, arm=(1.05, 1.06), leg=(1.07, 1.04), head=.93, stance=.03, speed=.96, slow=1.15, sway=.13, bob=.020, breath=.026, heft=1.5, two=True),
         "H-U09": F(belly=(.94, 1.04, .94), chest=(.94, 1.06, .94), leg=(1.08, .95), arm=(1.05, .95), hunch=.16, speed=2.4, swing=.62, sway=.05, breath=.016),
         "H-U10": F(hips=(1.12, .98, 1.14), belly=(1.16, .98, 1.22), chest=(1.14, 1, 1.12), leg=(.94, 1.12), arm=(1, 1.10), head=1.05, speed=2.4, swing=.60, sway=.09, breath=.020),
         "H-U12": F(chest=(1.10, 1.03, 1.06), shoulder=1.05, arm=(1.02, 1.06), leg=(1.03, 1.05), head=.97, speed=2.93, sway=.04, breath=.016, heft=.6),

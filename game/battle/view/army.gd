@@ -26,7 +26,7 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	var size := sim.map_size()
 	for team in 2:
 		var lib := libs[team]
-		for m in [lib.material, lib.ghost]: m.set_shader_parameter("chill", CHILL[races[1 - team]])
+		for m in [lib.material, lib.ghost, lib.kit].filter(func(x: ShaderMaterial) -> bool: return x != null): m.set_shader_parameter("chill", CHILL[races[1 - team]])
 		for kind in KINDS + 5: # after the kinds: captain with his bow, peasant man and woman with hoe and hammer
 			var folk := 14 + (kind - KINDS - 1) / 2; var tool: String = ["H-W13", "H-W14"][(kind - KINDS - 1) % 2]
 			var id := lib.id_of(kind if kind < KINDS else 12 if kind == KINDS else folk)
