@@ -42,7 +42,7 @@ def body(K, b):
     tusk, ear = old_parts(p["v"])
     stay = ~(tusk[p["f"]].all(1) | ear[p["f"]].all(1))
     p = {**p, **{k: p[k][stay] for k in ("f", "uv", "tint")}}
-    p = shrink(p, K.n(3000, 950, 190))
+    p = shrink(p, K.n(3000, 800, 150))
     x, y, z = (p["v"][p["f"]][..., i] for i in range(3))
     t = p["v"][p["f"]]
     up = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
@@ -263,76 +263,156 @@ def sun(K, c, r, face, n):
     return ps
 
 
+def laid(K, p, dark=False):
+    """Stone courses by height, the same on every piece."""
+    y = p["v"][p["f"]][..., 1]
+    p["uv"] = K.fit_uv("stone", np.stack([np.full(y.shape, .75 if dark else .25), np.clip((2.30 - y) / .90, 0, 1)], -1))
+    return p
+
+
+def box(K, x0, x1, y0, y1, z0, z1, mat="stone", dark=False):
+    v = np.array([(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float)
+    quads = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    if K.lod:
+        quads = [q for q in quads if q != (0, 4, 5, 1)]  # no one looks at it from below
+    p = K.piece(v, [t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))], mat, w="spine_03", smooth=8)
+    return laid(K, p, dark) if mat == "stone" else p
+
+
+def spire(K, x, y, z, r, h, mat="stone"):
+    a = np.arange(4) * np.pi / 2 + np.pi / 4
+    v = np.array([(x + np.sin(t) * r, y, z + np.cos(t) * r) for t in a] + [(x, y + h, z)])
+    p = K.piece(v, [(i, (i + 1) % 4, 4) for i in range(4)], mat, w="spine_03", smooth=8)
+    return laid(K, p) if mat == "stone" else p
+
+
+def arch(K, at, way, wide, tall, mat):
+    """A pointed door or window lying on a wall; way: where the wall looks."""
+    way = np.array(way, float)
+    side = np.array((way[2], 0, -way[0]))
+    pts = [(-.5, 0), (.5, 0), (.5, .62), (.28, .87), (0, 1), (-.28, .87), (-.5, .62)]
+    if K.lod:
+        pts = [(-.5, 0), (.5, 0), (.5, .62), (0, 1), (-.5, .62)]
+    v = np.array([np.array(at) + side * u * wide + (0, t * tall, 0) for u, t in pts])
+    return K.piece(v, [(0, i, i + 1) for i in range(1, len(v) - 1)], mat, w="spine_03", smooth=8)
+
+
+def glass(K, at, way, wide, tall):
+    """A window with light behind it in a frame of pale stone."""
+    way = np.array(way, float)
+    out = [burning(arch(K, np.array(at) + way * .006, way, wide, tall, "flame"))]
+    if K.lod < 2:
+        out.append(laid(K, arch(K, np.array(at) + way * .003 - (0, .012, 0), way, wide * 1.45, tall * 1.2, "stone")))
+    return out
+
+
+def crenels(K, a, c, y, thick, step):
+    """Merlons along the top of a wall from a to c, (x, z) each."""
+    a, c = np.array(a, float), np.array(c, float)
+    long = np.linalg.norm(c - a)
+    n = max(int(round(long / step)), 1)
+    d = (c - a) / long
+    out = []
+    for i in range(n):
+        m = a + d * long * (i + .5) / n
+        half = np.abs(d) * long / n * .29 + np.abs(d[::-1]) * thick / 2
+        out.append(box(K, m[0] - half[0], m[0] + half[0], y, y + .045, m[1] - half[1], m[1] + half[1]))
+    return out
+
+
+def tower(K, x, z, base, top, r, tall):
+    """A square tower, stepped, with a stone spire and a gold tip."""
+    ps = [box(K, x - r, x + r, base, top, z - r, z + r)]
+    if K.lod == 0:
+        ps.append(box(K, x - r * 1.25, x + r * 1.25, base, base + .10, z - r * 1.25, z + r * 1.25, dark=True))
+    if K.lod < 2:
+        ps.append(box(K, x - r * 1.22, x + r * 1.22, top - .03, top, z - r * 1.22, z + r * 1.22))
+    if K.lod == 0:
+        ps += [arch(K, (x + np.sign(x) * (r + .002), top - .17, z), (np.sign(x), 0, 0), r * .8, .11, "black")]
+    ps.append(spire(K, x, top, z, r * 1.25, tall))
+    ps.append(spire(K, x, top + tall * .66, z, r * .50, tall * .50, "gold"))
+    return ps
+
+
 def chapel(K, b):
-    """The deck with its rail, pinnacles and at the back a chapel wall of three pointed arches under a gable with the sun."""
+    """A small Gothic castle: the keep over the rump with its gate and sun, six towers, breast-high walls with merlons on a
+    wooden balcony. Everything solid stands outside the room of the riders."""
     x, y, hz, cz = b.deck
-    z0, z1 = cz - hz - .02, cz + hz + .02
-    ps = [K.tube([(0, y - .055, z0), (0, y - .055, z1)], [x + .03, x + .03], "leather", 4, w="spine_03", flat=.12, up=(0, 1, 0), smooth=10)]
-    stone = "stone"
-
-    def post(px, pz, top, r, spire):
-        out = [K.tube([(px, y - .08, pz), (px, top, pz)], [r, r * .9], stone, 4, w="spine_03", smooth=10),
-               K.tube([(px, top, pz), (px, top + .025, pz), (px, top + spire, pz)], [r * 1.35, r * 1.2, .001], "slate", 4, w="spine_03", smooth=10)]
-        if K.lod == 0:
-            out.append(K.ball((px, top + spire, pz), .013, .013, .013, "gold", 6, 4, w="spine_03"))
-        return out
-    X = x + .015
+    z0, z1 = cz - hz, cz + hz
+    kx, back, front = .28, z0 - .34, z0 - .02  # the keep
+    top = y + .42
+    wx = x + .045  # the middle of the side walls
+    step = K.n(.095, .17, .28)
+    ps = []
+    # The balcony: floor, a thick wooden edge and slanted beams under it.
+    ps.append(box(K, -x - .09, x + .09, y - .055, y, back - .03, z1 + .09, "timber"))
+    if K.lod < 1:
+        for s in (-1, 1):
+            for z in np.linspace(back + .10, z1 + .02, K.n(6, 4)):
+                ps.append(K.tube([(s * (x + .075), y - .04, z), (s * (x - .06), y - .19, z)], [.026, .020], "timber", 4, w="spine_03"))
+            if K.lod == 0:
+                ps += [box(K, s * (x + .10) - .012, s * (x + .10) + .012, y - .075, y + .035, z - .014, z + .014, "timber") for z in np.linspace(back, z1 + .07, 9)]
+        ps.append(K.tube([(0, y - .05, back + .02), (0, y - .22, back + .24)], [.05, .04], "timber", 4, w="spine_03"))
+    # The keep.
+    ps.append(box(K, -kx, kx, y, top, back, front))
+    ps.append(box(K, -kx - .018, kx + .018, y, y + .07, back - .018, front + .012, dark=True))
+    if K.lod < 2:
+        ps.append(box(K, -kx - .018, kx + .018, top - .035, top, back - .018, front + .012))
+    for a, c in (((-kx, front), (kx, front)), ((-kx, back), (kx, back)), ((-kx, back), (-kx, front)), ((kx, back), (kx, front))):
+        ps += crenels(K, a, c, top, .035, step)
+    ps.append(arch(K, (0, y + .005, front + .016), (0, 0, 1), .135, .225, "timber"))  # the gate
+    if K.lod < 2:
+        ps.append(laid(K, arch(K, (0, y, front + .014), (0, 0, 1), .185, .265, "stone")))
     for s in (-1, 1):
-        ps += post(s * X, z0, 1.86, .040, .20) + post(s * X, z1, 1.66, .032, .12)
-        ps.append(K.tube([(s * X, y + .13, z0), (s * X, y + .13, z1)], [.014, .014], "gold", K.n(5, 4, 3), w="spine_03"))
-        if K.lod < 2:
-            ps += [K.tube([(s * X, y - .02, pz), (s * X, y + .13, pz)], [.012, .012], stone, 4, w="spine_03") for pz in np.linspace(z0, z1, K.n(6, 4))[1:-1]]
-    for px in (-.115, .115) if K.lod < 1 else ():
-        ps += post(px, z0, 1.84, .030, .14)
-    for a, c in ((-X, -.115), (-.115, .115), (.115, X)) if K.lod < 2 else ():  # the arches
-        m, w = (a + c) / 2, (c - a) / 2
-        ps.append(K.tube([(a, 1.68, z0), (a + w * .30, 1.76, z0), (m, 1.83, z0), (c - w * .30, 1.76, z0), (c, 1.68, z0)], .024, stone, 4, w="spine_03", smooth=10))
-        if K.lod < 2:
-            ps.append(K.tube([(a, 1.82, z0), (c, 1.82, z0)], .026, stone, 4, w="spine_03", smooth=10))
-    zm = z0 + .17
-
-    def gable(z, face, sunned):
-        g = np.array(((-.17, 1.86, z), (.17, 1.86, z), (0, 2.12, z)))
-        v = np.vstack([g + (0, 0, .020), g - (0, 0, .020)])
-        out = [K.piece(v, [(0, 1, 2), (3, 5, 4), (0, 2, 5), (0, 5, 3), (2, 1, 4), (2, 4, 5), (1, 0, 3), (1, 3, 4)], stone, w="spine_03", smooth=10)]
-        if K.lod < 2:
-            out.append(K.tube([g[0], g[2], g[1]], .016, "gold", 4, w="spine_03", smooth=10))
-        return out + (sun(K, (0, 1.95, z + face * .030), .056, face, K.n(12, 0)) if sunned and (face > 0 or K.lod == 0) else [])
-    ps += gable(z0, -1, True) + gable(zm, 1, True)
-    for s in (-1, 1):  # side walls with a lancet window, the roof and the pointed arch of the front
-        wall = [(z0, y - .02), (zm, y - .02), (zm, 1.80), (z0, 1.80)]
-        a_ = np.array([(s * (X + .012), h, z) for z, h in wall])
-        b_ = a_ - (s * .030, 0, 0)
-        f = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (3, 2, 6), (3, 6, 7), (1, 5, 6), (1, 6, 2), (0, 3, 7), (0, 7, 4)]
-        ps.append(K.piece(np.vstack([a_, b_]), [q if s < 0 else q[::-1] for q in f], stone, w="spine_03", smooth=8))
-        mid = (z0 + zm) / 2
-        win = np.array([(mid - .030, 1.56), (mid + .030, 1.56), (mid + .030, 1.67), (mid, 1.735), (mid - .030, 1.67)])
-        v = np.array([(s * (X + .016), h, z) for z, h in win])
-        f = [(0, 1, 2), (0, 2, 3), (0, 3, 4)]
-        ps.append(K.piece(v, [q[::-1] if s > 0 else q for q in f], "black", w="spine_03", smooth=8))
-        roof = [[(s * (X + .045), 1.80, z), (s * X * .5, 1.99, z), (0, 2.10, z)] for z in (z0, zm)]
-        ps.append(K.cloth(roof, "slate", out=(s, 1, 0), w="spine_03", gap=.012, smooth=10))
-        ps.append(K.tube([(s * X, 1.66, zm), (s * X * .6, 1.80, zm), (0, 1.90, zm)], .022, stone, 4, w="spine_03", smooth=10))
+        ps += glass(K, (s * .175, y + .11, front), (0, 0, 1), .070, .21)
+        for z in np.linspace(front - .085, back + .085, K.n(3, 2, 1)):
+            ps += glass(K, (s * kx, y + .12, z), (s, 0, 0), .062, .20)
+    ps += sun(K, (0, y + .50, front + .025), .082, 1, K.n(16, 12, 6))
+    if K.lod < 2:
+        ps += sun(K, (0, y + .50, front + .024), .082, -1, 0)
+    # Towers: two tall ones at the keep, two half way, two at the front corners.
+    for s in (-1, 1):
+        ps += tower(K, s * (kx + .075), front - .03, y - .05, y + .57, .048, .21)
+        ps += tower(K, s * (wx + .018), z0 + hz * .98, y - .05, y + .34, .036, .15)
+        ps += tower(K, s * (wx + .018), z1 + .045, y - .05, y + .30, .040, .15)
+    # Walls between them.
+    for s in (-1, 1):
+        ps.append(box(K, s * wx - .017, s * wx + .017, y, y + .125, front - .03, z1 + .045))
+        ps += crenels(K, (s * wx, front + .02), (s * wx, z0 + hz - .03), y + .125, .034, step)
+        ps += crenels(K, (s * wx, z0 + hz + .03), (s * wx, z1), y + .125, .034, step)
+    ps.append(box(K, -wx, wx, y, y + .125, z1 + .028, z1 + .062))
+    ps += crenels(K, (-wx + .05, z1 + .045), (wx - .05, z1 + .045), y + .125, .034, step)
+    if K.lod < 2:  # flying buttresses and their bells
+        for s in (-1, 1):
+            px = s * (wx + .016)
+            line = [(px, y + .50, front - .02), (px, y + .47, front + .10), (px, y + .40, z0 + hz * .62), (px, y + .30, z0 + hz * .98)]
+            ps.append(laid(K, K.tube(line, [.026, .024, .022, .022], "stone", 4, w="spine_03", smooth=8)))
+            z = z0 + hz * .45
+            ps.append(K.tube([(px, y + .42, z), (px, y + .375, z)], .006, "dark", 3, w="spine_03"))
+            ps.append(K.tube([(px, y + .385, z), (px, y + .365, z), (px, y + .30, z), (px, y + .285, z)], [.008, .026, .034, .046], "gold", K.n(8, 5), w="spine_03", smooth=30))
     return [on(b, p, "body") for p in ps]
 
 
 def banners(K, b):
-    """A lion banner on each side wall of the chapel and a pennant at the back."""
+    """A lion banner on each long side of the keep and a flag on one of the tall towers."""
     x, y, hz, cz = b.deck
-    z = cz - hz - .02
+    z = cz - hz - .19
     ps = []
     for s in (-1, 1):
-        rows = [[(s * (x + .045), 1.77 - .34 * t - (.035 if t == 1 and j % 2 else 0), z + (.035 + .055 * j if s < 0 else .145 - .055 * j)) for j in range(3)] for t in np.linspace(0, 1, K.n(4, 3, 2))]
+        px = s * (x + .105)
+        rows = [[(px, y + .24 - .50 * t - (.045 if t == 1 and j % 2 else 0), z - s * (-.085 + .085 * j)) for j in range(3)] for t in np.linspace(0, 1, K.n(4, 3, 2))]
         ps.append(K.cloth(rows, "ramp_w", out=(s, 0, 0), w="spine_03", gap=.006, fit=True))
-    if K.lod < 2:
-        px = x + .015
-        ps.append(K.cloth([[(px, 2.14, z), (px, 2.135, z - .10), (px, 2.12, z - .24)], [(px, 2.06, z), (px, 2.085, z - .10), (px, 2.115, z - .24)]], "wool", out=(1, 0, 0), w="spine_03", gap=.006))
-        ps.append(K.tube([(px, 2.04, z), (px, 2.17, z)], .006, "gold", 4, w="spine_03"))
+        if K.lod < 2:
+            ps.append(K.tube([(s * .28, y + .25, z - .11), (px + s * .01, y + .25, z - .11)], .008, "gold", 4, w="spine_03"))
+            ps.append(K.tube([(px, y + .25, z - .115), (px, y + .25, z + .115)], .008, "gold", 4, w="spine_03"))
+    tx, tz, h = -(.28 + .075), cz - hz - .05, y + .78
+    ps.append(K.cloth([[(tx, h + .10, tz), (tx, h + .11, tz - .11), (tx, h + .08, tz - .27)], [(tx, h + .01, tz), (tx, h + .04, tz - .11), (tx, h + .065, tz - .27)]], "wool", out=(1, 0, 0), w="spine_03", gap=.006))
+    ps.append(K.tube([(tx, h - .08, tz), (tx, h + .12, tz)], .007, "gold", 3, w="spine_03"))
     return [on(b, p, "body") for p in ps]
 
 
 def dressed(K, b, driver):
-    ps = [body(K, b)] + ears(K, b) + tusks(K, b) + mask(K, b) + cloth_of(K, b, -.56, .20, .66) + opened(saddle(K, b), .7) + plates(K, b) + legs(K, b) + nails(K, b) + opened(chapel(K, b)) + opened(banners(K, b))
+    ps = [body(K, b)] + ears(K, b) + tusks(K, b) + mask(K, b) + opened(cloth_of(K, b, -.56, .20, .66), .85) + opened(saddle(K, b), .7) + plates(K, b) + legs(K, b) + nails(K, b) + opened(chapel(K, b)) + opened(banners(K, b))
     if K.lod < 2:
-        ps += [flank(K, b, s, -.34, -.02, .70, 1.10, "ramp_w") for s in (-1, 1)]
+        ps += opened([flank(K, b, s, -.34, -.02, .70, 1.10, "ramp_w") for s in (-1, 1)], .85)
     return [{**p, "keep": True} for p in ps] + b.driver(driver, K.lod)

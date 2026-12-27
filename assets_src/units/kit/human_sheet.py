@@ -116,11 +116,11 @@ def main(out):
     flat = lambda c: np.ones((128, 64, 3)) * np.array(c) / 255
     p["hide"] = flat((75, 69, 62)) * np.linspace(.45, 1.0, 64)[None, :, None]  # the elephant: warm grey, dark to light across
     p["ivory"] = flat((186, 170, 134))
-    noise = np.random.default_rng(7).uniform(.84, 1.08, (16, 8))
-    course = np.kron(noise, np.ones((8, 8)))
-    course[::8] *= .72
-    p["stone"] = flat((76, 68, 56)) * course[..., None]  # weathered courses
-    p["slate"] = flat((32, 38, 54))
+    course = np.ones((128, 64))  # calm courses of great blocks; the right half is the darker stone of the foot
+    course[20::21] = .74
+    course[:, 32:] *= .68
+    p["stone"] = flat((108, 96, 78)) * course[..., None]
+    p["timber"] = flat((62, 32, 24)) * np.where(np.arange(64) % 16 < 2, .6, 1.0)[None, :, None]  # dark red-brown planks
     p["ice"] = S.resize(m(steel, keep=.1, contrast=1.3, tint=(182, 212, 232)), 256, 256)
     p["icerobe"] = S.resize(m(wool, repeat=2, contrast=.25, tint=(68, 94, 124)), 256, 256)
     p["wing"] = plumes(512)
