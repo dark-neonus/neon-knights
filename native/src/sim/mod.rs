@@ -476,6 +476,8 @@ struct Front {
     men: u32,
     /// Besiegers: how many they were when they stormed.
     hold: u32,
+    /// And how many of each side had fallen by then.
+    fell: [u32; 2],
 }
 const MARCH: u8 = 0;
 const FORM: u8 = 1;

@@ -258,7 +258,8 @@ impl Sim {
                         engaged[h] += b.n;
                         let h = away[h];
                         let p = if off(h.at, b.at) < 170.0 { h.at } else { ahead_of(&h, b.at) };
-                        if q.job != MEET || to.is_none_or(|t| off(t, p) > 45.0) {
+                        // Who has got there and sees nobody goes on to where they are now.
+                        if q.job != MEET || to.is_none_or(|t| off(t, p) > 45.0 || off(t, b.at) < 20.0 && off(t, p) > 8.0) {
                             way = self.way_to(p, 0.0);
                         }
                     }
@@ -730,6 +731,7 @@ impl Sim {
                 }
                 if main && (ready && hole && fresh || q.time > PATIENCE * 30) {
                     (q.stage, q.time, q.hold) = (STORM, 0, men[0]);
+                    q.fell = [self.kills[1 - team], self.kills[team]];
                     self.order(m, team, ASSAULT, goal);
                     self.tell(What::Cry, [q.at.0, self.terrain.height(q.at.0, q.at.1), q.at.1], -1.0, team as f32);
                 }
@@ -740,8 +742,12 @@ impl Sim {
                 for s in m.squads.iter_mut().filter(|s| s.team as usize == team && s.goal == goal && s.job == ATTACK && s.to == 0 && !s.bold) {
                     s.bold = self.units.get((s.lead as usize).wrapping_sub(1)).is_none_or(|u| edge(u.pos[0], u.pos[2]) < CAMP + 40.0);
                 }
-                // Fresh men gather for a second wave.
-                if q.time > 25 * 30 && m.pool[team] > 20 && men[0] * 3 < q.hold {
+                // Fresh men gather for a second wave. They come back so fast that the fallen are counted too: as many as went in,
+                // two for each of theirs, and hardly anybody at the flag, is a storm turned back.
+                let lost = [self.kills[1 - team] - q.fell[0].min(self.kills[1 - team]), self.kills[team] - q.fell[1].min(self.kills[team])];
+                let f = m.flags[goal].pos;
+                let beaten = lost[0] >= q.hold.max(40) && lost[0] > 2 * lost[1] && self.around(f.0, f.1, 40.0)[team] < 8;
+                if q.time > 25 * 30 && m.pool[team] > 20 && (men[0] * 3 < q.hold || beaten) {
                     (q.stage, q.time, q.hold) = (FORM, 0, 1);
                     self.order(m, team, REGROUP, goal);
                 }
@@ -816,7 +822,8 @@ impl Sim {
                 let side = (face.1, -face.0);
                 (at.0 + face.0 * deep + side.0 * across, at.1 + face.1 * deep + side.1 * across)
             }
-            STORM if !ranged && s.wing != 0 && castle.is_none() && far(f) > 27.0 => {
+            // Out on the flank and then in: who has got there turns to the flag, or he would wait there for ever.
+            STORM if !ranged && s.wing != 0 && castle.is_none() && far(f) > 27.0 && (u.pos[0] - f.0) * q.face.0 + (u.pos[2] - f.1) * q.face.1 < -8.0 => {
                 let k = if s.wing == 1 { -30.0 } else { 30.0 };
                 (f.0 - q.face.0 * 6.0 + side.0 * k, f.1 - q.face.1 * 6.0 + side.1 * k)
             }

@@ -15,6 +15,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Pikemen join the armies of all three peoples, taking part of the legionaries' share, and can be played. Their pikes of 4 metres stop a rider or mounted captain who charges them from the front and hurt him; in groups they close their shields in the front row and hold gates and breaches. Strong only in front: weak from the sides and behind and alone up close, slow, no running.
 - Models of pikemen for all three peoples: heavy armour, a shield as tall as a man and a pike of 4 metres.
 - Sieges start a short walk from the castle: besiegers wait in several places around it, out of bow shot of the walls, and return there; the garrison is split over several places inside.
+- Besiegers whose storm is beaten back think again instead of feeding the walls for ever, and the last men of a battle no longer stand waiting on a flank or at an empty meeting place.
 - Soldiers are offered in groups with headings (people, foot, bows, mages, riders and flyers, giants, hero), the weakest first.
 - A fallen player looks down on the place from above, not from inside the bodies, walls or ground.
 - Compass: a castle and the flag of its keep are one mark; crowded marks close up, the nearest on top.
