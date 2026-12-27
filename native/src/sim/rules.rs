@@ -28,7 +28,9 @@ impl Sim {
         let mut squads = vec![];
         self.squad_kind.clear();
         for team in 0..2u8 {
-            let base = self.base[team as usize];
+            // They wait in many places, squad by squad.
+            let homes = self.homes(team);
+            let home = |k: usize| homes[k * 7 % homes.len()];
             // Every captain has a group of all kinds; the others stand in squads of one kind.
             let led = groups::with_captains(&counts[team as usize]);
             let (first, caps) = (squads.len(), counts[team as usize].get(groups::CAPTAIN as usize).map_or(0, |n| *n as usize));
@@ -41,8 +43,10 @@ impl Sim {
                 let count = if kind == HERO as usize { (*count).min(1) } else { *count } as usize;
                 let led = if kind == groups::CAPTAIN as usize { count } else { led[kind].min(count) };
                 for i in 0..led {
-                    let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;
-                    self.units[id].squad = (first + if led == caps && kind == groups::CAPTAIN as usize { i } else { next % caps }) as u32;
+                    let squad = (first + if led == caps && kind == groups::CAPTAIN as usize { i } else { next % caps }) as u32;
+                    let p = home(squad as usize);
+                    let id = self.spawn(team, kind as u8, p.0, p.1, 13.0) as usize;
+                    self.units[id].squad = squad;
                     next += (kind != groups::CAPTAIN as usize) as usize;
                 }
                 for i in 0..count - led {
@@ -50,15 +54,23 @@ impl Sim {
                         squads.push(Squad { team, loose: caps > 0, ..Default::default() });
                         self.squad_kind.push(kind as u8);
                     }
-                    let id = self.spawn(team, kind as u8, base.0, base.1, 26.0) as usize;
+                    let p = home(squads.len() - 1);
+                    let id = self.spawn(team, kind as u8, p.0, p.1, 10.0) as usize;
                     self.units[id].squad = squads.len() as u32 - 1;
                 }
             }
         }
         let most = counts.iter().map(|c| c.iter().sum::<u32>() as i32).max().unwrap_or(0);
-        self.game = Some(Match { flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        self.game = Some(Match { flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 900.0, 900.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
+        // Who shoots from the walls is there from the beginning.
+        let t = self.terrain.clone();
+        for u in self.units.iter_mut().filter(|u| u.alive && u.post != NONE) {
+            let p = &t.works.castles[u.post as usize / 4096].posts[u.post as usize % 4096];
+            u.pos = [p.at.0, t.works.decks[p.deck as usize].height(p.at.0, p.at.1), p.at.1];
+            (u.prev, u.deck) = (u.pos, p.deck);
+        }
     }
 
     /// True once a match with other rules than Conquest has its winner; 2 is a draw.
@@ -84,6 +96,7 @@ impl Sim {
 
     pub(super) fn step_match(&mut self) {
         let Some(mut m) = self.game.take() else { return };
+        self.step_ways(&m);
         if self.tick % 15 == 0 {
             self.lead(&mut m);
             self.plan(&mut m);
@@ -124,7 +137,14 @@ impl Sim {
             }
             m.pool[team as usize] -= 1;
             let goal = m.flags[m.squads[squad as usize].goal].pos;
-            let p = self.gather(&m, team, goal);
+            let mut p = self.gather(&m, team, goal);
+            if p == self.base[team as usize] || self.owners.iter().zip(&self.terrain.works.castles).any(|(o, c)| *o == team && c.flag == p) {
+                // From all over the castle or the camp, but not into the arms of the enemy.
+                let safe: Vec<_> = self.homes(team).into_iter().filter(|p| self.around(p.0, p.1, 45.0)[1 - team as usize] == 0).collect();
+                if !safe.is_empty() {
+                    p = safe[(self.rand() * safe.len() as f32) as usize % safe.len()];
+                }
+            }
             let id = self.spawn(team, kind, p.0, p.1, 12.0) as usize;
             self.units[id].squad = squad;
         }
@@ -144,10 +164,11 @@ impl Sim {
                 }
             }
         }
-        let orders = self.tick % 75 == 0;
         self.game = Some(m);
-        if orders {
+        if self.tick % 30 == 0 {
             self.command();
+        }
+        if self.tick % 75 == 0 {
             self.man_walls();
         }
         if self.tick % 10 == 0 {

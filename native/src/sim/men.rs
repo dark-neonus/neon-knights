@@ -215,7 +215,7 @@ impl Sim {
                 up = Some((p.deck, p.at));
             } else if (self.tick + i as u32) % 30 == 0 {
                 let guard = self.game.as_ref().filter(|_| u.squad != NONE).is_none_or(|m| {
-                    let f = m.flags[m.squads[u.squad as usize].goal].pos;
+                    let Some((f, _)) = self.aim(m, &u) else { return false };
                     // Who has begun to hunt goes on, or he turns back at the edge of the yard for ever.
                     (f.0 - u.pos[0]).hypot(f.1 - u.pos[2]) < if u.hunt == NONE { 22.0 } else { 150.0 }
                 });
@@ -244,9 +244,9 @@ impl Sim {
             !t.alive || t.team == u.team
         };
         if (self.tick + i as u32) % 6 == 0 {
-            let front = self.game.as_ref().filter(|_| u.squad != NONE && u.post == NONE).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal));
-            // In the line he keeps his place, drawing back he only defends himself.
-            let sight = match front.map_or(MARCH, |q| q.stage) { FORM => 14.0f32.min(skill.sight), DRAW_BACK => 4.0, _ => skill.sight };
+            let front = self.game.as_ref().filter(|_| u.squad != NONE && u.post == NONE).and_then(|m| m.front(&m.squads[u.squad as usize]));
+            // In the line he keeps his place.
+            let sight = match front.map_or(MARCH, |q| q.stage) { FORM => 14.0f32.min(skill.sight), _ => skill.sight };
             // In a group nobody runs ahead; without their captain they are at a loss.
             let sight = if group.is_some() { sight.min(groups::BREAK) } else if waver { sight.min(8.0) } else { sight };
             // Whoever is shot at looks further for the bowman.
@@ -346,16 +346,16 @@ impl Sim {
                 want = self.climb(&u, deck);
             }
         } else {
-            let goal = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty()).map(|m| &m.flags[m.squads[u.squad as usize].goal]);
+            let goal = self.game.as_ref().and_then(|m| self.aim(m, &u));
             // Near his flag every man has his own place on guard.
             let post = goal.map(|f| {
                 let (a, d) = ((u.seed % 628) as f32 * 0.01, 2.5 + (u.seed / 628 % 80) as f32 * 0.1);
-                [f.pos.0 + a.sin() * d - u.pos[0], f.pos.1 + a.cos() * d - u.pos[2]]
+                [f.0.0 + a.sin() * d - u.pos[0], f.0.1 + a.cos() * d - u.pos[2]]
             });
             let left = post.map_or(f32::MAX, |p| p[0].hypot(p[1]));
-            let level = goal.is_none_or(|f| (terrain.height(f.pos.0, f.pos.1) - u.pos[1]).abs() < 3.0);
+            let level = goal.is_none_or(|f| (terrain.height(f.0.0, f.0.1) - u.pos[1]).abs() < 3.0);
             // Forming up the captain keeps to his place instead of going for the enemy.
-            let holds = self.game.as_ref().filter(|_| leads).and_then(|m| m.fronts.get(u.team as usize * m.flags.len() + m.squads[u.squad as usize].goal)).is_some_and(|q| matches!(q.stage, FORM | DRAW_BACK));
+            let holds = self.game.as_ref().filter(|_| leads).and_then(|m| m.front(&m.squads[u.squad as usize])).is_some_and(|q| q.stage == FORM);
             let order = group.and_then(|s| if leads { self.ahead(&u, s, if holds { 0.0 } else { skill.sight }) } else { self.beside(&u, s) });
             let station = order.or_else(|| self.game.as_ref().filter(|_| u.squad != NONE && u.deck == NONE).and_then(|m| self.station(m, &u, def.ranged)));
             if let Some(v) = station {
@@ -366,7 +366,7 @@ impl Sim {
                 } else if v == [0.0; 2] {
                     u.yaw = turn(u.yaw, post.map_or(u.yaw, |p| p[0].atan2(p[1])), 4.0 * DT);
                 }
-            } else if left < 22.0 && (level || self.owners.is_empty()) && (left < 1.5 || self.owners.is_empty() || u.seek != [0.0; 2] || self.straight(&u, (u.pos[0] + post.unwrap()[0], u.pos[2] + post.unwrap()[1]), 30.0).is_some() || goal.is_some_and(|f| terrain.follow(&f.flow, &u.pos) == [0.0; 2])) {
+            } else if left < 22.0 && (level || self.owners.is_empty()) && (left < 1.5 || self.owners.is_empty() || u.seek != [0.0; 2] || self.straight(&u, (u.pos[0] + post.unwrap()[0], u.pos[2] + post.unwrap()[1]), 30.0).is_some() || goal.is_some_and(|f| terrain.follow(f.1, &u.pos) == [0.0; 2])) {
                 // Houses may stand between him and his place: then he keeps to the ways.
                 let p = post.unwrap();
                 leap = u.deck != NONE; // down from the terrace
@@ -377,18 +377,18 @@ impl Sim {
                 want = [p[0] * k, p[1] * k];
                 }
             } else {
-                let [mut x, mut z] = terrain.follow(self.path(&u, self.game.as_ref(), goal.map(|_| self.game.as_ref().unwrap().squads[u.squad as usize].goal)), &u.pos);
+                let [mut x, mut z] = terrain.follow(self.path(&u, goal), &u.pos);
                 if let Some(f) = goal.filter(|_| u.deck != NONE && [x, z] == [0.0; 2]) {
                     // No way leads on from this wall: he jumps.
-                    let (dx, dz) = (f.pos.0 - u.pos[0], f.pos.1 - u.pos[2]);
+                    let (dx, dz) = (f.0.0 - u.pos[0], f.0.1 - u.pos[2]);
                     let l = dx.hypot(dz).max(1.0);
                     ([x, z], leap) = ([dx / l, dz / l], true);
                 }
-                if let Some(f) = goal.filter(|f| u.deck == NONE && ([x, z] == [0.0; 2] || terrain.is_blocked(u.pos[0], u.pos[2]) && f.flow.ground[terrain.cell(u.pos[0], u.pos[2])] == 0 && dist2(&self.units[i].pos, &self.units[i].prev) < 1e-4)) {
+                if let Some(f) = goal.filter(|f| u.deck == NONE && ([x, z] == [0.0; 2] || terrain.is_blocked(u.pos[0], u.pos[2]) && f.1.ground[terrain.cell(u.pos[0], u.pos[2])] == 0 && dist2(&self.units[i].pos, &self.units[i].prev) < 1e-4)) {
                     // Pushed into a corner without a way: out to the nearest ground that has one.
                     let out = (0..36).map(|k| ((k % 12) as f32 * std::f32::consts::TAU / 12.0, (k / 12 + 1) as f32 * 2.0)).map(|(a, r)| (a.sin(), a.cos(), r)).find(|(a, b, r)| {
                         let p = (u.pos[0] + a * r, u.pos[2] + b * r);
-                        !terrain.is_blocked(p.0, p.1) && f.flow.ground[terrain.cell(p.0, p.1)] != 0
+                        !terrain.is_blocked(p.0, p.1) && f.1.ground[terrain.cell(p.0, p.1)] != 0
                     });
                     if let Some((a, b, _)) = out {
                         ([x, z], leap) = ([a, b], true);

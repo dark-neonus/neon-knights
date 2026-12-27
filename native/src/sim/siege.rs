@@ -167,7 +167,9 @@ impl Sim {
                 self.mending = None;
                 self.take_breach(*b.expect("the ways are computed"));
             }
-        } else if !self.falling.is_empty() {
+        } else if !self.falling.is_empty() || self.turned {
+            self.turned = false;
+            self.weigh_gates();
             let (tx, rx) = channel();
             let fallen = std::mem::take(&mut self.falling);
             let work = self.breach_work(fallen);
@@ -190,7 +192,7 @@ impl Sim {
                 s.remove(k);
             }
             let (ways, kin, flags, holes) = std::thread::scope(|c| {
-                let holes = c.spawn(|| mind::holes(&t, &broken));
+                let holes = c.spawn(|| mind::holes(&t, &broken, base));
                 let ways = c.spawn(|| [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)]);
                 let kin = c.spawn(|| kin_ways(&t, base, &flags, part));
                 let flags = flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect();
@@ -210,6 +212,7 @@ impl Sim {
                 f.flow = way;
             }
         }
+        self.renew_ways();
         // Nobody holds a place that is gone, and no ladder leans against it.
         let terrain = self.terrain.clone();
         let decks = &terrain.works.decks;
@@ -232,7 +235,8 @@ impl Sim {
         }
         self.walls = walls;
         let gone: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0).collect();
-        if !gone.is_empty() {
+        if !gone.is_empty() || self.gates.iter().any(|g| g.hp <= 0.0) {
+            self.weigh_gates();
             let b = self.breach_work(gone)();
             self.take_breach(b);
         }
@@ -318,6 +322,16 @@ impl Sim {
         if self.owners[c] == u.team || matches!(u.kind, RIDER | MOUNTED) || u.deck != NONE || (u.pos[0] - castle.centre.0).hypot(u.pos[2] - castle.centre.1) > castle.half + 70.0 {
             return None;
         }
+        let squad = &m.squads[u.squad as usize];
+        if squad.to != 0 {
+            return None;
+        }
+        // Nobody climbs where he can walk in, unless there is a great throng before the opening.
+        let door = self.entry(squad).filter(|h| h.castle as usize == c)?;
+        let walks = self.is_open(squad.entry as usize - 1);
+        if walks && (u.seed % 3 != 0 || self.around(door.pos.0, door.pos.1, 16.0)[u.team as usize] < 45) {
+            return None;
+        }
         // Up a ladder that stands close by.
         let near = self.ladders.iter().enumerate().filter(|(_, l)| self.spot(l).castle as usize == c).map(|(k, l)| (dist2(&u.pos, &self.spot(l).foot), k)).min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((d, k)) = near.filter(|q| q.0 < if u.squad % 3 == 0 { 100.0 } else { 225.0 }) {
@@ -341,10 +355,11 @@ impl Sim {
             return (!self.terrain.is_blocked(u.pos[0] + dx * l.min(3.0), u.pos[2] + dz * l.min(3.0))).then_some([dx * queue, dz * queue]);
         }
         // Two of three squads look for a place of their own while the gate is shut.
-        if u.squad % 3 == 0 || !self.gates.iter().zip(&self.terrain.works.gates).any(|(g, w)| w.castle as usize == c && g.hp > 0.0) {
+        if u.squad % 3 == 0 || walks {
             return None;
         }
-        let door = self.terrain.works.gates.iter().filter(|g| g.castle as usize == c).map(|g| (dist2(&g.pos, &u.pos), g.pos)).min_by(|a, b| a.0.total_cmp(&b.0))?;
+        let door = [door.pos.0, self.terrain.height(door.pos.0, door.pos.1), door.pos.1];
+        let door = (dist2(&door, &u.pos), door);
         if door.0 > 90.0 * 90.0 {
             return None;
         }

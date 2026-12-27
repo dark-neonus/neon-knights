@@ -13,9 +13,9 @@ impl Sim {
             dx * u.yaw.sin() + dz * u.yaw.cos() > 0.15 * dx.hypot(dz)
         };
         let reach = def.range + def.wide;
-        let goal = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty()).map(|m| &m.flags[m.squads[u.squad as usize].goal]);
-        let mut want = terrain.follow(self.path(&u, self.game.as_ref(), goal.map(|_| self.game.as_ref().unwrap().squads[u.squad as usize].goal)), &u.pos);
-        if goal.is_some_and(|f| (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) < 9.0) {
+        let goal = self.game.as_ref().and_then(|m| self.aim(m, &u));
+        let mut want = terrain.follow(self.path(&u, goal), &u.pos);
+        if goal.is_some_and(|f| (f.0.0 - u.pos[0]).hypot(f.0.1 - u.pos[2]) < 9.0) {
             want = [0.0; 2];
         }
         // The player steers: it goes where he wants, turning as fast as its mass allows.
