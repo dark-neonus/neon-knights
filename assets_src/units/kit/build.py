@@ -3,7 +3,7 @@ Every unit is its own process (kit/drive.py starts them), so shared files are wr
 import json, os, pickle, sys
 import numpy as np
 import common
-from common import U, write, write_clips, old_clips
+from common import U, BONES, write, write_clips, old_clips
 from . import bake
 
 
@@ -24,6 +24,17 @@ def _cached_clips(rig, cache):
     rig.all_clips = clips
 
 
+def _keep_shared(rig, out, clips, own):
+    """Movements that other units added to the shared ones (the pikemen's) stay, though nothing here makes them."""
+    rows = np.fromfile(out + "/clips.bin", "<f4").reshape(-1, len(BONES), 3, 4)
+    bind = np.array([rig.bind[b] for b in BONES])
+    for name, c in clips.items():
+        if name not in rig.made and name not in own and name not in getattr(rig, "beast_clips", {}):
+            skin = np.tile(np.eye(4), (c["frames"], len(BONES), 1, 1))
+            skin[:, :, :3] = rows[c["start"]:c["start"] + c["frames"]]
+            rig.made[name] = skin @ bind, c["loop"]
+
+
 def run(race, rig, ids, unit):
     """ids: the kit units of the race in the order of their cells on kit_shade.png. unit(uid) -> its entry for common.write.
     Arguments after "--": out folder, cache folder, then a unit id or "join" and ids."""
@@ -42,6 +53,7 @@ def run(race, rig, ids, unit):
         own.update({n: (p["clip_" + n], loop) for n, loop in json.loads(str(p["loops"])).items()})
         cells[ids.index(uid)] = np.load(f"{cache}/{uid}.shade.npz")["cell"]
     rig.made = rig.all_clips()
+    _keep_shared(rig, out, meta["clips"], own)
     meta["clips"] = write_clips(rig, out + "/clips.glb", own)
     meta["units"] = {k: meta["units"][k] for k in sorted(meta["units"])}
     bake.join(out + "/kit_shade.png", cells)
