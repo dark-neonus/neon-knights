@@ -4,7 +4,7 @@ use super::*;
 // Balance of castle battles (modes 4 and 5). The lives themselves, N against 2 N, are in `_ready` of battle.gd.
 // Measured without a player: the garrison takes about two lives for each of its own.
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
-pub(super) const SIEGE_WAIT: u32 = 1800;
+pub(super) const SIEGE_WAIT: u32 = 1200;
 /// Share of all harm that reaches the castle's own men while they are in it, by race: the elves' castle is open and hard to hold.
 const HOME: [f32; 3] = [0.15, 0.115, 0.135];
 /// Metres before the walls that still count as home.

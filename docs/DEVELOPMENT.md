@@ -40,7 +40,7 @@ Use an absolute path for `out.png`. In the running game the Gallery shows every 
 - Branches `r9/humans`, `r9/elves`, `r9/undead` hold a first remake of 21 foot soldiers. **Rejected: do not merge.** `r9/knight` holds a trial (section 4). All other `r7`, `r8`, `r9` branches are old.
 
 Known faults:
-- Castles are a little too hard: defenders held 9 of 12 test sieges, the aim is 6 to 8. Next thing to try: more lives for the attackers.
+- Castle balance rests on 12 noisy test sieges: defenders held 7 (humans 3 of 4, elves 1, necropolis 3), the aim is 6 to 8.
 - Single frames of 88 to 230 ms remain in big battles, cause unknown.
 - Never tried by hand: riders against a wall of pikes in a real battle, the feel of parry and orders, loading an old save.
 
