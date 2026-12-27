@@ -216,7 +216,7 @@ class Form:
                 t, c = g[IDX["thigh_" + s], :3, 3], g[IDX["calf_" + s], :3, 3]
                 L = np.linalg.norm(c - t) + np.linalg.norm(g[f, :3, 3] - c)
                 sway = np.sin(a - .9 + .5 * sx)
-                down, back = ((.90, -.38) if s == "l" else (.76, -.50)) if run else ((.965, -.05) if s == "l" else (.90, -.17))
+                down, back = ((.92, -.34) if s == "l" else (.83, -.37)) if run else ((.965, -.05) if s == "l" else (.90, -.17))
                 at[s] = t + yaw @ np.array([sx * .055 - (t - g[1, :3, 3]) @ yaw[:, 0], -down * L, (back + (.030 if run else .018) * sway) * L])
                 rel = np.linalg.inv(g[f]) @ g[b]
                 g[f, :3, :3] = yaw @ rot(X, (1.05 if run else .62) + .06 * sway) @ self.r[f]
