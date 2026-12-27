@@ -372,7 +372,7 @@
    "name": "Unicorn Knight",
    "race": "Elf",
    "tris": [
-    6323,
+    6337,
     1995,
     476
    ],
@@ -415,9 +415,9 @@
    "name": "Sun Druid",
    "race": "Elf",
    "tris": [
-    3929,
-    1162,
-    278
+    8470,
+    1866,
+    412
    ],
    "clips": [
     "u09_staff_idle",
@@ -455,15 +455,16 @@
     "u09_death_thrown",
     "u09_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U10": {
    "name": "Dryad",
    "race": "Elf",
    "tris": [
-    3907,
-    1101,
-    288
+    8286,
+    1931,
+    422
    ],
    "clips": [
     "u10_staff_idle",
@@ -501,7 +502,8 @@
     "u10_death_thrown",
     "u10_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; armour, leaves and weapons generated"
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
   },
   "E-U11": {
    "name": "Gigantic Bear",
@@ -759,7 +761,7 @@
    "name": "Warden on a white horse",
    "race": "Elf",
    "tris": [
-    7849,
+    7873,
     2637,
     873
    ],
@@ -802,9 +804,9 @@
    "name": "Eagle Rider",
    "race": "Elf",
    "tris": [
-    7357,
-    2376,
-    687
+    7344,
+    2366,
+    679
    ],
    "clips": [
     "fly_idle",
@@ -834,16 +836,17 @@
     "fly_death_a",
     "fly_death_b"
    ],
-   "source": "Generated eagle, clothes and spear; rider's body and hair Quaternius (CC0)",
-   "own_rig": true
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "own_rig": true,
+   "kit": true
   },
   "E-U15": {
    "name": "Elf",
    "race": "Elf",
    "tris": [
-    3962,
-    1182,
-    297
+    6997,
+    1744,
+    381
    ],
    "clips": [
     "u15_idle",
@@ -891,7 +894,8 @@
     "u15_death_thrown",
     "u15_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair, clothes and animations; sash and wreath generated",
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true,
    "work": {
     "walk": "u15_walk",
     "carry": "u15_carry",
@@ -910,9 +914,9 @@
    "name": "Elf Woman",
    "race": "Elf",
    "tris": [
-    3291,
-    1191,
-    296
+    5974,
+    1746,
+    398
    ],
    "clips": [
     "u16_idle",
@@ -960,7 +964,8 @@
     "u16_death_thrown",
     "u16_death_crumple"
    ],
-   "source": "Quaternius (CC0) body, hair and animations; dress generated",
+   "source": "Quaternius (CC0) body and animations; clothes, armour and arms generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true,
    "work": {
     "walk": "u16_walk",
     "carry": "u16_carry",
