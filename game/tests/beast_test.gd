@@ -14,6 +14,9 @@ func run(args: Array) -> void:
 	await _wait(2.6)
 	var p := b.sim.beast_at(0); var from := Vector2(p.x, p.z) + side * 15 + way * 9
 	b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x + way.x * 3 - from.x, p.z + way.y * 3 - from.y); b.player.pitch = .25; await _wait(.25); await _shot(out, race + "_side")
+	for k in [1, -1]: # the whole giant, from the sunny side and from the other
+		p = b.sim.beast_at(0); from = Vector2(p.x, p.z) + (side * k + way * .6) * 26
+		b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x - from.x, p.z - from.y); b.player.pitch = .3; await _wait(.2); await _shot(out, race + ("_whole" if k == 1 else "_whole2"))
 	p = b.sim.beast_at(0); b.sim.put_player(p.x + side.x * 4.5, p.y, p.z + side.y * 4.5); await _wait(.1); await _shot(out, race + "_near")
 	await _press(16, .6); var s: Dictionary = b.sim.player_state(1); var high: float = s.pos.y - b.sim.height(s.pos.x, s.pos.z)
 	print("BEAST %s rides %.1f m high, at hand %d" % [race, high, s.at_hand]); if s.at_hand != 5 or high < 7: bad += 1

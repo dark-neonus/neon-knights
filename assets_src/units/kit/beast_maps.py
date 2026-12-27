@@ -86,7 +86,7 @@ def occlusion(v, f, uv, nor, reaches):
     n.image, m.node_tree.nodes.active = im, n
     me.materials.append(m)
     sc = bpy.context.scene
-    sc.render.engine, sc.cycles.samples, sc.cycles.device = "CYCLES", 32, "CPU"
+    sc.render.engine, sc.cycles.samples, sc.cycles.device = "CYCLES", 8, "CPU"
     sc.render.threads_mode, sc.render.threads = "FIXED", 4
     sc.world = sc.world or bpy.data.worlds.new("w")
     out = []
@@ -170,7 +170,8 @@ def relief(kind, p, ring, leg, ear):
 
 def colour(kind, p, h):
     """Factor on the picture: folds darker, ridges worn lighter, mud on the feet, stains and moss on stone."""
-    c = 1 + np.clip(h / .007, -1, 1) * .16 + (noise(p * 5.5, 19) - .5) * .16
+    deep = {"skin": .50, "fur": .48, "plates": .45}.get(kind, .22)  # hide, fur and shell must be seen from a man's height
+    c = 1 + np.clip(h / .006, -1, 1) * deep + (noise(p * 5.5, 19) - .5) * .30 + (noise(p * 17, 22) - .5) * .14
     if kind == "stone":
         c *= 1 - .28 * np.clip((noise(p * 9, 20) - .55) * 6, 0, 1)
     mud = np.clip((.24 - p[:, 1] + .05 * (noise(p * 25, 21) - .5)) / .12, 0, 1)
