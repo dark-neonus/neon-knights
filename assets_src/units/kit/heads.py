@@ -30,7 +30,7 @@ PLACE = {"lion": ((-.272, 1.668, .075), "spine_03"), "owl": ((0, 1.705, -.008), 
          "woodowl": ((-.225, 1.52, -.04), "clavicle_r")}
 
 
-SMOOTH = {"owl": 42, "lion": 42, "eaglehead": 42, "eaglebody": 42}  # clear planes
+SMOOTH = {"raven": 40, "owl": 42, "lion": 42, "eaglehead": 42, "eaglebody": 42}  # clear planes
 
 
 def cell(name, size=512):
