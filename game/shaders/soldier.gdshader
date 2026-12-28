@@ -10,6 +10,10 @@ uniform bool own_picture = false; // units built from the kit of their people: i
 uniform float kit_row = 0.25; // height of a row of four cells on a kit picture
 uniform vec2 surface[40]; // roughness and metalness of each of its cells
 uniform sampler2D shade : filter_linear_mipmap, hint_default_white; // baked shade of the hero from close by, CUSTOM1 is the place on it
+uniform bool mapped = false; // baked maps of its own (kit/unit_maps.py): R occlusion, G relief, B colour factor / 2, A roughness
+uniform sampler2D maps : filter_linear_mipmap_anisotropic;
+uniform float relief = 0.05; // metres that the whole range of G stands for, deeper than baked so that it shows from a few steps
+varying vec2 own_uv; // place on the maps; 0 on the coarse levels, which never read them
 uniform vec3 team_a : source_color = vec3(0.064, 0.116, 0.250); // dark navy
 uniform vec3 team_b : source_color = vec3(0.250, 0.050, 0.042); // wine red
 varying flat vec3 team;
@@ -30,6 +34,7 @@ mat4 bone(int b, int row) {
 #include "res://shaders/cloud.gdshaderinc"
 void vertex() {
 	near = CUSTOM1.xy;
+	own_uv = CUSTOM1.zw;
 	int row = int(INSTANCE_CUSTOM.x + 0.5);
 	mat4 m = bone(int(CUSTOM0.x + 0.5), row) * CUSTOM0.z;
 	if (CUSTOM0.w > 0.0) {
@@ -70,7 +75,15 @@ void fragment() {
 	c = mix(c, chill * (0.45 + 1.1 * dot(c, vec3(0.33))), cold * 0.8);
 	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;
 	float open = baked ? near.x > 0.0 ? textureGrad(shade, near, dFdx(near), dFdy(near)).r : COLOR.r : 1.0;
-	if (baked) {
+	bool own = mapped && own_uv.x > 0.0;
+	vec4 m = own ? texture(maps, own_uv) : vec4(1.0, 0.5, 0.5, 0.8);
+	if (own) {
+		float f = mix(m.b * 2.0, 1.0, UV2.y);
+		c *= f * mix(vec3(1.0, 0.93, 0.82), vec3(1.0), smoothstep(0.55, 0.95, f)); // what is much darker is dirt: a little brown
+		open = m.r;
+		c *= mix(vec3(0.24, 0.21, 0.24), vec3(1.0), smoothstep(0.25, 1.0, open));
+	}
+	if (baked && !own) {
 		c = mix(c, c * 1.45 + 0.025, COLOR.g * 0.45); // worn edges
 		c *= mix(vec3(0.20, 0.165, 0.19), vec3(1.0), smoothstep(0.12, 0.98, open)); // hidden places, a little warm
 	}
@@ -90,6 +103,17 @@ void fragment() {
 			float det = dot(sx, r1);
 			NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 		}
+	}
+	if (own) { // the relief, on a frame made from how the picture's UV runs over the face, as on the giants
+		ROUGHNESS = max(m.a, 0.66) - 0.5 * cold; METALLIC *= 0.4;
+		vec2 px = 1.0 / vec2(textureSize(maps, 0));
+		float hu = (texture(maps, own_uv + vec2(px.x, 0.0)).g - texture(maps, own_uv - vec2(px.x, 0.0)).g) * relief / (2.0 * px.x);
+		float hv = (texture(maps, own_uv + vec2(0.0, px.y)).g - texture(maps, own_uv - vec2(0.0, px.y)).g) * relief / (2.0 * px.y);
+		vec3 dp1 = dFdx(VERTEX), dp2 = dFdy(VERTEX), r1 = cross(dp2, NORMAL), r2 = cross(NORMAL, dp1);
+		vec2 du1 = dFdx(own_uv), du2 = dFdy(own_uv);
+		float det = dot(dp1, r1);
+		vec3 grad = sign(det) * (r1 * (du1.x * hu + du1.y * hv) + r2 * (du2.x * hu + du2.y * hv));
+		NORMAL = normalize(abs(det) * NORMAL - grad);
 	}
 	AO = open * open * (1.6 - 0.6 * open); AO_LIGHT_AFFECT = 0.5; // also in the sun, so that the shape reads
 	RIM = 0.35 * open; RIM_TINT = 0.6; // light catches the outline and lifts men off the ground behind
