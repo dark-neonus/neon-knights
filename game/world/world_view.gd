@@ -523,8 +523,8 @@ const WOODS := {"L05": .35, "L06": .6, "L07": .2, "L08": .45, "L09": .02} # how 
 func _plants(places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 17
 	var woods := FastNoiseLite.new(); woods.seed = rng.seed; woods.frequency = .009; woods.fractal_octaves = 3
-	var id := String(_opts.get("map", "L01")).left(3)
-	var mirror: bool = not id in ["L03", "L05", "L06"] # these maps are equal for both teams, so cover must be too
+	var land := String(_opts.get("map", "L01")).left(3)
+	var mirror: bool = not land in ["L03", "L05", "L06"] # these maps are equal for both teams, so cover must be too
 	var open: Array = [] # places to keep free: x, z, radius
 	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
 	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
@@ -545,7 +545,7 @@ func _plants(places: Dictionary) -> void:
 			var r := (p - mid).abs() / mid
 			var edge := smoothstep(.70, .86, pow(pow(r.x, 4) + pow(r.y, 4), .25))
 			if _opts.get("map", "") == "L02": edge *= .0
-			var dense: float = smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y) * WOODS.get(id, 1.0)
+			var dense: float = smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y) * WOODS.get(land, 1.0)
 			var t := rng.randf(); var what := ""; var size := rng.randf(); var solid := 0.0
 			if _in_castle(p, 14 if slope > .75 else 26): # only rocks on the crag
 				if slope > .75 and t < .30: what = "X-P07"; size = lerpf(.9, 2.6, size); solid = 1.25 * size
