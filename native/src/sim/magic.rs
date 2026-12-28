@@ -83,6 +83,8 @@ pub struct Hero {
     /// Number of the active skill to use, from 1, and where he looks: yaw and pitch.
     pub cast: u8,
     pub aim: [f32; 2],
+    /// The point the player looked at when he opened the wheel: the next skill goes there.
+    pub mark: Option<[f32; 3]>,
     /// He cannot be hurt, pays nothing and hardly waits.
     pub cheat: bool,
     /// Seconds left as a giant, and unseen by the enemy.
@@ -109,7 +111,7 @@ impl Default for Hero {
     fn default() -> Self {
         let mut ranks = [0; SKILL_COUNT];
         (ranks[WINGS], ranks[HEAL], ranks[HASTE]) = (1, 1, 1);
-        Self { haste: 0.0, healing: 0.0, id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
+        Self { haste: 0.0, healing: 0.0, id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, mark: None, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
     }
 }
 
@@ -301,6 +303,15 @@ impl Sim {
     }
 
     /// Where a hero looks, at most this far; also the top of a wall he looks at.
+    /// Where the player looks just now, as the skills find their aim.
+    pub fn looked_at(&mut self, yaw: f32, pitch: f32) -> Option<[f32; 3]> {
+        self.units.get(self.magic.heroes[0].id as usize)?;
+        let kept = std::mem::replace(&mut self.magic.heroes[0].aim, [yaw, pitch]);
+        let p = self.aimed(0, 75.0);
+        self.magic.heroes[0].aim = kept;
+        Some(p)
+    }
+
     fn aimed(&self, h: usize, most: f32) -> [f32; 3] {
         let u = &self.units[self.magic.heroes[h].id as usize];
         let [yaw, pitch] = self.magic.heroes[h].aim;
@@ -346,6 +357,10 @@ impl Sim {
             (self.magic.heroes[0].id, self.magic.heroes[0].winged) = (self.player.id, false);
         }
         self.magic.heroes[0].aim = [self.player.input.yaw, self.player.input.pitch];
+        if self.magic.heroes[0].cast != 0 && let Some(p) = self.magic.heroes[0].mark.take() && let Some(u) = self.units.get(self.player.id as usize) {
+            let (x, y, z) = (p[0] - u.pos[0], p[1] - u.pos[1] - 2.4, p[2] - u.pos[2]);
+            self.magic.heroes[0].aim = [x.atan2(z), y.atan2(x.hypot(z))];
+        }
         self.step_guards();
         for h in 0..2 {
             self.step_hero(h);
@@ -1133,6 +1148,7 @@ mod tests {
         let p = place(&s);
         let (me, friend) = (s.player.id as usize, s.spawn(0, 0, p[0] + 3.0, p[2], 0.1) as usize);
         (s.units[me].hp, s.units[friend].hp) = (20.0, 20.0);
+        s.units[friend].stun = 9.0;
         s.magic.heroes[0].cast = number(HEAL);
         for _ in 0..100 {
             s.step();

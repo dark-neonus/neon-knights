@@ -36,9 +36,10 @@ static func run(main: Node, race: String, folder: String) -> void:
 			b.sim.cast(n + 1); await wait.call(.5); bad += int(b.sim.magic_state()[4] > 0)
 		await wait.call(1.4 if i == 3 else .6)
 	if last >= 18: # the spell wheel, held open and used
+		Skills.ranks.fill(0); for k: int in [29, 30, 10, 11, 16, 17]: Skills.ranks[k] = 1
 		b.sim.cheat(false); var key := InputEventKey.new(); key.physical_keycode = KEY_Q; key.pressed = true; b.hud.book.input(key)
-		var move := InputEventMouseMotion.new(); move.relative = Vector2(60, -14); b.hud.book.input(move); await main.get_tree().create_timer(.6, true, false, true).timeout; bad += int(Engine.time_scale > .2); shoot.call("book"); bad += int(b.hud.book.pick < 0)
-		var had: float = b.sim.magic_state()[0]; var i: int = b.hud.book.skill_at(b.hud.book.pick); key = key.duplicate(); key.pressed = false; b.hud.book.input(key); bad += int(Engine.time_scale != 1.); await wait.call(.15)
+		var move := InputEventMouseMotion.new(); move.relative = Vector2(60, -14); b.hud.book.input(move); await main.get_tree().create_timer(.6, true, false, true).timeout; bad += int(Engine.time_scale > .2); shoot.call("book"); Skills.ranks.fill(1); b.hud.book._wide.clear(); b.hud.book.queue_redraw(); b.hud.book._moving = true; await main.get_tree().create_timer(.5, true, false, true).timeout; shoot.call("many"); Skills.ranks.fill(0); for k: int in [29, 30, 10, 11, 16, 17]: Skills.ranks[k] = 1; bad += int(b.hud.book.pick < 0)
+		var had: float = b.sim.magic_state()[0]; var i: int = b.hud.book.pick; var lmb := InputEventMouseButton.new(); lmb.button_index = MOUSE_BUTTON_LEFT; lmb.pressed = true; b.hud.book.input(lmb); bad += int(Engine.time_scale != 1.); await wait.call(.15)
 		var cost: int = Skills.ACTIVE[i][1]; print("BOOK ", Skills.ALL[i][1], ", mana ", had, " to ", b.sim.magic_state()[0]); bad += int(b.sim.magic_state()[0] > had - cost + 13)
 		await wait.call(3.); var plain := PackedByteArray(); plain.resize(Skills.ranks.size()); b.sim.learn(plain); b.player.yaw += PI # plain steel and clean ground, so that the blood is seen
 		b.sim.cheat(true)
@@ -48,11 +49,23 @@ static func run(main: Node, race: String, folder: String) -> void:
 			if k % 5 == 0: b.sim.spawn(1, 0, 6, Vector2(s.pos.x + sin(b.player.yaw) * 2.5, s.pos.z + cos(b.player.yaw) * 2.5), 1.6)
 			b.player.pitch = -.3; b.sim.player_input(Vector2.ZERO, b.player.yaw, -.3, 0, 1.); await wait.call(.22)
 			if k in [6, 13]: shoot.call("blood_%d" % k)
-	if last >= 18: # the right button closes without casting, Y takes off and lands
-		var q := InputEventKey.new(); q.physical_keycode = KEY_Q; q.pressed = true; var had := b.sim.magic_state()[0]; b.sim.cheat(false)
-		had = b.sim.magic_state()[0]; b.hud.book.input(q); var m := InputEventMouseMotion.new(); m.relative = Vector2(0, -80); b.hud.book.input(m); await main.get_tree().create_timer(.4, true, false, true).timeout
-		var no := InputEventMouseButton.new(); no.button_index = MOUSE_BUTTON_RIGHT; no.pressed = true; b.hud.book.input(no); await wait.call(.2)
-		var cancel := Engine.time_scale == 1. and b.hud.book.open == 0. and b.sim.magic_state()[0] >= had; print("CANCEL ", cancel); bad += int(not cancel)
+	if last >= 18: # a click casts at the point looked at before, a refused one keeps the wheel open, letting go casts nothing; Y takes off and lands
+		var q := InputEventKey.new(); q.physical_keycode = KEY_Q; q.pressed = true; var release: InputEventKey = q.duplicate(); release.pressed = false
+		var click := InputEventMouseButton.new(); click.button_index = MOUSE_BUTTON_LEFT; click.pressed = true; var m := InputEventMouseMotion.new(); m.relative = Vector2(0, -300)
+		var frames := func(t: float) -> void: await main.get_tree().create_timer(t, true, false, true).timeout
+		if not b.sim.player_state(1.).alive: b._enter("U12", 0); await wait.call(.3)
+		b.sim.cheat(true); b.sim.cheat(false); await wait.call(.3)
+		var book: Control = b.hud.book; var had: float = b.sim.magic_state()[0]
+		book.input(q); book.input(m); await frames.call(.4); book.input(release); await wait.call(.3)
+		var none: bool = Engine.time_scale == 1. and book.open == 0. and b.sim.magic_state()[0] >= had; print("RELEASE casts nothing ", none); bad += int(not none)
+		b.sim.cheat(true); await wait.call(.3)
+		book.input(q); book.input(m); await frames.call(.4); book.mana = 0.; b.sim.cheat(false); book._try(16)
+		book.cannot = true; book.input(click); await frames.call(.1)
+		var kept: bool = book.open > .5 and Engine.time_scale < .5; print("REFUSED keeps it open ", kept); bad += int(not kept)
+		book.input(release); b.sim.cheat(true); await wait.call(2.)
+		b.player.pitch = -.2; await wait.call(.2); book.input(q); var marked: Variant = book._mark; book.input(m); await frames.call(.4); b.player.yaw += 1.2; book.pick = 29; book.input(click)
+		var cast: bool = book.open == 0. and Engine.time_scale == 1. and marked != null; await wait.call(.3)
+		print("CLICK casts ", cast, " at ", marked, " healing wait ", b.sim.skill_waits()[Skills.order(29)]); bad += int(not cast or b.sim.skill_waits()[Skills.order(29)] <= 0.)
 		b.sim.cheat(true)
 		if not b.sim.player_state(1.).alive: b._enter("U12", 0); await wait.call(.3)
 		var y := InputEventKey.new(); y.physical_keycode = KEY_Y; y.pressed = true

@@ -88,7 +88,11 @@ func _ready() -> void:
 	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
 	Settings.load(); Skills.load(); _apply()
 	magic.battle = self; add_child(magic)
-	player.book = hud.book; hud.book.used.connect(func(i: int) -> void: sim.cast(Skills.order(i) + 1))
+	player.book = hud.book; hud.book.sight = func() -> Vector3: return sim.looked_at(player.yaw, player.pitch)
+	hud.book.denied.connect(func() -> void: sounds.own("block", -16.0, .6))
+	hud.book.used.connect(func(i: int, at: Variant) -> void:
+		if at == null: sim.cast(Skills.order(i) + 1)
+		else: sim.cast_at(Skills.order(i) + 1, at))
 	if saved:
 		_look()
 		if sim.player_state(1.0).alive: player.spawned(); player.yaw = saved.look.x; player.pitch = saved.look.y; _capture(true)
@@ -325,7 +329,7 @@ func _hud() -> void:
 	var now := {"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
-	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0})
+	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0, "cannot": s.frozen or s.engine > 0 or s.beast > 0.0})
 	hud.update(now)
 
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.

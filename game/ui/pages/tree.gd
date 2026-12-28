@@ -104,7 +104,7 @@ func _about(light: Color) -> void:
 	draw_rect(Rect2(40, 858, 950, 196), Color(.03, .022, .03, .9)); draw_rect(Rect2(40, 858, 950, 196), Color(Kit.GOLD, .45), false, 2.)
 	if over < 0:
 		Kit.text(self, Kit.bold, Vector2(70, 906), "Only the hero has these skills, whichever people he belongs to.", 28, light)
-		draw_multiline_string(Kit.body, Vector2(70, 942), "Golden corners: a spell that costs mana. Eight of them fit on the wheel: hold Q in battle and pick one, or use its letter. Press one to take it out or put it in.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
+		draw_multiline_string(Kit.body, Vector2(70, 942), "Golden corners: a spell that costs mana. Hold Q in battle for the wheel of all your spells and click one. Eight can have a letter key: press a spell to give or take it.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
 		draw_multiline_string(Kit.body, Vector2(70, 1004), "Mana: 100, one comes back each second, two with every enemy slain. Experience: 100 for a battle won, 35 for one lost, 1 for every enemy slain.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
 		return
 	var a: Array = Skills.ALL[over]; var r: int = Skills.ranks[over]
@@ -117,7 +117,7 @@ func _about(light: Color) -> void:
 	Kit.text(self, Kit.body, Vector2(244, 1008), kind, 23, Kit.DIM)
 	var now := ""
 	if Skills.can(over): now = "Press to learn"
-	elif r > 0: now = ("On the wheel, key %s. Press to take it out" % Skills.KEYS[Skills.slots.find(over)] if over in Skills.slots else "Press to put it on the wheel" if -1 in Skills.slots else "The wheel is full: press one of the eight first") if Skills.ACTIVE.has(over) else "Learned"
+	elif r > 0: now = ("On key %s. Press to take the key away" % Skills.KEYS[Skills.slots.find(over)] if over in Skills.slots else "Press to give it a key" if -1 in Skills.slots else "All eight keys are taken: free one first") if Skills.ACTIVE.has(over) else "Learned"
 	elif Skills.ranks[Skills.before(over)] == 0 if Skills.before(over) >= 0 else false: now = "First learn " + Skills.ALL[Skills.before(over)][1]
 	else: now = "No points left"
 	Kit.text(self, Kit.bold, Vector2(244, 1038), now, 25, Kit.GOLD)
