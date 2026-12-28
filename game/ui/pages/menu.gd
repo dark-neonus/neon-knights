@@ -209,11 +209,11 @@ func _setup_page() -> void:
 	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1512 + i * 126, 80, 96, 137), "cloth", 19, null, crest)
 	_head("You fight as", Vector2(1080, 272))
 	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
-	var places := UnitGroups.lay(UnitGroups.of(range(18).filter(func(k: int) -> bool: return k != 12 and k != 16)), 824., 10., 116., 3) # the captain is not for the player
+	var places := UnitGroups.lay(UnitGroups.of(range(18).filter(func(k: int) -> bool: return k != 12 and k != 16)), 836., 14., 116., 3) # the captain is not for the player
 	for h: Array in places.heads:
-		_head(h[0], Vector2(1076 + h[1] + h[3] * .5, 300 + h[2] * 160), 18, true)
+		_panel(Rect2(1070 + h[1], 298 + h[2] * 160, h[3], 150), h[0], 22)
 	var units: Array = places.kinds.map(func(k: int) -> Array: return [UnitGroups.id(k), UNITS[race][k]])
-	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1078 + places.at[i].x, 308 + places.at[i].y * 160, places.wide - 4, 134), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1070 + places.at[i].x, 312 + places.at[i].y * 160, places.wide - 4, 134), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
 			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:
@@ -221,10 +221,10 @@ func _setup_page() -> void:
 				b.tooltip_text = "Our hero is switched off, see the armies"
 	var about := Control.new()
 	about.draw.connect(func() -> void:
-		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 124), false, Color(.03, .022, .02, .9))
+		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 116), false, Color(.03, .022, .02, .9))
 		Kit.carved(about, Kit.title, Vector2(24, 44), UNITS[race][UnitGroups.kind_of(options.unit)], 32, Kit.skin(race).light)
 		about.draw_multiline_string(Kit.body, Vector2(24, 76), ABOUT[options.unit], Kit.LEFT, 790, 23, 2, Kit.skin(race).light))
-	_put(about, Vector2(1080, 774))
+	_put(about, Vector2(1080, 778))
 	_button("sign", "Back", Rect2(1080, 912, 320, 107), _open.bind("title"), 32)
 	var go := _button("sign", "To battle", Rect2(1420, 872, 470, 157), _to_battle, 44)
 	go.disabled = muster.total(0) == 0 or muster.total(1) == 0

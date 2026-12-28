@@ -94,6 +94,24 @@ func _board(r: Rect2) -> Control:
 	return b
 
 
+## The backing of one group of soldiers: a dark plate with a thin frame, its name set into the upper edge; the hero's in gold.
+func _panel(r: Rect2, title: String, font_size: int, on: Control = null) -> void:
+	var c := Control.new()
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var skin := Kit.skin(race)
+		var tone: Color = Kit.GOLD if title == "Hero" else skin.accent
+		c.draw_rect(Rect2(Vector2.ZERO, r.size), Color(.035, .028, .03, .82))
+		c.draw_rect(Rect2(Vector2.ZERO, r.size), Color(tone, .85), false, 2.)
+		var size_now := font_size
+		while size_now > 14 and Kit.title.get_string_size(title, Kit.LEFT, -1, size_now).x > r.size.x - 34: size_now -= 1
+		var w := Kit.title.get_string_size(title, Kit.LEFT, -1, size_now).x
+		c.draw_rect(Rect2((r.size.x - w) * .5 - 8, -size_now * .5 - 1, w + 16, size_now + 2), Color(.035, .028, .03))
+		Kit.text(c, Kit.title, Vector2(r.size.x * .5, size_now * .36), title, size_now, Kit.GOLD if title == "Hero" else skin.light, Kit.CENTER, 4))
+	c.size = r.size
+	_put(c, r.position, on)
+
+
 ## Rows of the settings on a sheet of paper; used by the main menu and the pause.
 func _settings(at: Vector2, back: Callable) -> void:
 	var sheet := _board(Rect2(at, Vector2(900, 860)))
