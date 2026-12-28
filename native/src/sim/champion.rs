@@ -49,7 +49,7 @@ impl Sim {
         for k in LORE[people].iter().take(LEVELS[self.level.clamp(1, 5) as usize - 1].2) {
             ranks[*k] = if matches!(*k, STEEL | EMBER | EVADE) { 2 } else { 1 };
         }
-        ranks[WINGS] = 1;
+        (ranks[WINGS], ranks[HEAL]) = (1, 1);
         self.magic.heroes[1] = Hero { id, ranks, ..Default::default() };
         self.magic.champion = Champion { side: 1.0, next: 3.0, known: self.magic.champion.known, ..Default::default() };
     }
@@ -74,14 +74,15 @@ impl Sim {
             }
         }
         let told = self.told(1);
-        let near = self.eyesight().powi(2);
+        let near = self.eyesight().min(self.murk() * 1.4).powi(2);
         self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| ((d < near || told.as_ref().is_none_or(|t| t.contains(&self.plot(o.x, o.z)))) && o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
     }
 
     /// Does he see him, or does somebody of his side just now? He knows no more than that.
     fn aware(&self, u: &Unit, o: &Unit) -> bool {
         let d = dist2(&o.pos, &u.pos);
-        d < 900.0 || d < self.eyesight().powi(2) && self.overland(u.pos, (o.pos[0], o.pos[2])) || self.told(1).is_none_or(|t| t.contains(&self.plot(o.pos[0], o.pos[2])))
+        let far = self.eyesight().min(self.shows(o));
+        d < far.min(30.0).powi(2) || d < far.powi(2) && self.overland(u.pos, (o.pos[0], o.pos[2])) || self.told(1).is_none_or(|t| t.contains(&self.plot(o.pos[0], o.pos[2])))
     }
 
     /// Where he looks for enemies when he knows of none: where they were last seen, else at a flag that is not his.
@@ -285,6 +286,9 @@ impl Sim {
                 c.next = 2.0;
             }
         }
+        if u.hp < 0.4 * most && use_(self, HEAL) != 0 {
+            cast = use_(self, HEAL);
+        }
         let hero = &mut self.magic.heroes[1];
         if cast != 0 {
             hero.cast = cast;
@@ -364,7 +368,7 @@ impl Sim {
             let (dx, dz) = (t.pos[0] - from[0], t.pos[2] - from[2]);
             let l = dx.hypot(dz).max(1.0);
             let time = l / if fire { 46.0 } else { 72.0 };
-            let spread = 0.02 * l * skill.scatter;
+            let spread = 0.02 * l * skill.scatter * self.blur();
             let e = [(self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread];
             let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT * skill.lead);
             let y = t.pos[1] + if fire { 0.3 } else { 0.6 } * DEFS[t.kind as usize].tall - from[1];

@@ -2,7 +2,7 @@
 //! Whoever leads a hero sets his `id`, `ranks`, `aim` and `cast`; nothing below asks who that is, except the wings, which need the player's hands.
 use super::*;
 
-pub const SKILL_COUNT: usize = 29;
+pub const SKILL_COUNT: usize = 31;
 pub const STEEL: usize = 0;
 pub const THIRST: usize = 1;
 pub const EXECUTE: usize = 2;
@@ -33,11 +33,18 @@ pub const FOG: usize = 26;
 pub const RAISE: usize = 27;
 /// Every hero has it from the start.
 pub const WINGS: usize = 28;
-pub const ACTIVES: usize = 19;
+/// Healing Light, which every hero has from the start too.
+pub const HEAL: usize = 29;
+/// Seconds it works, how far it reaches, and the shares of full health it gives the hero and each comrade.
+const HEALING: [f32; 4] = [3.0, 10.0, 0.45, 0.25];
+/// Swiftness: the player walks and runs twice as fast for these seconds; the third skill of every hero.
+pub const HASTE: usize = 30;
+pub const HASTY: f32 = 6.0;
+pub const ACTIVES: usize = 21;
 /// Skills that are used: seconds until the same one can be used again, and mana.
 pub const ACTIVE: [(usize, f32, f32); ACTIVES] = [(LEAP, 3.0, 15.0), (SPLIT, 4.0, 25.0), (GIANT, 30.0, 45.0), (BANNER, 20.0, 40.0), (BOLT, 2.0, 20.0), (NOVA, 6.0, 30.0), (RAIN, 8.0, 50.0),
     (TORNADO, 6.0, 40.0), (ARCHERS, 10.0, 35.0), (MIRE, 5.0, 25.0), (THORNS, 4.0, 20.0), (CHARGE, 8.0, 45.0), (GUARDIAN, 20.0, 60.0), (BLINK, 1.0, 12.0), (DRAIN, 3.0, 25.0), (MIRROR, 12.0, 30.0),
-    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (WINGS, 1.5, 0.0)];
+    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (HEAL, 15.0, 35.0), (HASTE, 12.0, 20.0), (WINGS, 1.5, 0.0)]; // the wings stay last
 /// Mana: at most, per second, per enemy slain, and what kills can give per second in the long run.
 const MANA: f32 = 100.0;
 const RETURN: f32 = 1.0;
@@ -48,16 +55,30 @@ pub const MOST: usize = 40;
 /// The dash of the winged hero: seconds, speed, harm, seconds until the next.
 pub const DASH: [f32; 4] = [0.55, 34.0, 90.0, 1.1];
 const HIGHEST: f32 = 75.0;
+/// Height one on wings needs under a roof.
+pub(super) const ROOM: f32 = 2.0;
 /// Harm the hero does and takes while he flies.
 const AIR_HARM: f32 = 0.5;
 const AIR_WARD: f32 = 0.75;
+
+/// A battle saved before a skill was added has shorter tables: the rest is empty.
+fn padded<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Copy + Default, const N: usize>(d: D) -> Result<[T; N], D::Error> {
+    let old = Vec::<T>::deserialize(d)?;
+    Ok(std::array::from_fn(|i| old.get(i).copied().unwrap_or_default()))
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Hero {
     pub id: u32,
+    #[serde(deserialize_with = "padded")]
     pub ranks: [u8; SKILL_COUNT],
+    #[serde(deserialize_with = "padded")]
     pub wait: [f32; ACTIVES],
+    /// Seconds of Healing Light left.
+    pub healing: f32,
+    /// Seconds of Swiftness left.
+    pub haste: f32,
     pub mana: f32,
     /// Number of the active skill to use, from 1, and where he looks: yaw and pitch.
     pub cast: u8,
@@ -87,8 +108,8 @@ pub struct Hero {
 impl Default for Hero {
     fn default() -> Self {
         let mut ranks = [0; SKILL_COUNT];
-        ranks[WINGS] = 1;
-        Self { id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
+        (ranks[WINGS], ranks[HEAL], ranks[HASTE]) = (1, 1, 1);
+        Self { haste: 0.0, healing: 0.0, id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
     }
 }
 
@@ -161,7 +182,7 @@ pub struct Magic {
 
 impl Sim {
     /// Which hero this unit is.
-    fn hero_of(&self, id: u32) -> Option<usize> {
+    pub(super) fn hero_of(&self, id: u32) -> Option<usize> {
         self.magic.heroes.iter().position(|h| h.id == id && id != NONE).filter(|_| self.units.get(id as usize).is_some_and(|u| u.kind == HERO))
     }
 
@@ -176,7 +197,7 @@ impl Sim {
         for (k, r) in h.ranks.iter_mut().enumerate() {
             *r = ranks.get(k).copied().unwrap_or(0).min(3);
         }
-        h.ranks[WINGS] = 1;
+        (h.ranks[WINGS], h.ranks[HEAL], h.ranks[HASTE]) = (1, 1, 1);
         h.mana = if full { h.most() } else { h.mana.min(h.most()) };
     }
 
@@ -199,13 +220,14 @@ impl Sim {
 
     /// Part of the harm that reaches a unit. `aimed`: it came from someone.
     pub(super) fn ward(&mut self, i: usize, aimed: bool) -> f32 {
-        if self.dashing(i) || i as u32 == self.player.id && self.magic.heroes[0].soft && !aimed {
+        if i as u32 == self.player.id && self.magic.heroes[0].soft && !aimed {
             return 0.0;
         }
-        let Some(k) = self.hero_of(i as u32) else { return 1.0 };
+        let dash = if self.dashing(i) { 2.0 } else { 1.0 };
+        let Some(k) = self.hero_of(i as u32) else { return dash };
         let dodge = aimed && self.rand() < 0.12 * self.magic.heroes[k].ranks[EVADE] as f32;
         let h = &self.magic.heroes[k];
-        if h.cheat || h.dash > 0.0 || dodge || h.soft && !aimed { 0.0 } else if h.giant > 0.0 { 0.5 } else if h.winged { AIR_WARD } else { 1.0 }
+        if h.cheat || dodge || h.soft && !aimed { 0.0 } else { dash * if h.giant > 0.0 { 0.5 } else if h.winged { AIR_WARD } else { 1.0 } }
     }
 
     /// More harm to the weak and from behind, and fire on the blade.
@@ -240,6 +262,14 @@ impl Sim {
         let most = if id == self.player.id { self.player_def(&u).hp } else { self.defs[u.team as usize][u.kind as usize].hp };
         let u = &mut self.units[id as usize];
         u.hp = (u.hp + hp).min(most);
+    }
+
+    /// The hero and after him his comrades around, each with the health Healing Light gives him in all.
+    fn comrades(&self, id: u32) -> Vec<(u32, f32)> {
+        let u = self.units[id as usize];
+        let most = if id == self.player.id { self.player_def(&u).hp } else { self.defs[u.team as usize][HERO as usize].hp };
+        let near = self.units.iter().enumerate().filter(|(j, o)| *j as u32 != id && o.alive && o.team == u.team && o.kind != BEAST && dist2(&o.pos, &u.pos) < HEALING[1] * HEALING[1]);
+        std::iter::once((id, most * HEALING[2])).chain(near.map(|(j, o)| (j as u32, self.defs[o.team as usize][o.kind as usize].hp * HEALING[3]))).collect()
     }
 
     /// Once in every life he rises from the flames instead of dying.
@@ -280,7 +310,7 @@ impl Sim {
         let mut p = eye;
         for _ in 0..most as u32 {
             let q = [p[0] + d[0], p[1] + d[1], p[2] + d[2]];
-            if q[0] < 3.0 || q[2] < 3.0 || q[0] > end || q[2] > end || q[1] < self.terrain.height(q[0], q[2]) {
+            if q[0] < 3.0 || q[2] < 3.0 || q[0] > end || q[2] > end || q[1] < self.terrain.height(q[0], q[2]) || self.terrain.rock(q[0], q[2], q[1], 0.0) {
                 break;
             }
             if !self.solid.is_empty() && self.solid.crossing(p, q).is_some() {
@@ -301,7 +331,7 @@ impl Sim {
         let mut v = vec![];
         self.bodies(at[0], at[2], r, |j| {
             let o = &self.units[j];
-            let l = gap(o, &DEFS[o.kind as usize], at[0], at[2]);
+            let l = gap(o, &self.shape(j), at[0], at[2]);
             if o.alive && o.team != team && l < r && (o.pos[1] - at[1]).abs() < 6.0 {
                 v.push((l, j));
             }
@@ -321,6 +351,7 @@ impl Sim {
             self.step_hero(h);
         }
         self.step_zones();
+        self.step_touch();
         self.magic.veil = self.magic.heroes.iter().any(|h| h.unseen > 0.0) || self.magic.zones.iter().any(|z| z.skill as usize == FOG);
     }
 
@@ -365,6 +396,14 @@ impl Sim {
                 if !hero.cheat && !(skill == WINGS && !hero.winged) {
                     hero.mana = (hero.mana - mana).max(0.0);
                 }
+            }
+        }
+        self.magic.heroes[h].haste -= DT;
+        if self.magic.heroes[h].healing > 0.0 {
+            self.magic.heroes[h].healing -= DT;
+            let share = DT / HEALING[0];
+            for (j, hp) in self.comrades(id) {
+                self.heal(j, hp * share);
             }
         }
         if std::mem::take(&mut self.magic.heroes[h].flames) {
@@ -532,6 +571,13 @@ impl Sim {
                     self.tell(What::Skill, o.pos, RAISE as f32, 1.0);
                 }
             }
+            HEAL => {
+                self.magic.heroes[h].healing = HEALING[0];
+                for (j, _) in self.comrades(id).into_iter().skip(1).take(12) {
+                    self.tell(What::Skill, self.units[j as usize].pos, HEAL as f32, 1.0);
+                }
+            }
+            HASTE => self.magic.heroes[h].haste = HASTY,
             WINGS if self.magic.heroes[h].winged => {
                 self.fold(h);
                 return true;
@@ -590,7 +636,7 @@ impl Sim {
         if self.magic.heroes[h].dash > 0.0 {
             self.magic.heroes[h].dash -= DT;
             for (_, j) in self.foes(u.team, u.pos, 2.8) {
-                if (self.units[j].pos[1] - u.pos[1]).abs() < 3.0 && !self.magic.heroes[h].dashed.contains(&(j as u32)) {
+                if (self.units[j].pos[1] - u.pos[1]).abs() < 3.0 && !self.dashing(j) && !self.magic.heroes[h].dashed.contains(&(j as u32)) {
                     self.magic.heroes[h].dashed.push(j as u32);
                     self.hurt(j, harm, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
                 }
@@ -647,17 +693,9 @@ impl Sim {
             u.vel[a] += (want[a] - u.vel[a]) * k;
         }
         hero.rise += (up - hero.rise) * k;
+        let rise = hero.rise;
         let end = self.terrain.size - 3.0;
-        let mut v = [u.vel[0] * DT, hero.rise * DT, u.vel[1] * DT];
-        for a in [0, 2, 1] {
-            let mut to = u.pos;
-            to[a] += v[a] + v[a].signum() * 0.5;
-            let from = [u.pos[0], u.pos[1] + 1.0, u.pos[2]];
-            if real && v[a] != 0.0 && self.solid.crossing(from, [to[0], to[1] + if a == 1 && v[1] > 0.0 { 2.0 } else { 1.0 }, to[2]]).is_some() {
-                v[a] = 0.0;
-            }
-            u.pos[a] += v[a];
-        }
+        u.pos = self.fly(&self.terrain, u.pos, [u.vel[0] * DT, rise * DT, u.vel[1] * DT]);
         (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
         let floor = under(self, &u.pos);
         u.pos[1] = u.pos[1].max(floor + 0.4).min(self.terrain.height(u.pos[0], u.pos[2]) + HIGHEST);
@@ -666,6 +704,51 @@ impl Sim {
             self.fold(h);
         }
         true
+    }
+
+    /// Moves one on wings by `v`, in short pieces and one axis after the other, so that he passes through nothing.
+    pub(super) fn fly(&self, land: &Terrain, mut p: [f32; 3], v: [f32; 3]) -> [f32; 3] {
+        let n = (v.iter().fold(0.0f32, |a, b| a.max(b.abs())) / 0.4).ceil().max(1.0);
+        let mut stopped = [false; 3];
+        for _ in 0..n as u32 {
+            for a in [0, 2, 1] {
+                let mut q = p;
+                q[a] += v[a] / n;
+                stopped[a] = stopped[a] || v[a] != 0.0 && self.bars(land, p, q, a);
+                if !stopped[a] {
+                    p = q;
+                }
+            }
+        }
+        p
+    }
+
+    /// Does rock, a hill side, a building or a shut gate stand between `p` and `q`, one short step along axis `a`?
+    fn bars(&self, land: &Terrain, p: [f32; 3], q: [f32; 3], a: usize) -> bool {
+        if land.rock(q[0], q[2], q[1], ROOM) && !land.rock(p[0], p[2], p[1], ROOM) {
+            return true;
+        }
+        if a != 1 {
+            let ground = |p: [f32; 3]| land.ground_at(p[0], p[2], p[1] + STEP);
+            if ground(q) > q[1] + 1.2 && ground(q) > ground(p) + 0.01 {
+                return true;
+            }
+            let (from, to) = (land.cell(p[0], p[2]) as u32, land.cell(q[0], q[2]) as u32);
+            if from != to && self.gates.iter().zip(&land.works.gates).any(|(g, w)| g.hp > 0.0 && !g.open && w.cell == to && (-0.5..5.0).contains(&(q[1] - w.pos[1]))) {
+                return true;
+            }
+        }
+        if self.solid.is_empty() {
+            return false;
+        }
+        let mut ahead = q;
+        ahead[a] += 0.5 * (q[a] - p[a]).signum();
+        let lift = |p: [f32; 3], h: f32| [p[0], p[1] + h, p[2]];
+        if a == 1 {
+            self.solid.crossing(lift(p, 1.0), lift(ahead, if q[1] > p[1] { ROOM } else { 1.0 })).is_some()
+        } else {
+            [0.7, 1.7].into_iter().any(|h| self.solid.crossing(lift(p, h), lift(ahead, h)).is_some())
+        }
     }
 
     // --- the summoned --------------------------------------------------------------------------------------------
@@ -928,8 +1011,8 @@ mod tests {
     fn active_skills_work() {
         for (k, (skill, _, cost)) in ACTIVE.into_iter().enumerate() {
             for learned in [true, false] {
-                if skill == WINGS {
-                    continue; // below
+                if skill == WINGS || skill == HEAL || skill == HASTE {
+                    continue; // every hero has them: below
                 }
                 let mut s = hero([learned as u8; SKILL_COUNT]);
                 let p = place(&s);
@@ -967,6 +1050,114 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Up in every cave, then dashes to all sides, along it and from outside: never inside the rock.
+    #[test]
+    fn flight_never_enters_rock() {
+        let mut caves = 0;
+        for id in ["L01", "L02", "L03", "L04"] {
+            let m = crate::land::world::Map::load(id, 7);
+            let s = Sim::new(m.terrain, m.bases);
+            let t = s.terrain.clone();
+            for v in &t.wild.caves {
+                caves += 1;
+                let clear = |p: [f32; 3], what: &str| assert!(!t.rock(p[0], p[2], p[1], ROOM) && p[1] >= t.height(p[0], p[2]) - 1.3, "{id} {what}: in rock at {p:?}");
+                let start = [v.at.0, t.height(v.at.0, v.at.1) + 0.5, v.at.1];
+                let up = s.fly(&t, start, [0.0, 40.0, 0.0]);
+                clear(up, "up");
+                assert!(up[1] < start[1] + crate::land::world::wild::VAULT, "{id}: through the vault to {up:?}");
+                for k in 0..16 {
+                    let (sin, cos) = (k as f32 * std::f32::consts::TAU / 16.0).sin_cos();
+                    for rise in [0.0, 0.3, -0.3] {
+                        // From the middle of the cave outwards, and from outside back towards it at several heights.
+                        let far = [v.at.0 + sin * 45.0, 0.0, v.at.1 + cos * 45.0];
+                        for h in [2.0, 6.0, 9.0, 14.0, 22.0] {
+                            let mut p = [far[0], t.height(far[0], far[2]) + h, far[2]];
+                            if t.rock(p[0], p[2], p[1], ROOM) {
+                                continue;
+                            }
+                            for _ in 0..60 {
+                                p = s.fly(&t, p, [-sin * 1.13, rise, -cos * 1.13]);
+                                p[1] = p[1].max(t.ground_at(p[0], p[2], p[1] + STEP) + 0.4);
+                                clear(p, "from outside");
+                            }
+                        }
+                        let mut p = start;
+                        for _ in 0..40 {
+                            p = s.fly(&t, p, [sin * 1.13, rise, cos * 1.13]);
+                            p[1] = p[1].max(t.ground_at(p[0], p[2], p[1] + STEP) + 0.4);
+                            clear(p, "from inside");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(caves > 0);
+    }
+
+    /// Two on wings harm each other only if one dashes; touch harms one on the ground.
+    #[test]
+    fn touch_harms_by_the_rules() {
+        let mut s = hero([0; SKILL_COUNT]);
+        let p = place(&s);
+        let a = s.spawn(0, FLYER, p[0] + 40.0, p[2], 1.0) as usize;
+        let b = s.spawn(1, FLYER, p[0] + 40.0, p[2], 1.0) as usize;
+        let c = s.spawn(1, 0, p[0] + 40.0, p[2], 1.0) as usize;
+        s.units[b].pos = s.units[a].pos;
+        s.units[c].pos = s.units[a].pos;
+        for i in [a, b, c] {
+            (s.units[i].hp, s.units[i].guard) = (1000.0, 0.0);
+        }
+        s.bare = true;
+        s.fine.rebuild(&s.units);
+        s.tick = 0;
+        s.step_touch();
+        assert_eq!(s.units[b].hp, 1000.0, "two merely flying");
+        assert!(s.units[c].hp < 1000.0 && s.units[a].hp == 1000.0, "the one on the ground is touched and touches nobody");
+        s.units[a].pass = 0.5;
+        s.step_touch();
+        assert!(s.units[b].hp < 1000.0, "the dasher harms the flying one");
+        let hp = s.units[b].hp;
+        s.units[b].pass = 0.5;
+        s.step_touch();
+        assert_eq!(s.units[b].hp, hp, "both dashing");
+    }
+
+    #[test]
+    fn healing_light_mends() {
+        let mut s = hero([0; SKILL_COUNT]);
+        let p = place(&s);
+        let (me, friend) = (s.player.id as usize, s.spawn(0, 0, p[0] + 3.0, p[2], 0.1) as usize);
+        (s.units[me].hp, s.units[friend].hp) = (20.0, 20.0);
+        s.magic.heroes[0].cast = number(HEAL);
+        for _ in 0..100 {
+            s.step();
+        }
+        let full = s.player_def(&s.units[me]).hp;
+        let gain = s.units[me].hp - 20.0;
+        assert!((gain - 0.45 * full).abs() < 0.03 * full, "hero {gain} of {full}");
+        let gain = s.units[friend].hp - 20.0;
+        assert!((gain - 0.25 * s.defs[0][0].hp).abs() < 2.0, "comrade {gain}");
+        assert!(s.magic.heroes[0].wait[number(HEAL) as usize - 1] > 10.0);
+    }
+
+    #[test]
+    fn swiftness_doubles_the_pace() {
+        let way = |cast: bool| {
+            let mut s = hero([0; SKILL_COUNT]);
+            let p = place(&s);
+            if cast {
+                s.magic.heroes[0].cast = number(HASTE);
+            }
+            s.player.input.walk = [0.0, 1.0];
+            for _ in 0..60 {
+                s.step();
+            }
+            dist2(&place(&s), &p).sqrt()
+        };
+        let (slow, fast) = (way(false), way(true));
+        assert!((fast / slow - 2.0).abs() < 0.15, "{slow} and {fast}");
     }
 
     #[test]
@@ -1012,7 +1203,7 @@ mod tests {
         s.step();
         let hp = s.units[id].hp;
         s.hurt(id, 50.0, Some([p[0], p[1], p[2] + 1.0]), NONE);
-        assert_eq!(s.units[id].hp, hp, "no harm during the dash");
+        assert!((hp - s.units[id].hp - 2.0 * AIR_WARD * 50.0 * (1.0 - s.defs[0][s.units[id].kind as usize].armour)).abs() < 8.0, "twice the harm during the dash: {hp} {}", s.units[id].hp);
         for _ in 0..30 {
             s.step();
         }

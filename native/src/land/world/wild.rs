@@ -194,7 +194,19 @@ impl Terrain {
             return low;
         }
         let hill = self.hill(x, z);
-        if hill > low + 7.0 && y > hill - 3.0 { hill } else { low }
+        if hill > low + 7.0 && y > (hill - 3.0).max(low + VAULT - 1.5) { hill } else { low }
+    }
+
+    /// Is something from `y` to `y + tall` inside the rock over a cave's vault?
+    pub fn rock(&self, x: f32, z: f32, y: f32, tall: f32) -> bool {
+        self.wild.caves.iter().any(|v| {
+            let (a, d) = v.near(x, z);
+            if a.abs() >= v.reach || d >= CAVE {
+                return false;
+            }
+            let (low, hill) = (self.height(x, z), self.hill(x, z));
+            hill > low + 7.0 && y + tall > low + VAULT && y < hill - 1.0
+        })
     }
 
     /// Is this cell shut for a unit kind?
@@ -234,7 +246,8 @@ impl Terrain {
         if climb > most && (self.lot(from) != 0 || self.lot(to) != 0) {
             return None;
         }
-        let wet = if b < WATER - 0.25 { 30 } else { 0 };
+        // Water takes four times the time and is shunned half as much again, deep water twice: only a long way round is worse.
+        let wet = if b < WATER - 0.25 { 50 + ((WATER - 0.25 - b).min(1.0) * 20.0) as u32 } else { 0 };
         Some((climb * if class == Climber::Beast { 2.0 } else { 6.0 }) as u32 + wet)
     }
 

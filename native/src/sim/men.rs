@@ -265,7 +265,8 @@ impl Sim {
             }
             return u;
         }
-        let settled = u.post == NONE || up.is_some_and(|p| (p.1.0 - u.pos[0]).hypot(p.1.1 - u.pos[2]) < 1.5 && u.deck != NONE);
+        // On the way along his own wall he shoots too.
+        let settled = u.post == NONE || up.is_some_and(|p| u.deck == p.0 || (p.1.0 - u.pos[0]).hypot(p.1.1 - u.pos[2]) < 1.5 && u.deck != NONE);
 
         let lost = u.target == NONE || {
             let t = &self.units[u.target as usize];
@@ -282,8 +283,9 @@ impl Sim {
             let wing = u.kind == RIDER || group.is_none() && !def.ranged && u.squad != NONE && u.squad % 3 != 0;
             let seen = u.target;
             let far = if !settled { 10.0 } else if def.ranged { reach * HIGH } else { self.notice(sight) };
-            let wary = squad.is_some_and(|s| s.fire > self.tick);
-            u.target = self.find_target(&u, far, !def.ranged, wing, wary, None);
+            // On the walls a man looks all round.
+            let wary = def.ranged && u.deck != NONE || squad.is_some_and(|s| s.fire > self.tick);
+            u.target = self.find_target(&u, far, !def.ranged, wing, wary, &[]);
             let mut open = u.target == NONE || self.sees(terrain, &u, &self.units[u.target as usize], &def, u.kind);
             // Told to, bowmen all shoot at what the hero looks at.
             if let Some(s) = squad.filter(|s| def.ranged && s.bid == groups::VOLLEY) {
@@ -293,13 +295,29 @@ impl Sim {
                 }
             }
             if !open && def.ranged && !self.solid.is_empty() {
-                // The nearest is hidden: perhaps one who stands elsewhere is not.
-                let other = self.find_target(&u, far, false, wing, wary, Some(self.units[u.target as usize].pos));
-                if other != NONE && self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
-                    (u.target, open) = (other, true);
+                // The nearest is hidden: perhaps one who stands elsewhere is not. From a wall he tries harder.
+                let mut hidden = vec![self.units[u.target as usize].pos];
+                while !open && hidden.len() <= if u.deck != NONE { 10 } else { 1 } {
+                    let other = self.find_target(&u, far, false, wing, wary, &hidden);
+                    if other == NONE {
+                        break;
+                    }
+                    if self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
+                        (u.target, open) = (other, true);
+                    }
+                    hidden.push(self.units[other as usize].pos);
                 }
             }
-            if !open {
+            // A great beast in reach is a mark nobody misses.
+            if def.ranged && u.deck != NONE && !open {
+                if let Some(b) = self.beasts.iter().copied().find(|b| {
+                    let t = &self.units[*b as usize];
+                    t.alive && t.team != u.team && (t.pos[0] - u.pos[0]).hypot(t.pos[2] - u.pos[2]) < far && self.sees(terrain, &u, t, &def, u.kind)
+                }) {
+                    (u.target, open) = (b, true);
+                }
+            }
+            if !open && u.target != NONE {
                 let p = self.units[u.target as usize].pos;
                 let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
                 let l = dx.hypot(dz).max(0.1);
@@ -341,6 +359,9 @@ impl Sim {
                 if def.ranged && !matches!(u.kind, FIRE_MAGE | ICE_MAGE) && u.post == NONE && dist < 8.0 && u.cooldown > 0.4 && u.strike < 0.0 && !DEFS[t.kind as usize].ranged {
                     want = [-dx / far * 0.85, -dz / far * 0.85];
                 }
+            } else if far > 15.0 && self.fords(&u, (t.pos[0], t.pos[2])) {
+                // Not through the river after somebody far off: by the ways.
+                want = terrain.follow(self.path(&u, self.game.as_ref().and_then(|m| self.aim(m, &u))), &u.pos);
             } else {
                 want = [dx / far, dz / far];
             }
@@ -419,7 +440,7 @@ impl Sim {
                 } else if v == [0.0; 2] {
                     u.yaw = turn(u.yaw, post.map_or(u.yaw, |p| p[0].atan2(p[1])), 4.0 * DT);
                 }
-            } else if left < 22.0 && (level || self.owners.is_empty()) && (left < 1.5 || self.owners.is_empty() || u.seek != [0.0; 2] || self.straight(&u, (u.pos[0] + post.unwrap()[0], u.pos[2] + post.unwrap()[1]), 30.0).is_some() || goal.is_some_and(|f| terrain.follow(f.1, &u.pos) == [0.0; 2])) {
+            } else if left < 22.0 && (level || self.owners.is_empty()) && !post.is_some_and(|p| self.fords(&u, (u.pos[0] + p[0], u.pos[2] + p[1]))) && (left < 1.5 || self.owners.is_empty() || u.seek != [0.0; 2] || self.straight(&u, (u.pos[0] + post.unwrap()[0], u.pos[2] + post.unwrap()[1]), 30.0).is_some() || goal.is_some_and(|f| terrain.follow(f.1, &u.pos) == [0.0; 2])) {
                 // Houses may stand between him and his place: then he keeps to the ways.
                 let p = post.unwrap();
                 leap = u.deck != NONE; // down from the terrace
@@ -487,6 +508,17 @@ impl Sim {
                 u.guard = u.guard.max(0.3);
             }
         }
+        // The hero blocks as a pikeman: those beside him close up into a wall.
+        if u.kind == PIKEMAN && self.player.input.block && i as u32 != self.player.id && !stunned {
+            if let Some(h) = self.units.get(self.player.id as usize).filter(|h| h.alive && h.kind == PIKEMAN && h.team == u.team && dist2(&h.pos, &u.pos) < 16.0) {
+                u.guard = u.guard.max(0.3);
+                if u.target == NONE {
+                    (want, in_range) = ([0.0; 2], true);
+                    u.yaw = turn(u.yaw, h.yaw, 8.0 * DT);
+                }
+            }
+        }
+
         if groups::named(u.kind) == groups::CAPTAIN {
             if (self.tick + i as u32) % 30 == 0 && u.arm == 0 {
                 u.mark = if u.target == NONE { self.far_foe(&u) } else { NONE };
@@ -582,7 +614,9 @@ impl Sim {
         } else {
             want = self.bidden(i, &u, want);
         }
-        let push = self.crowd(i, &u, def.wide * 1.1);
+        // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.
+        let room = if u.kind == PIKEMAN && u.guard > 0.0 && u.target == NONE { (groups::PIKE_GAP[self.races[u.team as usize] as usize % 3] - 0.51).max(0.1) } else { def.wide * 1.1 };
+        let push = self.crowd(i, &u, room);
         let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
         for a in 0..2 {
             u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
@@ -612,14 +646,17 @@ impl Sim {
     }
 
     /// `touch`: only men he could walk up to without changing between ground and wall.
-    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: Option<[f32; 3]>) -> u32 {
+    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: &[[f32; 3]]) -> u32 {
         // Men on the wings go for the bows.
         self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], range, if wing { 0.4 } else { 1.0 }, |o, d| {
             // Who stands in high grass is seen only from close by.
             if d > 100.0 && self.terrain.hides(o.x, o.z) {
                 return None;
             }
-            if !wary && self.overlooks(u, o.x, o.z, d, range) || but.is_some_and(|p| (o.x - p[0]).hypot(o.z - p[2]) < 8.0) {
+            if d > 256.0 && d > self.shows(&self.units[o.id as usize]).powi(2) {
+                return None;
+            }
+            if !wary && self.overlooks(u, o.x, o.z, d, range) || but.iter().any(|p| (o.x - p[0]).hypot(o.z - p[2]) < 11.0) {
                 return None;
             }
             let near = !touch || o.up == (u.deck != NONE) || level_at(u.pos[1], u.kind, o.y, o.kind);
@@ -633,5 +670,91 @@ impl Sim {
             }
             (near && !self.veiled(u, o.id as usize)).then_some(if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d })
         })
+    }
+}
+
+#[cfg(test)]
+mod wall_tests {
+    use super::*;
+
+    /// A great beast and a crowd beside and before a manned castle: who on the walls with an enemy in reach shoots within 20 s?
+    fn share(race: u32) {
+        let m = crate::land::world::Map::of("L03D", 5, [race; 2]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.level = 3;
+        // As in the game, where the land and the buildings' shapes stop shots, not their coarse outlines. The shapes
+        // themselves come from the game's models, which tests do not have: one far plate stands for them.
+        let mut plate = s.terrain.works.pieces[0].clone();
+        (plate.pos, plate.yaw, plate.scale) = ([0.0, 900.0, 0.0], 0.0, [1.0; 3]);
+        let shape = std::collections::HashMap::from([("far".to_string(), vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0f32]])]);
+        s.solid = std::sync::Arc::new(crate::land::solid::Solid::build(s.terrain.size, &shape, std::slice::from_ref(&plate), |_| "far".to_string()));
+        assert!(!s.solid.is_empty());
+        s.start(&m.flags, [150; 2], &[0.35, 0.2, 0.3, 0.0, 0.15], [400; 2], 1e9);
+        let own = s.owners[0];
+        for u in s.units.iter_mut().filter(|u| u.team != own) {
+            u.alive = false;
+        }
+        let c = s.terrain.works.castles[0].clone();
+        let (f, side) = (c.turn, (c.turn.1, -c.turn.0));
+        let at = |a: f32, d: f32| (c.centre.0 + side.0 * a + f.0 * d, c.centre.1 + side.1 * a + f.1 * d);
+        // Before and beside the foremost shooting place.
+        let along = |p: (f32, f32), v: (f32, f32)| (p.0 - c.centre.0) * v.0 + (p.1 - c.centre.1) * v.1;
+        let mid = c.posts.iter().filter(|p| p.deck != NONE).map(|p| p.at).max_by(|a, b| along(*a, f).total_cmp(&along(*b, f))).unwrap();
+        let (front, flank) = (along(mid, f), along(mid, side));
+        let mut foes = vec![(BEAST, at(flank + 12.0, front + 25.0))];
+        foes.extend((0..60).map(|k| (0u8, at(flank + (k % 12) as f32 * 2.0 - 12.0, front + 6.0 + (k / 12) as f32 * 3.0))));
+        foes.extend((0..60).map(|k| (0u8, at(flank + 30.0 + (k / 12) as f32 * 3.0, front - 30.0 + (k % 12) as f32 * 2.0))));
+        let foes: Vec<usize> = foes.into_iter().map(|(k, p)| s.spawn(1 - own, k, p.0, p.1, 0.0) as usize).collect();
+        // Thirty bowmen on the shooting places round the attacked corner.
+        let works = s.terrain.works.clone();
+        let mut posts: Vec<_> = c.posts.iter().filter(|p| p.deck != NONE && !works.decks[p.deck as usize].dead).collect();
+        posts.sort_by(|a, b| (a.at.0 - mid.0).hypot(a.at.1 - mid.1).total_cmp(&(b.at.0 - mid.0).hypot(b.at.1 - mid.1)));
+        let bows: Vec<usize> = (0..s.units.len()).filter(|i| s.units[*i].alive && s.units[*i].team == own && DEFS[s.units[*i].kind as usize].ranged).take(30).collect();
+        for (i, p) in bows.iter().zip(posts.iter().step_by(2)) {
+            let k = c.posts.iter().position(|q| q.at == p.at).unwrap();
+            let u = &mut s.units[*i];
+            u.pos = [p.at.0, works.decks[p.deck as usize].height(p.at.0, p.at.1), p.at.1];
+            (u.prev, u.deck, u.post, u.yaw) = (u.pos, p.deck, k as u32, (c.turn.0).atan2(c.turn.1));
+            s.posts[0][k] = *i as u32;
+        }
+        let hold: Vec<_> = foes.iter().map(|i| s.units[*i].pos).collect();
+        let mut shot = vec![false; s.units.len()];
+        let mut near = vec![false; s.units.len()];
+        s.step();
+        for t in 0..30 * 20 {
+            for (i, p) in foes.iter().zip(&hold) {
+                let u = &mut s.units[*i];
+                (u.pos, u.hp, u.stun, u.alive) = (*p, 1e7, 9.0, true);
+            }
+            s.step();
+            s.events.clear();
+            for (i, u) in s.units.iter().enumerate().take(shot.len()) {
+                if u.alive && u.team == own && u.deck != NONE && DEFS[u.kind as usize].ranged {
+                    shot[i] |= u.strike >= 0.0;
+                    let reach = s.defs[own as usize][u.kind as usize].range * s.skill(own).reach * 1.25;
+                    near[i] |= t < 150 && hold.iter().any(|p| (p[0] - u.pos[0]).hypot(p[2] - u.pos[2]) < reach);
+                }
+            }
+        }
+        let n = near.iter().filter(|b| **b).count();
+        let k = near.iter().zip(&shot).filter(|(a, b)| **a && **b).count();
+        println!("race {race}: {k} of {n} archers on the walls shot");
+        assert!(k * 5 > n * 4, "race {race}: {k} of {n}");
+    }
+
+    #[test]
+    fn wall_archers_shoot_men() {
+        share(0);
+    }
+
+    #[test]
+    fn wall_archers_shoot_elves() {
+        share(1);
+    }
+
+    #[test]
+    fn wall_archers_shoot_dead() {
+        share(2);
     }
 }

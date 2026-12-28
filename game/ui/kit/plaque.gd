@@ -66,14 +66,13 @@ func _draw() -> void:
 			var inside := r.grow(-9)
 			draw_rect(inside, Color(.035, .03, .032))
 			if picture:
-				var k := inside.size.y / inside.size.x
-				var w := picture.get_width()
-				draw_texture_rect_region(picture, inside, Rect2(0, 0, w, minf(w * k, picture.get_height())), Color(.2, .2, .23) if locked else Color(1.1, 1.08, 1.02) if on or is_hovered() else Color(.78, .77, .78))
+				draw_texture_rect_region(picture, inside, cover(picture, inside.size), Color(.2, .2, .23) if locked else Color(1.1, 1.08, 1.02) if on or is_hovered() else Color(.78, .77, .78))
 			Kit.nine(self, Kit.pic(race, "frame_on" if on else "frame"), r, 44, 22, tone, 24)
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size * .5 - Vector2(18, 20), Vector2(36, 39)), false, Color(.85, .85, .85))
 			if caption:
-				draw_texture_rect(Kit.BRUSH, Rect2(-2, size.y - 30, size.x + 8, 32), false, Color(.02, .015, .015, .92))
-				Kit.carved(self, Kit.bold, Vector2(size.x * .5, size.y - 7), caption, _fit_size(caption, size.x - 8), ink, Kit.CENTER)
+				var lines := _lines(caption, size.x - 8)
+				draw_texture_rect(Kit.BRUSH, Rect2(-2, size.y - 30 - (lines.size() - 1) * font_size, size.x + 8, 32 + (lines.size() - 1) * font_size), false, Color(.02, .015, .015, .92))
+				for n in lines.size(): Kit.carved(self, Kit.bold, Vector2(size.x * .5, size.y - 7 - (lines.size() - 1 - n) * font_size), lines[n], _fit_size(lines[n], size.x - 8), ink, Kit.CENTER)
 		"card":
 			draw_texture_rect(picture, r.grow_side(SIDE_BOTTOM, -30), false, Color(1, 1, 1, .4 if locked else 1.) * (Color.WHITE if on or locked else Color(1, 1, 1, .75)))
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size.x * .5 - 22, size.y * .5 - 40, 44, 47), false)
@@ -86,6 +85,25 @@ func _draw() -> void:
 			draw_texture_rect(picture, c, false, tone)
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size * .5 - Vector2(20, 22), Vector2(40, 43)), false)
 			if caption: Kit.text(self, Kit.title, Vector2(size.x * .5, size.y * .55 if material else size.y + 16.), caption, _fit_size(caption, size.x - 14), skin.light if not locked and (on or not toggle_mode) else Kit.DIM, Kit.CENTER, 6)
+
+
+## The part of a portrait that fills a box without being stretched: the sides are cut off, or the feet, never the head.
+static func cover(pic: Texture2D, box: Vector2) -> Rect2:
+	var have := pic.get_size(); var k := box.x / box.y
+	var w := minf(have.x, have.y * k)
+	return Rect2((have.x - w) * .5, 0, w, w / k)
+
+
+## A long name takes two lines, broken where the two are most alike, instead of shrinking.
+func _lines(s: String, width: float) -> PackedStringArray:
+	var words := s.split(" ")
+	if words.size() < 2 or Kit.bold.get_string_size(s, Kit.LEFT, -1, font_size).x <= width: return [s]
+	var best := PackedStringArray(); var least := INF
+	for i in range(1, words.size()):
+		var two := PackedStringArray([" ".join(words.slice(0, i)), " ".join(words.slice(i))])
+		var most := maxi(two[0].length(), two[1].length())
+		if most < least: least = most; best = two
+	return best
 
 
 func _fit_size(s: String, width: float) -> int:

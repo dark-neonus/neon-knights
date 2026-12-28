@@ -987,3 +987,98 @@ fn pikemen_stand_in_the_front_of_the_wall_in_lines() {
     println!("ahead of the captain: pikemen {:.1}, knights {:.1}, legionaries {:.1}; pikemen {next:.2} m apart", deep(PIKEMAN), deep(4), deep(1));
     assert!(deep(PIKEMAN) > deep(4) && deep(4) >= deep(1) && next < 1.1);
 }
+
+/// How long a defence with the menu's 1000 lives lasts without the player, who wins, and the reserves on the way.
+/// RATIO: attackers' lives for each of the garrison's. ENDLESS=1: camps give without end, as they once did.
+fn defence_time(race: u32) {
+    let lives = 1000i32;
+    let ratio: f32 = std::env::var("RATIO").map_or(2.0, |v| v.parse().unwrap());
+    let m = crate::land::world::Map::of("L03D", 5, [race, 0]);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    (s.level, s.mode) = (3, 4);
+    s.set_sides([race, 0], 1.0);
+    s.lay_places(&m.flags);
+    let half = lives / 2;
+    s.start(&m.flags, [half as u32; 2], &[0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.07], [lives - half, (lives as f32 * ratio) as i32 - half], 1e9);
+    if std::env::var("ENDLESS").is_ok() {
+        s.game.as_mut().unwrap().gifts = [i32::MAX / 2; 2];
+    }
+    while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 2400 {
+        s.step();
+        s.events.clear();
+        if s.tick % (30 * 120) == 0 {
+            let alive = [0, 1].map(|t| s.units.iter().filter(|u| u.alive && u.team == t).count());
+            println!("race {race} {} min: alive {alive:?}, reserve {:?}, kills {:?}", s.tick / 1800, s.game.as_ref().unwrap().pool, s.kills);
+        }
+    }
+    let g = s.game.as_ref().unwrap();
+    println!("END race {race}: winner {} after {:.1} min, by the keep {}, kills {:?}, reserve {:?}", g.winner, s.tick as f32 / 1800.0, g.by_score, s.kills, g.pool);
+}
+
+#[test]
+#[ignore = "takes minutes"]
+fn defence_time_humans() {
+    defence_time(0);
+}
+
+#[test]
+#[ignore = "takes minutes"]
+fn defence_time_elves() {
+    defence_time(1);
+}
+
+#[test]
+#[ignore = "takes minutes"]
+fn defence_time_dead() {
+    defence_time(2);
+}
+
+#[test]
+fn darkness_hides_men_from_men() {
+    // Bowmen 70 m apart: how many have an enemy in mind after a second, and the harm done in five seconds.
+    let run = |sight: f32| {
+        let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (300.0, 256.0)]);
+        s.set_sight(sight);
+        for team in 0..2u8 {
+            for k in 0..24 {
+                s.spawn(team, 2, 230.0 + 70.0 * team as f32, 256.0, 4.0);
+            }
+        }
+        let (mut early, full) = (0, s.units.iter().map(|u| u.hp).sum::<f32>());
+        for t in 0..150 {
+            s.step();
+            if t == 30 {
+                early = s.units.iter().filter(|u| u.alive && u.target != NONE).count();
+            }
+        }
+        (early, full - s.units.iter().map(|u| u.hp.max(0.0)).sum::<f32>())
+    };
+    let (day, night) = (run(1.0), run(0.2));
+    println!("light {day:?}, dark {night:?}");
+    assert!(night.0 * 2 < day.0 && night.1 < day.1 * 0.6, "light {day:?}, dark {night:?}");
+}
+
+/// Men go round by bridges and fords: how much of their time they spend in deep water on the first land.
+#[test]
+fn men_keep_out_of_the_water() {
+    let (mut wet, mut all, mut taken) = (0u32, 0u32, None);
+    let mut s = conquest(250, 400, 1e9);
+    let start = std::time::Instant::now();
+    for t in 0..30 * 180 {
+        s.step();
+        s.events.clear();
+        if t % 30 == 0 {
+            for u in s.units.iter().filter(|u| u.alive) {
+                all += 1;
+                wet += wades(&s.terrain, &u.pos) as u32;
+            }
+        }
+        if taken.is_none() && s.game.as_ref().unwrap().flags.iter().any(|f| f.owner >= 0) {
+            taken = Some(t / 30);
+        }
+    }
+    let share = wet as f32 / all as f32;
+    println!("in water {:.2} % of the time, first flag after {taken:?} s, {:.2} ms a step", share * 100.0, start.elapsed().as_secs_f32() / 5.4);
+    assert!(share < 0.04, "{share}"); // 13 % without the ways by bridges
+}

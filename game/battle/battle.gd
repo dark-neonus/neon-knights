@@ -150,6 +150,7 @@ func _apply() -> void:
 
 func _capture(on: bool) -> void:
 	player.active = on
+	if not on and hud: hud.book.close() # the spell wheel does not outlive a pause, a death or the battle
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and bot == null else Input.MOUSE_MODE_VISIBLE
 
 ## Writes the battle as it is now. `auto`: the one file that is kept on leaving.
@@ -261,7 +262,7 @@ func _weather_sight() -> void:
 	var share: float = WeatherPresets.WEATHER.get(options.weather, {}).get("sight", 1.0)
 	if world is WorldView and world.day_cycle:
 		if options.weather in WeatherPresets.BY_DAY: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY[options.weather]].get("sight", 1.0)
-		share *= lerpf(.5, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
+		share *= lerpf(.3, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
 	sim.set_sight(share)
 	if world is WorldView: world.set_mud(sim.mud())
 
@@ -311,6 +312,7 @@ func _hud() -> void:
 		if up: item[0].name = "Dash"; item[0].wait = m[6]
 		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": "Space"})
 	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.kind == Player.HERO: item.insert(1, {"name": "Wings", "pic": Skills.pic(Skills.WINGS), "ammo": -1, "active": false, "on": sim.magic_state()[4] > 0, "wait": sim.skill_waits()[Skills.order(Skills.WINGS)], "key": Skills.WING_KEY[0]})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
@@ -323,7 +325,7 @@ func _hud() -> void:
 	var now := {"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
-	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits()})
+	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0})
 	hud.update(now)
 
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.

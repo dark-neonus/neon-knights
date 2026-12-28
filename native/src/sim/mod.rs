@@ -47,7 +47,7 @@ pub const FLAG_RADIUS: f32 = 12.0;
 const CAPTURE_TIME: f32 = 8.0;
 /// Points per second for each flag held.
 const FLAG_POINTS: f32 = 0.4;
-const GATE_HP: f32 = 1500.0;
+const GATE_HP: f32 = 3000.0;
 
 /// The gates inside a castle are weaker, for no ram comes to them.
 fn gate_hp(w: &crate::land::castle::Works, g: &crate::land::castle::Gate) -> f32 {
@@ -495,6 +495,8 @@ pub struct Match {
     pub score: [f32; 2],
     pub limit: f32,
     pub pool: [i32; 2],
+    /// Fresh men that camps may still send to each side.
+    gifts: [i32; 2],
     pub winner: i8, // -1 while fighting
     /// Soldiers of the larger side at the beginning.
     pub start: i32,
@@ -948,30 +950,43 @@ impl Sim {
                 continue;
             }
             wanted = wanted.saturating_sub(self.posts[c].iter().filter(|p| **p != NONE).count());
-            let mut moves = 6;
+            // Who has found nothing to shoot at for 5 s goes along the wall to where he can.
+            let mut idle = 8;
+            for i in 0..self.units.len() {
+                let u = self.units[i];
+                if idle == 0 || !shooter(&u) || u.post == NONE || u.post as usize / 4096 != c || u.target != NONE || u.cooldown > -5.0 || { let p = castle.posts[u.post as usize % 4096].at; (p.0 - u.pos[0]).hypot(p.1 - u.pos[2]) > 3.0 } {
+                    continue;
+                }
+                let foe = |p: (f32, f32)| self.coarse.nearest(1 - team as usize, p.0, p.1, 200.0, 1.0, |_, d| Some(d));
+                let score = |k: usize| {
+                    let p = castle.posts[k].at;
+                    let j = foe(p);
+                    let d = self.units.get(j as usize).map(|t| (t.pos[0] - p.0).hypot(t.pos[2] - p.1));
+                    d.map(|d| d + 0.3 * (p.0 - u.pos[0]).hypot(p.1 - u.pos[2]) + ((k * 37 + i * 11) % 24) as f32)
+                };
+                let best = (0..castle.posts.len()).step_by(3).filter(|k| self.posts[c][*k] == NONE && castle.posts[*k].deck != NONE && !terrain.works.decks[castle.posts[*k].deck as usize].dead)
+                    .filter_map(|k| score(k).map(|s| (s, k))).min_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, k)) = best {
+                    idle -= 1;
+                    self.posts[c][u.post as usize % 4096] = NONE;
+                    self.posts[c][k] = i as u32;
+                    (self.units[i].post, self.units[i].cooldown) = ((c * 4096 + k) as u32, 0.0);
+                }
+            }
             for i in 0..self.units.len() {
                 let u = &self.units[i];
                 if !shooter(u) || i as u32 == self.player.id || u.mount != 0 || near(&u.pos) > castle.half + 50.0 {
                     continue;
                 }
                 let (old, p) = (u.post, u.pos);
-                if old == NONE && wanted == 0 || old != NONE && (moves == 0 || (i + self.tick as usize / 75) % 4 != 0) {
+                if old != NONE || wanted == 0 {
                     continue;
                 }
                 let jitter = |k: usize| (k * 37 + i * 11) % 24;
                 let best = (0..castle.posts.len()).filter(|k| self.posts[c][*k] == NONE && castle.posts[*k].deck != NONE && !terrain.works.decks[castle.posts[*k].deck as usize].dead)
                     .map(|k| (far(k) + jitter(k) as f32 + 0.25 * (castle.posts[k].at.0 - p[0]).hypot(castle.posts[k].at.1 - p[2]), k)).min_by(|a, b| a.0.total_cmp(&b.0));
                 let Some((_, k)) = best else { break };
-                if old != NONE {
-                    let o = old as usize % 4096;
-                    if far(o) < far(k) + 45.0 {
-                        continue;
-                    }
-                    self.posts[c][o] = NONE;
-                    moves -= 1;
-                } else {
-                    wanted -= 1;
-                }
+                wanted -= 1;
                 self.posts[c][k] = i as u32;
                 self.units[i].post = (c * 4096 + k) as u32;
             }

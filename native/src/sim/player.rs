@@ -71,6 +71,12 @@ impl Sim {
         }
     }
 
+    /// Does Swiftness carry him? Not in the saddle, on a beast or on wings.
+    pub fn hasty(&self, u: &Unit) -> bool {
+        let h = &self.magic.heroes[0];
+        h.haste > 0.0 && h.id == self.player.id && !self.player.horse && u.mount == 0 && !h.winged
+    }
+
     pub(super) fn step_player(&mut self, i: usize) {
         let mut u = self.units[i];
         let def = self.player_def(&u);
@@ -128,7 +134,7 @@ impl Sim {
         }
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding);
+        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding) * if self.hasty(&u) { 2.0 } else { 1.0 };
 
         // Blow or shot. A click a little before he is ready is kept; earlier ones are lost and break the rhythm.
         let mut breath = false;
@@ -189,11 +195,11 @@ impl Sim {
                     let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
                     let far = dx.hypot(dz).max(0.01);
                     let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / far;
-                    let l = gap(o, &DEFS[o.kind as usize], u.pos[0], u.pos[2]);
+                    let (it, l) = (self.shape(j), gap(o, &self.shape(j), u.pos[0], u.pos[2]));
                     if o.alive && o.team != u.team && level(&u, o) && l < reach && (facing > 0.72 || l < 0.9 && facing > 0.2) {
                         // How far the view passes by his body, sideways and up or down, over the distance.
-                        let side = ((dx * u.yaw.cos() - dz * u.yaw.sin()).abs() - DEFS[o.kind as usize].wide * 0.5).max(0.0);
-                        let high = if matches!(o.kind, RIDER | MOUNTED) { SADDLE } else { 0.0 } + DEFS[o.kind as usize].tall;
+                        let side = ((dx * u.yaw.cos() - dz * u.yaw.sin()).abs() - it.wide * 0.5).max(0.0);
+                        let high = if matches!(o.kind, RIDER | MOUNTED) { SADDLE } else { 0.0 } + it.tall;
                         let y = eye + pitch * (dx * u.yaw.sin() + dz * u.yaw.cos()).max(0.0);
                         let off = (y - y.clamp(o.pos[1] + 0.2, o.pos[1] + high)).abs();
                         blows.push(((side + off) / far.max(1.0) + 0.08 * l + if facing > 0.0 { 0.0 } else { 1.0 }, j));

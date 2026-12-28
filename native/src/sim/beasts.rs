@@ -159,7 +159,7 @@ impl Sim {
         let gate = if u.strike < 0.0 && u.strike > -DT { self.gate_near(&u, reach + 4.0) } else { None };
         self.units[i] = u;
         if let Some(k) = gate {
-            self.hurt_gate(k, def.damage * 6.0);
+            self.hurt_gate(k, def.damage * 12.0);
         } else if u.strike < 0.0 && u.strike > -DT {
             self.ram(u.team, u.pos, reach + 5.0);
         }

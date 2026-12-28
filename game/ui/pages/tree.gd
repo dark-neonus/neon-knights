@@ -16,7 +16,7 @@ func _ready() -> void:
 
 
 func spot(i: int) -> Vector2:
-	if i == Skills.WINGS: return Vector2(1352, 956)
+	if i in Skills.GIVEN: return Vector2(1070 + Skills.GIVEN.find(i) * 132, 938)
 	for b in 4:
 		var k: int = Skills.TREE[b].find(i)
 		if k == 0: return Vector2(255 + b * 470, 222)
@@ -25,7 +25,7 @@ func spot(i: int) -> Vector2:
 
 
 func _at(p: Vector2) -> int:
-	for i in Skills.ALL.size(): if Rect2(spot(i) - Vector2.ONE * SIDE * .5, Vector2.ONE * SIDE).has_point(p): return i
+	for i in Skills.ALL.size(): if i != Skills.WINGS and Rect2(spot(i) - Vector2.ONE * SIDE * .5, Vector2.ONE * SIDE).has_point(p): return i
 	return -1
 
 
@@ -74,8 +74,8 @@ func _draw() -> void:
 	draw_rect(Rect2(170, 38, 300, 20), Color(0, 0, 0, .7)); draw_rect(Rect2(173, 41, 294. * l[1] / l[2], 14), Kit.GOLD); draw_rect(Rect2(170, 38, 300, 20), Color(Kit.GOLD, .6), false, 2.)
 	Kit.text(self, Kit.body, Vector2(484, 57), "%d / %d" % [l[1], l[2]], 24, Kit.DIM)
 	Kit.text(self, Kit.bold, Vector2(1878, 58), "Cheats: every skill is free" if Settings.cheats else "%d point%s to spend" % [n, "" if n == 1 else "s"] if n else "No points left", 32, Kit.GOLD if n else Kit.DIM, Kit.RIGHT)
-	draw_rect(Rect2(1270, 858, 610, 196), Color(.03, .022, .03, .9)); draw_rect(Rect2(1270, 858, 610, 196), Color(Kit.GOLD, .45), false, 2.)
-	_node(Skills.WINGS, Kit.GOLD); Kit.carved(self, Kit.title, Vector2(1440, 930), "Wings", 32, light); Kit.text(self, Kit.body, Vector2(1440, 966), "Known to every hero", 22, Kit.DIM); Kit.text(self, Kit.body, Vector2(1440, 996), "20 mana, then 2.5 a second", 22, Color(.62, .78, 1))
+	for i: int in Skills.GIVEN: _node(i, Kit.GOLD)
+	Kit.text(self, Kit.body, Vector2(1136, 1024), "Known to every hero", 20, Kit.DIM, Kit.CENTER)
 	_about(light)
 
 
@@ -94,29 +94,30 @@ func _node(i: int, c: Color) -> void:
 		var q := p + Vector2(side * .5 - 12, side * .5 - 10); draw_circle(q, 18., Color(.02, .04, .13)); draw_arc(q, 18., 0, TAU, 28, Color(.36, .60, 1) if r else Color(.24, .30, .44), 2.5, true); Kit.text(self, Kit.bold, q + Vector2(0, 7), str(Skills.ACTIVE[i][1]), 22, Color(.80, .90, 1) if r else Color(.5, .55, .66), Kit.CENTER, 0)
 	if i in Skills.ROOTS:
 		for k in 3: draw_circle(p + Vector2((k - 1) * 22, side * .5 + 1), 9., Color.BLACK); draw_circle(p + Vector2((k - 1) * 22, side * .5 + 1), 6.5, c.lightened(.3) if k < r else Color(.25, .23, .24))
-	if i in Skills.slots or i == Skills.WINGS:
+	if i in Skills.slots:
 		var q := p + Vector2(side * .5 - 8, -side * .5 + 8)
-		draw_circle(q, 20., Color.BLACK); draw_circle(q, 17., Kit.GOLD); Kit.text(self, Kit.bold, q + Vector2(0, 9), Skills.WING_KEY[0] if i == Skills.WINGS else Skills.KEYS[Skills.slots.find(i)], 26, Color(.12, .07, .03), Kit.CENTER, 0)
+		draw_circle(q, 20., Color.BLACK); draw_circle(q, 17., Kit.GOLD); Kit.text(self, Kit.bold, q + Vector2(0, 9), Skills.KEYS[Skills.slots.find(i)], 26, Color(.12, .07, .03), Kit.CENTER, 0)
 	if _flash.has(i): var f: float = _flash[i] / .8; draw_rect(box.grow(f * 46), Color(c.lightened(.5), 1. - f), false, 7.); draw_rect(box, Color(1, 1, 1, .8 * (1. - f)))
 
 
 func _about(light: Color) -> void:
-	draw_rect(Rect2(40, 858, 1210, 196), Color(.03, .022, .03, .9)); draw_rect(Rect2(40, 858, 1210, 196), Color(Kit.GOLD, .45), false, 2.)
+	draw_rect(Rect2(40, 858, 950, 196), Color(.03, .022, .03, .9)); draw_rect(Rect2(40, 858, 950, 196), Color(Kit.GOLD, .45), false, 2.)
 	if over < 0:
 		Kit.text(self, Kit.bold, Vector2(70, 906), "Only the hero has these skills, whichever people he belongs to.", 28, light)
-		Kit.text(self, Kit.body, Vector2(70, 948), "Golden corners: a spell that costs mana. Eight of them fit into the book: hold Q in battle and pick one, or use its letter. Press one to take it out or put it in.", 23, Kit.DIM)
-		Kit.text(self, Kit.body, Vector2(70, 984), "Mana: 100, one comes back each second, two with every enemy slain. Experience: 100 for a battle won, 35 for one lost, 1 for every enemy slain.", 23, Kit.DIM)
+		draw_multiline_string(Kit.body, Vector2(70, 942), "Golden corners: a spell that costs mana. Eight of them fit on the wheel: hold Q in battle and pick one, or use its letter. Press one to take it out or put it in.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
+		draw_multiline_string(Kit.body, Vector2(70, 1004), "Mana: 100, one comes back each second, two with every enemy slain. Experience: 100 for a battle won, 35 for one lost, 1 for every enemy slain.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
 		return
 	var a: Array = Skills.ALL[over]; var r: int = Skills.ranks[over]
 	draw_texture_rect(Skills.pic(over), Rect2(58, 876, 160, 160), false)
 	Kit.carved(self, Kit.title, Vector2(244, 912), a[1], 36, light)
-	draw_multiline_string(Kit.body, Vector2(244, 950), a[2], Kit.LEFT, 980, 23, 2, light)
+	draw_multiline_string(Kit.body, Vector2(244, 950), a[2], Kit.LEFT, 730, 20, 2, light)
 	var kind := ("Takes %d mana" % Skills.ACTIVE[over][1] + ("" if Skills.ACTIVE[over][0] < 2 else ", ready again after %d seconds" % Skills.ACTIVE[over][0])) if Skills.ACTIVE.has(over) else "Rank %d of 3, always at work" % r if over in Skills.ROOTS else "Always at work"
+	var type := Skills.type_of(over)
+	if type >= 0: kind = Skills.TYPES[type][0] + ".  " + kind
 	Kit.text(self, Kit.body, Vector2(244, 1008), kind, 23, Kit.DIM)
 	var now := ""
-	if over == Skills.WINGS: now = "On key %s, and between the pages of the book" % Skills.WING_KEY[0]
-	elif Skills.can(over): now = "Press to learn"
-	elif r > 0: now = ("In the book, key %s. Press to take it out" % Skills.KEYS[Skills.slots.find(over)] if over in Skills.slots else "Press to put it into the book" if -1 in Skills.slots else "The book is full: press one of the eight first") if Skills.ACTIVE.has(over) else "Learned"
+	if Skills.can(over): now = "Press to learn"
+	elif r > 0: now = ("On the wheel, key %s. Press to take it out" % Skills.KEYS[Skills.slots.find(over)] if over in Skills.slots else "Press to put it on the wheel" if -1 in Skills.slots else "The wheel is full: press one of the eight first") if Skills.ACTIVE.has(over) else "Learned"
 	elif Skills.ranks[Skills.before(over)] == 0 if Skills.before(over) >= 0 else false: now = "First learn " + Skills.ALL[Skills.before(over)][1]
 	else: now = "No points left"
 	Kit.text(self, Kit.bold, Vector2(244, 1038), now, 25, Kit.GOLD)

@@ -5,6 +5,16 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased (0.8.0)
 
 ### Added
+- New look for every unit of all three peoples, after drawings of their own: new helmets, armour, weapons, shields and faces in calm dark colours. Ghosts can be seen through.
+- New pictures of all units in the menus.
+- The three giants have hide, fur and shell with folds and shade; a small castle stands on the elephant.
+- A lookout with a ladder on each giant: climb it from the deck with jump, see over rail and legs, shoot and steer from there. A bowman keeps watch there when you do not.
+- Fighting in the air: whoever flies hurts enemies by touching them, more the closer the contact. A dash does three times as much, but he who dashes takes double harm. Two flyers hurt each other only if one of them dashes. Flyers are easier to hit.
+- Spell wheel: hold Q, the battle slows to a tenth and every spell you know stands in a circle, grouped by kind. Point anywhere towards one and click: it goes where you aimed before you pressed Q. Let go of Q to close it.
+- Shift switches running on and off; the settings offer holding it as before.
+- Flying is a plain control of the hero (Y), no longer a skill.
+- Battle setup: first the kind of battle, then only the maps that fit it. Units stand in framed groups.
+- Pikemen form a shield wall whenever enemies are near, and stand beside a player who blocks as a pikeman.
 - Sword and other blades hit the man at the crosshair first.
 - A click a little before you are ready is kept. Quick blows in rhythm chain, the third is much stronger and sweeps; hurried clicking does less.
 - A held blow or shot let go just as it is full does a quarter more harm; a glint and a sound mark the moment.
@@ -26,6 +36,14 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Rain turns the ground to mud within three minutes; riders lose up to a quarter of their speed in it, beasts a fifth, men on foot a tenth. Paved streets, wall walks and bridges stay firm.
 
 ### Fixed
+- Castle Defence ends: camps no longer send besiegers new men without end, and in other battles their gifts are limited.
+- Darkness hides men from soldiers and heroes led by the computer as it does from you.
+- Walls stand four times as much, gates twice; engines and beasts do double harm to them, so fireballs no longer open a castle quickly.
+- Flyers can no longer pass through the roof of a cave into the mountain.
+- Bowmen on walls look all round, lean out, shoot at giants and move to the side that is attacked.
+- The spider takes half as many steps at the same pace, and all giants turn more slowly.
+- Units no longer have two pairs of eyes, and the arms of bowmen stay outside their bodies.
+- Pictures of units are no longer squeezed; the preview shows the pikeman when he is chosen.
 - Fewer freezes in big battles: blows and voices start at once (they are unpacked when the battle begins), the page of the fallen and the dust of a falling wall are prepared before the fight, and a cracking wall or a new ladder no longer reads its model from disk. `NK_SPIKES=40` in the environment prints where the time of every slower frame went.
 
 ## 0.7.0 (2026-12-27)

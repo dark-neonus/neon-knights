@@ -655,10 +655,14 @@ func _draw_items() -> void:
 		var empty: bool = it.ammo == 0
 		var tone := Color.WHITE if it.active or it.get("on", false) else Color(.82, .8, .78)
 		items.draw_texture_rect(Kit.pic(race, "slot_on" if it.active or it.get("on", false) else "slot"), Rect2(c - Vector2(side, side) * .5, Vector2(side, side)), false, tone)
-		var pic := Kit.item_pic(race, it.name)
+		var pic: Texture2D = it.pic if it.has("pic") else Kit.item_pic(race, it.name)
 		if pic:
 			var big := side * 1.08
-			items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
+			if it.has("pic"): # a square painting, cut round to sit in the ring
+				var ring := PackedVector2Array(); var uv := PackedVector2Array()
+				for n in 40: var d := Vector2.from_angle(TAU * n / 40.); ring.append(c + d * side * .36); uv.append(Vector2.ONE * .5 + d * .5)
+				items.draw_colored_polygon(ring, Color(.34, .3, .3) if empty else tone, uv, pic)
+			else: items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
 		var wait: float = it.get("wait", 0.0)
 		if wait > .02: # what is left of the waiting time, like the hand of a clock
 			var r := side * .40; var pie := PackedVector2Array([c]); var steps := maxi(2, int(40 * wait))

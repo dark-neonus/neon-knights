@@ -7,6 +7,8 @@ const CLEAR_AIR: f32 = 150.0;
 const LEAVE: f32 = 2.2;
 /// What is behind him a man notices only from this share of the distance.
 const BEHIND: f32 = 0.35;
+/// Below this share of clear sight it is dark or thick, and men are made out only from close by.
+const DIM: f32 = 0.62;
 /// Seconds of rain until the ground is all mud.
 const SOAK: f32 = 180.0;
 /// Share of his speed that a rider, a great beast and a man on foot lose in it.
@@ -46,6 +48,22 @@ impl Sim {
         })
     }
 
+    /// Metres at which a man who stands still is made out in the dark; endless in good light.
+    pub(super) fn murk(&self) -> f32 {
+        if self.sight >= DIM { f32::INFINITY } else { 10.0 + 50.0 * self.sight }
+    }
+
+    /// The same for this man: he who runs, fights, shoots or burns gives himself away, and a giant is large.
+    pub(super) fn shows(&self, t: &Unit) -> f32 {
+        let loud = if t.burn > 0.0 { 3.0f32 } else if t.strike >= 0.0 || t.cooldown > 0.0 { 1.5 } else if t.vel[0].hypot(t.vel[1]) > 2.5 { 1.4 } else { 1.0 };
+        self.murk() * loud * (DEFS[t.kind as usize % KINDS].tall / 2.0).max(1.0)
+    }
+
+    /// How much wider shots go at what is hard to make out.
+    pub(super) fn blur(&self) -> f32 {
+        1.0 + (DIM - self.sight).max(0.0) * 2.5
+    }
+
     /// Farthest target of a shot in this weather.
     pub(super) fn aim_range(&self, reach: f32) -> f32 {
         if self.sight >= 1.0 { reach } else { reach.min(CLEAR_AIR * self.sight) }
@@ -74,6 +92,9 @@ impl Sim {
 
     /// `clear`, and for shots nothing built in between: walls, floors, roofs, closed gates.
     pub(super) fn sees(&self, terrain: &Terrain, u: &Unit, t: &Unit, def: &UnitDef, kind: u8) -> bool {
+        if dist2(&u.pos, &t.pos) > self.shows(t).powi(2) {
+            return false;
+        }
         let real = def.ranged && !self.solid.is_empty();
         if !clear(terrain, &u.pos, &t.pos, def, kind, &self.shut[u.team as usize], real) {
             return false;
@@ -82,8 +103,23 @@ impl Sim {
         if !real || !built(&u.pos) && !built(&t.pos) {
             return true;
         }
-        let from = [u.pos[0], u.pos[1] + 0.83 * def.tall, u.pos[2]];
-        let to = [t.pos[0], Self::aim_height(t), t.pos[2]];
+        self.opening(u, t, def, kind).is_some()
+    }
+
+    /// Where an arrow leaves the bow. Who shoots down from a wall leans out over the battlement.
+    pub(super) fn bow(&self, u: &Unit, t: &Unit, def: &UnitDef) -> [f32; 3] {
+        let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
+        let lean = if u.deck != NONE && t.pos[1] < u.pos[1] - 2.0 { 1.3 / dx.hypot(dz).max(1.3) } else { 0.0 };
+        [u.pos[0] + dx * lean, u.pos[1] + 0.83 * def.tall, u.pos[2] + dz * lean]
+    }
+
+    /// Height on the body with an open way for the shot. A great beast may be hit wherever it shows.
+    pub(super) fn opening(&self, u: &Unit, t: &Unit, def: &UnitDef, kind: u8) -> Option<f32> {
+        let beast = [0.9, 0.3].map(|k| t.pos[1] + k * DEFS[t.kind as usize % KINDS].tall);
+        std::iter::once(Self::aim_height(t)).chain(beast.into_iter().filter(|_| t.kind == BEAST)).find(|h| self.open_line(self.bow(u, t, def), [t.pos[0], *h, t.pos[2]], kind))
+    }
+
+    fn open_line(&self, from: [f32; 3], to: [f32; 3], kind: u8) -> bool {
         let (dx, dy, dz) = (to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         let dist = dx.hypot(dz).max(0.5);
         let time = dist / missile(kind);
