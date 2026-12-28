@@ -5,7 +5,7 @@ use super::*;
 const NIGHT: f32 = 0.5;
 /// Seconds that a squad keeps to one choice, and one squad in so many chooses fire.
 const VOLLEY: f32 = 12.0;
-const ONE_IN: u32 = 4;
+const ONE_IN: u32 = 6;
 /// The next shot after a burning one takes this much longer.
 pub(super) const RELOAD: f32 = 1.8;
 /// Seconds a man hit by a burning arrow burns, and harm each second.
@@ -16,6 +16,8 @@ const TREES: usize = 8;
 /// Seconds a patch of grass burns, and a burning arrow in the ground.
 const GRASS_LIFE: f32 = 9.0;
 const STUCK_LIFE: f32 = 5.0;
+/// Not every burning arrow finds dry grass.
+const GRASS_FROM_ARROW: f32 = 0.35;
 const TREE_LIFE: f32 = 22.0;
 /// Each second a young patch lights a neighbour with this chance, this far; so many steps from where it began.
 const SPREAD: f32 = 0.22;
@@ -101,13 +103,20 @@ impl Sim {
         }
     }
 
+    pub fn kindle(&mut self, at: [f32; 3], patches: u32) {
+        self.ignite(at, patches);
+        self.catch_tree(at[0], at[2], 4.0);
+    }
+
     /// A burning arrow has come down on the ground or a wall.
     pub(super) fn land_flame(&mut self, at: [f32; 3]) {
         if self.wet() {
             return;
         }
         self.add_flame(Flame { pos: at, age: 0.0, life: STUCK_LIFE, kind: 1, steps: 0 });
-        self.ignite(at, 1);
+        if self.rand() < GRASS_FROM_ARROW {
+            self.ignite(at, 1);
+        }
     }
 
     /// A burning arrow has struck a man.

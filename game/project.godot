@@ -26,6 +26,14 @@ lights_and_shadows/directional_shadow/size=2048
 
 [shader_globals]
 
+char_map={
+"type": "sampler2D",
+"value": ""
+}
+char_scale={
+"type": "float",
+"value": 0.0
+}
 cloud_map={
 "type": "sampler2D",
 "value": ""

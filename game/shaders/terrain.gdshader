@@ -176,6 +176,8 @@ void fragment() {
 	}
 	col *= 1.0 - 0.50 * mask.a;
 
+	float ash = charred(pos.xz).r;
+	if (ash > 0.0) { col = mix(col, vec3(0.036, 0.029, 0.022), smoothstep(0.05, 0.6, ash * (0.5 + noise(pos.xz / 5.0).r)) * 0.75); }
 	ALBEDO = col;
 	EMISSION = mirror;
 	ROUGHNESS = rough;

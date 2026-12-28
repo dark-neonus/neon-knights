@@ -773,6 +773,14 @@ impl BattleSim {
         self.crowd.set_mesh(team as usize, kind as usize, lod as usize, mm);
     }
 
+    /// Sets the grass alight at a place, and the tree beside it (for tests and pictures).
+    #[func]
+    fn ignite(&mut self, at: Vector3, patches: u32) {
+        if let Some(s) = self.sim.as_mut() {
+            s.kindle(at.to_array(), patches);
+        }
+    }
+
     #[func]
     fn set_damp(&mut self, damp: bool) {
         if let Some(s) = self.sim.as_mut() {
