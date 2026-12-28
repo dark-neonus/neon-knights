@@ -12,6 +12,8 @@ from gltf import GlbWriter, Gltf
 from places import ASSETS, place
 from rig import norm
 
+# Weapons and shields that first_person_kit.py makes from the parts of the kit units.
+FROM_KIT = {"W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W15", "W16"}
 ONLY = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 METAL = {"steel", "darksteel", "gold", "black", "glow"}
 RNG = np.random.default_rng(5)
@@ -276,7 +278,7 @@ def bake(meshes, reach, flat=False):
                 h = tree.ray_cast(v.co + n[i] * .0012 + r * .0008, r, reach)
                 tot += c
                 free += c * (1 if h[0] is None else min(h[3] / reach, 1) ** 1.0 * .8)
-            ao[i] = max(free / tot, .8 if flat and me["tile"] in METAL else 0)
+            ao[i] = max(free / max(tot, 1e-9), .8 if flat and me["tile"] in METAL else 0)
         me.calc_loop_triangles()
         uv, ti, cn = me.uv_layers["uv"].data, me.uv_layers["tint"].data, me.corner_normals
         fire = bool(me.get("fire", 0))
@@ -387,5 +389,5 @@ def make(path):
 
 for f in sorted(glob.glob(ASSETS + "/*/units/*.glb")):
     i = os.path.basename(f)[:-4]
-    if (i.endswith("-arms") or i[1:3] == "-W") and i != "N-U01b-arms" and (not ONLY or i in ONLY):
+    if (i.endswith("-arms") or i[1:3] == "-W" and i[3:] not in FROM_KIT) and i != "N-U01b-arms" and (not ONLY or i in ONLY):
         make(f)
