@@ -197,7 +197,9 @@ impl Sim {
             for t in 0..2 {
                 let camps = self.places.iter().filter(|p| p.kind == CAMP && p.owner == t as i8).count() as i32;
                 // The larger the battle, the larger the gift.
-                m.pool[t] += camps * (m.start / 40).max(2);
+                let n = (camps * (m.start / 40).max(2)).min(m.gifts[t]);
+                m.gifts[t] -= n;
+                m.pool[t] += n;
             }
         }
     }

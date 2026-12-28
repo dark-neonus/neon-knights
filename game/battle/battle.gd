@@ -260,7 +260,7 @@ func _weather_sight() -> void:
 	var share: float = WeatherPresets.WEATHER.get(options.weather, {}).get("sight", 1.0)
 	if world is WorldView and world.day_cycle:
 		if options.weather in WeatherPresets.BY_DAY: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY[options.weather]].get("sight", 1.0)
-		share *= lerpf(.5, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
+		share *= lerpf(.3, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
 	sim.set_sight(share)
 	if world is WorldView: world.set_mud(sim.mud())
 

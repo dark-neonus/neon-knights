@@ -495,6 +495,8 @@ pub struct Match {
     pub score: [f32; 2],
     pub limit: f32,
     pub pool: [i32; 2],
+    /// Fresh men that camps may still send to each side.
+    gifts: [i32; 2],
     pub winner: i8, // -1 while fighting
     /// Soldiers of the larger side at the beginning.
     pub start: i32,

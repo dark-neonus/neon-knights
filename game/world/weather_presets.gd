@@ -13,7 +13,7 @@ const BASE := {
 	shade = .34, wet = 0.0, puddles = 0.0, splash = 0.0, snow = 0.0, drift = 0.0, drift_tint = Color(.88, .91, .96), autumn = 0.0, tips = 0.0, sparkle = 0.0, trunk_dark = 0.0,
 	# fires
 	lamps = 0.0, halo = 0.0, smoke = 0.0,
-	# share of clear sight that the weather leaves, 1 = clear; the hour is not counted in
+	# share of clear sight that the weather leaves, 1 = clear; at night the hour counts too (battle.gd)
 	sight = 1.0,
 	# night sky: stars, northern lights, size of the sun or moon, how red the moon is
 	stars = 0.0, aurora = 0.0, moon = 1.0, blood = 0.0,
@@ -50,7 +50,7 @@ const WEATHER := {
 		snow = 1.0, drift = .8, trunk_dark = .4, lamps = 1.0, halo = 1.5, smoke = 0.0,
 		fall = {count = 14000, box = Vector3(30, 16, 30), fall = Vector3(14, -4.0, 5), card = Vector2(.020, .34), swirl = .5, mixed = .8, colour = Color(1.6, 1.65, 1.7, .62)}},
 	# Stormy dusk: amber sun behind heavy cloud, puddles, torches.
-	"W06": {sight = 0.6, sun = Color(1, .60, .28), sun_energy = .42, sun_height = 17.0, ahead = 1.0, ambient = .80, zenith = Color(.075, .063, .054), horizon = Color(.20, .165, .125),
+	"W06": {sight = 0.45, sun = Color(1, .60, .28), sun_energy = .42, sun_height = 17.0, ahead = 1.0, ambient = .80, zenith = Color(.075, .063, .054), horizon = Color(.20, .165, .125),
 		cloud_light = Color(.30, .235, .175), cloud_dark = Color(.060, .050, .044), cover = 1.0, crisp = .16, glow = Color(.62, .30, .10), disc = Color(2.2, 1.35, .62, .95), shade = 0.0,
 		fog = Color("534f47"), air = Vector2(.0062, 26), most = .93, fog_sky = .75, sun_fog = Color(.16, .075, .022), mist = Vector2(.0280, 4.5), mist_noise = .75,
 		saturation = .40, contrast = 1.14, vignette = .55, grain = .030, cool = Color(.98, .98, 1.02), warm = Color(1.10, 1.0, .86),
@@ -62,36 +62,36 @@ const WEATHER := {
 		saturation = .42, contrast = 1.14, vignette = .45, grain = .026, cool = Color(.98, 1.0, .98), warm = Color(1.02, 1.0, .92),
 		wet = .9, puddles = .02, autumn = 1.0, trunk_dark = .35, lamps = .35, halo = .6, smoke = .20},
 	# Winter night: moonlight on nearly neutral snow, torches the only warm light.
-	"W08": {sight = 0.6, sun = Color(.74, .84, 1), sun_energy = .55, sun_height = 19.0, ahead = 1.0, ambient = .85, zenith = Color(.032, .038, .052), horizon = Color(.095, .115, .145),
+	"W08": {sight = 0.35, sun = Color(.74, .84, 1), sun_energy = .55, sun_height = 19.0, ahead = 1.0, ambient = .85, zenith = Color(.032, .038, .052), horizon = Color(.095, .115, .145),
 		cloud_light = Color(.165, .19, .225), cloud_dark = Color(.036, .043, .056), cover = 1.0, crisp = .16, glow = Color(.13, .17, .23), disc = Color(1.25, 1.5, 1.8, .95), shade = 0.0,
 		fog = Color("373d45"), air = Vector2(.0060, 28), most = .90, fog_sky = .70, sun_fog = Color(.018, .026, .038), mist = Vector2(.0280, 4.5), mist_noise = .7,
 		saturation = .30, contrast = 1.12, vignette = .55, grain = .028, cool = Color(.95, .98, 1.06), warm = Color(1, 1, 1),
 		snow = 1.0, trunk_dark = .5, lamps = 1.8, halo = 1.5, smoke = .15,
 		fall = {count = 2200, box = Vector3(30, 16, 30), fall = Vector3(.4, -1.1, .2), card = Vector2(.036, .036), swirl = .3, mixed = 1.0, colour = Color(.50, .54, .60, .7)}},
 	# Thunder at night: black clouds, rain, sudden light.
-	"W09": {sight = 0.45, sun = Color(.55, .68, 1), sun_energy = .34, sun_height = 40.0, ambient = .95, zenith = Color(.020, .026, .040), horizon = Color(.060, .075, .100),
+	"W09": {sight = 0.2, sun = Color(.55, .68, 1), sun_energy = .34, sun_height = 40.0, ambient = .95, zenith = Color(.020, .026, .040), horizon = Color(.060, .075, .100),
 		cloud_light = Color(.125, .145, .185), cloud_dark = Color(.018, .022, .032), cover = 1.0, crisp = .16, glow = Color(.05, .07, .11), shade = 0.0,
 		fog = Color("20262f"), air = Vector2(.0058, 28), most = .85, fog_sky = .60, mist = Vector2(.0120, 5), mist_noise = .6, saturation = .55, contrast = 1.14, vignette = .45, grain = .026, cool = Color(.92, .98, 1.10),
 		wet = 1.0, puddles = .55, splash = 1.0, trunk_dark = .4, lamps = 1.9, halo = 1.5, smoke = .10, storm = true,
 		fall = {count = 11000, box = Vector3(32, 20, 32), fall = Vector3(3.5, -19, 1.6), card = Vector2(.010, .80), swirl = 0.0, mixed = .35, colour = Color(.36, .43, .56, .30)}},
 	# Blood moon: a clear night under a great red moon.
-	"W10": {sight = 0.6, sun = Color(1, .36, .24), sun_energy = .60, sun_height = 17.0, ahead = 1.0, ambient = .95, zenith = Color(.030, .014, .020), horizon = Color(.170, .050, .040),
+	"W10": {sight = 0.3, sun = Color(1, .36, .24), sun_energy = .60, sun_height = 17.0, ahead = 1.0, ambient = .95, zenith = Color(.030, .014, .020), horizon = Color(.170, .050, .040),
 		cloud_light = Color(.20, .055, .042), cloud_dark = Color(.040, .016, .019), cover = .62, crisp = .13, glow = Color(.42, .085, .045), disc = Color(1.25, .20, .09, .97), moon = 2.0, blood = 1.0, shade = .10, stars = .7,
 		fog = Color("3a2023"), air = Vector2(.0048, 30), most = .85, fog_sky = .55, sun_fog = Color(.085, .016, .010), mist = Vector2(.0200, 4.5), mist_noise = .75, saturation = .62, contrast = 1.14, vignette = .50, grain = .026,
 		cool = Color(1.0, .95, .99), warm = Color(1.08, .97, .92), trunk_dark = .35, lamps = 1.5, halo = 1.2, smoke = .20},
 	# Night fog: only the fires show the way.
-	"W11": {sight = 0.3, sun = Color(.66, .78, .92), sun_energy = .26, sun_height = 42.0, ambient = 1.0, zenith = Color(.050, .060, .070), horizon = Color(.080, .095, .108),
+	"W11": {sight = 0.2, sun = Color(.66, .78, .92), sun_energy = .26, sun_height = 42.0, ambient = 1.0, zenith = Color(.050, .060, .070), horizon = Color(.080, .095, .108),
 		cloud_light = Color(.115, .135, .150), cloud_dark = Color(.045, .054, .064), cover = 1.0, crisp = .2, glow = Color(.05, .06, .07), shade = 0.0,
 		fog = Color("333c42"), air = Vector2(.0260, 8), most = .97, fog_sky = .92, mist = Vector2(.0420, 6), mist_noise = .9, gust = .15, saturation = .45, vignette = .45, grain = .026,
 		wet = .8, trunk_dark = .4, lamps = 2.0, halo = 2.0, smoke = .15},
 	# Ash fall: the day goes dark, grey flakes sink from a brown sky.
-	"W12": {sight = 0.5, sun = Color(1, .62, .40), sun_energy = .34, sun_height = 26.0, ahead = 1.0, ambient = .82, zenith = Color(.085, .072, .066), horizon = Color(.250, .165, .115),
+	"W12": {sight = 0.4, sun = Color(1, .62, .40), sun_energy = .34, sun_height = 26.0, ahead = 1.0, ambient = .82, zenith = Color(.085, .072, .066), horizon = Color(.250, .165, .115),
 		cloud_light = Color(.29, .215, .170), cloud_dark = Color(.055, .046, .043), cover = 1.0, crisp = .18, glow = Color(.42, .15, .05), disc = Color(1.5, .42, .14, .85), shade = 0.0,
 		fog = Color("5a4d45"), air = Vector2(.0074, 22), most = .92, fog_sky = .75, sun_fog = Color(.095, .034, .012), mist = Vector2(.0200, 5), mist_noise = .8, saturation = .34, contrast = 1.14, vignette = .45, grain = .030, warm = Color(1.07, 1.0, .90),
 		snow = .22, trunk_dark = .6, lamps = 1.2, halo = 1.3, smoke = .40,
 		fall = {count = 5200, box = Vector3(30, 16, 30), fall = Vector3(.9, -.9, .5), card = Vector2(.046, .034), swirl = .6, mixed = 1.0, colour = Color(.30, .28, .27, .85)}},
 	# Northern lights: a still, clear night over the snow.
-	"W13": {sight = 0.75, sun = Color(.62, .86, .92), sun_energy = .50, sun_height = 34.0, ambient = .95, zenith = Color(.012, .022, .046), horizon = Color(.040, .085, .105),
+	"W13": {sight = 0.4, sun = Color(.62, .86, .92), sun_energy = .50, sun_height = 34.0, ambient = .95, zenith = Color(.012, .022, .046), horizon = Color(.040, .085, .105),
 		cloud_light = Color(.080, .120, .150), cloud_dark = Color(.020, .032, .050), cover = .28, crisp = .14, glow = Color(.05, .09, .12), disc = Color(1.3, 1.55, 1.8, .95), shade = .10, stars = 1.0, aurora = 1.0,
 		fog = Color("263a42"), air = Vector2(.0030, 45), most = .75, fog_sky = .25, mist = Vector2(.0110, 4), mist_noise = .6, saturation = .74, contrast = 1.12, vignette = .40, grain = .020, cool = Color(.92, 1.0, 1.08), warm = Color(1, 1, 1),
 		snow = 1.0, trunk_dark = .5, lamps = 1.7, halo = 1.1, smoke = .15},
