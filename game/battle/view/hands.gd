@@ -95,6 +95,9 @@ var _mats := {} # one material per race folder, one more for its units on the ki
 var _kit := {} # race folder -> units of its meta.json
 var race := "human"
 var item := 0 # what the hero holds
+var dashing := false # in a dash through the air he cuts and claws as fast as he can
+var _storm := 0.
+var _lent := false # the left hand is out only for the dash
 var _flame: Fireball
 var _palm: MeshInstance3D # the hand that can open, and how far it is open
 var _open := 0.0
@@ -190,7 +193,9 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 	position = bob + Vector3(-_sway.x, _sway.y, 0) + _kick
 	var rest: Array = POSES[("spear_run" if running else "spear") if _spear else "fist" if _fists and not running else "run" if running else "palm" if _flame else "idle"]
 	if _flame: _burn(dt)
-	if _level:
+	if _lent and not dashing: left.visible = false; _lent = false
+	if dashing and not _is_bow(): _slash(dt)
+	elif _level:
 		if _strike >= 0.0: _strike += dt; _strike = -1.0 if _strike > .3 else _strike
 		_go(right, [Vector3(.02, -.17, -.42), Vector3.ZERO] if charge > 0.0 else [Vector3(.20, -.30, -.40), Vector3(-24 if running else -4, 16, 0)] if loaded else [Vector3(.16, -.46, -.36), Vector3(-38, 10, 14)], 14.0, dt)
 	elif _is_bow(): _bow(dt, running)
@@ -209,13 +214,23 @@ func update(dt: float, speed: float, running: bool, blocking: bool) -> void:
 		elif blocking and not left.visible: goal = POSES.block; rate = 18.0
 		_go(right, goal, rate, dt)
 		if charge > .95 and _strike < 0: right.position += Vector3(randf() - .5, randf() - .5, 0) * .004
-	if left.visible and not _is_bow() and not _fists: _go(left, (TALL if kind == 17 else SHIELD)["block" if blocking else "run" if running else "idle"], 16.0, dt)
+	if left.visible and not _is_bow() and not _fists and not (dashing and race == "necropolis"): _go(left, (TALL if kind == 17 else SHIELD)["block" if blocking else "run" if running else "idle"], 16.0, dt)
 	# The forearm always comes from the shoulder, however the wrist turns.
 	for i in _arms.size():
 		var arm := _arms[i]; var side := 1.0 if i == 0 else -1.0
 		var z := (Vector3(.30 * side, -.52, .12) - global_transform.affine_inverse() * arm.global_position).normalized()
 		var x := Vector3.UP.cross(z).normalized()
 		arm.global_basis = global_basis * Basis(x, z.cross(x), z)
+
+## The storm of a dash: blows from alternate sides, five a second; bare hands claw with both.
+func _slash(dt: float) -> void:
+	_storm += dt * 9.; var n := int(_storm) % 2; var f := fmod(_storm, 1.)
+	var pose: Array = POSES[("wind" if f < .3 else "hit" if f < .65 else "end") + str(n)]
+	_go(right, pose, 38.0, dt)
+	if race != "necropolis" and not _fists: return
+	if not left.visible and left.get_child_count() > 0: left.visible = true; _lent = true
+	var m: Array = POSES[("wind" if f > .5 else "hit" if f > .2 else "end") + str(1 - n)]
+	_go(left, [m[0] * Vector3(-1, 1, 1), m[1] * Vector3(1, -1, -1)], 38.0, dt)
 
 ## A small fire in the closed fist, seen between the fingers. It grows with the charge until the hand opens around it, and leaves with the throw.
 func _burn(dt: float) -> void:

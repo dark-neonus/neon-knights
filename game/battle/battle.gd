@@ -378,7 +378,7 @@ func _events(e: PackedFloat32Array) -> void:
 				elif far < 60: sounds.at(pos + Vector3(0, 1.4, 0), "block", 0.0); if far < 50: effects.burst("wood", pos + Vector3(0, 1.4, 0))
 				continue
 			WAVE: sounds.at(pos, "wave", 3.0); effects.wave(pos, a); if far < 30: player._shake += .5
-			BLAST: sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 25: player._shake += .5 * (1 - far / 25)
+			BLAST: sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 32: player._shake += .7 * (1 - far / 32)
 			CAST: sounds.at(pos, "cast", 0.0)
 			CHILL:
 				if far < 90: effects.chill(pos, a, sounds.races[int(b)])
@@ -402,7 +402,7 @@ func _events(e: PackedFloat32Array) -> void:
 				continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
-				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
+				sounds.at(pos, "blast", 6.0, .7); effects.crash(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
 				for k in 5: effects.burst("dust", pos + Vector3(randf_range(-2, 2), randf_range(.2, 1.5), randf_range(-2, 2)))
 				continue
 			LADDER: sounds.at(pos, "block" if a > 0 else "fall", 0.0, .8); continue

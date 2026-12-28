@@ -35,8 +35,8 @@ var sim: BattleSim
 var specks := Specks.new()
 var _blood := Stains.new(1400)
 var _marks := Stains.new(160)
-var _lights: Array[OmniLight3D] = []
-var _light := 0
+const FireLights := preload("res://battle/view/fx/fire_lights.gd")
+var fire := FireLights.new() # all light of fire and flashes
 var _rings: Array[MeshInstance3D] = []
 var _ring_next := 0
 var _shocks: Array[MeshInstance3D] = []
@@ -49,7 +49,7 @@ var blade := 0.
 func _ready() -> void:
 	add_child(_blood); add_child(_marks); add_child(specks)
 	var on: Variant = (Settings as GDScript).get("blood"); _bloody = on == null or on == true
-	for i in 6: var l := OmniLight3D.new(); l.light_energy = 0; l.visible = false; l.shadow_enabled = false; add_child(l); _lights.append(l)
+	add_child(fire)
 	for i in 24: _rings.append(_card(RING, true))
 	for i in 4: _shocks.append(_card(SHOCK, false))
 
@@ -116,11 +116,7 @@ func pool(at: Vector3, people: String, kind: int) -> void:
 
 # --- light, rings, marks ----------------------------------------------------------------------------------------------
 func flash(at: Vector3, c: Color, energy := 6., wide := 14., time := .5) -> void:
-	if at.distance_to(_eye()) > 120: return
-	var l := _lights[_light]; _light = (_light + 1) % _lights.size()
-	if l.has_meta("t") and (l.get_meta("t") as Tween).is_valid(): (l.get_meta("t") as Tween).kill()
-	l.position = at; l.light_color = c; l.light_energy = energy; l.omni_range = wide; l.visible = true
-	var t := create_tween(); l.set_meta("t", t); t.tween_property(l, "light_energy", 0., time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.tween_callback(l.hide)
+	if at.distance_to(_eye()) <= 120: fire.flash(at, c, energy, wide, time)
 
 func _run(n: MeshInstance3D, from: Vector3, to: Vector3, time: float) -> void:
 	if n.has_meta("t") and (n.get_meta("t") as Tween).is_valid(): (n.get_meta("t") as Tween).kill()
@@ -173,22 +169,43 @@ func chill(at: Vector3, yaw: float, race: String) -> void:
 	for l: float in [4., 8., 12.]: ring(_ground(at + d * l + Vector3(0, 1, 0)) + Vector3(0, .15, 0), 1.2 + l * .32, c, .35 + l * .04)
 	mark(5 if race == "human" else 6, at + d * 6., 3.4, c if race == "human" else c.darkened(.6), 7.)
 
-## Ring of thrown earth that runs outwards over the ground.
+## Ring of thrown earth that runs outwards over the ground; dust rolls after it, the ground cracks and dirt flies.
 func wave(at: Vector3, radius: float) -> void:
-	burst("earth", at + Vector3(0, .2, 0)); var n := int(clampf(radius * 1.8, 6, 16))
+	burst("earth", at + Vector3(0, .2, 0)); var n := int(clampf(radius * 2.2, 6, 22))
 	for i in n:
 		var d := Vector3(cos(i * TAU / n), 0, sin(i * TAU / n)); specks.add(Specks.SMOKE, at + d * .8 + Vector3(0, .3, 0), d * radius * 2.4, Color(.38, .31, .22), 1.1, .5, 1.6 + radius * .08, 2.6, .4, .75)
 		specks.add(Specks.SHARD, at + d * radius * .4, d * 4. + Vector3(0, randf_range(3, 7), 0), Color(.2, .15, .1), 1., randf_range(.07, .18), .08, .3, -9.8, 0.)
-	ring(at + Vector3(0, .25, 0), radius, Color(1, .82, .5), .42); mark(6, at, radius * .55, Color(.05, .04, .03), 20.); shock(at + Vector3(0, .8, 0), radius)
+	ring(at + Vector3(0, .25, 0), radius, Color(1, .82, .5), .42); shock(at + Vector3(0, .8, 0), radius)
+	cracks(at, radius)
 
-## First a flash, then the ball of fire that turns to smoke, sparks, light, a ring and soot.
+## Broken ground: dark cracks that run out, and clods.
+func cracks(at: Vector3, radius: float) -> void:
+	if at.distance_to(_eye()) > 90: return
+	var dirt := Color(.05, .035, .022); mark(6, at, radius * .55, dirt, 25.)
+	for i in 7: # crooked lines from the middle
+		var a := i * TAU / 7. + randf(); var p := at
+		for k in 3:
+			a += randf_range(-.5, .5); var d := Vector3(cos(a), 0, sin(a)); var step := radius * randf_range(.13, .22); var q := p + d * step
+			var g := _ground(q + Vector3(0, .8, 0)); _marks.add(14, g - d * step * .5, _up(g), step * .6, Color(.025, .018, .012), 22., 0., d, 4.5); p = q
+	for i in int(clampf(radius * 3., 6, 24)):
+		var d := Vector3(cos(i * 2.4), 0, sin(i * 2.4)); specks.add(Specks.SHARD, at + d * randf() * radius * .4, d * randf_range(1, 5) + Vector3(0, randf_range(3, 9), 0), Color(.13, .09, .055), randf_range(.8, 1.4), randf_range(.08, .22), .07, .3, -11., 0.)
+
+## A dead flyer hits the ground.
+func crash(at: Vector3, radius: float) -> void:
+	wave(at, radius)
+	puffs(at, 7, 2.5, Color(.3, .24, .17), 1.2, 2.2, .75, 1.6)
+
+## First a flash, then the ball of fire that turns to smoke, sparks, flying embers, light, two rings and soot that fades.
 func blast(at: Vector3, radius: float, race := "human") -> void:
 	var c: Color = Fireball.HUES[race][3]; var far := at.distance_to(_eye()); var near := far < 70; var mid := at + Vector3(0, radius * .16, 0)
-	specks.add(Specks.GLOW, mid, Vector3.ZERO, c.lerp(Color.WHITE, .5), .16, radius * 1.1, radius * 2.2, 1., 0., 2.4); specks.add(Specks.GLOW, mid, Vector3.ZERO, c, .55, radius * 1.4, radius * 2.0, 1., 0., .8)
-	for i in (12 if near else 4):
-		var v := (_any() + Vector3(0, .45, 0)) * radius * 1.7; specks.add(Specks.FIRE, mid + v * .08, v, c, randf_range(.7, 1.15) + radius * .03, radius * .32, radius * randf_range(.55, .85), 3.4, 1.8, 1.5)
-	flash(at + Vector3(0, 1.5, 0), c, 5., radius * 2.6, .55)
+	specks.add(Specks.GLOW, mid, Vector3.ZERO, c.lerp(Color.WHITE, .5), .16, radius * 1.3, radius * 2.6, 1., 0., 3.); specks.add(Specks.GLOW, mid, Vector3.ZERO, c, .55, radius * 1.5, radius * 2.2, 1., 0., .9)
+	for i in (18 if near else 5):
+		var v := (_any() + Vector3(0, .5, 0)) * radius * 1.8; specks.add(Specks.FIRE, mid + v * .08, v, c, randf_range(.6, 1.15) + radius * .03, radius * .34, radius * randf_range(.55, .9), 3.4, 2.2, 1.7)
+	flash(at + Vector3(0, 1.5, 0), c, 9., radius * 3.2, .8)
 	if not near: return
-	sparks(mid, 26, radius * 1.9, c, .9, .035); puffs(mid, 4, radius * .5, Color(.12, .11, .11), radius * .45, 2.4, .55, 2.2)
+	sparks(mid, 26, radius * 2.1, c, .9, .04); puffs(mid, 5, radius * .5, Color(.12, .11, .11), radius * .45, 2.4, .55, 2.2)
+	for i in 22: # embers that fly high and fall glowing
+		specks.add(Specks.SPARK, mid, (_any() + Vector3(0, 1.3, 0)) * radius * randf_range(.8, 1.9), c, randf_range(1.2, 2.4), .028, .012, .7, -7., 3.5)
 	for i in 8: specks.add(Specks.SHARD, at, (_any(.8) + Vector3(0, 1, 0)) * radius * 1.2, Color(.1, .08, .06), 1.1, randf_range(.06, .15), .06, .3, -9.8, 0.)
-	ring(at + Vector3(0, .3, 0), radius * 1.15, c, .38); shock(mid, radius * 1.2); mark(4, at, radius * .55, Color(.022, .019, .017), 45., 1. if race == "human" else .35)
+	for i in 5: specks.add(Specks.FIRE, _ground(at + _any(radius * .45) + Vector3(0, 1, 0)) + Vector3(0, .25, 0), Vector3(0, .5, 0), c, randf_range(1.2, 2.2), .5, .25, 1., .3, 1.1, randf() * .3) # what still burns a little
+	ring(at + Vector3(0, .3, 0), radius * 1.25, c, .4); ring(at + Vector3(0, .2, 0), radius * 1.7, c.darkened(.7), .9); shock(mid, radius * 1.3); mark(4, at, radius * .65, Color(.022, .019, .017), 30., 1. if race == "human" else .35)

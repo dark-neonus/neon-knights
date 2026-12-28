@@ -1,5 +1,5 @@
 //! Writes the soldiers into the buffers of the graphics card: one MultiMesh for every team, kind and level of detail.
-use crate::sim::{ANIM_DEATH, ANIM_GUARD, ANIM_RUN, ANIM_WORK, ANIMS, BEAST, DEFS, DT, FLYER, HERO, KINDS, ON_HORSE, WITH_WINGS, NONE, Sim, Unit, angle_delta, crew};
+use crate::sim::{ANIM_ATTACK, ANIM_DEATH, ANIM_HIT, ANIM_GUARD, ANIM_RUN, ANIM_WORK, ANIMS, BEAST, DEFS, DT, FLYER, HERO, KINDS, ON_HORSE, WITH_WINGS, NONE, Sim, Unit, angle_delta, crew};
 use crate::sim::groups::CAPTAIN;
 use godot::classes::MultiMesh;
 use godot::prelude::*;
@@ -42,6 +42,9 @@ const BOWMAN: usize = KINDS;
 /// Then peasant man and woman, each with a hoe and with a hammer in hand.
 const TOOLS: usize = KINDS + 1;
 const LOOKS: usize = KINDS + 5;
+
+const NIGHT: u32 = 2; // the necropolis
+const KING_GROWS: f32 = 1.35; // the winged vampire king is larger while he dashes
 
 #[derive(Default)]
 pub struct Crowd {
@@ -122,7 +125,7 @@ impl Crowd {
                     continue;
                 }
                 if u.kind != u8::MAX && c * SHARE + k != own {
-                    write(clips, u, s.swell(c * SHARE + k, u), s.ghostly(c * SHARE + k, u), eye, &mut out);
+                    write(clips, u, s.swell(c * SHARE + k, u) * if u.look == WITH_WINGS && s.races[u.team as usize] == NIGHT && (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) { KING_GROWS } else { 1.0 }, s.ghostly(c * SHARE + k, u), eye, &mut out);
                 }
             }
             out

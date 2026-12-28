@@ -394,6 +394,20 @@ impl BattleSim {
         self.sim.as_ref().map_or(0.0, |s| s.mud())
     }
 
+    /// Flyers in a dash (not the player), for drawing, eight numbers each: place, way of flight, team, 1 for a hero.
+    #[func]
+    fn dashers(&self, f: f32) -> PackedFloat32Array {
+        let Some(s) = self.sim.as_ref() else { return PackedFloat32Array::new() };
+        let attacks = sim::ANIM_ATTACK..sim::ANIM_HIT;
+        let fast = s.units.iter().enumerate().filter(|(i, u)| u.alive && *i as u32 != s.player.id && (u.kind == sim::FLYER || u.look == sim::WITH_WINGS) && attacks.contains(&u.anim));
+        fast.flat_map(|(_, u)| {
+            let way: [f32; 3] = std::array::from_fn(|k| u.pos[k] - u.prev[k]);
+            let l = way.iter().map(|w| w * w).sum::<f32>().sqrt();
+            if l < 8.0 * sim::DT { return None; } // a blow while he hangs in the air is no dash
+            Some([u.prev[0] + way[0] * f, u.prev[1] + way[1] * f, u.prev[2] + way[2] * f, way[0] / l, way[1] / l, way[2] / l, u.team as f32, (u.look == sim::WITH_WINGS) as u8 as f32])
+        }).flatten().collect()
+    }
+
     /// Where men are on fire.
     #[func]
     fn burning(&self, f: f32) -> PackedVector3Array {
