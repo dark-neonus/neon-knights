@@ -1,4 +1,4 @@
-//! What soldiers can see and hit: weather, darkness, walls, floors, and what is behind their backs.
+//! What soldiers can see and hit: weather, light and darkness, walls, floors, trees, and what is behind their backs.
 use super::*;
 
 /// Metres at which an enemy can be made out in clear air.
@@ -13,12 +13,144 @@ const DIM: f32 = 0.62;
 const SOAK: f32 = 180.0;
 /// Share of his speed that a rider, a great beast and a man on foot lose in it.
 const MIRE: [f32; 3] = [0.25, 0.2, 0.1];
+/// Light that the darkest night leaves, and the share of daylight that the thickest cloud takes.
+const MOONLIGHT: f32 = 0.08;
+const CLOUD_DIM: f32 = 0.2;
+/// From this light on a man is seen as by day. Below it, metres at which he is made out: nearest, and more with light squared.
+const BRIGHT: f32 = 0.95;
+const NIGHT_NEAR: f32 = 15.0;
+const NIGHT_SPAN: f32 = 150.0;
+/// The light that a man with glowing parts, and a mage or hero at a spell, gives himself.
+const GLOWS: f32 = 0.45;
+const CASTING: f32 = 0.7;
+/// How much wider shots go at a man in full darkness.
+const NIGHT_BLUR: f32 = 1.2;
+/// Side of a cell of the lamp light, and ticks between two renewals of the moving lights.
+const LAMP_CELL: f32 = 8.0;
+pub(super) const RELIGHT: u32 = 8;
+/// Reach of the light of a burning man, a flying fireball, and the lamps of a giant, metres.
+const BURNING: f32 = 9.0;
+const FIREBALL: f32 = 14.0;
+const GIANT_LAMPS: f32 = 14.0;
+
+/// Light on the field. Set by the game at every start, so none of it is saved.
+#[derive(Default)]
+pub struct Light {
+    dark: f32,
+    /// Grey picture `side` x `side`, repeated every `metres`, 255 is full shadow; moved by `offset`.
+    clouds: Vec<u8>,
+    side: usize,
+    metres: f32,
+    offset: (f32, f32),
+    strength: f32,
+    /// Lamp light by cell, 0 to 255: the steady lamps alone, and with what moves.
+    steady: Vec<u8>,
+    glow: Vec<u8>,
+    n: usize,
+}
+
+fn stamp(cells: &mut [u8], n: usize, x: f32, z: f32, r: f32) {
+    let at = |v: f32| ((v / LAMP_CELL).max(0.0) as usize).min(n - 1);
+    for j in at(z - r)..=at(z + r) {
+        for i in at(x - r)..=at(x + r) {
+            let d = ((i as f32 + 0.5) * LAMP_CELL - x).hypot((j as f32 + 0.5) * LAMP_CELL - z);
+            let v = ((1.0 - d / r) * 2.0).clamp(0.0, 1.0);
+            cells[j * n + i] = cells[j * n + i].max((v * 255.0) as u8);
+        }
+    }
+}
+
+/// Who has glowing parts: U06 to U11, U13 and U14, in every people.
+fn glows(kind: u8) -> bool {
+    matches!(kind, 5..=10 | 12 | 13)
+}
 
 impl Sim {
     /// Share of clear sight that weather and hour leave, for both sides.
     pub fn set_sight(&mut self, share: f32) {
         self.sight = share.clamp(0.1, 1.0);
     }
+    /// 0 bright day to 1 darkest night.
+    pub fn set_dark(&mut self, share: f32) {
+        self.light.dark = share.clamp(0.0, 1.0);
+    }
+
+    /// Steady lights: x, y, z and reach of each.
+    pub fn set_lamps(&mut self, lamps: &[[f32; 4]]) {
+        let n = (self.terrain.size / LAMP_CELL).ceil() as usize;
+        let mut cells = vec![0; n * n];
+        for l in lamps {
+            stamp(&mut cells, n, l[0], l[2], l[3]);
+        }
+        (self.light.glow, self.light.steady, self.light.n) = (cells.clone(), cells, n);
+    }
+
+    pub fn set_clouds(&mut self, bytes: &[u8], side: usize, metres: f32, offset: (f32, f32), strength: f32) {
+        let l = &mut self.light;
+        if side == 0 || bytes.len() < side * side || metres <= 0.0 {
+            l.clouds.clear();
+            return;
+        }
+        if l.clouds != bytes[..side * side] {
+            l.clouds = bytes[..side * side].to_vec();
+        }
+        (l.side, l.metres, l.offset, l.strength) = (side, metres, offset, strength.clamp(0.0, 1.0));
+    }
+
+    /// Lights that move: burning men, fireballs and burning ground, giants with their lamps.
+    pub(super) fn relight(&mut self) {
+        if self.light.dark <= 0.0 {
+            return;
+        }
+        if self.light.n == 0 {
+            self.set_lamps(&[]);
+        }
+        let l = &mut self.light;
+        l.glow.copy_from_slice(&l.steady);
+        for u in self.units.iter().filter(|u| u.alive) {
+            if u.burn > 0.0 {
+                stamp(&mut l.glow, l.n, u.pos[0], u.pos[2], BURNING);
+            } else if u.kind == 10 {
+                stamp(&mut l.glow, l.n, u.pos[0], u.pos[2], GIANT_LAMPS);
+            }
+        }
+        for a in self.arrows.iter().filter(|a| a.fire) {
+            stamp(&mut l.glow, l.n, a.pos[0], a.pos[2], FIREBALL);
+        }
+        for z in self.magic.zones.iter().filter(|z| z.skill as usize == magic::RAIN) {
+            stamp(&mut l.glow, l.n, z.at[0], z.at[2], z.size + 6.0);
+        }
+    }
+
+    /// How well a place is lit, 0 dark to 1 daylight.
+    pub fn lit(&self, x: f32, z: f32) -> f32 {
+        let l = &self.light;
+        let mut sky = 1.0 - l.dark * (1.0 - MOONLIGHT);
+        if !l.clouds.is_empty() {
+            let at = |v: f32| ((v / l.metres).rem_euclid(1.0) * l.side as f32) as usize % l.side;
+            sky *= 1.0 - CLOUD_DIM * l.strength * l.clouds[at(z - l.offset.1) * l.side + at(x - l.offset.0)] as f32 / 255.0;
+        }
+        if l.dark <= 0.0 || l.n == 0 {
+            return sky;
+        }
+        let at = |v: f32| ((v / LAMP_CELL).max(0.0) as usize).min(l.n - 1);
+        sky + (1.0 - sky) * l.glow[at(z) * l.n + at(x)] as f32 / 255.0
+    }
+
+    /// How well this man can be made out: the light on him and what he gives off himself.
+    pub(super) fn brightness(&self, t: &Unit) -> f32 {
+        if t.burn > 0.0 {
+            return 1.0;
+        }
+        let own = if t.strike >= 0.0 && matches!(t.kind, 8 | 9 | 11) { CASTING } else if glows(t.kind) { GLOWS } else { 0.0 };
+        self.lit(t.pos[0], t.pos[2]).max(own)
+    }
+
+    /// Metres at which something so bright is made out; endless in good light.
+    pub(super) fn dim_reach(b: f32) -> f32 {
+        if b >= BRIGHT { f32::INFINITY } else { NIGHT_NEAR + NIGHT_SPAN * b * b }
+    }
+
     /// Rain turns the ground to mud, little by little from the start of the battle.
     pub fn set_rain(&mut self, rain: bool) {
         self.rain = rain;
@@ -56,12 +188,17 @@ impl Sim {
     /// The same for this man: he who runs, fights, shoots or burns gives himself away, and a giant is large.
     pub(super) fn shows(&self, t: &Unit) -> f32 {
         let loud = if t.burn > 0.0 { 3.0f32 } else if t.strike >= 0.0 || t.cooldown > 0.0 { 1.5 } else if t.vel[0].hypot(t.vel[1]) > 2.5 { 1.4 } else { 1.0 };
-        self.murk() * loud * (DEFS[t.kind as usize % KINDS].tall / 2.0).max(1.0)
+        self.murk().min(Self::dim_reach(self.brightness(t))) * loud * (DEFS[t.kind as usize % KINDS].tall / 2.0).max(1.0)
     }
 
     /// How much wider shots go at what is hard to make out.
     pub(super) fn blur(&self) -> f32 {
         1.0 + (DIM - self.sight).max(0.0) * 2.5
+    }
+
+    /// The same for a shot at this man: worse in bad light.
+    pub(super) fn blur_at(&self, t: &Unit) -> f32 {
+        self.blur() * (1.0 + (1.0 - self.brightness(t)) * NIGHT_BLUR)
     }
 
     /// Farthest target of a shot in this weather.
@@ -104,6 +241,11 @@ impl Sim {
             return true;
         }
         self.opening(u, t, def, kind).is_some()
+    }
+
+    /// No trunk or crown on the straight line of a shot.
+    pub(super) fn wood_free(&self, u: &Unit, t: &Unit, def: &UnitDef) -> bool {
+        self.terrain.woods.free(self.bow(u, t, def), [t.pos[0], Self::aim_height(t), t.pos[2]])
     }
 
     /// Where an arrow leaves the bow. Who shoots down from a wall leans out over the battlement.
@@ -157,6 +299,59 @@ impl Sim {
 /// So far down that the floor under the bowman is in the way.
 fn steep(down: f32, flat: f32) -> bool {
     down < -0.6 * flat
+}
+
+#[cfg(test)]
+#[test]
+fn light_decides_who_is_seen() {
+    let m = crate::land::world::Map::load("L03", 7);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let (x, z) = m.bases[0];
+    let t = s.spawn(1, 0, x, z, 0.0) as usize;
+    let far = |s: &Sim| s.shows(&s.units[t]);
+    assert!(far(&s).is_infinite(), "by day nothing changes");
+    s.set_clouds(&[255; 4], 2, 100.0, (0.0, 0.0), 1.0);
+    assert!(far(&s) > 80.0, "under a cloud only a little worse: {}", far(&s));
+    s.set_clouds(&[], 0, 0.0, (0.0, 0.0), 0.0);
+    s.set_dark(1.0);
+    let dark = far(&s);
+    assert!(dark < 20.0, "unlit at night: {dark}");
+    s.set_lamps(&[[x, 0.0, z, 14.0]]);
+    assert!(far(&s) > 100.0, "beside a fire: {}", far(&s));
+    s.set_lamps(&[]);
+    s.units[t].kind = 12;
+    assert!(far(&s) > dark, "glowing parts");
+}
+
+#[cfg(test)]
+#[test]
+fn trunks_and_crowns_stop_arrows() {
+    let m = crate::land::world::Map::load("L03", 7);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    let (x, z) = m.bases[0];
+    let y = s.terrain.height(x, z) + 50.0;
+    let shot = |s: &mut Sim, fire: bool| {
+        s.arrows = vec![Arrow { pos: [x, y, z], prev: [x, y, z], vel: [0.0, 4.9, 40.0], team: 0, life: 2.0, by: NONE, fire, blast: 1.0, ..Default::default() }];
+        let terrain = s.terrain.clone();
+        for _ in 0..9 {
+            s.step_arrows(&terrain);
+        }
+        s.arrows.len() == 1
+    };
+    let woods = |s: &mut Sim, at: f32, crown: bool| {
+        let t = Arc::make_mut(&mut s.terrain);
+        t.woods = Default::default();
+        t.woods.add([x, y, z + at], if crown { 2.0 } else { 0.4 }, 3.0, crown);
+    };
+    assert!(shot(&mut s, false), "open air");
+    woods(&mut s, 6.0, false);
+    assert!(!shot(&mut s, false) && !shot(&mut s, true), "a trunk stops all");
+    assert!(!s.terrain.woods.free([x, y, z], [x, y, z + 20.0]));
+    woods(&mut s, 6.0, true);
+    let through = (0..400).filter(|_| shot(&mut s, false)).count();
+    assert!((60..140).contains(&through), "one crown lets a quarter through: {through}");
+    assert!(shot(&mut s, true), "fire passes leaves");
 }
 
 #[cfg(test)]

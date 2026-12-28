@@ -39,6 +39,7 @@ var _mists := [] # red ones, over graves
 var _floor := 0.0 # height where ground mist lies
 var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
+var _shapes := {} # per plant id, see `_shape_of`
 var _castles := Castles.new()
 var _keeps: Array = [] # places of the castles
 var wild := {} # bridges, caves, watchtowers, waterfalls
@@ -517,10 +518,47 @@ func _plants(places: Dictionary) -> void:
 				if not put.has(kind): put[kind] = []
 				put[kind].append(Transform3D(b, Vector3(q.x, _sim.height(q.x, q.y) - .05 - slope * .3, q.y)))
 				if solid > 0: _sim.add_obstacle(q.x, q.y, solid)
+				if what in ["X-P01", "X-P02", "X-P03", "X-P04", "X-P06"]: _cover(kind, put[kind][-1])
 				if what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 2.6 * size, 3, .95)
 				elif solid > .5: _stamp(q, 1.5 * solid, 3, .7)
 	for id in put: _scatter(id, put[id])
 	_far_woods(rng, woods)
+
+## The trunk and crown of a plant for the arrows, where they are drawn.
+func _cover(id: String, t: Transform3D) -> void:
+	if not _sim.has_method("add_cover"): return
+	if not _shapes.has(id): _shapes[id] = _shape_of(id)
+	var size := t.basis.get_scale().x
+	for s: Array in _shapes[id]: _sim.add_cover(t * (s[0] as Vector3), s[1] * size, s[2] * size, s[3])
+
+## Rounds of a plant in its own measure: [middle, radius, half height, is it leaves]. The trunk is cut at three heights, a little inside the leaves' box.
+func _shape_of(id: String) -> Array:
+	var out: Array = []; var bark: Array = []; var leaves := PackedVector3Array()
+	var mesh: ArrayMesh = (_kit.dead_tree() if id == DEAD else _kit.levels(id))[0]
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i); var m := mesh.surface_get_material(i) as ShaderMaterial
+		if m and m.shader.resource_path.ends_with("foliage.gdshader"): leaves.append_array(a[Mesh.ARRAY_VERTEX])
+		else: bark.append([a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX]])
+	if id != "X-P06":
+		for k in 3:
+			var h := 1.0 + 1.8 * k; var cut: Array[Vector2] = []; var mid := Vector2.ZERO
+			for s: Array in bark:
+				var v: PackedVector3Array = s[0]; var idx: PackedInt32Array = s[1]
+				for f in range(0, idx.size(), 3):
+					for e in 3:
+						var p := v[idx[f + e]]; var q := v[idx[f + (e + 1) % 3]]
+						if (p.y - h) * (q.y - h) < 0:
+							var c := p.lerp(q, (h - p.y) / (q.y - p.y)); cut.append(Vector2(c.x, c.z)); mid += cut[-1]
+			if cut.size() < 3: continue
+			mid /= cut.size()
+			var far: Array = cut.map(func(c: Vector2) -> float: return c.distance_to(mid))
+			far.sort()
+			out.append([Vector3(mid.x, h - (.5 if k == 0 else 0.0), mid.y), far[far.size() / 2], 1.4 if k == 0 else .9, false])
+	if not leaves.is_empty():
+		var box := AABB(leaves[0], Vector3.ZERO)
+		for p in leaves: box = box.expand(p)
+		out.append([box.get_center(), (box.size.x + box.size.z) * .2, box.size.y * .4, true])
+	return out
 
 ## Woods on the hills beyond the edge, so the world does not end with the map. Far detail only.
 func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:

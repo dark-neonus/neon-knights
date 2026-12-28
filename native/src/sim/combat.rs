@@ -1,6 +1,9 @@
 //! Harm: blows, arrows, blasts and frost.
 use super::*;
 
+/// Share of shots that get through one crown or bush.
+const CROWN_PASS: f32 = 0.25;
+
 /// Is this arrow the player's?
 fn own_shot(a: &Arrow, p: &Player) -> bool {
     a.by == p.id && p.id != NONE && !a.fire
@@ -258,7 +261,7 @@ impl Sim {
         let speed = missile(u.kind);
         let time = dist / speed;
         let skill = self.skill(u.team);
-        let spread = 0.02 * dist * skill.scatter * self.blur();
+        let spread = 0.02 * dist * skill.scatter * self.blur_at(t);
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
         let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
@@ -300,6 +303,18 @@ impl Sim {
                 if let Some(k) = wall {
                     a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * (k - 0.05).max(0.0));
                 }
+                // Trunks stop every shot; every crown of leaves lets one in four through. Fire bursts at trunks only.
+                let (stem, leaves) = terrain.woods.meets(old, a.pos);
+                if !a.fire && (0..leaves).any(|_| self.rand() >= CROWN_PASS) {
+                    return false;
+                }
+                let wall = match stem {
+                    Some(k) => {
+                        a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * k);
+                        Some(k)
+                    }
+                    None => wall,
+                };
                 let mut hit = NONE;
                 let units = &self.units;
                 // A hand's breadth beside him is still a hit of the player's arrow.

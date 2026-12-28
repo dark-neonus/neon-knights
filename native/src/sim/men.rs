@@ -308,6 +308,13 @@ impl Sim {
                     hidden.push(self.units[other as usize].pos);
                 }
             }
+            // Better one with no tree in the way; if all stand in the woods, he shoots into them all the same.
+            if open && def.ranged && u.target != NONE && !self.wood_free(&u, &self.units[u.target as usize], &def) {
+                let other = self.find_target(&u, far, false, wing, wary, &[self.units[u.target as usize].pos]);
+                if other != NONE && self.wood_free(&u, &self.units[other as usize], &def) && self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
+                    u.target = other;
+                }
+            }
             // A great beast in reach is a mark nobody misses.
             if def.ranged && u.deck != NONE && !open {
                 if let Some(b) = self.beasts.iter().copied().find(|b| {

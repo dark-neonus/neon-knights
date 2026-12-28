@@ -1,6 +1,7 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
+pub mod woods;
 use wild::{Climber, Fin, Wild};
 
 pub const CELL: f32 = 4.0;
@@ -43,6 +44,8 @@ pub struct Terrain {
     pub paths: [Vec<u8>; 3],
     /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
     pub trunks: Vec<Vec<[f32; 3]>>,
+    /// Trunks and crowns that stop arrows, as the trees are drawn.
+    pub woods: woods::Woods,
     /// Cells under walls and houses.
     pub built: Vec<bool>,
     pub works: Works,
@@ -215,7 +218,7 @@ impl Map {
                 });
             }
         });
-        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
+        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
@@ -432,7 +435,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
+        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
         t.rebuild_blocked();
         t
     }

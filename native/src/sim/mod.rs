@@ -760,6 +760,8 @@ pub struct Sim {
     pub places: Vec<places::Place>,
     /// Share of clear sight, see sight.rs.
     sight: f32,
+    /// Darkness, clouds and lamps, see sight.rs.
+    light: sight::Light,
     /// It rains, and the ground turns to mud.
     rain: bool,
     /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
@@ -824,6 +826,7 @@ impl Sim {
             game: None,
             places: vec![],
             sight: 1.0,
+            light: Default::default(),
             rain: false,
             might: 1.0,
             races: [0; 2],
@@ -1172,6 +1175,9 @@ impl Sim {
         self.fine.rebuild(&self.units);
         self.coarse.rebuild(&self.units);
         self.beasts = (0..self.units.len() as u32).filter(|i| self.units[*i as usize].alive && self.units[*i as usize].kind == BEAST).collect();
+        if self.tick % sight::RELIGHT == 1 {
+            self.relight();
+        }
         self.probe.lap(probe::GRID);
 
         let terrain = self.terrain.clone();

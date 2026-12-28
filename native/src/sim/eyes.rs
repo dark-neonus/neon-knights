@@ -119,7 +119,8 @@ impl Sim {
         eyes.looked.resize(n * n, 0);
         // The highest man of every plot looks for all in it.
         let mut own: std::collections::BTreeMap<usize, [f32; 3]> = Default::default();
-        let mut foes: std::collections::BTreeMap<usize, (f32, [f32; 4])> = Default::default();
+        // Of the enemies of a plot: their number, sums of place and way, and how far the best lit of them shows.
+        let mut foes: std::collections::BTreeMap<usize, (f32, [f32; 4], f32)> = Default::default();
         for u in self.units.iter().filter(|u| u.alive && !civil(u)) {
             if u.team as usize == team {
                 let e = own.entry(plot(&u.pos)).or_insert(u.pos);
@@ -129,33 +130,35 @@ impl Sim {
             } else {
                 let e = foes.entry(plot(&u.pos)).or_default();
                 e.0 += 1.0;
+                e.2 = e.2.max(self.shows(u));
                 e.1.iter_mut().zip([u.pos[0], u.pos[2], u.vel[0], u.vel[1]]).for_each(|(a, b)| *a += b);
             }
         }
         // In the dark the commanders know little more than their men.
         let (view, now) = (self.notice(VIEW).min(self.murk() * 1.5), self.tick.max(1));
+        let shown = |o: usize, to: (f32, f32)| foes.get(&o).map_or(Self::dim_reach(self.lit(to.0, to.1)), |f| f.2);
         let middle = |o: usize| foes.get(&o).map_or(((o % n) as f32 * PLOT + PLOT / 2.0, (o / n) as f32 * PLOT + PLOT / 2.0), |f| (f.1[0] / f.0, f.1[1] / f.0));
-        let mut each = |p: (f32, f32), r: f32, see: &dyn Fn((f32, f32)) -> bool| {
+        let mut each = |p: (f32, f32), r: f32, see: &dyn Fn(usize, (f32, f32)) -> bool| {
             let at = |v: f32| ((v / PLOT).max(0.0) as usize).min(n - 1);
             for z in at(p.1 - r)..=at(p.1 + r) {
                 for x in at(p.0 - r)..=at(p.0 + r) {
                     let o = z * n + x;
-                    if eyes.looked[o] != now && see(middle(o)) {
+                    if eyes.looked[o] != now && see(o, middle(o)) {
                         eyes.looked[o] = now;
                     }
                 }
             }
         };
         for p in own.values() {
-            each((p[0], p[2]), view, &|to| { let d = off((p[0], p[2]), to); d < view.min(30.0) || d < view && self.overland(*p, to) });
+            each((p[0], p[2]), view, &|o, to| { let d = off((p[0], p[2]), to); d < view.min(shown(o, to) * 1.5) && (d < 30.0 || self.overland(*p, to)) });
         }
         for p in self.places.iter().filter(|p| p.kind == places::WATCH && p.owner == team as i8) {
             let far = places::LOOKOUT.min(self.murk() * 2.0);
-            each((p.pos[0], p.pos[2]), far, &|to| off((p.pos[0], p.pos[2]), to) < far && self.watched(team as u8, to.0, to.1));
+            each((p.pos[0], p.pos[2]), far, &|o, to| off((p.pos[0], p.pos[2]), to) < far.min(shown(o, to) * 2.0) && self.watched(team as u8, to.0, to.1));
         }
         let keep = MEMORY[self.wits(team) - 1] * 30;
         eyes.sights.retain(|s| eyes.looked[s.plot as usize] != now && s.seen + keep > now);
-        for (c, (k, v)) in foes.into_iter().filter(|f| eyes.looked[f.0] == now) {
+        for (c, (k, v, _)) in foes.into_iter().filter(|f| eyes.looked[f.0] == now) {
             eyes.sights.push(Sight { plot: c as u32, n: k, at: (v[0] / k, v[1] / k), go: (v[2] / k, v[3] / k), seen: now });
         }
         if eyes.sights.iter().any(|s| s.seen == now) {
