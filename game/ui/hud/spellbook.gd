@@ -105,6 +105,9 @@ func _shown(dt: float) -> Array:
 		var i: int = base[m][0]; var now: float = _wide.get(i, even)
 		_moving = _moving or absf(now - want[m]) > .002
 		_wide[i] = lerpf(now, want[m], k)
+	var sum := 0.
+	for part: Array in base: sum += _wide[part[0]]
+	for part: Array in base: _wide[part[0]] *= even * n / sum # together they always fill the circle
 	var out := []; var from: float = base[0][1]
 	var all := known()
 	for m in n:
