@@ -10,7 +10,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - The three giants have hide, fur and shell with folds and shade; a small castle stands on the elephant.
 - A lookout with a ladder on each giant: climb it from the deck with jump, see over rail and legs, shoot and steer from there. A bowman keeps watch there when you do not.
 - Fighting in the air: whoever flies hurts enemies by touching them, more the closer the contact. A dash does three times as much, but he who dashes takes double harm. Two flyers hurt each other only if one of them dashes. Flyers are easier to hit.
-- Spell wheel: hold Q, the battle slows to a tenth, choose with the mouse and let go. Right mouse button cancels, a short tap repeats the last spell.
+- Spell wheel: hold Q, the battle slows to a tenth and every spell you know stands in a circle, grouped by kind. Point anywhere towards one and click: it goes where you aimed before you pressed Q. Let go of Q to close it.
 - Shift switches running on and off; the settings offer holding it as before.
 - Flying is a plain control of the hero (Y), no longer a skill.
 - Battle setup: first the kind of battle, then only the maps that fit it. Units stand in framed groups.
