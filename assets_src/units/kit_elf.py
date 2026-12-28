@@ -1658,5 +1658,5 @@ if __name__ == "__main__":
         make = maker(fn) if uid != "E-U13" else maker(captain)
         if uid in ("E-U15", "E-U16"):  # townspeople: they also walk about their work
             return dict(name=name, make=make, states=states, work=WORK, budget=(7000, 1800, 400), extra={"kit": True}, source=drawn)
-        return dict(name=name, make=make, states=states, budget=(9000, 2000, 440 if uid != "E-U13" else 640), extra={"kit": True}, source=drawn)
+        return dict(name=name, make=make, states=states, budget=(9800 if uid == "E-U07" else 9000, 2000, 440 if uid != "E-U13" else 640), extra={"kit": True}, source=drawn)
     build.run("Elf", RIG, mine, entry)
