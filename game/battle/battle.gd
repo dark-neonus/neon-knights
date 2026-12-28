@@ -149,6 +149,7 @@ func _apply() -> void:
 
 func _capture(on: bool) -> void:
 	player.active = on
+	if not on and hud: hud.book.close() # the spell wheel does not outlive a pause, a death or the battle
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and bot == null else Input.MOUSE_MODE_VISIBLE
 
 ## Writes the battle as it is now. `auto`: the one file that is kept on leaving.
@@ -310,6 +311,7 @@ func _hud() -> void:
 		if up: item[0].name = "Dash"; item[0].wait = m[6]
 		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": "Space"})
 	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	if alive and s.kind == Player.HERO: item.insert(1, {"name": "Wings", "pic": Skills.pic(Skills.WINGS), "ammo": -1, "active": false, "on": sim.magic_state()[4] > 0, "wait": sim.skill_waits()[Skills.order(Skills.WINGS)], "key": Skills.WING_KEY[0]})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})

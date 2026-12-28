@@ -25,28 +25,35 @@ static func of(kinds: Array) -> Array:
 		if some: out.push_back([g[0], some])
 	return out
 
-## Places for pictures of equal width under their headings, in two rows within `width`: [kinds in order, their left edges and rows, headings as [title, x, row, width], width of a picture].
-static func lay(groups: Array, width: float, gap: float, widest: float) -> Dictionary:
+## Places for pictures of equal width in panels, one for each group, in `most` rows that all fill `width`; `gap` between panels, `pad` inside their sides, `inner` between pictures:
+## [kinds in order, their left edges and rows, panels as [title, x, row, width], width of a picture].
+static func lay(groups: Array, width: float, gap: float, widest: float, most := 2, pad := 6., inner := 3.) -> Dictionary:
 	var total := 0
 	for g: Array in groups: total += g[1].size()
-	var room := total / 2 + 2 # pictures in the first row at most
+	var room := total / most + 2 # pictures in the first row at most
 	var rows: Array = [[]]; var n := 0
 	for g: Array in groups:
-		if n + g[1].size() > room and rows.size() < 2: rows.push_back([]); n = 0
+		if n + g[1].size() > room and rows.size() < most: rows.push_back([]); n = 0
 		rows[-1].push_back(g); n += g[1].size()
 	var wide := widest
+	var taken := func(row: Array, w: float) -> float: # by a row with pictures of width w
+		var sum := gap * (row.size() - 1)
+		for g: Array in row: sum += g[1].size() * w + (g[1].size() - 1) * inner + 2. * pad
+		return sum
 	for row: Array in rows:
 		var count := 0
 		for g: Array in row: count += g[1].size()
-		wide = minf(wide, (width - gap * (row.size() - 1)) / maxi(count, 1))
+		wide = minf(wide, (width - taken.call(row, 0.)) / maxi(count, 1))
 	var out := {"kinds": [], "at": [], "heads": [], "wide": wide}
 	for r in rows.size():
-		var all := -gap
-		for g: Array in rows[r]: all += g[1].size() * wide + gap
-		var x := (width - all) * .5
+		var spare: float = (width - taken.call(rows[r], wide)) / maxi(rows[r].size(), 1) # shared by the panels of the row
+		var x := 0.
 		for g: Array in rows[r]:
-			out.heads.push_back([g[0], x, r, g[1].size() * wide])
+			var high: float = g[1].size() * (wide + inner) - inner
+			var panel := high + 2. * pad + spare
+			out.heads.push_back([g[0], x, r, panel])
+			var at := x + (panel - high) * .5
 			for k: int in g[1]:
-				out.kinds.push_back(k); out.at.push_back(Vector2(x, r)); x += wide
-			x += gap
+				out.kinds.push_back(k); out.at.push_back(Vector2(at, r)); at += wide + inner
+			x += panel + gap
 	return out

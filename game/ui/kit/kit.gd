@@ -31,9 +31,9 @@ const WORDS := [["ghost horse", "horse"], ["reins", "horse"], ["beast", "horse"]
 
 ## What the keys do, by subject. Read by the controls page.
 const KEYS := [
-	["Moving", [["W A S D", "Walk"], ["Mouse", "Look around"], ["Shift", "Run"], ["Ctrl", "Crouch"], ["Space", "Jump"], ["E", "Call or dismiss the ghost horse"]]],
+	["Moving", [["W A S D", "Walk"], ["Mouse", "Look around"], ["Shift", "Run, press again to walk"], ["Ctrl", "Crouch"], ["Space", "Jump"], ["E", "Call or dismiss the ghost horse"], ["Y", "Hero: take wing, or come down"]]],
 	["Fighting", [["Left button", "Hold to gather strength, release to strike or shoot"], ["Right button", "Block or aim; raised just in time it parries"], ["R", "Give up this life"]]],
-	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Hold Q", "Spellbook: flick or 1-9, release to cast"], ["Tap Q", "Last spell again"], ["Z X V B G T H N", "Spells by letter"], ["Y", "Wings"], ["6 7 8 9", "Orders: follow, hold, charge, volley"]]],
+	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Hold Q", "Spell wheel in slow time, release to cast"], ["Tap Q", "Last spell again"], ["Z X V B G T H N", "Spells by letter"], ["6 7 8 9", "Orders: follow, hold, charge, volley"]]],
 	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
 	["Beasts", [["E", "Step on or off"], ["C", "Take or give back the reins"], ["W A S D", "Steer, with Shift faster"], ["Left button", "Swing its head"]]],
 	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F3", "Show or hide frames per second"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],

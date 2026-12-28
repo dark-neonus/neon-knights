@@ -28,7 +28,7 @@ func _ready() -> void:
 				host.feed(k[0], k[1], k[2])
 		&"Respawn":
 			var units := {}
-			for k in 16: if k != 12: units[k] = {"id": "U%02d" % (k + 1), "name": preload("res://ui/pages/menu.gd").UNITS[race][k]}
+			for k in 18: if k != 12 and k != 16: units[k] = {"id": UnitGroups.id(k), "name": preload("res://ui/pages/menu.gd").UNITS[race][k]}
 			host.open(units,
 				[{"name": "Base", "owner": 0}, {"name": "A", "owner": 0}, {"name": "B", "owner": -1}, {"name": "C", "owner": 1}], 5., race)
 			host.chosen.connect(func(u: String, p: int) -> void: print("chosen ", u, " ", p))

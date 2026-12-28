@@ -50,4 +50,5 @@ void fragment() {
 	ALPHA = clamp((0.30 + 0.16 * mist * hem + 0.60 * rim + 0.45 * dark + 0.12 * dye) * hem + step(0.9, UV2.y) * 0.5 * hem + 0.35 * black * hem, 0.0, 0.94) * (1.0 - 0.55 * state.y);
 	ALPHA *= 1.0 - 0.38 * black * thin; // the mourner's skirt and sleeves let more through
 	ALPHA = mix(ALPHA, 0.95 * (1.0 - 0.55 * state.y), solid);
+	ALPHA *= smoothstep(0.6, 1.0, length(VERTEX)); // a ghost that walks through the player does not veil his view
 }
