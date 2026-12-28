@@ -155,8 +155,10 @@ impl Sim {
             // On stairs, bridges, in gates and in castles everybody goes as he can.
             let (f, side) = (s.face, (s.face.1, -s.face.0));
             let castle = |more: f32| self.terrain.works.castles.iter().any(|w| (w.centre.0 - c.pos[0]).hypot(w.centre.1 - c.pos[2]) < w.half + more);
-            s.shape = c.deck == NONE && c.ladder == 0 && !castle(15.0)
-                && [-5.0f32, 0.0, 5.0].iter().all(|a| [-3.0f32, 3.0, 8.0].iter().all(|d| !self.terrain.shut_for(c.kind, c.pos[0] + f.0 * d + side.0 * a, c.pos[2] + f.1 * d + side.1 * a)));
+            let room = |wide: f32| [-wide, 0.0, wide].iter().all(|a| [-3.0f32, 3.0, 8.0].iter().all(|d| !self.terrain.shut_for(c.kind, c.pos[0] + f.0 * d + side.0 * a, c.pos[2] + f.1 * d + side.1 * a)));
+            // With a few pikemen and an enemy coming they close their shields, also in a gate or a breach, where there is less room.
+            let pikes = tally[k].2[0] >= 4 && seen[k].0 < 60.0 && s.foe != NONE;
+            s.shape = c.deck == NONE && c.ladder == 0 && (!castle(15.0) && room(5.0) || pikes && room(2.0));
             if seen[k].0 > 30.0 {
                 s.press = 0;
             }
@@ -178,7 +180,7 @@ impl Sim {
             let front = if s.to != 0 { None } else { m.fronts.get(s.team as usize * m.flags.len() + s.goal) }.map_or(MARCH, |q| q.stage);
             let holds = m.flags.get(s.goal).is_some_and(|f| f.owner == s.team as i8 && (f.pos.0 - c.pos[0]).hypot(f.pos.1 - c.pos[2]) < 14.0);
             let beast = self.beasts.iter().any(|b| self.units[*b as usize].team != s.team && dist2(&self.units[*b as usize].pos, &c.pos) < 45.0 * 45.0);
-            s.form = if s.magic > self.tick || beast { WIDE } else if press || s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if s.line { LINE } else if away < 40.0 { OPEN } else { CROWD };
+            s.form = if s.magic > self.tick || beast { WIDE } else if press || s.fire > self.tick || foe.is_some() && (holds || front == FORM) { WALL } else if pikes { WALL } else if s.line { LINE } else if away < 40.0 { OPEN } else { CROWD };
             // Some groups strike from two sides.
             s.split = matches!(s.form, OPEN | CROWD) && away < LOST && luck(k as u32 + s.goal as u32 * 97) < 0.4;
             // Every second captain rides where there is room; at castles and on walls he goes on foot.
@@ -217,7 +219,7 @@ impl Sim {
             // Men abreast, metres between them to the side and in depth, and how uneven it is.
             let block = ((all as f32 * 2.5).sqrt().ceil() as u32).clamp(3, 12);
             let (wide, gap, uneven) = match s.form {
-                WALL => (if s.line { abreast(all) } else { block }, [1.15, 1.3], 0.0),
+                WALL => ((if s.line { abreast(all) } else { block }).max(tally[k].2[0].min(14)), [1.15, 1.3], 0.0),
                 LINE => (abreast(all), [1.3, 1.5], 0.12),
                 WIDE => (block, [3.4, 4.0], 1.4),
                 OPEN => (block + 2, [1.7 + 0.8 * whim, 2.2], 0.7),
@@ -520,4 +522,35 @@ impl Sim {
             s.fire = self.tick + 4 * 30;
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn pikemen_stand_in_a_shield_wall() {
+    let (mut walls, mut all, mut up, mut men) = (0, 0, 0, 0);
+    for seed in [5, 6] {
+        let m = crate::land::world::Map::load("L01", seed);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.start(&m.flags, [400; 2], &[0.28, 0.15, 0.16, 0.08, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.03, 0.0, 0.0, 0.0, 0.0, 0.2], [0; 2], 1e9);
+        for t in 0..30 * 120 {
+            s.step();
+            s.events.clear();
+            if t % 30 != 0 {
+                continue;
+            }
+            for (k, q) in s.game.as_ref().unwrap().squads.iter().enumerate().filter(|(_, q)| q.lead != 0) {
+                let c = s.units[q.lead as usize - 1];
+                let pikes: Vec<_> = s.units.iter().filter(|u| u.alive && u.kind == PIKEMAN && u.squad == k as u32).collect();
+                let d = s.units.get(q.foe as usize).map(|f| (f.pos[0] - c.pos[0]).hypot(f.pos[2] - c.pos[2]));
+                if pikes.len() >= 4 && d.is_some_and(|d| (10.0..60.0).contains(&d)) {
+                    all += 1;
+                    walls += (q.shape && q.form == WALL && q.charge <= s.tick) as u32;
+                    men += pikes.len();
+                    up += pikes.iter().filter(|u| u.guard > 0.0).count();
+                }
+            }
+        }
+    }
+    println!("PIKES groups in the wall {walls} of {all}, pikemen with the shield up {up} of {men}");
+    assert!(walls * 2 > all && all > 0);
 }

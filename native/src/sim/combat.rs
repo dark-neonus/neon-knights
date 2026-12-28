@@ -250,7 +250,8 @@ impl Sim {
     }
 
     pub(super) fn shoot(&mut self, u: &Unit, t: &Unit, def: &UnitDef, by: u32) {
-        let from = [u.pos[0], u.pos[1] + 0.83 * def.tall, u.pos[2]];
+        let from = self.bow(u, t, def);
+        let high = if u.deck != NONE || t.kind == BEAST { self.opening(u, t, def, u.kind) } else { None };
         let (dx, dz) = (t.pos[0] - from[0], t.pos[2] - from[2]);
         let dist = dx.hypot(dz).max(1.0);
         let fire = u.kind == FIRE_MAGE;
@@ -260,7 +261,7 @@ impl Sim {
         let spread = 0.02 * dist * skill.scatter * self.blur();
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
-        let aim = [dx + gone[0] * time * skill.lead + ex, Self::aim_height(t) - from[1], dz + gone[1] * time * skill.lead + ez];
+        let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
         self.arrows.push(Arrow {
             pos: from,
             prev: from,
