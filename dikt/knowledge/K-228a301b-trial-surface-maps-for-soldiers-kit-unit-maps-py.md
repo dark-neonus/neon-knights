@@ -8,14 +8,14 @@ tags:
 - textures
 - units
 created: "2026-12-28T13:51:48.688050+02:00"
-updated: "2026-12-28T13:51:48.688050+02:00"
+updated: "2026-12-28T15:00:50.156210+02:00"
 links:
   jira: []
   mr: []
   commits: []
   confluence: []
   items: []
-status: active
+status: outdated
 source: built and rendered 2026-12-28
 last_verified: null
 supersedes: []
@@ -26,3 +26,4 @@ Variants A soft, B material, C battle-worn, 512 px, third maps UV in TEXCOORD_3 
 
 ## Log
 - 2026-12-28T13:51:48.688149+02:00 [created] Trial surface maps for soldiers: kit/unit_maps.py
+- 2026-12-28T15:00:50.156285+02:00 [updated] {"fields": {"status": "outdated"}}

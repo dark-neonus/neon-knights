@@ -30,6 +30,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 void vertex() { float s = float(INSTANCE_ID); VERTEX.y += abs(VERTEX.x) * 1.1 * sin(TIME * (17.0 + mod(s, 5.0)) + s * 2.4); }
 void fragment() { ALBEDO = vec3(0.035, 0.018, 0.05); }"""
 const FIRE := Color(1, .42, .10)
+const GHOST := {"human": Color(.45, .72, 1), "elf": Color(.45, 1, .7), "necropolis": Color(1, .35, .4)} # light of the ghost horse
 const SPARK := Color(.38, .60, 1)
 const ICE := Color(.50, .82, 1)
 const WAR := Color(1, .30, .14)
@@ -151,6 +152,14 @@ func _fires(dt: float, part: float) -> void:
 		fire.add(_burning[i] + Vector3(0, 1.5, 0), Color(1, .45, .12), 1.8 + .35 * sin(t * 13. + i * 2.1) * sin(t * 7.3 + i), 9.)
 	for q: Dictionary in _zones.values():
 		if q.skill == RAIN: fire.add((q.node as Node3D).position + Vector3(0, 2.5, 0), FIRE, 2.6 + .5 * sin(t * 11.) * sin(t * 5.7), 20.)
+	var men: PackedFloat32Array = battle.sim.casters(part); var cam := battle.player.cam
+	for i in range(0, men.size(), 8): # magic in the hands of mages and heroes, and ghost horses, light those about them
+		var people: String = battle.sounds.races[int(men[i + 3])]; var k := men[i + 5] * (1. + .1 * sin(t * 11. + i) * sin(t * 6.1 + i)); var at := Vector3(men[i], men[i + 1], men[i + 2]); var mine := men[i + 6] > 0.
+		if men[i + 7] > 0.: fire.add(at + Vector3(0, 1.3, 0) + (Vector3(sin(battle.player.yaw), 0, cos(battle.player.yaw)) * 2.6 if mine else Vector3.ZERO), GHOST[people].lerp(Color.WHITE, .35), 11., 14.)
+		if men[i + 7] > 0. and k < .551: continue
+		var c: Color = HUE[people] if k > .85 else ICE if int(men[i + 4]) == 9 else (Fireball.HUES[people][3] as Color).lerp(Color.WHITE, .3)
+		if mine: fire.add(cam.global_position - cam.global_basis.z * 1.6 + cam.global_basis.x * .5, c, (8. if k > .85 else 3.5 + 6. * battle.player.hands.charge) * k * 1.2, 10. + 7. * k)
+		else: fire.add(at + Vector3(0, 2., 0), c, 6.5 * k, 8. + 6. * k)
 	var balls := battle.sim.fireballs(part); fire.clear_cards()
 	for i in balls.size():
 		var at := Vector3(balls[i].x, balls[i].y, balls[i].z); var c: Color = Fireball.HUES[battle.sounds.races[int(balls[i].w)]][3]

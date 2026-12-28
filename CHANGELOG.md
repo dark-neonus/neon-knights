@@ -13,6 +13,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Trunks stop arrows, and only one in four gets through the leaves of a tree or bush.
 - Riders have weight: they gather speed, turn wide and ride men down after a long run, but shield walls, walls and trees stop them dead.
 - Fire lights the night: fireballs, burning men and bursts. Greater fireballs with sparks, smoke and scorched ground.
+- A fireball in the hand, every spell and the ghost horse light up what is around them. By night they also show their master, and whoever stands beside him, to friend and foe from farther away.
 - Dashes in flight last longer, throw enemies back and show a storm of blades or claws. The vampire king grows and shows another face.
 - A dash down to the ground ends the flight with a shock wave.
 - Flyers killed in the air fall on along their way and crash.

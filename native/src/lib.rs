@@ -457,6 +457,12 @@ impl BattleSim {
         s.units.iter().filter(|u| u.burn > 0.0 && u.kind != u8::MAX && (u.alive || u.burn > 2.0)).map(|u| Vector3::new(l(u, 0), l(u, 1), l(u, 2))).collect()
     }
 
+    /// Everyone in whose hands magic shines or who rides a ghost horse, 8 numbers each, see sight.rs.
+    #[func]
+    fn casters(&self, f: f32) -> PackedFloat32Array {
+        self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.casters(f).as_slice().into())
+    }
+
     /// The nearest lights to `at` for lamps.gd: x, y, z and whose (team, 2 = a burning man).
     #[func]
     fn glowers(&self, at: Vector3, reach: f32, most: u32, f: f32) -> PackedVector4Array {

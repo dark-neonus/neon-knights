@@ -34,6 +34,13 @@ pub(super) const RELIGHT: u32 = 8;
 const BURNING: f32 = 9.0;
 const FIREBALL: f32 = 14.0;
 const GIANT_LAMPS: f32 = 14.0;
+/// Light of a spell about to leave the hand and of a fireball only held there: its reach, and how bright it makes those in it.
+const SPELL: f32 = 13.0;
+const HELD: f32 = 0.55;
+/// The same for a ghost horse.
+const GHOST: f32 = 0.5;
+/// Seconds that the hands of a hero shine after a spell of the wheel.
+const FLARE: f32 = 1.4;
 
 /// Light on the field. Set by the game at every start, so none of it is saved.
 #[derive(Default)]
@@ -49,14 +56,21 @@ pub struct Light {
     steady: Vec<u8>,
     glow: Vec<u8>,
     n: usize,
+    /// Until which tick the hands of both heroes shine after a spell.
+    flares: [u32; 2],
 }
 
 fn stamp(cells: &mut [u8], n: usize, x: f32, z: f32, r: f32) {
+    stamp_dim(cells, n, x, z, r, 1.0);
+}
+
+/// `most`: how bright it is beside the light, 0 to 1.
+fn stamp_dim(cells: &mut [u8], n: usize, x: f32, z: f32, r: f32, most: f32) {
     let at = |v: f32| ((v / LAMP_CELL).max(0.0) as usize).min(n - 1);
     for j in at(z - r)..=at(z + r) {
         for i in at(x - r)..=at(x + r) {
             let d = ((i as f32 + 0.5) * LAMP_CELL - x).hypot((j as f32 + 0.5) * LAMP_CELL - z);
-            let v = ((1.0 - d / r) * 2.0).clamp(0.0, 1.0);
+            let v = ((1.0 - d / r) * 2.0).clamp(0.0, 1.0) * most;
             cells[j * n + i] = cells[j * n + i].max((v * 255.0) as u8);
         }
     }
@@ -99,6 +113,51 @@ impl Sim {
         (l.side, l.metres, l.offset, l.strength) = (side, metres, offset, strength.clamp(0.0, 1.0));
     }
 
+    pub(super) fn flare(&mut self, hero: usize) {
+        self.light.flares[hero] = self.tick + (FLARE / DT) as u32;
+    }
+
+    /// Does he ride a ghost horse?
+    fn on_ghost(&self, i: usize) -> bool {
+        self.units[i].look == ON_HORSE || self.player.horse && i as u32 == self.player.id
+    }
+
+    /// How brightly magic shines in his hands: a mage or hero at a spell, or the player with a fireball ready.
+    fn casting(&self, i: usize) -> f32 {
+        let u = &self.units[i];
+        if !u.alive || !matches!(u.kind, FIRE_MAGE | ICE_MAGE | HERO) && !self.on_ghost(i) {
+            return 0.0;
+        }
+        let ghost = if self.on_ghost(i) { GHOST } else { 0.0 };
+        let own = i as u32 == self.player.id;
+        let fire = u.kind == FIRE_MAGE || own && u.kind == HERO && self.player.item == 3;
+        let ready = u.cooldown <= 0.0 && self.player.wait[3] <= 0.0;
+        if self.hero_of(i as u32).is_some_and(|h| self.magic.heroes[h].unseen > 0.0) {
+            0.0
+        } else if self.hero_of(i as u32).is_some_and(|h| self.tick < self.light.flares[h]) {
+            1.0
+        } else if u.strike >= 0.0 && (u.kind != HERO || fire) {
+            CASTING
+        } else if own && fire && ready {
+            HELD
+        } else {
+            ghost
+        }
+    }
+
+    /// For the picture: place of everyone in whose hands magic shines, team, kind, brightness, and whether he is the player.
+    pub fn casters(&self, f: f32) -> Vec<f32> {
+        let mut out = vec![];
+        for (i, u) in self.units.iter().enumerate() {
+            let k = self.casting(i);
+            if k > 0.0 {
+                let at = |j: usize| u.prev[j] + (u.pos[j] - u.prev[j]) * f;
+                out.extend([at(0), at(1), at(2), u.team as f32, u.kind as f32, k, (i as u32 == self.player.id) as u8 as f32, self.on_ghost(i) as u8 as f32]);
+            }
+        }
+        out
+    }
+
     /// Lights that move: burning men, fireballs and burning ground, giants with their lamps.
     pub(super) fn relight(&mut self) {
         if self.light.dark <= 0.0 {
@@ -107,8 +166,13 @@ impl Sim {
         if self.light.n == 0 {
             self.set_lamps(&[]);
         }
+        let spells: Vec<_> = (0..self.units.len()).map(|i| (i, self.casting(i))).filter(|s| s.1 > 0.0).collect();
         let l = &mut self.light;
         l.glow.copy_from_slice(&l.steady);
+        for (i, k) in spells {
+            let p = self.units[i].pos;
+            stamp_dim(&mut l.glow, l.n, p[0], p[2], SPELL, k);
+        }
         for u in self.units.iter().filter(|u| u.alive) {
             if u.burn > 0.0 {
                 stamp(&mut l.glow, l.n, u.pos[0], u.pos[2], BURNING);
@@ -301,6 +365,34 @@ impl Sim {
 /// So far down that the floor under the bowman is in the way.
 fn steep(down: f32, flat: f32) -> bool {
     down < -0.6 * flat
+}
+
+#[cfg(test)]
+#[test]
+fn fire_in_the_hand_gives_away() {
+    let m = crate::land::world::Map::load("L03", 7);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let (x, z) = m.bases[0];
+    let me = s.spawn(0, FIRE_MAGE, x, z, 0.0) as usize;
+    let friend = s.spawn(0, 0, x + 3.0, z, 0.0) as usize;
+    let away = s.spawn(0, 0, x + 60.0, z, 0.0) as usize;
+    s.player.id = me as u32;
+    s.set_dark(1.0);
+    let seen = |s: &mut Sim| {
+        s.relight();
+        [me, friend, away].map(|i| s.shows(&s.units[i]))
+    };
+    s.units[me].cooldown = 1.0;
+    let dark = seen(&mut s);
+    s.units[me].cooldown = 0.0;
+    let held = seen(&mut s);
+    s.units[me].strike = 0.1;
+    let thrown = seen(&mut s);
+    assert!(held[1] > dark[1] * 2.0 && thrown[1] > held[1] && thrown[0] > held[0], "{dark:?} {held:?} {thrown:?}");
+    assert!(held[2] == dark[2] && thrown[2] == dark[2], "far from the light nothing changes");
+    assert!(s.casters(0.0).len() == 8);
+    s.units[away].look = ON_HORSE;
+    assert!(seen(&mut s)[2] > dark[2] * 2.0, "a ghost horse shines");
 }
 
 #[cfg(test)]

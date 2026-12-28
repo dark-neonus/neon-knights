@@ -418,6 +418,7 @@ impl Sim {
             // With wings he only changes back.
             let free = !seated && u.chill <= 0.0 && (skill == WINGS || skill == HASTE || !hero.winged);
             if free && paid && hero.ranks[skill] > 0 && hero.wait[k] <= 0.0 && self.conjure(h, skill) {
+                self.flare(h);
                 let hero = &mut self.magic.heroes[h];
                 hero.wait[k] = if hero.cheat { 0.3 } else { wait };
                 if !hero.cheat && !(skill == WINGS && !hero.winged) {
