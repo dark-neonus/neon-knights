@@ -584,7 +584,7 @@ func _plants(places: Dictionary) -> void:
 				if what in ["X-P01", "X-P02", "X-P03", "X-P04", "X-P06"]: _cover(kind, put[kind][-1])
 				if what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 2.6 * size, 3, .95)
 				elif solid > .5: _stamp(q, 1.5 * solid, 3, .7)
-	for id in put: _scatter(id, put[id])
+	for kind in put: _scatter(kind, put[kind])
 	_far_woods(rng, woods)
 
 ## The trunk and crown of a plant for the arrows, where they are drawn.

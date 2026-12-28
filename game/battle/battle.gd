@@ -270,7 +270,7 @@ func _weather_sight() -> void:
 	var share: float = WeatherPresets.WEATHER.get(id, {}).get("sight", 1.0)
 	if world is WorldView:
 		# Only the air counts here; how dark it is goes by `dark`.
-		if not id in WeatherPresets.EVENINGS: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY.get(id, id)].get("sight", 1.0)
+		if not id in WeatherPresets.EVENINGS and id != "W11": share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY.get(id, id)].get("sight", 1.0)
 		if WeatherPresets.WEATHER[id].get("lift", 0.0) > 0.0: share = lerpf(share, .9, WeatherPresets.lifted_at(world.hour))
 		sounds.night = world.is_night(); hud.hour = world.hour
 	sim.set_sight(share); sim.set_dark(world.dark() if world.has_method("dark") else 0.0)

@@ -2,6 +2,26 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
+## Unreleased (0.9.0)
+
+### Added
+- Time of day is chosen apart from the weather, in 24-hour form, and may stand still or pass. Dawn and dusk are long and different for each weather. A small clock on the screen shows the time.
+- Clouds drift with the wind and shade the land: softly by day, much darker at night. Fires and lamps keep lighting what is around them.
+- Six new weathers: Racing clouds, Far storm, Morning fog, Moonlit frost, Ash storm and Moonless night. In fog, ash storm and moonless night everybody is nearly blind.
+- Five new lands: The Narrows, Drowned Marsh, Great Steppe, and two castles to storm or hold, Mountain Fortress and Lake Castle.
+- Light decides who is seen: darkness, clouds, lamps, fires and glowing gear count for both sides, commanders too. In the dark one can sneak, and archers aim worse.
+- Trunks stop arrows, and only one in four gets through the leaves of a tree or bush.
+- Riders have weight: they gather speed, turn wide and ride men down after a long run, but shield walls, walls and trees stop them dead.
+- Fire lights the night: fireballs, burning men and bursts. Greater fireballs with sparks, smoke and scorched ground.
+- Dashes in flight last longer, throw enemies back and show a storm of blades or claws. The vampire king grows and shows another face.
+- A dash down to the ground ends the flight with a shock wave.
+- Flyers killed in the air fall on along their way and crash.
+
+### Changed
+- Shots hurt whoever flies twice as much, and flyers hurt men on the ground half as much.
+- Commanders no longer fight over the middle of the field for ever in a war of two castles: they march round it to storm the enemy's castle.
+- First-person arms of seven units match their new look.
+
 ## 0.8.0 (2026-12-28)
 
 ### Added
