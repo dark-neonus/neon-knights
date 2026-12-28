@@ -115,16 +115,20 @@ impl Sim {
             let edge = |p: &[f32; 3]| (p[0] - castle.centre.0).hypot(p[2] - castle.centre.1) - castle.half;
             for (kind, far, side) in [(CATAPULT, 85.0, 11.0), (CATAPULT, 85.0, -11.0), (TREBUCHET, 125.0, 15.0), (RAM, 70.0, 0.0)] {
                 // The first point of the road that is near enough, or the camp itself.
-                let k = road.iter().position(|p| edge(p) < far).unwrap_or(0);
+                // Where water keeps the besiegers out, only the ram goes past the shore.
+                let shore = |p: &[f32; 3]| kind != RAM && (p[0] - castle.centre.0).hypot(p[2] - castle.centre.1) < t.stand;
+                let k = road.iter().position(|p| edge(p) < far || shore(p)).unwrap_or(0);
                 let (a, b) = (road[k.saturating_sub(3)], road[(k + 3).min(road.len() - 1)]);
                 let yaw = (b[0] - a[0]).atan2(b[2] - a[2]);
                 let spot = (0..60).map(|n| {
                     // To the side of the road first, then further back along it.
-                    let s = [side, side * 0.6, side * 1.5, -side * 2.0, 0.0, side * 2.2][n % 6];
+                    // The ram keeps to the road, and moves aside only where its edge leaves no room.
+                    let s = if kind == RAM { [0.0, 0.0, 4.0, -4.0, 8.0, -8.0][n % 6] } else { [side, side * 0.6, side * 1.5, -side * 2.0, 0.0, side * 2.2][n % 6] };
                     let r = road[k.saturating_sub(n / 6 * 3)];
                     [r[0] + yaw.cos() * s, r[2] - yaw.sin() * s]
                 }).filter(|q| self.engines.iter().all(|e| (e.pos[0] - q[0]).hypot(e.pos[2] - q[1]) > 7.0)).find(|q| {
                     let h = t.height(q[0], q[1]);
+                    h > crate::land::world::WATER &&
                     [[0.0, 0.0], [3.0, 0.0], [-3.0, 0.0], [0.0, 3.0], [0.0, -3.0]].iter().all(|m| !t.is_blocked(q[0] + m[0], q[1] + m[1]) && (t.height(q[0] + m[0], q[1] + m[1]) - h).abs() < 1.5)
                 });
                 let Some(q) = spot else { continue };

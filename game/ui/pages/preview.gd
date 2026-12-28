@@ -34,7 +34,7 @@ func _init(big: Vector2) -> void:
 
 func display(o: Dictionary) -> void:
 	_race = o.race
-	var file := "res://ui/art/previews/%s_%s%s.jpg" % [o.map, o.weather, "" if o.map in ["L01", "L02"] else "_" + (o.race if o.map == "L03D" else o.enemy_race)]
+	var file := "res://ui/art/previews/%s_%s%s.jpg" % [o.map, o.weather, "" if not o.map.left(3) in ["L03", "L04", "L05", "L06"] else "_" + (o.race if o.map.ends_with("D") else o.enemy_race)]
 	if file != _file and ResourceLoader.exists(file):
 		_file = file; _past.texture = _land.texture; _past.modulate.a = 1.0; _land.texture = load(file)
 	_figure(0, o.race, o.unit); _figure(1, o.enemy_race, "U12")

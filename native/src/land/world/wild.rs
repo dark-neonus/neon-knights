@@ -486,6 +486,12 @@ impl Terrain {
         self.wild.towers.push(Tower { at, y, yaw, hp: Arc::new(AtomicI32::new(TOWER_HP)), fallen: false });
     }
 
+    /// A cave through rock that already stands, along `dir`.
+    pub(super) fn tunnel(&mut self, at: (f32, f32), dir: (f32, f32), reach: f32) {
+        let y = [-1.0, 1.0].map(|s| self.height(at.0 + dir.0 * s * (reach + 6.0), at.1 + dir.1 * s * (reach + 6.0)));
+        self.wild.caves.push(Cave { at, dir, reach, bend: 0.0, y: (y[0], y[1]) });
+    }
+
     /// Brook over the edge of a cliff at `lip`, falling along `dir` into a pool or river at its foot.
     pub(super) fn cascade(&mut self, lip: (f32, f32), dir: (f32, f32), width: f32, brook: f32) {
         let w = self.n + 1;

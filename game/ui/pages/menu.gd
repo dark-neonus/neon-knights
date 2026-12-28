@@ -10,13 +10,20 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
-const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
+const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L07", "The Narrows"], ["L08", "Drowned Marsh"], ["L09", "Great Steppe"],
+	["L03", "Canyon Castle"], ["L05", "Mountain Fortress"], ["L06", "Lake Castle"], ["L03D", "Canyon Castle"], ["L05D", "Mountain Fortress"], ["L06D", "Lake Castle"], ["L04", "Two Kingdoms"]]
+## Who does well on each land.
+const LAND_ABOUT := {"L01": "A fair valley: every kind of soldier finds work here.", "L02": "Who holds the hill tops with archers wins the island.",
+	"L03": "Engines and ladders decide before the long walls.", "L04": "Two great castles: every arm of an army is needed.", "L05": "Archers, climbers and flyers do well; riders have no room.",
+	"L06": "Archers and flyers do well; wading men are easy targets.", "L07": "Shield walls and mages decide; riders cannot get around.", "L08": "Light foot, archers and flyers do well; the heavy are slow.",
+	"L09": "Riders and giants rule; archers have no cover."}
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
 	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
-const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land, the others are fought on the rest
+const PLACE := {"M04": ["L03D", "L05D", "L06D"], "M05": ["L03", "L05", "L06"], "M06": ["L04", "L09"]} # the lands of these kinds of battle, the others are fought on the open ones
+const CASTLES := ["L03", "L03D", "L04", "L05", "L05D", "L06", "L06D"]
 const KIND := {"M01": "Take the flags and hold them: the first side to the winning score wins.", "M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
 	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
@@ -54,7 +61,7 @@ func _start() -> void:
 
 ## The lands on which this kind of battle can be fought.
 static func maps_of(mode: String) -> Array:
-	return MAPS.filter(func(m: Array) -> bool: return m[0] == PLACE[mode] if PLACE.has(mode) else not m[0] in PLACE.values())
+	return MAPS.filter(func(m: Array) -> bool: return m[0] in PLACE[mode] if PLACE.has(mode) else not m[0] in CASTLES)
 
 
 ## The kind of battle is chosen first: a land that does not fit it gives way to the first that does.
@@ -175,10 +182,11 @@ func _setup_page() -> void:
 	sheet.write(KIND[options.mode], Vector2(70, 176), 22, Kit.bold)
 	sheet.write("Battlefield", Vector2(70, 208), 27, Kit.title)
 	var maps := maps_of(options.mode)
-	_choice("map", maps, func(i: int) -> Rect2: return Rect2(66 + i * 296, 244, 290, 48), "token", 22, sheet, Callable(), true)
+	_choice("map", maps, func(i: int) -> Rect2: return Rect2(66 + i * 178, 244, 172, 48), "token", 18, sheet, Callable(), true)
 	if not preview: preview = Preview.new(Vector2(884, 336))
 	_put(preview, Vector2(66, 298), sheet)
 	preview.display(options)
+	sheet.write(LAND_ABOUT[options.map.trim_suffix("D")], Vector2(88, 314), 20, Kit.bold)
 	var land := _button("token", "Land %d" % options.seed, Rect2(758, 308, 180, 44), Callable(), 21, sheet)
 	land.tooltip_text = "Every number is another valley. Press for a new one."
 	land.pressed.connect(func() -> void:

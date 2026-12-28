@@ -57,6 +57,11 @@ const LANDS := {
 	"L02": {grass_low = Color(.058, .092, .030), grass_high = Color(.135, .160, .052), grass_dry = Color(.300, .262, .110), earth_low = Color(.135, .105, .070), earth_high = Color(.300, .240, .160), rock_low = Color(.200, .185, .160), rock_high = Color(.560, .525, .450)},
 	"L03": {grass_low = Color(.092, .090, .034), grass_high = Color(.190, .162, .060), grass_dry = Color(.340, .245, .098), earth_low = Color(.165, .092, .048), earth_high = Color(.360, .222, .120), rock_low = Color(.150, .072, .044), rock_high = Color(.480, .285, .165)},
 	"L04": {grass_low = Color(.046, .066, .030), grass_high = Color(.092, .112, .046), grass_dry = Color(.205, .172, .080), earth_low = Color(.078, .062, .050), earth_high = Color(.185, .145, .105), rock_low = Color(.058, .060, .068), rock_high = Color(.215, .210, .205)},
+	"L05": {grass_low = Color(.062, .078, .040), grass_high = Color(.120, .130, .062), grass_dry = Color(.245, .212, .112), earth_low = Color(.092, .080, .066), earth_high = Color(.215, .185, .140), rock_low = Color(.092, .094, .104), rock_high = Color(.345, .340, .332)},
+	"L06": {grass_low = Color(.044, .082, .038), grass_high = Color(.096, .140, .058), grass_dry = Color(.215, .205, .096), rock_low = Color(.110, .112, .100), rock_high = Color(.370, .360, .310)},
+	"L07": {grass_low = Color(.058, .068, .040), grass_high = Color(.110, .112, .060), grass_dry = Color(.220, .175, .095), earth_low = Color(.105, .076, .058), earth_high = Color(.250, .180, .130), rock_low = Color(.085, .070, .068), rock_high = Color(.300, .245, .215)},
+	"L08": {grass_low = Color(.030, .052, .034), grass_high = Color(.074, .100, .048), grass_dry = Color(.160, .148, .074), earth_low = Color(.048, .040, .032), earth_high = Color(.120, .100, .072)},
+	"L09": {grass_low = Color(.105, .112, .032), grass_high = Color(.215, .190, .056), grass_dry = Color(.390, .300, .105), earth_low = Color(.140, .100, .060), earth_high = Color(.310, .230, .140)},
 }
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
@@ -458,10 +463,13 @@ func _built(p: Vector2, floor_y: float) -> bool:
 	var w := int(_size / CELL) + 1; var q := (p / CELL).clamp(Vector2.ZERO, Vector2.ONE * (w - 1.001)); var i := Vector2i(q); var f := q - Vector2(i); var k := i.y * w + i.x
 	return absf(lerpf(lerpf(heights[k], heights[k + 1], f.x), lerpf(heights[k + w], heights[k + w + 1], f.x), f.y) - floor_y) > .6
 
+const WOODS := {"L05": .35, "L06": .6, "L07": .2, "L08": .45, "L09": .02} # how much of the usual wood grows there
+
 func _plants(places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 17
 	var woods := FastNoiseLite.new(); woods.seed = rng.seed; woods.frequency = .009; woods.fractal_octaves = 3
-	var mirror: bool = not String(_opts.get("map", "L01")).begins_with("L03") # these maps are equal for both teams, so cover must be too
+	var id := String(_opts.get("map", "L01")).left(3)
+	var mirror: bool = not id in ["L03", "L05", "L06"] # these maps are equal for both teams, so cover must be too
 	var open: Array = [] # places to keep free: x, z, radius
 	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
 	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
@@ -482,7 +490,7 @@ func _plants(places: Dictionary) -> void:
 			var r := (p - mid).abs() / mid
 			var edge := smoothstep(.70, .86, pow(pow(r.x, 4) + pow(r.y, 4), .25))
 			if _opts.get("map", "") == "L02": edge *= .0
-			var dense := smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y)
+			var dense: float = smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y) * WOODS.get(id, 1.0)
 			var t := rng.randf(); var what := ""; var size := rng.randf(); var solid := 0.0
 			if _in_castle(p, 14 if slope > .75 else 26): # only rocks on the crag
 				if slope > .75 and t < .30: what = "X-P07"; size = lerpf(.9, 2.6, size); solid = 1.25 * size
