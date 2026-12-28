@@ -8,7 +8,7 @@ use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The usual army of battle.gd (MIX), U01 first.
-const MIX: [f32; 18] = [0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07];
+const MIX: [f32; 21] = [0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07, 0.015, 0.0, 0.0];
 const BEAST: usize = 10;
 
 fn army(n: u32) -> Vec<u32> {

@@ -19,15 +19,27 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Flyers killed in the air fall on along their way and crash.
 - Two hanging baskets low on the sides of the giant spider: jump at the edge of the deck to get down into one and shoot at enemies beside and under it.
 - By night the same seven kinds in every army carry glowing parts and light those beside them.
-- Finer surfaces on all soldiers: woven cloth, hammered metal, leather, bark and bone, with shade in the folds.
+- Finer surfaces on all soldiers: soft wool, hammered metal, leather, bark and bone, with shade in the folds.
 - `scripts/balance.py`: battles without pictures search the numbers of the game for a fair balance by themselves (docs/BALANCE.md).
 - The game updates itself: when a newer version is out, the title page offers it. A version that does not start is undone. "Look for updates" in the settings switches it off.
+- Summoners in every army call four weak, fast helpers at a time, up to twenty each. Human priest: believers with sticks and stone throwers. Elven druid: wolves and gnomes with hammers. Necromancer: small spiders and skeletons that throw bones.
+- Torches can be set in the ground and light the place around them. They burn for three minutes, one in rain or storm.
+- By night archers shoot fire arrows: they burn whom they hit, but take longer to reload.
+- Fire arrows and fireballs slowly spread fire over grass and trees and leave scorched ground.
+- Battles leave traces on the ground.
+- Last stand: an army that is nearly beaten, yours or the enemy's, gathers for a last fight.
+- Riders ride round the line to hunt mages and bowmen; pikemen guard them.
+- The minimap shows castle walls, towers, houses, woods and roads as they stand.
 - New war machines. Undead: Grave Hurler, Bell Tower, Chapel Hearse. Elves: Antler Catapult, Dead Oak, Stag Ram.
 
 ### Changed
 - Shots hurt whoever flies twice as much, and flyers hurt men on the ground half as much.
 - Commanders no longer fight over the middle of the field for ever in a war of two castles: they march round it to storm the enemy's castle.
-- First-person arms of seven units match their new look.
+- New weapons and shields in the first-person view, the same as on the soldiers.
+- Swordsmen and riders are stronger, and elves do better against the undead. Fire mages of the armies harm crowds less; your own fireball is as strong as before.
+- Running soldiers are harder to stop with arrows, and charges hit harder.
+- Small battles start closer together, above all on the Great Steppe.
+- Softer cloth without stripes on all soldiers.
 - Battles of ten thousand run about a third faster.
 
 ## 0.8.0 (2026-12-28)

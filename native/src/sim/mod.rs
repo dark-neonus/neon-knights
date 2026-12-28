@@ -134,8 +134,8 @@ const THROW: f32 = 11.0;
 /// Fire of a mage: radius, seconds, harm per second.
 const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 4.5];
 /// In a crowd: men nearest a mage's fireball who take all of it, and what the others take.
-const MAGE_FULL: usize = 3;
-const MAGE_REST: f32 = 0.55;
+const MAGE_FULL: usize = 1;
+const MAGE_REST: f32 = 0.3;
 /// Breath of ice, vines or fear: freezes up to the first distance, slows up to the second; seconds of both.
 const CHILL: [f32; 4] = [12.0, 20.0, 3.0, 5.0];
 /// The widest blast of a common soldier.

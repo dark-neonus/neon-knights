@@ -150,7 +150,7 @@ def main(race, uid):
     cells = np.full(len(f), "cloth", object)
     for name, (rx, ry, rw, rh) in layout.rect.items():
         cells[(c0[:, 1] > 1) & (px >= rx) & (px < rx + rw) & (py >= ry) & (py < ry + rh)] = name
-    kinds = np.array([kind_of(c) for c in cells])
+    kinds = np.array([kind_of(c) for c in cells], object)
     beast = {"elfU20": "fur", "necropolisU20": "leather"}.get(race + uid[:3])  # the wolf and the small spider wear no cloth
     if beast:
         kinds[kinds == "cloth"] = beast
