@@ -324,6 +324,26 @@ impl BattleSim {
         }
     }
 
+    /// Snow or storm: placed torches burn out sooner (rain is already known).
+    #[func]
+    fn set_wet(&mut self, wet: bool) {
+        if let Some(s) = self.sim.as_mut() {
+            s.torches.wet = wet;
+        }
+    }
+
+    /// Torches within `reach` of `at` for torches.gd: x, y, z, yaw, strength, held.
+    #[func]
+    fn torches(&self, at: Vector3, reach: f32, f: f32) -> PackedFloat32Array {
+        self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.torches(at.to_array(), reach, f).as_slice().into())
+    }
+
+    /// Banners of last stands: team, x, y, z, seconds left.
+    #[func]
+    fn banners(&self) -> PackedFloat32Array {
+        self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.banners().as_slice().into())
+    }
+
     #[func]
     fn set_clouds(&mut self, bytes: PackedByteArray, side: u32, metres: f32, offset: Vector2, strength: f32) {
         if let Some(s) = self.sim.as_mut() {

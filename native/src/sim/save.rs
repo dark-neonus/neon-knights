@@ -25,6 +25,8 @@ struct Saved {
     /// Strength of the lone watchtowers.
     towers: Vec<i32>,
     places: Vec<places::Place>,
+    torches: torches::Torches,
+    stands: [last_stand::Stand; 2],
     ways: Vec<eyes::Way>,
 }
 
@@ -44,11 +46,12 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), ways: std::mem::take(&mut self.ways),
+            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), torches: std::mem::take(&mut self.torches), stands: self.stands.clone(), ways: std::mem::take(&mut self.ways),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
         self.ways = saved.ways;
+        self.torches = saved.torches;
         text
     }
 
@@ -67,6 +70,7 @@ impl Sim {
         if s.land == self.land() && s.gates.len() == self.gates.len() {
             self.gates = s.gates.clone();
             self.weigh_gates();
+        (self.torches, self.stands) = (std::mem::take(&mut s.torches), s.stands.clone());
             if s.places.len() == self.places.len() {
                 self.places = std::mem::take(&mut s.places);
             }

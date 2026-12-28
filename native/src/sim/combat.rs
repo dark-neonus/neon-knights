@@ -113,7 +113,7 @@ impl Sim {
         let damage = if self.units.get(by as usize).is_some_and(|u| u.team == 1 && u.kind == HERO && self.units[i].team == 0) { damage * self.might } else { damage };
         // Shots are worse for one on wings; from the wings, less reaches those below.
         let damage = damage * if self.shot && self.aloft(i) { AIR_SHOT } else if from.is_some() && (by as usize) < self.units.len() && self.aloft(by as usize) && !self.aloft(i) { AIR_DOWN } else { 1.0 };
-        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i, by);
+        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i, by) * self.rally(i, by);
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;

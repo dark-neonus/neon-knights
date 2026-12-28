@@ -215,7 +215,7 @@ impl Sim {
             let here = self.units.get(self.player.id as usize).filter(|u| u.alive).map(|u| u.team as usize);
             for t in 0..2 {
                 let rout = siege(t) && left[t] as f32 <= m.start as f32 * dial(dials::ROUT) && left[t] * 5 < left[1 - t];
-                if (quiet || rout) && left[t] <= few[t] && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
+                if (quiet || rout) && left[t] <= few[t] && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) && self.stands[t].left <= 0.0 {
                     left[t] = 0;
                 }
             }

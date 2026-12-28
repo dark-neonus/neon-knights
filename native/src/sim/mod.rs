@@ -12,6 +12,8 @@ pub mod engines;
 use engines::{Engine, Stone};
 pub mod eyes;
 mod lamps;
+mod last_stand;
+mod torches;
 pub mod mind;
 pub mod magic;
 use mind::{Hole, Scheme};
@@ -789,6 +791,9 @@ pub struct Sim {
     pub events: Vec<Event>,
     pub game: Option<Match>,
     pub places: Vec<places::Place>,
+    /// Torches by night (torches.rs) and the last stands of both sides (last_stand.rs).
+    pub torches: torches::Torches,
+    pub stands: [last_stand::Stand; 2],
     /// Share of clear sight, see sight.rs.
     sight: f32,
     /// Darkness, clouds and lamps, see sight.rs.
@@ -882,6 +887,8 @@ impl Sim {
             events: vec![],
             game: None,
             places: vec![],
+            torches: Default::default(),
+            stands: Default::default(),
             sight: 1.0,
             light: Default::default(),
             rain: false,
@@ -1267,6 +1274,8 @@ impl Sim {
         self.step_engines();
         self.shot = false;
         self.step_champion();
+        self.step_torches();
+        self.step_stands();
         self.step_magic();
         // Whoever takes a basket has it to himself at once.
         if let Some(u) = self.units.get(self.player.id as usize).filter(|u| u.mount != 0 && u.rung.abs() >= 2.0) {

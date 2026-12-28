@@ -168,6 +168,7 @@ func _fires(dt: float, part: float) -> void:
 		if fire.lit(at): continue
 		var ground := Vector3(at.x, battle.sim.floor(at.x, at.y, at.z), at.z); var high := at.y - ground.y
 		if high < 9.: fire.card(ground, fx._up(ground), c * (.6 * (1. - high / 9.) * lerpf(.3, 1., fire.dark)), 2.5 + high * .4)
+	battle.torches.draw(battle.sim, fire, eye, part)
 	fire.show_cards(); fire.update(dt, eye)
 
 

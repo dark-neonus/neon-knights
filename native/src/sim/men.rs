@@ -643,6 +643,9 @@ impl Sim {
             }
         }
 
+        if u.fear > 0.0 && self.rallied(&u) {
+            u.fear = 0.0; // nobody flees from the banner
+        }
         if u.fear > 0.0 {
             // Away from the hero, whoever stands in the way.
             u.fear -= DT;
@@ -655,7 +658,7 @@ impl Sim {
         } else if stunned {
             want = [0.0; 2];
         } else {
-            want = self.bidden(i, &u, want);
+            want = self.to_banner(&u, self.bidden(i, &u, want));
         }
         // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.
         let room = if u.kind == PIKEMAN && u.guard > 0.0 && u.target == NONE { (groups::PIKE_GAP[self.races[u.team as usize] as usize % 3] - 0.51).max(0.1) } else { def.wide * 1.1 };

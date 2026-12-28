@@ -32,6 +32,7 @@ var _on := 0
 var _part := [0.0, 0.0] # share of each of the two players in the fade
 var _state := ""
 var _held := HOLD
+var stand := false # a last stand is on: the tensest music
 var _wish := "" # the mood wanted now, and since when
 var _since := 0.0
 var night := false # the calm music of the night; a cycle of day and night may change it
@@ -155,6 +156,7 @@ func update(dt: float, friends: int, enemies: int, far_enemies: int, moving: boo
 	var want := ("siege" if _by_castle() else "battle") if enemies > 0 else "march" if friends >= 6 and (moving or _state == "march") else "sneak" if far_enemies > 0 else "night" if night else "day"
 	if enemies > 0 and (health < .35 or enemies > friends * 3 + 5): want = "danger"
 	elif won > .88 and RANK[want] < 3: want = "triumph"
+	if stand: want = "danger"
 	if _hero > 0.0: want = "hero"
 	if want != _wish: _wish = want; _since = 0.0
 	var fight: bool = RANK[want] >= 2; var fought: bool = RANK.get(_state, 0) >= 2; var hotter: bool = RANK[want] > RANK.get(_state, -1)

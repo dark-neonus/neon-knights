@@ -45,7 +45,7 @@ const FLARE: f32 = 1.4;
 /// Light on the field. Set by the game at every start, so none of it is saved.
 #[derive(Default)]
 pub struct Light {
-    dark: f32,
+    pub(super) dark: f32,
     /// Grey picture `side` x `side`, repeated every `metres`, 255 is full shadow; moved by `offset`.
     clouds: Vec<u8>,
     side: usize,
@@ -167,11 +167,15 @@ impl Sim {
             self.set_lamps(&[]);
         }
         let spells: Vec<_> = (0..self.units.len()).map(|i| (i, self.casting(i))).filter(|s| s.1 > 0.0).collect();
+        let torches = self.torchlight();
         let l = &mut self.light;
         l.glow.copy_from_slice(&l.steady);
         for (i, k) in spells {
             let p = self.units[i].pos;
             stamp_dim(&mut l.glow, l.n, p[0], p[2], SPELL, k);
+        }
+        for (p, k) in torches {
+            stamp_dim(&mut l.glow, l.n, p[0], p[2], torches::REACH, torches::GLARE * k);
         }
         for u in self.units.iter().filter(|u| u.alive) {
             if u.burn > 0.0 {

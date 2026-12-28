@@ -25,6 +25,7 @@ var flames := Flames.new() # on men who burn
 var engines := EnginesView.new()
 var lamps := Lamps.new() # light of the glowing kinds by night
 var sites := SitesView.new()
+var torches := preload("res://battle/view/torches.gd").new() # torches by night, banners of last stands
 var _sites: Array = [] # places.rs, ten times a second
 var bot: Object # plays by itself in tests
 var hud: Node
@@ -54,6 +55,8 @@ func _ready() -> void:
 	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
 	sim.set_rain(WeatherPresets.WEATHER.get(options.weather, {}).get("splash", 0.0) > 0.0)
+	var sky: Dictionary = WeatherPresets.WEATHER.get(options.weather, {})
+	sim.set_wet(sky.has("snow") or sky.has("storm") or sky.has("lightning"))
 	var races := UnitLibrary.RACES.keys(); sim.set_sides(races.find(options.race), races.find(options.enemy_race), options.get("might", 100) / 100.0)
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
@@ -76,7 +79,7 @@ func _ready() -> void:
 		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); sites.build(sim); add_child(sites); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -213,7 +216,7 @@ func _process(dt: float) -> void:
 	_events(heard)
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
-	if _slow <= 0.0: _slow = .1; _look()
+	if _slow <= 0.0: _slow = .1; _look(); _stands()
 	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
@@ -233,6 +236,12 @@ func _process(dt: float) -> void:
 func _ahead() -> void:
 	if get_tree().paused: return
 	_acc -= TICK; sim.step_beside()
+
+## A side gathers about its banner for a last stand: said aloud, a horn, and the tensest music.
+func _stands() -> void:
+	for team: int in torches.stands(sim):
+		hud.announce("Last stand! To the banner!" if team == 0 else "The enemy makes a last stand", team); sounds.own("horn", -5.0)
+	sounds.stand = not sim.banners().is_empty()
 
 ## How near the victory is, 0 to 1, for the music.
 func _won() -> float:
