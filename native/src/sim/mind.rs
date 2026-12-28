@@ -33,8 +33,10 @@ const LONG: [u32; 2] = [45, 300];
 /// Metres outside the wall where besiegers wait, and seconds until they lose patience.
 const CAMP: f32 = 66.0;
 const PATIENCE: u32 = 110;
+/// Besiegers who storm a castle without the main army.
+const PARTY: u32 = 30;
 /// Minutes without a storm on the enemy's castle after which it is wanted however the open field stands.
-const IMPATIENT: f32 = 3.0;
+const IMPATIENT: f32 = 2.0;
 /// Seconds for the march to the enemy's castle and the storm, share of the men who may be sent against hordes meanwhile, and how close such a horde must be to a squad on its way.
 const TO_CASTLE: (u32, f32, f32) = (600, 0.25, 55.0);
 /// Metres a second of a marching group.
@@ -410,9 +412,16 @@ impl Sim {
             // Whatever the others do, some serve and guard the engines before the castle.
             let c = self.castle_of(m.flags[k].pos);
             if self.engines.iter().any(|e| Some(e.castle as usize) == c && e.team as usize == team && e.hp > 0.0) {
-                let want = men / 5.0 - sum(m, ATTACK, k);
-                for q in pick(&mut free, m, bands, m.flags[k].pos, want, foot) {
-                    task(&mut m.squads[q], now, ATTACK, k, 0, 0);
+                let want = men / 4.0 - sum(m, ATTACK, k);
+                let g = m.flags[k].pos;
+                let party = pick(&mut free, m, bands, g, want, foot);
+                let d = off(mid, g).max(1.0);
+                // Round the middle of the field, now on this side, now on that.
+                let wide = (0.24 * d).clamp(150.0, 420.0) * if now / 1800 % 2 == 0 { 1.0 } else { -1.0 };
+                let v = ((g.0 - mid.0) / d, (g.1 - mid.1) / d);
+                let to = if party.is_empty() || d < 600.0 { 0 } else { self.way_to((mid.0 + v.0 * d * 0.5 + v.1 * wide, mid.1 + v.1 * d * 0.5 - v.0 * wide), 0.0) };
+                for q in party {
+                    task(&mut m.squads[q], now, ATTACK, k, if off(bands[q].at, g) > 600.0 { to } else { 0 }, 0);
                 }
             }
         }
@@ -750,7 +759,8 @@ impl Sim {
                 if men[2] == 0 {
                     q.time = 0;
                 }
-                if main && (ready && hole && fresh || q.time > PATIENCE * 30) {
+                // But a strong party before the wall does not wait for ever.
+                if main && (ready && hole && fresh || q.time > PATIENCE * 30) || !main && men[2] >= PARTY && (hole || q.time > PATIENCE * 30) {
                     (q.stage, q.time, q.hold) = (STORM, 0, men[0]);
                     q.fell = [self.kills[1 - team], self.kills[team]];
                     self.order(m, team, ASSAULT, goal);
