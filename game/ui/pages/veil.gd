@@ -210,16 +210,16 @@ func _controls(back: Callable) -> void:
 		column = 0 if column == 0 else 1
 		var p: Vector2 = at[column]
 		sheet.write(part[0], p, 31, Kit.title)
-		p.y += 46
+		p.y += 40
 		for line: Array in part[1]:
 			var cap := Label.new()
 			cap.text = line[0]
 			cap.position = p
-			cap.size = Vector2(158, 36)
+			cap.size = Vector2(158, 31)
 			cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			cap.add_theme_font_override("font", Kit.bold)
-			cap.add_theme_font_size_override("font_size", 23)
+			cap.add_theme_font_size_override("font_size", 21)
 			cap.add_theme_color_override("font_color", light)
 			var box := StyleBoxFlat.new() # a key cap: lit from the upper left, resting on its shadow
 			box.bg_color = Color(1, .97, .88, .30)
@@ -236,8 +236,8 @@ func _controls(back: Callable) -> void:
 			tell.size = Vector2(440, 30)
 			tell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tell.add_theme_constant_override("line_spacing", -4)
-			p.y += 46 if line[1].length() < 54 else 66
-		at[column] = p + Vector2(0, 18)
+			p.y += 36 if line[1].length() < 54 else 54
+		at[column] = p + Vector2(0, 10)
 	_focus(_button("sign", "Back", Rect2(800, 925, 320, 107), back, 32))
 
 

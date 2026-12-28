@@ -25,14 +25,14 @@ static func of(kinds: Array) -> Array:
 		if some: out.push_back([g[0], some])
 	return out
 
-## Places for pictures of equal width under their headings, in two rows within `width`: [kinds in order, their left edges and rows, headings as [title, x, row, width], width of a picture].
-static func lay(groups: Array, width: float, gap: float, widest: float) -> Dictionary:
+## Places for pictures of equal width under their headings, in `most` rows within `width`: [kinds in order, their left edges and rows, headings as [title, x, row, width], width of a picture].
+static func lay(groups: Array, width: float, gap: float, widest: float, most := 2) -> Dictionary:
 	var total := 0
 	for g: Array in groups: total += g[1].size()
-	var room := total / 2 + 2 # pictures in the first row at most
+	var room := total / most + 2 # pictures in the first row at most
 	var rows: Array = [[]]; var n := 0
 	for g: Array in groups:
-		if n + g[1].size() > room and rows.size() < 2: rows.push_back([]); n = 0
+		if n + g[1].size() > room and rows.size() < most: rows.push_back([]); n = 0
 		rows[-1].push_back(g); n += g[1].size()
 	var wide := widest
 	for row: Array in rows:

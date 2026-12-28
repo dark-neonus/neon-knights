@@ -68,6 +68,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F: _raise = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C: _reins = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_R: sim.give_up()
+	elif e is InputEventKey and e.pressed and not e.echo and state.kind == HERO and e.physical_keycode == Skills.WING_KEY[1]: sim.cast(Skills.order(Skills.WINGS) + 1) # take wing, or come down
 	elif e is InputEventKey and e.pressed and not e.echo and state.kind == HERO and e.physical_keycode >= KEY_6 and e.physical_keycode <= KEY_9:
 		var order: int = e.physical_keycode - KEY_6 + 1
 		ordered.emit(order, sim.hero_order(order))

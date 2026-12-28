@@ -45,7 +45,7 @@ func display(o: Dictionary) -> void:
 
 func _figure(i: int, race: String, unit: String) -> void:
 	if not _libs.has(race): _libs[race] = UnitLibrary.new(race)
-	var lib: UnitLibrary = _libs[race]; var id := lib.id_of(int(unit.right(2)) - 1)
+	var lib: UnitLibrary = _libs[race]; var id := lib.id_of(UnitGroups.kind_of(unit))
 	_names[i] = lib.meta.units[id].name
 	var states: Array = lib.meta.units[id].get("states", UnitLibrary.STATES.get(id, ["idle"]))
 	_clips[i] = lib.meta.clips[states[0]]

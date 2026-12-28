@@ -16,8 +16,8 @@ const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "S
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
 	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
-const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land
-const KIND := {"M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
+const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land, the others are fought on the rest
+const KIND := {"M01": "Take the flags and hold them: the first side to the winning score wins.", "M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
 	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
 	"human": ["Swordsman", "Legionary", "Archer", "Crossbowman", "Knight", "Heavy Knight", "Paladin", "Horseman", "Fire Mage", "Ice Mage", "War Elephant", "King", "Captain", "Angel Knight", "Peasant", "Peasant Woman", "", "Pikeman"],
@@ -47,10 +47,20 @@ func _start() -> void:
 	muster = Muster.new()
 	muster.load(options, {"race": RACES.map(_first), "enemy_race": RACES.map(_first), "map": MAPS.map(_first), "weather": WEATHERS.map(_first),
 		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "lives": range(100, 5001, 100), "might": range(50, 301, 10), "unit": AVAILABLE.filter(func(id: String) -> bool: return id[0] == "U")})
-	if PLACE.has(options.mode): options.map = PLACE[options.mode]
-	elif options.map in PLACE.values(): options.mode = PLACE.find_key(options.map)
+	_fit_map()
 	add_child(tune)
 	_open("title")
+
+
+## The lands on which this kind of battle can be fought.
+static func maps_of(mode: String) -> Array:
+	return MAPS.filter(func(m: Array) -> bool: return m[0] == PLACE[mode] if PLACE.has(mode) else not m[0] in PLACE.values())
+
+
+## The kind of battle is chosen first: a land that does not fit it gives way to the first that does.
+func _fit_map() -> void:
+	var fitting := maps_of(options.mode).map(_first)
+	if not options.map in fitting: options.map = fitting[0]
 
 
 static func _first(entry: Array) -> String: return entry[0]
@@ -134,8 +144,7 @@ func _choice(key: String, list: Array, place: Callable, style: String, font_size
 		var b := _button(style, list[i][1], place.call(i), func() -> void:
 			options[key] = id
 			keep = key
-			if key == "mode" and PLACE.has(id): options.map = PLACE[id]
-			if key == "map" and PLACE.has(options.mode) and PLACE[options.mode] != id: options.mode = PLACE.find_key(id) if PLACE.find_key(id) else "M01"
+			if key == "mode": _fit_map()
 			preview.display(options)
 			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
 		b.toggle_mode = true
@@ -160,50 +169,51 @@ var refresh: Array[Callable] = []
 
 func _setup_page() -> void:
 	refresh.clear()
-	var sheet := _board(Rect2(30, 30, 1020, 1020))
-	if not preview: preview = Preview.new(Vector2(884, 372))
-	_put(preview, Vector2(66, 50), sheet)
+	var sheet := _board(Rect2(30, 30, 1020, 1020)) # read from the top: kind of battle, land, weather, armies
+	sheet.write("Kind of battle", Vector2(70, 34), 27, Kit.title)
+	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 296, 70 + (i / 3) * 52, 290, 48), "token", 22, sheet, Callable(), true)
+	sheet.write(KIND[options.mode], Vector2(70, 176), 22, Kit.bold)
+	sheet.write("Battlefield", Vector2(70, 208), 27, Kit.title)
+	var maps := maps_of(options.mode)
+	_choice("map", maps, func(i: int) -> Rect2: return Rect2(66 + i * 296, 244, 290, 48), "token", 22, sheet, Callable(), true)
+	if not preview: preview = Preview.new(Vector2(884, 336))
+	_put(preview, Vector2(66, 298), sheet)
 	preview.display(options)
-	var land := _button("token", "Land %d" % options.seed, Rect2(758, 60, 180, 44), Callable(), 21, sheet)
+	var land := _button("token", "Land %d" % options.seed, Rect2(758, 308, 180, 44), Callable(), 21, sheet)
 	land.tooltip_text = "Every number is another valley. Press for a new one."
 	land.pressed.connect(func() -> void:
 		options.seed = randi_range(1, 9999)
 		land.caption = "Land %d" % options.seed
 		land.queue_redraw())
-	_choice("map", MAPS, func(i: int) -> Rect2: return Rect2(66 + i * 177.6, 434, 173, 52), "token", 19, sheet, Callable(), true)
-	sheet.write("Weather", Vector2(70, 494), 27, Kit.title)
-	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 5) * 178, 530 + (i / 5) * 36, 172, 34), "token", 18, sheet, Callable())
-	sheet.write("Kind of battle", Vector2(70, 644), 27, Kit.title)
-	_choice("mode", MODES, func(i: int) -> Rect2: return Rect2(66 + (i % 3) * 296, 680 + (i / 3) * 54, 290, 50), "token", 22, sheet, Callable(), true)
-	sheet.write("Armies", Vector2(70, 796), 27, Kit.title)
-	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 790, 330, 52), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
+	sheet.write("Weather", Vector2(70, 642), 27, Kit.title)
+	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 5) * 178, 678 + (i / 5) * 36, 172, 34), "token", 18, sheet, Callable())
+	sheet.write("Armies", Vector2(70, 800), 27, Kit.title)
+	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 794, 330, 50), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
 	var cycle: Button = Tick.make(race, "Day and night", muster.day_cycle, 230)
-	_put(cycle, Vector2(690, 793), sheet)
+	_put(cycle, Vector2(690, 796), sheet)
 	cycle.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
-	if muster.heroes[1]: _slider("might", "Enemy hero", 846, 50, 300, 10, sheet, func(v: float) -> String: return "%d%% strong" % v)
-	if options.mode == "M01": _slider("limit", "Score to win", 892, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
+	if muster.heroes[1]: _slider("might", "Enemy hero", 854, 50, 300, 10, sheet, func(v: float) -> String: return "%d%% strong" % v)
+	if options.mode == "M01": _slider("limit", "Score to win", 904, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
 	elif options.mode in ["M04", "M05"]:
-		_slider("lives", "Lives", 888, 100, 5000, 100, sheet, func(v: float) -> String: return "%d" % v)
-		sheet.write(KIND[options.mode], Vector2(70, 932), 24, Kit.bold)
-		var l: Label = sheet.write("", Vector2(70, 960), 24, Kit.body)
+		_slider("lives", "Lives", 900, 100, 5000, 100, sheet, func(v: float) -> String: return "%d" % v)
+		var l: Label = sheet.write("", Vector2(70, 950), 24, Kit.body)
 		refresh.push_back(func() -> void:
 			var ours: int = options.lives if options.mode == "M04" else options.lives * 2
 			l.text = "Up to %d men a side fight at once. The fallen return: we have %d lives, they %d." % [options.lives / 2, ours, options.lives * 3 - ours])
 		refresh[-1].call()
-	else: sheet.write(KIND[options.mode], Vector2(70, 902), 26, Kit.bold)
 
 	var crest := func(id: String) -> Texture2D: return Kit.pic(id, "crest")
 	_head("Our people", Vector2(1080, 62))
-	_choice("race", RACES, func(i: int) -> Rect2: return Rect2(1076 + i * 134, 84, 128, 183), "cloth", 22, null, crest, true)
+	_choice("race", RACES, func(i: int) -> Rect2: return Rect2(1092 + i * 126, 80, 96, 137), "cloth", 19, null, crest, true)
 	_head("The enemy", Vector2(1500, 62))
-	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1496 + i * 134, 84, 128, 183), "cloth", 22, null, crest)
-	_head("You fight as", Vector2(1080, 330))
+	_choice("enemy_race", RACES, func(i: int) -> Rect2: return Rect2(1512 + i * 126, 80, 96, 137), "cloth", 19, null, crest)
+	_head("You fight as", Vector2(1080, 272))
 	if options.unit == "U12" and not muster.heroes[0]: options.unit = "U01"
-	var places := UnitGroups.lay(UnitGroups.of(range(18).filter(func(k: int) -> bool: return k != 12 and k != 16)), 824., 10., 102.) # the captain is not for the player
+	var places := UnitGroups.lay(UnitGroups.of(range(18).filter(func(k: int) -> bool: return k != 12 and k != 16)), 824., 10., 116., 3) # the captain is not for the player
 	for h: Array in places.heads:
-		_head(h[0], Vector2(1076 + h[1] + h[3] * .5, 362 + h[2] * 176), 18, true)
+		_head(h[0], Vector2(1076 + h[1] + h[3] * .5, 300 + h[2] * 160), 18, true)
 	var units: Array = places.kinds.map(func(k: int) -> Array: return [UnitGroups.id(k), UNITS[race][k]])
-	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1078 + places.at[i].x, 370 + places.at[i].y * 176, places.wide - 4, 148), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1078 + places.at[i].x, 308 + places.at[i].y * 160, places.wide - 4, 134), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
 			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:
@@ -211,12 +221,12 @@ func _setup_page() -> void:
 				b.tooltip_text = "Our hero is switched off, see the armies"
 	var about := Control.new()
 	about.draw.connect(func() -> void:
-		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 104), false, Color(.03, .022, .02, .9))
+		about.draw_texture_rect(Kit.BRUSH, Rect2(-20, 0, 880, 124), false, Color(.03, .022, .02, .9))
 		Kit.carved(about, Kit.title, Vector2(24, 44), UNITS[race][UnitGroups.kind_of(options.unit)], 32, Kit.skin(race).light)
-		Kit.carved(about, Kit.body, Vector2(24, 80), ABOUT[options.unit], 25, Kit.skin(race).light))
-	_put(about, Vector2(1080, 704))
-	_button("sign", "Back", Rect2(1080, 856, 320, 107), _open.bind("title"), 32)
-	var go := _button("sign", "To battle", Rect2(1420, 830, 470, 157), _to_battle, 44)
+		about.draw_multiline_string(Kit.body, Vector2(24, 76), ABOUT[options.unit], Kit.LEFT, 790, 23, 2, Kit.skin(race).light))
+	_put(about, Vector2(1080, 774))
+	_button("sign", "Back", Rect2(1080, 912, 320, 107), _open.bind("title"), 32)
+	var go := _button("sign", "To battle", Rect2(1420, 872, 470, 157), _to_battle, 44)
 	go.disabled = muster.total(0) == 0 or muster.total(1) == 0
 	if keep == "": _focus(go)
 

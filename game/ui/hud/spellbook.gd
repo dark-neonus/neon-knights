@@ -16,7 +16,7 @@ var mana := 0.
 var waits := PackedFloat32Array() ## share left, in the order of Skills.ACTIVE
 var flying := false
 var open := 0. ## 0 closed, 1 open
-var pick := -1 ## place from 0, 8: wings
+var pick := -1 ## place from 0
 var last := -1
 var _held := false
 var _time := 0. # real seconds Q has been held
@@ -31,14 +31,14 @@ var _poor := 0.
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
-func skill_at(k: int) -> int: return Skills.WINGS if k == Skills.PLACES else Skills.slots[k] if k >= 0 else -1
+func skill_at(k: int) -> int: return Skills.slots[k] if k >= 0 else -1
 func _wait(i: int) -> float: var n := Skills.order(i); return waits[n] if n < waits.size() else 0.
-func _paid(i: int) -> bool: return Settings.cheats or mana >= Skills.ACTIVE[i][1] or i == Skills.WINGS and flying
-func ready_for(i: int) -> bool: return _paid(i) and _wait(i) <= 0. and (i == Skills.WINGS or not flying)
+func _paid(i: int) -> bool: return Settings.cheats or mana >= Skills.ACTIVE[i][1]
+func ready_for(i: int) -> bool: return _paid(i) and _wait(i) <= 0. and not flying
 
 
-## The filled places, clockwise from the top; the wings come last.
-func places() -> Array: return range(Skills.PLACES + 1).filter(func(k: int) -> bool: return skill_at(k) >= 0)
+## The filled places, clockwise from the top.
+func places() -> Array: return range(Skills.PLACES).filter(func(k: int) -> bool: return skill_at(k) >= 0)
 
 
 ## Closes the wheel without casting and gives time its usual speed back.
@@ -68,7 +68,6 @@ func input(e: InputEvent) -> bool:
 		if not e.pressed: return false
 		if _held and key >= KEY_1 and key <= KEY_9: close(); _use(key - KEY_1); return true
 		if key in Skills.CODES: close(); _use(Skills.CODES.find(key)); return true
-		if key == Skills.WING_KEY[1]: close(); _use(Skills.PLACES); return true
 	if not _held: return false
 	if e is InputEventMouseMotion:
 		_move = (_move + e.relative).limit_length(120.) # short, so that a small movement turns the choice
@@ -86,7 +85,7 @@ func input(e: InputEvent) -> bool:
 func _use(k: int) -> void:
 	var i := skill_at(k)
 	if i < 0: return
-	if k < Skills.PLACES: last = k
+	last = k
 	_flash[k] = .45 if ready_for(i) else -.3
 	if not _paid(i): _poor = .5
 	if ready_for(i): used.emit(i)
@@ -123,7 +122,7 @@ func _draw() -> void:
 
 ## What is ready, at a glance.
 func _row(c: Vector2, a: float) -> void:
-	var all := range(Skills.PLACES + 1).filter(func(k: int) -> bool: return skill_at(k) >= 0)
+	var all := range(Skills.PLACES).filter(func(k: int) -> bool: return skill_at(k) >= 0)
 	for n in all.size():
 		var k: int = all[n]; var i := skill_at(k); var p := c + Vector2((n - (all.size() - 1) * .5) * 47., 0); _picture(i, p, 40., a * (.95 if ready_for(i) else .8), k, false)
 
@@ -166,7 +165,7 @@ func _wheel(c: Vector2, a: float) -> void:
 
 func _picture(i: int, p: Vector2, side: float, a: float, k: int, big: bool) -> void:
 	var paid := _paid(i); var free := ready_for(i); var box := Rect2(p - Vector2.ONE * side * .5, Vector2.ONE * side); var b := Skills.branch(i); var c: Color = Skills.BRANCHES[b][1] if b >= 0 else Kit.GOLD
-	var bright: bool = k == pick and big or i == Skills.WINGS and flying
+	var bright: bool = k == pick and big
 	if bright: draw_texture_rect(Kit.GLOW, box.grow(side * .3), false, Color(c, .9 * a))
 	draw_rect(box.grow(4 if big else 3), Color(.03, .02, .02, a)); draw_rect(box.grow(2.5 if big else 1.5), Color(c.lightened(.3) if bright else c.darkened(.1) if free else Color(.30, .27, .26), a))
 	draw_texture_rect(Skills.pic(i), box, false, Color(1, 1, 1, a) if free else Color(.52, .52, .6, a) if paid else Color(.26, .26, .36, a))
@@ -177,5 +176,5 @@ func _picture(i: int, p: Vector2, side: float, a: float, k: int, big: bool) -> v
 		if pie.size() > 3: draw_colored_polygon(pie, Color(.02, .015, .02, .66 * a))
 	if big:
 		var cost := str(Skills.ACTIVE[i][1]); var q := box.end - Vector2(6, 4); draw_circle(q + Vector2(-5, -7), 14, Color(.02, .04, .13, .92 * a)); draw_arc(q + Vector2(-5, -7), 14, 0, TAU, 24, Color(.36, .60, 1, a) if paid else Color(.8, .25, .2, a), 2., true)
-		Kit.text(self, Kit.bold, q + Vector2(-5, 0), cost, 19, Color(Color(.80, .90, 1) if paid else Color(1, .5, .45), a), Kit.CENTER, 0); Kit.text(self, Kit.bold, box.position + Vector2(5, 17), Skills.WING_KEY[0] if k == Skills.PLACES else Skills.KEYS[k], 19, Color(skin.light, a), Kit.LEFT, 6)
+		Kit.text(self, Kit.bold, q + Vector2(-5, 0), cost, 19, Color(Color(.80, .90, 1) if paid else Color(1, .5, .45), a), Kit.CENTER, 0); Kit.text(self, Kit.bold, box.position + Vector2(5, 17), Skills.KEYS[k], 19, Color(skin.light, a), Kit.LEFT, 6)
 	if _flash.has(k): var f: float = _flash[k]; draw_rect(box.grow((.45 - f) * 40 if f > 0 else 3.), Color(c.lightened(.5) if f > 0 else Color(1, .25, .2), minf(1., absf(f) * 2.4)), false, 4.)

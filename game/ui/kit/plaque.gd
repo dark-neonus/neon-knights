@@ -66,9 +66,7 @@ func _draw() -> void:
 			var inside := r.grow(-9)
 			draw_rect(inside, Color(.035, .03, .032))
 			if picture:
-				var k := inside.size.y / inside.size.x
-				var w := picture.get_width()
-				draw_texture_rect_region(picture, inside, Rect2(0, 0, w, minf(w * k, picture.get_height())), Color(.2, .2, .23) if locked else Color(1.1, 1.08, 1.02) if on or is_hovered() else Color(.78, .77, .78))
+				draw_texture_rect_region(picture, inside, cover(picture, inside.size), Color(.2, .2, .23) if locked else Color(1.1, 1.08, 1.02) if on or is_hovered() else Color(.78, .77, .78))
 			Kit.nine(self, Kit.pic(race, "frame_on" if on else "frame"), r, 44, 22, tone, 24)
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size * .5 - Vector2(18, 20), Vector2(36, 39)), false, Color(.85, .85, .85))
 			if caption:
@@ -86,6 +84,13 @@ func _draw() -> void:
 			draw_texture_rect(picture, c, false, tone)
 			if locked: draw_texture_rect(Kit.pic(race, "lock"), Rect2(size * .5 - Vector2(20, 22), Vector2(40, 43)), false)
 			if caption: Kit.text(self, Kit.title, Vector2(size.x * .5, size.y * .55 if material else size.y + 16.), caption, _fit_size(caption, size.x - 14), skin.light if not locked and (on or not toggle_mode) else Kit.DIM, Kit.CENTER, 6)
+
+
+## The part of a portrait that fills a box without being stretched: the sides are cut off, or the feet, never the head.
+static func cover(pic: Texture2D, box: Vector2) -> Rect2:
+	var have := pic.get_size(); var k := box.x / box.y
+	var w := minf(have.x, have.y * k)
+	return Rect2((have.x - w) * .5, 0, w, w / k)
 
 
 func _fit_size(s: String, width: float) -> int:
