@@ -741,6 +741,8 @@ pub struct Sim {
     /// Raised shields stop nothing, to compare.
     #[cfg(test)]
     bare: bool,
+    /// The harm now being dealt comes from afar: arrows, bolts, fireballs, engines.
+    shot: bool,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
     pub decks: [[f32; 4]; 2],
     /// The lookout on each side's beast: foot of its ladder x, z, middle of the platform x, z, its height, half its width.
@@ -811,6 +813,7 @@ impl Sim {
             squad_kind: vec![],
             #[cfg(test)]
             bare: false,
+            shot: false,
             decks: [[0.0; 4]; 2],
             towers: [[0.0; 6]; 2],
             mark: 0,
@@ -1181,7 +1184,9 @@ impl Sim {
         self.step_match();
         self.probe.lap(probe::MATCH);
         self.step_ladders();
+        self.shot = true;
         self.step_engines();
+        self.shot = false;
         self.step_champion();
         self.step_magic();
         if self.tick % 60 == 1 {

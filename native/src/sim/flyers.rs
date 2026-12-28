@@ -1,9 +1,11 @@
 //! Flyers led by nobody: they circle above the fight and dive through the men below, who cannot hurt them while they do.
 use super::*;
-use super::magic::ROOM;
+use super::magic::{ROOM, SLAM_PITCH};
 
 /// The dive: seconds, speed, half width of what it hits, seconds until the next, and how much harder it hits than a blow.
-const DIVE: [f32; 5] = [0.95, 27.0, 2.2, 2.6, 2.2];
+const DIVE: [f32; 5] = [1.2, 27.0, 2.2, 2.85, 2.2];
+/// A dive that struck the ground: seconds he stays on his feet, harm of the slam in blows, speed with which he takes off again.
+const GROUNDED: [f32; 3] = [1.5, 1.6, 8.0];
 /// How far they look, how high and wide they circle, and how fast they fly.
 const LOOK: f32 = 60.0;
 const HIGH: f32 = 9.0;
@@ -19,7 +21,11 @@ const WINGSPAN: f32 = 1.35;
 impl Sim {
     /// Is he up on wings?
     pub(super) fn aloft(&self, i: usize) -> bool {
-        self.units[i].kind == FLYER || self.hero_of(i as u32).is_some_and(|h| self.magic.heroes[h].winged)
+        match self.hero_of(i as u32) {
+            Some(h) => self.magic.heroes[h].winged,
+            None if i as u32 == self.player.id => self.units[i].kind == FLYER && self.magic.heroes[0].winged,
+            None => self.units[i].kind == FLYER && self.units[i].rung <= 0.0,
+        }
     }
 
     /// Is he in the middle of a dash? Then he strikes harder by touch and takes twice the harm.
@@ -81,6 +87,9 @@ impl Sim {
         }
         let stunned = u.stun > 0.0;
         let here = u.pos;
+        if u.rung > 0.0 {
+            return self.grounded(i, u, terrain, out);
+        }
         if (self.tick + i as u32) % 10 == 0 || self.units.get(u.target as usize).is_none_or(|t| !t.alive || t.team == u.team) {
             u.target = self.coarse.nearest(1 - u.team as usize, here[0], here[2], LOOK, 0.5, |o, d| {
                 (!(d > 100.0 && terrain.hides(o.x, o.z)) && !self.veiled(&u, o.id as usize)).then_some(d * if DEFS[o.kind as usize].ranged { 0.5 } else { 1.0 })
@@ -101,7 +110,7 @@ impl Sim {
                 let along = dx * dir[0] + dz * dir[1];
                 let y = here[1] - o.pos[1];
                 if o.alive && o.team != u.team && along <= 0.0 && along + step > 0.0 && (dx * dir[1] - dz * dir[0]).abs() < DIVE[2] + it.wide - 0.45 && y > -2.5 && y < it.tall + 0.8 && !self.dashing(j) {
-                    out.acts.push((i as u32, men::Act::Hit(j as u32, def.damage * DIVE[4], here)));
+                    out.acts.push((i as u32, men::Act::Dive(j as u32, def.damage * DIVE[4], here)));
                 }
             });
         } else {
@@ -158,6 +167,12 @@ impl Sim {
         if u.pos[1] < low && !terrain.rock(u.pos[0], u.pos[2], up, ROOM) {
             (u.pos[1], u.fly) = (up, 0.0);
         }
+        // A dive steeply down that reaches the ground strikes it.
+        if u.pass > 0.0 && u.pos[1] < low + 0.1 && u.fly < -SLAM_PITCH.tan() * u.vel[0].hypot(u.vel[1]) {
+            u.pos[1] = self.under(&u.pos);
+            (u.rung, u.pass, u.vel, u.fly, u.cooldown) = (GROUNDED[0], 0.0, [0.0; 2], 0.0, 0.3);
+            out.acts.push((i as u32, men::Act::Slam(u.pos, def.damage * GROUNDED[1])));
+        }
         u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
         (u.deck, u.post, u.hunt, u.crew) = (NONE, NONE, NONE, 0);
         let speed = u.vel[0].hypot(u.vel[1]);
@@ -169,6 +184,27 @@ impl Sim {
             if a != u.anim {
                 (u.anim, u.anim_t) = (a, luck);
             }
+        }
+        u
+    }
+
+    /// A bot flyer on his feet after a slam: he strikes whoever is by him, then takes off.
+    fn grounded(&self, me: usize, mut u: Unit, terrain: &Terrain, out: &mut men::Out) -> Unit {
+        let def = self.defs[u.team as usize][FLYER as usize];
+        u.rung -= DT;
+        u.cooldown -= DT;
+        if u.stun <= 0.0 && u.cooldown <= 0.0 {
+            if let Some(t) = self.units.get(u.target as usize).filter(|t| t.alive && t.team != u.team && dist2(&t.pos, &u.pos) < def.range * def.range) {
+                u.yaw = (t.pos[0] - u.pos[0]).atan2(t.pos[2] - u.pos[2]);
+                (u.cooldown, u.anim, u.anim_t) = (def.interval, ANIM_ATTACK + u.seed as u8 % 4, 0.0);
+                out.events.push(Event { what: What::Swing, pos: u.pos, a: FLYER as f32, b: 0.0 });
+                out.acts.push((me as u32, men::Act::Hit(u.target, def.damage, u.pos)));
+            }
+        }
+        slide(&mut u, terrain, [0.0; 2], true, &[]);
+        settle(&mut u, terrain);
+        if u.rung <= 0.0 {
+            (u.rung, u.fly) = (0.0, GROUNDED[2]);
         }
         u
     }
