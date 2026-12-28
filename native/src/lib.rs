@@ -793,6 +793,40 @@ impl BattleSim {
         self.crowd.set_mesh(team as usize, kind as usize, lod as usize, mm);
     }
 
+    /// Sets the grass alight at a place, and the tree beside it (for tests and pictures).
+    #[func]
+    fn ignite(&mut self, at: Vector3, patches: u32) {
+        if let Some(s) = self.sim.as_mut() {
+            s.kindle(at.to_array(), patches);
+        }
+    }
+
+    #[func]
+    fn set_damp(&mut self, damp: bool) {
+        if let Some(s) = self.sim.as_mut() {
+            s.set_damp(damp);
+        }
+    }
+
+    /// x, y, z, strength and kind of everything that burns on the field, see sim/fire.rs.
+    #[func]
+    fn blazes(&self) -> PackedFloat32Array {
+        self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.blazes().into())
+    }
+
+    /// x, y, z and flight of the arrows that have stuck in the ground since the last call.
+    #[func]
+    fn stuck_arrows(&mut self) -> PackedFloat32Array {
+        self.sim.as_mut().map_or_else(PackedFloat32Array::new, |s| std::mem::take(&mut s.stuck).concat().into())
+    }
+
+    /// The same of the burning arrows in flight: x, y, z and flight.
+    #[func]
+    fn flaming_arrows(&self, f: f32) -> PackedFloat32Array {
+        let Some(s) = self.sim.as_ref() else { return PackedFloat32Array::new() };
+        s.arrows.iter().filter(|a| a.flame).flat_map(|a| [0, 1, 2, 3, 4, 5].map(|k| if k < 3 { a.prev[k] + (a.pos[k] - a.prev[k]) * f } else { a.vel[k - 3] })).collect::<Vec<f32>>().into()
+    }
+
     #[func]
     fn set_arrows(&mut self, mm: Gd<godot::classes::MultiMesh>) {
         self.crowd.set_arrows(mm);

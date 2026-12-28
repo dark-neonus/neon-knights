@@ -28,6 +28,7 @@ struct Saved {
     torches: torches::Torches,
     stands: [last_stand::Stand; 2],
     ways: Vec<eyes::Way>,
+    blaze: fire::Blaze,
 }
 
 impl Sim {
@@ -46,7 +47,7 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), torches: std::mem::take(&mut self.torches), stands: self.stands.clone(), ways: std::mem::take(&mut self.ways),
+            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), blaze: self.blaze.clone(), torches: std::mem::take(&mut self.torches), stands: self.stands.clone(), ways: std::mem::take(&mut self.ways),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
@@ -73,6 +74,9 @@ impl Sim {
         (self.torches, self.stands) = (std::mem::take(&mut s.torches), s.stands.clone());
             if s.places.len() == self.places.len() {
                 self.places = std::mem::take(&mut s.places);
+                let damp = self.blaze.damp;
+                self.blaze = std::mem::take(&mut s.blaze);
+                self.blaze.damp = damp;
             }
             Arc::make_mut(&mut self.terrain).set_tower_hp(&s.towers);
         }

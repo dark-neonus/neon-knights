@@ -47,11 +47,9 @@ def surface(kind, p, dv, dc):
     p = p * .62  # threads, facets and grain large enough to be seen from a few steps
     x, y, z = p.T
     if kind == "cloth":
-        warp = p + .006 * s(p, 30, 1)[:, None]
-        a = np.sin(warp[:, 0] * 2 * np.pi / .030 + warp[:, 2] * 2 * np.pi / .030)
-        b = np.sin(warp[:, 1] * 2 * np.pi / .030)
-        w = a * b
-        h, c = .0022 * w, c * (1 + .07 * w + .12 * s(p, 45, 2))
+        # No regular threads: at this picture size a weave breaks into stripes on slanting cloth (seen by the player). Soft uneven wool instead.
+        nap, slub = s(p, 75, 2), s(p, 26, 1)
+        h, c = .0012 * nap + .0010 * slub, c * (1 + .09 * nap + .11 * slub + .10 * s(p, 7, 14))
     elif kind == "metal":  # hammered: shallow round facets
         d = np.abs(s(p, 27, 3))
         h, c = .0085 * np.minimum(d, .25), c * (1 + .55 * (np.minimum(d, .25) - .1) + .08 * s(p, 9, 4))
@@ -153,6 +151,9 @@ def main(race, uid):
     for name, (rx, ry, rw, rh) in layout.rect.items():
         cells[(c0[:, 1] > 1) & (px >= rx) & (px < rx + rw) & (py >= ry) & (py < ry + rh)] = name
     kinds = np.array([kind_of(c) for c in cells])
+    beast = {"elfU20": "fur", "necropolisU20": "leather"}.get(race + uid[:3])  # the wolf and the small spider wear no cloth
+    if beast:
+        kinds[kinds == "cloth"] = beast
     print("cells", race, {c: kind_of(c) for c in sorted(set(cells[:n0]))}, flush=True)
 
     outer, fold = edges(v, f)

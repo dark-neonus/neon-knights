@@ -1053,7 +1053,7 @@ impl Sim {
                 RAIN => if self.tick % 8 == 0 {
                     let (a, l) = (self.rand() * 6.283, 12.0 * self.rand().sqrt());
                     let pos = [z.at[0] + a.sin() * l - 14.0, z.at[1] + 48.0, z.at[2] + a.cos() * l];
-                    self.arrows.push(Arrow { pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, look: 0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, from: pos[1], through: 0, grade: 1 });
+                    self.arrows.push(Arrow { flame: false, pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, look: 0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, from: pos[1], through: 0, grade: 1 });
                 },
                 _ => {}
             }

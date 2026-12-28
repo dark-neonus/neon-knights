@@ -16,6 +16,7 @@ func _ready() -> void:
 	elif args.size() > 0 and args[0] == "beast": var g: Node = load("res://tests/beast_test.gd").new(); add_child(g); g.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "folk": var g: Node = load("res://tests/folk_test.gd").new(); add_child(g); g.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "engine": var g: Node = load("res://tests/engine_test.gd").new(); add_child(g); g.run(args.slice(1))
+	elif args.size() > 0 and args[0] == "fire": var g: Node = load("res://tests/fire_test.gd").new(); add_child(g); g.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "skill": load("res://tests/skill_test.gd").run(self, args[1], args[2])
 	elif args.size() > 0 and args[0] == "bridges": var c: Node = load("res://tests/bridge_test.gd").new(); add_child(c); c.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "climb": var c: Node = load("res://tests/climb_test.gd").new(); add_child(c); c.run(args.slice(1))

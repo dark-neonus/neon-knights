@@ -25,6 +25,7 @@ mod flyers;
 pub mod probe;
 mod combat;
 mod flank;
+pub mod fire;
 pub mod groups;
 mod grid;
 mod horse;
@@ -361,6 +362,8 @@ pub struct Arrow {
     by: u32,
     /// A fireball: bursts where it lands, this wide.
     pub fire: bool,
+    /// A burning arrow, see fire.rs.
+    pub flame: bool,
     blast: f32,
     /// Goes through half of the armour.
     pierce: bool,
@@ -821,6 +824,10 @@ pub struct Sim {
     pub stands: [last_stand::Stand; 2],
     /// Share of clear sight, see sight.rs.
     sight: f32,
+    /// What burns on the field, see fire.rs.
+    blaze: fire::Blaze,
+    /// Arrows that have just stuck in the ground (place and flight), for the picture.
+    pub stuck: Vec<[f32; 6]>,
     /// Darkness, clouds and lamps, see sight.rs.
     light: sight::Light,
     /// It rains, and the ground turns to mud.
@@ -918,6 +925,8 @@ impl Sim {
             sight: 1.0,
             light: Default::default(),
             rain: false,
+            blaze: Default::default(),
+            stuck: vec![],
             might: 1.0,
             races: [0; 2],
             defs: [DEFS; 2],
@@ -1323,6 +1332,7 @@ impl Sim {
         self.probe.lap(probe::PLAYER);
         self.carry_out(acts);
         self.probe.lap(probe::ACTS);
+        self.step_fire();
         self.step_arrows(&terrain);
         self.probe.lap(probe::ARROWS);
     }

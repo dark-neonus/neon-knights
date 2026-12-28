@@ -12,6 +12,7 @@ uniform float autumn = 0.0; // broad leaves turn to rust and gold
 uniform float sway = 1.0;
 varying vec3 paint;
 varying float white;
+varying float burnt; // by the fire of a battle
 varying float big; // crowns of the giant trees are common crowns many times enlarged
 
 #include "res://shaders/cloud.gdshaderinc"
@@ -30,6 +31,8 @@ void vertex() {
 	tone = mix(vec3(dot(tone, vec3(0.3, 0.6, 0.1))), tone, 0.72) * vec3(0.92, 0.80, 0.84); // the dusty greens of old leaves
 	tone *= 0.45 + 0.55 * smoothstep(-0.1, 0.55, h + w.y * 0.25); // little light gets under the crown
 	tone *= 1.0 - 0.35 * wet;
+	burnt = charred(o.xz).g;
+	tone = mix(tone, vec3(0.018, 0.013, 0.010), burnt);
 	paint = tone;
 	white = snow * 0.92 * smoothstep(0.30, 0.75, w.y * 0.75 + h * 0.35 + 0.25 * (fract(VERTEX.x * 3.1 + VERTEX.z * 2.3) - 0.5));
 	float s = VERTEX.y * 0.012 * sway;
@@ -51,7 +54,7 @@ void fragment() {
 		// A card right before the eye would be a wall.
 		if (length(VERTEX) < 5.0 * fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9, 78.2))) * 437.5) + 1.0) discard;
 	}
-	if (leaf.a < 0.45) discard;
+	if (leaf.a < 0.45 + 0.45 * burnt) discard; // a burnt crown is thin
 	vec3 tone = paint * lit;
 	ALBEDO = mix(tone, vec3(0.80, 0.85, 0.92), white);
 	ROUGHNESS = 1.0;

@@ -22,6 +22,7 @@ var player := Player.new()
 var sounds := Sounds.new()
 var effects := Effects.new()
 var flames := Flames.new() # on men who burn
+var blaze := preload("res://battle/view/blaze.gd").new()
 var engines := EnginesView.new()
 var lamps := Lamps.new() # light of the glowing kinds by night
 var sites := SitesView.new()
@@ -57,6 +58,7 @@ func _ready() -> void:
 	sim.set_rain(WeatherPresets.WEATHER.get(options.weather, {}).get("splash", 0.0) > 0.0)
 	var sky: Dictionary = WeatherPresets.WEATHER.get(options.weather, {})
 	sim.set_wet(float(sky.get("snow", 0.0)) > 0.0 or bool(sky.get("storm", false)))
+	sim.set_damp(options.weather in ["W04", "W05", "W08"]) # snow: nothing catches
 	var races := UnitLibrary.RACES.keys(); sim.set_sides(races.find(options.race), races.find(options.enemy_race), options.get("might", 100) / 100.0)
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
@@ -79,7 +81,7 @@ func _ready() -> void:
 		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -217,7 +219,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look(); _stands()
-	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
+	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); blaze.draw(sim, effects, player.cam.position, _acc / TICK, dt); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
@@ -453,7 +455,7 @@ func _events(e: PackedFloat32Array) -> void:
 			BLOCK: sounds.at(mid, "block" if a < 4 else "steel", -3.0); if far < 50: effects.burst("wood" if a < 4 else "spark", mid)
 			SHOOT: sounds.at(mid, "bow", -6.0)
 			ARROW_HIT: sounds.at(mid, "arrow", -5.0); effects.wound(mid, sounds.races[int(b)], int(a), fmod(a, 1.) * 200., fmod(b, 1.) * TAU)
-			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0); effects.pool(pos, sounds.races[int(a) / 100], int(a) % 100)
+			DEATH: sounds.say(pos, int(a), int(b), "Death", -2.0); effects.pool(pos, sounds.races[int(a) / 100], int(a) % 100); blaze.fallen(sim, pos, int(a) % 100)
 			FALL: sounds.at(pos, "fall", -5.0); if far < 50: effects.burst("dust", pos + Vector3(0, .2, 0))
 			HURT: sounds.say(pos, int(a), int(b), "Pain" if randf() < .12 else "Hurt", -4.0)
 			CRY when a < -1.5: # a battle line forms

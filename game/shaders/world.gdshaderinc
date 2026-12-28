@@ -16,6 +16,10 @@ uniform vec3 earth_high = vec3(0.250, 0.176, 0.105);
 uniform vec3 rock_low = vec3(0.085, 0.082, 0.086);
 uniform vec3 rock_high = vec3(0.330, 0.305, 0.265);
 uniform float map_size = 512.0;
+// What fire has blackened, see battle/view/blaze.gd: red the ground, green the trees.
+global uniform sampler2D char_map : filter_linear, repeat_disable, hint_default_black;
+global uniform float char_scale;
+vec2 charred(vec2 p) { return char_scale > 0.0 ? textureLod(char_map, p * char_scale, 0.0).rg : vec2(0.0); }
 uniform float wet = 0.0;
 uniform float snow = 0.0;
 uniform float cloud_shade = 0.0;

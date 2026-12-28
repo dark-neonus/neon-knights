@@ -374,7 +374,7 @@ impl Sim {
             let y = t.pos[1] + if fire { 0.3 } else { 0.6 } * DEFS[t.kind as usize].tall - from[1];
             let vel = [dx / time + gone[0] + e[0] / time, y / time + 0.5 * GRAVITY * if fire { FLOAT } else { 1.0 } * (time + DT), dz / time + gone[1] + e[1] / time];
             let ember = 1.0 + 0.12 * self.magic.heroes[1].ranks[EMBER] as f32;
-            self.arrows.push(Arrow { pos: from, prev: from, vel, team: 1, damage: def.damage * strength * if fire { 0.9 } else { PLAYER_ARROW }, life: 6.0, look: 0, by: i as u32, fire, blast: BLAST * ember * 0.9, pierce: false, from: from[1], through: 0, grade: 1 });
+            self.arrows.push(Arrow { flame: false, pos: from, prev: from, vel, team: 1, damage: def.damage * strength * if fire { 0.9 } else { PLAYER_ARROW }, life: 6.0, look: 0, by: i as u32, fire, blast: BLAST * ember * 0.9, pierce: false, from: from[1], through: 0, grade: 1 });
             self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, HERO as f32, 1.0);
         } else if item == 2 {
             let at = [u.pos[0] + u.yaw.sin() * 1.8, u.pos[1], u.pos[2] + u.yaw.cos() * 1.8];

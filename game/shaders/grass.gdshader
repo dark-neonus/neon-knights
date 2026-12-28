@@ -48,7 +48,7 @@ void vertex() {
 		float t = UV.y * UV.y;
 		local.y *= k * height;
 		local.xz += (vec2(0.9, 0.4) * gust + 0.05 * sin(TIME * 2.6 + r.x * 40.0 + p)) * t * height * k;
-		VERTEX = vec3(p.x, y - 0.03, p.y) + local;
+		VERTEX = vec3(p.x, y - 0.03, p.y) + local * vec3(1.0, 1.0 - 0.75 * charred(p).r, 1.0); // burnt short
 	}
 	up = n;
 	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
@@ -60,6 +60,7 @@ void vertex() {
 	petal = mix(petal, r.w < 0.4 ? vec3(0.62, 0.85, 1.0) : (r.w < 0.75 ? vec3(1.0, 0.78, 0.25) : vec3(0.72, 0.45, 1.0)), elf);
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
+	tone = mix(tone, vec3(0.022, 0.018, 0.014), min(1.0, charred(p).r * 1.4));
 	tone *= (1.0 - 0.50 * mask.a) * mix(0.40, 1.0, pow(ground_facts(p).r, 1.5));
 	cloud = cloud_over(vec3(p.x, 0.0, p.y));
 }
