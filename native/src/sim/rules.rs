@@ -17,6 +17,8 @@ const RUNAWAYS: (u32, f32, f32) = (5, 0.03, 120.0);
 
 /// The same share for besiegers: so few no longer take a castle.
 const LIFTED: f32 = 0.12;
+/// Besiegers without reserves flee at once when they are no more than this share of the start and five times fewer than the garrison.
+const ROUT: f32 = 0.05;
 
 /// How fast a keep changes hands in a battle for lives, against other flags.
 const KEEP_PACE: f32 = 0.35;
@@ -212,7 +214,8 @@ impl Sim {
             let few = [0, 1].map(|t| RUNAWAYS.0.max((m.start as f32 * if siege(t) { LIFTED } else { RUNAWAYS.1 }) as u32));
             let here = self.units.get(self.player.id as usize).filter(|u| u.alive).map(|u| u.team as usize);
             for t in 0..2 {
-                if quiet && left[t] <= few[t] && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
+                let rout = siege(t) && left[t] as f32 <= m.start as f32 * ROUT && left[t] * 5 < left[1 - t];
+                if (quiet || rout) && left[t] <= few[t] && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
                     left[t] = 0;
                 }
             }
