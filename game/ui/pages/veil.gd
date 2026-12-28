@@ -100,7 +100,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
 		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Camera shake", .01]]
-	var y := 124.
+	var y := 112.
 	var first: Control
 	for r: Array in rows:
 		sheet.write(r[1], Vector2(80, y), 27, Kit.bold)
@@ -114,7 +114,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 			show_value.call(v)
 			Cfg.apply())
 		if not first: first = s
-		y += 45.
+		y += 43.
 	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
 	var foes := ButtonGroup.new()
 	for q in 5:
@@ -178,6 +178,13 @@ func _settings(at: Vector2, back: Callable) -> void:
 	frames.pressed.connect(func() -> void:
 		Cfg.write("frames", (Cfg.frames + 1) % 3)
 		frames.caption = LIMITS[Cfg.frames])
+	y += 62.
+	sheet.write("Running with Shift", Vector2(80, y + 10), 27, Kit.bold)
+	var run := _button("token", "Switch" if Cfg.run_toggle else "Hold", Rect2(370, y, 114, 54), Callable(), 22, sheet)
+	run.tooltip_text = "Switch: press once to run, again to walk. Hold: run while it is held"
+	run.pressed.connect(func() -> void:
+		Cfg.write("run_toggle", not Cfg.run_toggle)
+		run.caption = "Switch" if Cfg.run_toggle else "Hold")
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)

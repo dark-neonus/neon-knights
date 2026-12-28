@@ -11,6 +11,7 @@ var active := true
 var yaw := 0.0
 var pitch := 0.0
 var _held := false
+var _run := false # Shift switches running on and off, unless the settings say to hold it
 var _dash := false # dashes through the air as long as the button is held
 var _attack := 0.0
 var _shake := 0.0
@@ -51,7 +52,7 @@ func _ready() -> void:
 	horse = GhostHorse.new(hands.race); add_child(horse)
 
 func spawned() -> void:
-	state = sim.player_state(1.0); yaw = state.yaw; pitch = -.2 if state.reins else 0.0; _dead = 0.0; _held = false; _attack = 0.0; _blows = state.blows
+	state = sim.player_state(1.0); yaw = state.yaw; pitch = -.2 if state.reins else 0.0; _dead = 0.0; _held = false; _attack = 0.0; _blows = state.blows; _run = false
 	hands.item = state.item; hands.equip(state.kind); hands.visible = true
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -61,6 +62,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var k := sense * cam.fov / 80.0
 		yaw -= e.relative.x * k; pitch = clampf(pitch - e.relative.y * k, -1.45, 1.45); hands.look(e.relative)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: press(e.pressed)
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SHIFT and Settings.run_toggle: _run = not _run
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _jump = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E: _call = true
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F: _raise = true
@@ -95,7 +97,7 @@ func update(dt: float, f: float) -> void:
 	var walk := Vector2.ZERO; var keys := 0; var on := active
 	if on:
 		walk = Vector2(int(_down(KEY_D, KEY_RIGHT)) - int(_down(KEY_A, KEY_LEFT)), int(_down(KEY_W, KEY_UP)) - int(_down(KEY_S, KEY_DOWN))).limit_length()
-		keys = int(_down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump or wings and wings.on and _down(KEY_SPACE)) << 2 | int(_call) << 4 | int(_raise) << 5 | int(_reins) << 6
+		keys = int(_run if Settings.run_toggle else _down(KEY_SHIFT)) | int(_down(KEY_CTRL)) << 1 | int(_jump or wings and wings.on and _down(KEY_SPACE)) << 2 | int(_call) << 4 | int(_raise) << 5 | int(_reins) << 6
 	var block := on and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	order(dt, walk, keys, block)
 
@@ -162,7 +164,7 @@ func hurt(angle: float, damage: float) -> void:
 
 ## The view of the fallen: it rises above the bodies, stays out of walls and ground, and looks down at the place.
 func _fall(dt: float) -> void:
-	hands.visible = false; horse.visible = false; _riding = false
+	hands.visible = false; horse.visible = false; _riding = false; _run = false
 	if _dead == 0.0:
 		_from = state.get("pos", cam.position - Vector3(0, EYE, 0)) + Vector3(0, EYE, 0)
 		_rest = _resting(state.get("room", 9.0))
