@@ -2117,8 +2117,8 @@
    "name": "Heavy Knight",
    "race": "Human",
    "tris": [
-    8780,
-    2000,
+    8785,
+    1989,
     439
    ],
    "clips": [
@@ -2569,9 +2569,9 @@
    "name": "Captain",
    "race": "Human",
    "tris": [
-    7131,
-    1888,
-    631
+    7141,
+    1899,
+    636
    ],
    "clips": [
     "u13_sword_idle",
