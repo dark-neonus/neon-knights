@@ -34,7 +34,7 @@ impl Sim {
             self.scatter(self.units[j].squad);
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
-        self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { siege::WALL_HARM });
+        self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { dial(dials::WALL_HARM) });
         let gates: Vec<usize> = (0..self.terrain.works.gates.len()).filter(|k| self.gates[*k].team != team && self.gates[*k].hp > 0.0 && dist2(&at, &self.terrain.works.gates[*k].pos) < (radius + 2.0).powi(2)).collect();
         for k in gates {
             self.hurt_gate(k, damage * if fire.is_some() { siege::FIRE_GATE } else { 1.0 });
@@ -189,6 +189,9 @@ impl Sim {
         // Metres the blow carries him: a shield block shifts him, a clean hit drives him back, a heavy one throws him.
         let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
         u.shove = away.map(|a| a * far * SHOVE_DRAG);
+        if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
+            t.harm[1 - u.team as usize][k as usize] += dmg.min(u.hp.max(0.0));
+        }
         u.hp -= dmg;
         if u.hp <= 0.0 && self.reborn(i) {
             self.units[i].hp = 0.5 * def.hp;
@@ -228,7 +231,7 @@ impl Sim {
                 self.player.deaths += 1;
             } else if let Some(m) = &mut self.game {
                 if squad != NONE {
-                    let late = if matches!(m.mode, 4 | 5) && self.owners.first().is_some_and(|o| *o != team) { rules::SIEGE_WAIT } else { RESPAWN_TICKS };
+                    let late = if matches!(m.mode, 4 | 5) && self.owners.first().is_some_and(|o| *o != team) { dial(dials::WAIT) as u32 } else { RESPAWN_TICKS };
                     // In order of time, for the sides may wait differently long.
                     let at = m.queue.partition_point(|q| q.0 <= tick + late);
                     m.queue.insert(at, (tick + late, team, kind, squad));
@@ -257,6 +260,9 @@ impl Sim {
             let u = &mut self.units[i];
             if !civil(u) {
                 self.kills[1 - team as usize] += 1;
+                if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
+                    t.kills[1 - team as usize][k as usize] += 1;
+                }
             }
             self.corpses.push_back(i as u32);
             if self.reinforce {
@@ -284,7 +290,7 @@ impl Sim {
         let speed = missile(u.kind);
         let time = dist / speed;
         let skill = self.skill(u.team);
-        let spread = 0.02 * dist * skill.scatter * self.blur_at(t);
+        let spread = 0.02 * dist * skill.scatter * self.blur_at(t) * dial(dials::SHOT_SCATTER);
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
         let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];

@@ -4,13 +4,13 @@ use super::*;
 // Balance of castle battles (modes 4 and 5). The lives themselves, N against 2 N, are in `_ready` of battle.gd.
 // Measured without a player, 1000 lives: at home the armies wear each other out in about a quarter of an hour.
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
-pub(super) const SIEGE_WAIT: u32 = 1200;
+// SIEGE_WAIT: dials.rs.
 /// Share of all harm that reaches the castle's own men while they are in it, by race: the elves' castle is open and hard to hold.
-const HOME: [f32; 3] = [0.33, 0.27, 0.30];
+// HOME: dials.rs.
 /// Metres before the walls that still count as home.
 const BEFORE: f32 = 70.0;
 /// How much harder they strike there.
-const HARD: f32 = 3.0;
+// HARD: dials.rs.
 
 /// The last few men of a beaten side run away when nobody has fallen for so long: how many, share of the larger side at the start, seconds.
 const RUNAWAYS: (u32, f32, f32) = (5, 0.03, 120.0);
@@ -18,7 +18,7 @@ const RUNAWAYS: (u32, f32, f32) = (5, 0.03, 120.0);
 /// The same share for besiegers: so few no longer take a castle.
 const LIFTED: f32 = 0.12;
 /// Besiegers without reserves flee at once when they are no more than this share of the start and five times fewer than the garrison.
-const ROUT: f32 = 0.05;
+// ROUT: dials.rs.
 
 /// How fast a keep changes hands in a battle for lives, against other flags.
 const KEEP_PACE: f32 = 0.35;
@@ -31,7 +31,7 @@ impl Sim {
         if i as u32 == me || by == me && me != NONE {
             return 1.0;
         }
-        if self.at_home(&self.units[i]) { HOME[self.races[self.units[i].team as usize] as usize % 3] } else if self.units.get(by as usize).is_some_and(|u| self.at_home(u)) { HARD } else { 1.0 }
+        if self.at_home(&self.units[i]) { dial(dials::HOME + self.races[self.units[i].team as usize] as usize % 3) } else if self.units.get(by as usize).is_some_and(|u| self.at_home(u)) { dial(dials::HARD) } else { 1.0 }
     }
 
     fn at_home(&self, u: &Unit) -> bool {
@@ -214,7 +214,7 @@ impl Sim {
             let few = [0, 1].map(|t| RUNAWAYS.0.max((m.start as f32 * if siege(t) { LIFTED } else { RUNAWAYS.1 }) as u32));
             let here = self.units.get(self.player.id as usize).filter(|u| u.alive).map(|u| u.team as usize);
             for t in 0..2 {
-                let rout = siege(t) && left[t] as f32 <= m.start as f32 * ROUT && left[t] * 5 < left[1 - t];
+                let rout = siege(t) && left[t] as f32 <= m.start as f32 * dial(dials::ROUT) && left[t] * 5 < left[1 - t];
                 if (quiet || rout) && left[t] <= few[t] && left[t] < left[1 - t] && m.pool[t] <= 0 && here != Some(t) {
                     left[t] = 0;
                 }

@@ -3,9 +3,9 @@ use super::*;
 use crate::land::solid::Solid;
 
 /// Strength of a stretch of wall per race.
-const WALL_HP: [f32; 3] = [16000.0, 6400.0, 16000.0];
+// WALL_HP: dials.rs.
 /// Share of a blast that a wall feels, and what one sweep of a beast does to it.
-pub const WALL_HARM: f32 = 0.5;
+// WALL_HARM: dials.rs.
 /// Fire bites deeper into walls, houses and gates.
 pub const FIRE_HARM: f32 = 3.2;
 pub const FIRE_GATE: f32 = 1.6;
@@ -76,7 +76,7 @@ impl Sim {
     fn strength(&self, p: &crate::land::castle::Piece) -> Option<f32> {
         let race = self.terrain.works.castles[p.castle as usize].race % 3;
         match p.id {
-            "B01" | "B02" => Some(WALL_HP[race as usize]),
+            "B01" | "B02" => Some(dial(dials::WALL_HP + race as usize)),
             "B11" | "B12" => Some(HOUSE),
             "B13" | "B14" if race < 2 => Some(HOUSE),
             _ => None,

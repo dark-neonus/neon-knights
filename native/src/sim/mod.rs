@@ -5,6 +5,8 @@ use crate::land::world::{Terrain, wild::Climber};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+pub mod dials;
+use dials::dial;
 pub mod siege;
 pub mod engines;
 use engines::{Engine, Stone};
@@ -221,7 +223,13 @@ pub const SKILLS: [Skill; 5] = [
 /// SPEC section 6: 0 Human, 1 Elf, 2 Necropolis.
 pub fn race(id: u32) -> [UnitDef; KINDS] {
     let (hp, speed, reach) = [(1.0, 1.0, 1.0), (0.85, 1.12, 1.2), (1.05, 0.88, 1.0)][id as usize % 3];
-    DEFS.map(|u| UnitDef { hp: u.hp * hp, speed: u.speed * speed, range: if u.ranged { u.range * reach } else { u.range }, ..u })
+    let people = dials::PEOPLE + 2 * (id as usize % 3);
+    let mut defs = DEFS.map(|u| UnitDef { hp: u.hp * hp * dial(people), damage: u.damage * dial(people + 1) * if u.ranged { dial(dials::SHOT_HARM) } else { 1.0 }, speed: u.speed * speed, range: if u.ranged { u.range * reach } else { u.range }, ..u });
+    for (n, &k) in dials::UNITS.iter().enumerate() {
+        defs[k].hp *= dial(dials::UNIT + 2 * n);
+        defs[k].damage *= dial(dials::UNIT + 2 * n + 1);
+    }
+    defs
 }
 
 pub const ANIM_IDLE: u8 = 0;
@@ -690,6 +698,13 @@ fn level_at(a: f32, a_kind: u8, b: f32, b_kind: u8) -> bool {
     (a - b).abs() < LEVEL + DEFS[low as usize % KINDS].tall - MAN
 }
 
+/// Harm done and enemies killed by team and kind of unit.
+#[derive(Default)]
+pub struct Tally {
+    pub harm: [[f32; KINDS]; 2],
+    pub kills: [[u32; KINDS]; 2],
+}
+
 pub struct Sim {
     /// Unit values per team, changed by its race.
     pub defs: [[UnitDef; KINDS]; 2],
@@ -777,6 +792,8 @@ pub struct Sim {
     pub player: Player,
     /// Where the time of a tick goes, only while a benchmark asks for it.
     pub probe: probe::Probe,
+    /// Who did how much, only while the balance runner asks for it.
+    pub tally: Option<Box<Tally>>,
 }
 
 impl Sim {
@@ -843,6 +860,7 @@ impl Sim {
             mode: 1,
             player: Player { id: NONE, ..Default::default() },
             probe: Default::default(),
+            tally: None,
         }
     }
 
