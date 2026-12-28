@@ -1,5 +1,6 @@
 //! Flyers led by nobody: they circle above the fight and dive through the men below, who cannot hurt them while they do.
 use super::*;
+use super::magic::ROOM;
 
 /// The dive: seconds, speed, half width of what it hits, seconds until the next, and how much harder it hits than a blow.
 const DIVE: [f32; 5] = [0.95, 27.0, 2.2, 2.6, 2.2];
@@ -8,11 +9,66 @@ const LOOK: f32 = 60.0;
 const HIGH: f32 = 9.0;
 const WIDE: f32 = 14.0;
 const PACE: f32 = 13.0;
+/// Touch: ticks between two, share of a blow per second at full overlap, and how much more in a dash.
+const TOUCH: u32 = 10;
+const TOUCH_HARM: f32 = 0.35;
+const DASH_TOUCH: f32 = 3.0;
+/// How much wider and taller one on wings is as a target.
+const WINGSPAN: f32 = 1.35;
 
 impl Sim {
-    /// Is he in the middle of a dash, so that nothing harms him?
+    /// Is he up on wings?
+    pub(super) fn aloft(&self, i: usize) -> bool {
+        self.units[i].kind == FLYER || self.hero_of(i as u32).is_some_and(|h| self.magic.heroes[h].winged)
+    }
+
+    /// Is he in the middle of a dash? Then he strikes harder by touch and takes twice the harm.
     pub(super) fn dashing(&self, i: usize) -> bool {
+        if let Some(h) = self.hero_of(i as u32) {
+            return self.magic.heroes[h].winged && self.magic.heroes[h].dash > 0.0;
+        }
         self.units[i].kind == FLYER && if i as u32 == self.player.id { self.magic.heroes[0].dash > 0.0 } else { self.units[i].pass > 0.0 }
+    }
+
+    /// The body to aim at and to touch: larger for one on wings.
+    pub(super) fn shape(&self, i: usize) -> UnitDef {
+        let mut d = DEFS[self.units[i].kind as usize];
+        if self.aloft(i) {
+            (d.wide, d.tall) = (d.wide * WINGSPAN, d.tall * WINGSPAN);
+        }
+        d
+    }
+
+    /// Flyers harm whom they touch, a few times a second, the more the bodies overlap.
+    /// Two on wings leave each other alone, unless one dashes and the other does not.
+    pub(super) fn step_touch(&mut self) {
+        if self.tick % TOUCH != 0 {
+            return;
+        }
+        for i in 0..self.units.len() {
+            if !self.units[i].alive || self.units[i].stun > 0.0 || !self.aloft(i) {
+                continue;
+            }
+            let (u, me, fast) = (self.units[i], self.shape(i), self.dashing(i));
+            let harm = self.defs[u.team as usize][u.kind as usize % KINDS].damage * TOUCH_HARM * TOUCH as f32 * DT * if fast { DASH_TOUCH } else { 1.0 };
+            let mut near = vec![];
+            self.bodies(u.pos[0], u.pos[2], me.wide + 1.0, |j| {
+                let o = &self.units[j];
+                if !o.alive || o.team == u.team || self.aloft(j) && (!fast || self.dashing(j)) {
+                    return;
+                }
+                let it = self.shape(j);
+                let flat = (me.wide + 0.45 - gap(o, &it, u.pos[0], u.pos[2])) / (2.0 * me.wide.min(it.wide));
+                let high = ((u.pos[1] + me.tall).min(o.pos[1] + it.tall) - u.pos[1].max(o.pos[1])) / me.tall.min(it.tall);
+                let share = flat.clamp(0.0, 1.0) * high.clamp(0.0, 1.0);
+                if share > 0.05 {
+                    near.push((j, share));
+                }
+            });
+            for (j, share) in near {
+                self.hurt(j, harm * share, Some(u.pos), i as u32);
+            }
+        }
     }
 
     /// One flyer after this tick.
@@ -40,15 +96,16 @@ impl Sim {
             (want, grip) = ([u.vel[0], u.fly, u.vel[1]], 0.0);
             let (dir, step) = ([u.yaw.sin(), u.yaw.cos()], u.vel[0].hypot(u.vel[1]) * DT);
             self.bodies(here[0], here[2], DIVE[2] + 1.0, |j| {
-                let o = &self.units[j];
+                let (o, it) = (&self.units[j], self.shape(j));
                 let (dx, dz) = (o.pos[0] - here[0], o.pos[2] - here[2]);
                 let along = dx * dir[0] + dz * dir[1];
                 let y = here[1] - o.pos[1];
-                if o.alive && o.team != u.team && along <= 0.0 && along + step > 0.0 && (dx * dir[1] - dz * dir[0]).abs() < DIVE[2] + DEFS[o.kind as usize].wide - 0.45 && y > -2.5 && y < DEFS[o.kind as usize].tall + 0.8 {
+                if o.alive && o.team != u.team && along <= 0.0 && along + step > 0.0 && (dx * dir[1] - dz * dir[0]).abs() < DIVE[2] + it.wide - 0.45 && y > -2.5 && y < it.tall + 0.8 && !self.dashing(j) {
                     out.acts.push((i as u32, men::Act::Hit(j as u32, def.damage * DIVE[4], here)));
                 }
             });
         } else {
+            let air = self.units.get(u.target as usize).is_some() && self.aloft(u.target as usize);
             let mark = self.units.get(u.target as usize).map(|t| [t.pos[0], t.pos[1] + 0.6 * DEFS[t.kind as usize].tall, t.pos[2]]);
             let goal = mark.or_else(|| {
                 let m = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty())?;
@@ -71,14 +128,17 @@ impl Sim {
                 } else {
                     // Around him, each at his own height and to his own side.
                     let side = if u.seed % 2 == 0 { 1.0 } else { -1.0 };
-                    let near = ((WIDE + 6.0 * luck - l) / 8.0).clamp(-1.0, 1.0);
+                    // One on wings he crowds, so that they touch.
+                    let near = ((if air { 0.5 } else { WIDE + 6.0 * luck } - l) / 8.0).clamp(-1.0, 1.0);
                     let round = if l > 40.0 { 0.0 } else { side * (1.0 - 0.6 * near.abs()) };
                     let v = [-dx / l * near + dz / l * round, -dz / l * near - dx / l * round];
                     want = [v[0] * PACE, 0.0, v[1] * PACE];
                 }
             }
             let top = floor.max(terrain.cover(here[0] + u.vel[0], here[2] + u.vel[1]));
-            want[1] = ((top + HIGH + 5.0 * luck - here[1]) * 1.2).clamp(-7.0, 10.0);
+            // Against one in the air he flies at its height.
+            let level = mark.filter(|_| air).map_or(top + HIGH + 5.0 * luck, |m| (m[1] - 0.6 * DEFS[FLYER as usize].tall).max(top + 0.5));
+            want[1] = ((level - here[1]) * 1.2).clamp(-7.0, 10.0);
         }
         if u.slow > 0.0 && u.pass <= 0.0 {
             want = want.map(|w| w * 0.5);
@@ -90,13 +150,13 @@ impl Sim {
             u.fly += (want[1] - u.fly) * grip * DT;
         }
         let end = terrain.size - 3.0;
-        u.pos[0] = (here[0] + (u.vel[0] + u.shove[0]) * DT).clamp(3.0, end);
-        u.pos[2] = (here[2] + (u.vel[1] + u.shove[1]) * DT).clamp(3.0, end);
-        // Over whatever stands there; near the ground he glides out of the dive.
+        u.pos = self.fly(terrain, here, [(u.vel[0] + u.shove[0]) * DT, u.fly * DT, (u.vel[1] + u.shove[1]) * DT]);
+        (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
+        // Over whatever stands there, though never up into rock; near the ground he glides out of the dive.
         let low = terrain.cover(u.pos[0], u.pos[2]) + 0.5;
-        u.pos[1] = here[1] + u.fly * DT;
-        if u.pos[1] < low {
-            (u.pos[1], u.fly) = (low.min(here[1] + 0.8), 0.0);
+        let up = low.min(u.pos[1] + 0.8);
+        if u.pos[1] < low && !terrain.rock(u.pos[0], u.pos[2], up, ROOM) {
+            (u.pos[1], u.fly) = (up, 0.0);
         }
         u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
         (u.deck, u.post, u.hunt, u.crew) = (NONE, NONE, NONE, 0);

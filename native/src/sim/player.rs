@@ -186,11 +186,11 @@ impl Sim {
                     let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
                     let far = dx.hypot(dz).max(0.01);
                     let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / far;
-                    let l = gap(o, &DEFS[o.kind as usize], u.pos[0], u.pos[2]);
+                    let (it, l) = (self.shape(j), gap(o, &self.shape(j), u.pos[0], u.pos[2]));
                     if o.alive && o.team != u.team && level(&u, o) && l < reach && (facing > 0.72 || l < 0.9 && facing > 0.2) {
                         // How far the view passes by his body, sideways and up or down, over the distance.
-                        let side = ((dx * u.yaw.cos() - dz * u.yaw.sin()).abs() - DEFS[o.kind as usize].wide * 0.5).max(0.0);
-                        let high = if matches!(o.kind, RIDER | MOUNTED) { SADDLE } else { 0.0 } + DEFS[o.kind as usize].tall;
+                        let side = ((dx * u.yaw.cos() - dz * u.yaw.sin()).abs() - it.wide * 0.5).max(0.0);
+                        let high = if matches!(o.kind, RIDER | MOUNTED) { SADDLE } else { 0.0 } + it.tall;
                         let y = eye + pitch * (dx * u.yaw.sin() + dz * u.yaw.cos()).max(0.0);
                         let off = (y - y.clamp(o.pos[1] + 0.2, o.pos[1] + high)).abs();
                         blows.push(((side + off) / far.max(1.0) + 0.08 * l + if facing > 0.0 { 0.0 } else { 1.0 }, j));
