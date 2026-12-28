@@ -553,7 +553,7 @@ func _shape_of(id: String) -> Array:
 			mid /= cut.size()
 			var far: Array = cut.map(func(c: Vector2) -> float: return c.distance_to(mid))
 			far.sort()
-			out.append([Vector3(mid.x, h - (.5 if k == 0 else 0.0), mid.y), far[far.size() / 2], 1.4 if k == 0 else .9, false])
+			out.append([Vector3(mid.x, h - (.5 if k == 0 else 0.0), mid.y), minf(far[far.size() / 2], .32 if k == 0 else .22), 1.4 if k == 0 else .9, false]) # low branches must not fatten it
 	if not leaves.is_empty():
 		var box := AABB(leaves[0], Vector3.ZERO)
 		for p in leaves: box = box.expand(p)
