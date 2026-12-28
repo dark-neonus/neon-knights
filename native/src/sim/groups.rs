@@ -441,6 +441,7 @@ impl Sim {
         let (f, side) = (s.face, (s.face.1, -s.face.0));
         // A little ahead of where the captain is now, or the line trails behind him.
         let at = (c.pos[0] + c.vel[0] * 0.4 + f.0 * u.place[1] + side.0 * u.place[0], c.pos[2] + c.vel[1] * 0.4 + f.1 * u.place[1] + side.1 * u.place[0]);
+        let at = self.dry(at, (c.pos[0], c.pos[2]));
         // A pikeman in the wall takes his place to the hand's breadth, slowing down as he comes to it.
         let closing = u.kind == PIKEMAN && s.form == WALL;
         let off = (at.0 - u.pos[0]).hypot(at.1 - u.pos[2]);

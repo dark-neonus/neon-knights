@@ -829,6 +829,7 @@ impl Sim {
             }
             _ => return None,
         };
+        let to = self.dry(to, f);
         if far(to) < 0.8 {
             return Some([0.0; 2]);
         }
@@ -840,7 +841,23 @@ impl Sim {
         let (dx, dz) = (to.0 - u.pos[0], to.1 - u.pos[2]);
         let l = dx.hypot(dz).max(0.01);
         let k = (l / 2.0).min(1.0) / l;
-        (l < most && [2.0f32, 5.0].iter().all(|d| !self.terrain.shut_for(u.kind, u.pos[0] + dx / l * d.min(l), u.pos[2] + dz / l * d.min(l)))).then_some([dx * k, dz * k])
+        (l < most && !self.fords(u, to) && [2.0f32, 5.0].iter().all(|d| !self.terrain.shut_for(u.kind, u.pos[0] + dx / l * d.min(l), u.pos[2] + dz / l * d.min(l)))).then_some([dx * k, dz * k])
+    }
+
+    /// Does the straight way there lead through water, with no enemy close by to hurry for? Then he keeps to the ways.
+    pub(super) fn fords(&self, u: &Unit, to: (f32, f32)) -> bool {
+        let (dx, dz) = (to.0 - u.pos[0], to.1 - u.pos[2]);
+        let l = dx.hypot(dz).max(0.01);
+        let n = (l.min(45.0) / 3.0).ceil() as u32;
+        u.deck == NONE && (1..=n).any(|i| {
+            let d = l.min(45.0) * i as f32 / n as f32 / l;
+            self.terrain.wading(u.pos[0] + dx * d, u.pos[2] + dz * d)
+        }) && self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], 15.0, 1.0, |_, d| Some(d)) == NONE
+    }
+
+    /// A man's place that lies in water is drawn in towards `by` until it is dry.
+    pub(super) fn dry(&self, p: (f32, f32), by: (f32, f32)) -> (f32, f32) {
+        [0.0, 0.25, 0.5, 0.75, 1.0].iter().map(|k| (p.0 + (by.0 - p.0) * k, p.1 + (by.1 - p.1) * k)).find(|q| !self.terrain.wading(q.0, q.1)).unwrap_or(p)
     }
 
     /// Where men of a side begin and come in: all over their castle and the field before it, or in camps around their base.
