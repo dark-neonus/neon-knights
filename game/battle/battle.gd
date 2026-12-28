@@ -56,7 +56,7 @@ func _ready() -> void:
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
 	sim.set_rain(WeatherPresets.WEATHER.get(options.weather, {}).get("splash", 0.0) > 0.0)
 	var sky: Dictionary = WeatherPresets.WEATHER.get(options.weather, {})
-	sim.set_wet(sky.has("snow") or sky.has("storm") or sky.has("lightning"))
+	sim.set_wet(float(sky.get("snow", 0.0)) > 0.0 or bool(sky.get("storm", false)))
 	var races := UnitLibrary.RACES.keys(); sim.set_sides(races.find(options.race), races.find(options.enemy_race), options.get("might", 100) / 100.0)
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
