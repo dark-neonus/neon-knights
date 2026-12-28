@@ -1,0 +1,38 @@
+# Canonical tag registry. Every item needs at least one tag that is NOT in broad_tags.
+# Names: lowercase letters/digits, hyphen-separated words. Register before use.
+tags:
+  - architecture
+  - tooling
+  - research
+  - documentation
+  - testing
+  - dikt
+  - simulation
+  - flight
+  - magic
+  - combat
+  - siege
+  - tactics
+  - light-and-dark
+  - weather
+  - maps
+  - units
+  - textures
+  - animation
+  - effects
+  - hud
+  - menu
+  - sound
+  - performance
+  - build
+  - blender
+  - godot
+  - balance
+  - player-wish
+  - spider
+  - agents
+
+broad_tags:
+  - architecture
+  - tooling
+  - research
