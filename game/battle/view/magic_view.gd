@@ -243,6 +243,13 @@ func show_skill(i: int, at: Vector3, b: float) -> void:
 			for k in 17: var p := at + Vector3(cos(yaw), 0, -sin(yaw)) * (k - 8.); fx.puffs(p, 2, 1.6, Color(.36, .29, .2), .9, 1.2, .7); fx.specks.add(S.GLOW, p + up, Vector3.ZERO, c, .5, 1.2, 2., 1., 0., 1.); fx.sparks(p, 3, 5., c, .7, .02, 1.3)
 		19: sounds.own("horn", 1.0); sounds.own("hoof", 0.0); fx.flash(at + up * 2, hue, 8., 20., .8); _called(10, hue, 1.5); battle.player._shake += .4
 		20: sounds.at(at, "wave", 5.0, .5); fx.mark(7, at, 4., hue, 6., 7.); fx.wave(at, 5.); fx.flash(at + up * 3, hue, 9., 20., 1.); _called(1, hue, 2.6); _shake(at, .9)
+		29: # Healing Light: it rises round the healed; round the hero himself only on the ground, so that nothing covers his view
+			var c := Color(.45, 1, .55).lerp(SHADE, .4) if battle.options.race == "necropolis" else Color(1, .85, .45)
+			if second: _rise(at, c, .7)
+			else:
+				sounds.own("cast", -3.0); fx.flash(at + up * 2.5, c, 5., 12., 1.2); fx.ring(at + up * .2, 10., c, .9)
+				for k in 24: var a := k * TAU / 24.; fx.specks.add(S.WISP, at + Vector3(cos(a) * 2.6, .1, sin(a) * 2.6), Vector3(0, randf_range(.6, 1.6), 0), c, 1.6, .2, .5, 1., 0., .8, k * .05)
+		30: sounds.own("cast", -5.0, 1.5); fx.ring(at + up * .2, 3.5, Color(.7, .85, 1), .4)
 		14: _rise(at, hue) # a summoned man leaves
 		23:
 			fx.ring(at + up * .9, 2.8, SHADE, .35); fx.shock(at + up, 3.)

@@ -16,6 +16,7 @@ func _ready() -> void:
 
 
 func spot(i: int) -> Vector2:
+	if i in Skills.GIVEN: return Vector2(1070 + Skills.GIVEN.find(i) * 132, 938)
 	for b in 4:
 		var k: int = Skills.TREE[b].find(i)
 		if k == 0: return Vector2(255 + b * 470, 222)
@@ -73,6 +74,8 @@ func _draw() -> void:
 	draw_rect(Rect2(170, 38, 300, 20), Color(0, 0, 0, .7)); draw_rect(Rect2(173, 41, 294. * l[1] / l[2], 14), Kit.GOLD); draw_rect(Rect2(170, 38, 300, 20), Color(Kit.GOLD, .6), false, 2.)
 	Kit.text(self, Kit.body, Vector2(484, 57), "%d / %d" % [l[1], l[2]], 24, Kit.DIM)
 	Kit.text(self, Kit.bold, Vector2(1878, 58), "Cheats: every skill is free" if Settings.cheats else "%d point%s to spend" % [n, "" if n == 1 else "s"] if n else "No points left", 32, Kit.GOLD if n else Kit.DIM, Kit.RIGHT)
+	for i: int in Skills.GIVEN: _node(i, Kit.GOLD)
+	Kit.text(self, Kit.body, Vector2(1136, 1024), "Known to every hero", 20, Kit.DIM, Kit.CENTER)
 	_about(light)
 
 
@@ -98,17 +101,19 @@ func _node(i: int, c: Color) -> void:
 
 
 func _about(light: Color) -> void:
-	draw_rect(Rect2(40, 858, 1210, 196), Color(.03, .022, .03, .9)); draw_rect(Rect2(40, 858, 1210, 196), Color(Kit.GOLD, .45), false, 2.)
+	draw_rect(Rect2(40, 858, 950, 196), Color(.03, .022, .03, .9)); draw_rect(Rect2(40, 858, 950, 196), Color(Kit.GOLD, .45), false, 2.)
 	if over < 0:
 		Kit.text(self, Kit.bold, Vector2(70, 906), "Only the hero has these skills, whichever people he belongs to.", 28, light)
-		draw_multiline_string(Kit.body, Vector2(70, 942), "Golden corners: a spell that costs mana. Eight of them fit on the wheel: hold Q in battle and pick one, or use its letter. Press one to take it out or put it in.", Kit.LEFT, 1150, 22, 2, Kit.DIM)
-		draw_multiline_string(Kit.body, Vector2(70, 1004), "Mana: 100, one comes back each second, two with every enemy slain. Experience: 100 for a battle won, 35 for one lost, 1 for every enemy slain.", Kit.LEFT, 1150, 22, 2, Kit.DIM)
+		draw_multiline_string(Kit.body, Vector2(70, 942), "Golden corners: a spell that costs mana. Eight of them fit on the wheel: hold Q in battle and pick one, or use its letter. Press one to take it out or put it in.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
+		draw_multiline_string(Kit.body, Vector2(70, 1004), "Mana: 100, one comes back each second, two with every enemy slain. Experience: 100 for a battle won, 35 for one lost, 1 for every enemy slain.",  Kit.LEFT, 900, 20, 2, Kit.DIM)
 		return
 	var a: Array = Skills.ALL[over]; var r: int = Skills.ranks[over]
 	draw_texture_rect(Skills.pic(over), Rect2(58, 876, 160, 160), false)
 	Kit.carved(self, Kit.title, Vector2(244, 912), a[1], 36, light)
-	draw_multiline_string(Kit.body, Vector2(244, 950), a[2], Kit.LEFT, 980, 23, 2, light)
+	draw_multiline_string(Kit.body, Vector2(244, 950), a[2], Kit.LEFT, 730, 20, 2, light)
 	var kind := ("Takes %d mana" % Skills.ACTIVE[over][1] + ("" if Skills.ACTIVE[over][0] < 2 else ", ready again after %d seconds" % Skills.ACTIVE[over][0])) if Skills.ACTIVE.has(over) else "Rank %d of 3, always at work" % r if over in Skills.ROOTS else "Always at work"
+	var type := Skills.type_of(over)
+	if type >= 0: kind = Skills.TYPES[type][0] + ".  " + kind
 	Kit.text(self, Kit.body, Vector2(244, 1008), kind, 23, Kit.DIM)
 	var now := ""
 	if Skills.can(over): now = "Press to learn"

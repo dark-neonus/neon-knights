@@ -2,7 +2,7 @@
 //! Whoever leads a hero sets his `id`, `ranks`, `aim` and `cast`; nothing below asks who that is, except the wings, which need the player's hands.
 use super::*;
 
-pub const SKILL_COUNT: usize = 29;
+pub const SKILL_COUNT: usize = 31;
 pub const STEEL: usize = 0;
 pub const THIRST: usize = 1;
 pub const EXECUTE: usize = 2;
@@ -33,11 +33,18 @@ pub const FOG: usize = 26;
 pub const RAISE: usize = 27;
 /// Every hero has it from the start.
 pub const WINGS: usize = 28;
-pub const ACTIVES: usize = 19;
+/// Healing Light, which every hero has from the start too.
+pub const HEAL: usize = 29;
+/// Seconds it works, how far it reaches, and the shares of full health it gives the hero and each comrade.
+const HEALING: [f32; 4] = [3.0, 10.0, 0.45, 0.25];
+/// Swiftness: the player walks and runs twice as fast for these seconds; the third skill of every hero.
+pub const HASTE: usize = 30;
+pub const HASTY: f32 = 6.0;
+pub const ACTIVES: usize = 21;
 /// Skills that are used: seconds until the same one can be used again, and mana.
 pub const ACTIVE: [(usize, f32, f32); ACTIVES] = [(LEAP, 3.0, 15.0), (SPLIT, 4.0, 25.0), (GIANT, 30.0, 45.0), (BANNER, 20.0, 40.0), (BOLT, 2.0, 20.0), (NOVA, 6.0, 30.0), (RAIN, 8.0, 50.0),
     (TORNADO, 6.0, 40.0), (ARCHERS, 10.0, 35.0), (MIRE, 5.0, 25.0), (THORNS, 4.0, 20.0), (CHARGE, 8.0, 45.0), (GUARDIAN, 20.0, 60.0), (BLINK, 1.0, 12.0), (DRAIN, 3.0, 25.0), (MIRROR, 12.0, 30.0),
-    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (WINGS, 1.5, 0.0)];
+    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (HEAL, 15.0, 35.0), (HASTE, 12.0, 20.0), (WINGS, 1.5, 0.0)]; // the wings stay last
 /// Mana: at most, per second, per enemy slain, and what kills can give per second in the long run.
 const MANA: f32 = 100.0;
 const RETURN: f32 = 1.0;
@@ -54,12 +61,24 @@ pub(super) const ROOM: f32 = 2.0;
 const AIR_HARM: f32 = 0.5;
 const AIR_WARD: f32 = 0.75;
 
+/// A battle saved before a skill was added has shorter tables: the rest is empty.
+fn padded<'de, D: serde::Deserializer<'de>, T: Deserialize<'de> + Copy + Default, const N: usize>(d: D) -> Result<[T; N], D::Error> {
+    let old = Vec::<T>::deserialize(d)?;
+    Ok(std::array::from_fn(|i| old.get(i).copied().unwrap_or_default()))
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Hero {
     pub id: u32,
+    #[serde(deserialize_with = "padded")]
     pub ranks: [u8; SKILL_COUNT],
+    #[serde(deserialize_with = "padded")]
     pub wait: [f32; ACTIVES],
+    /// Seconds of Healing Light left.
+    pub healing: f32,
+    /// Seconds of Swiftness left.
+    pub haste: f32,
     pub mana: f32,
     /// Number of the active skill to use, from 1, and where he looks: yaw and pitch.
     pub cast: u8,
@@ -89,8 +108,8 @@ pub struct Hero {
 impl Default for Hero {
     fn default() -> Self {
         let mut ranks = [0; SKILL_COUNT];
-        ranks[WINGS] = 1;
-        Self { id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
+        (ranks[WINGS], ranks[HEAL], ranks[HASTE]) = (1, 1, 1);
+        Self { haste: 0.0, healing: 0.0, id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
     }
 }
 
@@ -178,7 +197,7 @@ impl Sim {
         for (k, r) in h.ranks.iter_mut().enumerate() {
             *r = ranks.get(k).copied().unwrap_or(0).min(3);
         }
-        h.ranks[WINGS] = 1;
+        (h.ranks[WINGS], h.ranks[HEAL], h.ranks[HASTE]) = (1, 1, 1);
         h.mana = if full { h.most() } else { h.mana.min(h.most()) };
     }
 
@@ -243,6 +262,14 @@ impl Sim {
         let most = if id == self.player.id { self.player_def(&u).hp } else { self.defs[u.team as usize][u.kind as usize].hp };
         let u = &mut self.units[id as usize];
         u.hp = (u.hp + hp).min(most);
+    }
+
+    /// The hero and after him his comrades around, each with the health Healing Light gives him in all.
+    fn comrades(&self, id: u32) -> Vec<(u32, f32)> {
+        let u = self.units[id as usize];
+        let most = if id == self.player.id { self.player_def(&u).hp } else { self.defs[u.team as usize][HERO as usize].hp };
+        let near = self.units.iter().enumerate().filter(|(j, o)| *j as u32 != id && o.alive && o.team == u.team && o.kind != BEAST && dist2(&o.pos, &u.pos) < HEALING[1] * HEALING[1]);
+        std::iter::once((id, most * HEALING[2])).chain(near.map(|(j, o)| (j as u32, self.defs[o.team as usize][o.kind as usize].hp * HEALING[3]))).collect()
     }
 
     /// Once in every life he rises from the flames instead of dying.
@@ -369,6 +396,14 @@ impl Sim {
                 if !hero.cheat && !(skill == WINGS && !hero.winged) {
                     hero.mana = (hero.mana - mana).max(0.0);
                 }
+            }
+        }
+        self.magic.heroes[h].haste -= DT;
+        if self.magic.heroes[h].healing > 0.0 {
+            self.magic.heroes[h].healing -= DT;
+            let share = DT / HEALING[0];
+            for (j, hp) in self.comrades(id) {
+                self.heal(j, hp * share);
             }
         }
         if std::mem::take(&mut self.magic.heroes[h].flames) {
@@ -536,6 +571,13 @@ impl Sim {
                     self.tell(What::Skill, o.pos, RAISE as f32, 1.0);
                 }
             }
+            HEAL => {
+                self.magic.heroes[h].healing = HEALING[0];
+                for (j, _) in self.comrades(id).into_iter().skip(1).take(12) {
+                    self.tell(What::Skill, self.units[j as usize].pos, HEAL as f32, 1.0);
+                }
+            }
+            HASTE => self.magic.heroes[h].haste = HASTY,
             WINGS if self.magic.heroes[h].winged => {
                 self.fold(h);
                 return true;
@@ -969,8 +1011,8 @@ mod tests {
     fn active_skills_work() {
         for (k, (skill, _, cost)) in ACTIVE.into_iter().enumerate() {
             for learned in [true, false] {
-                if skill == WINGS {
-                    continue; // below
+                if skill == WINGS || skill == HEAL || skill == HASTE {
+                    continue; // every hero has them: below
                 }
                 let mut s = hero([learned as u8; SKILL_COUNT]);
                 let p = place(&s);
@@ -1080,6 +1122,42 @@ mod tests {
         s.units[b].pass = 0.5;
         s.step_touch();
         assert_eq!(s.units[b].hp, hp, "both dashing");
+    }
+
+    #[test]
+    fn healing_light_mends() {
+        let mut s = hero([0; SKILL_COUNT]);
+        let p = place(&s);
+        let (me, friend) = (s.player.id as usize, s.spawn(0, 0, p[0] + 3.0, p[2], 0.1) as usize);
+        (s.units[me].hp, s.units[friend].hp) = (20.0, 20.0);
+        s.magic.heroes[0].cast = number(HEAL);
+        for _ in 0..100 {
+            s.step();
+        }
+        let full = s.player_def(&s.units[me]).hp;
+        let gain = s.units[me].hp - 20.0;
+        assert!((gain - 0.45 * full).abs() < 0.03 * full, "hero {gain} of {full}");
+        let gain = s.units[friend].hp - 20.0;
+        assert!((gain - 0.25 * s.defs[0][0].hp).abs() < 2.0, "comrade {gain}");
+        assert!(s.magic.heroes[0].wait[number(HEAL) as usize - 1] > 10.0);
+    }
+
+    #[test]
+    fn swiftness_doubles_the_pace() {
+        let way = |cast: bool| {
+            let mut s = hero([0; SKILL_COUNT]);
+            let p = place(&s);
+            if cast {
+                s.magic.heroes[0].cast = number(HASTE);
+            }
+            s.player.input.walk = [0.0, 1.0];
+            for _ in 0..60 {
+                s.step();
+            }
+            dist2(&place(&s), &p).sqrt()
+        };
+        let (slow, fast) = (way(false), way(true));
+        assert!((fast / slow - 2.0).abs() < 0.15, "{slow} and {fast}");
     }
 
     #[test]

@@ -150,8 +150,10 @@ def raising():
     for i in range(60): a = r.random() * 6.28; d = .36 + r.random() * 1.3; bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.04 + r.random() * .10, location=(math.cos(a) * d, math.sin(a) * d * .8 - .1, .02), rotation=(a, d, 0)); bpy.context.object.data.materials.append(m)
     bpy.ops.mesh.primitive_plane_add(size=9); bpy.context.object.data.materials.append(m); light(SOUL, 1.6, power=1.6); camera((0, -3.9, .75), (0, 0, .72), 52)
 def wings(): feathers(flat((.92, .86, .72), .6, 0, .05), 1.5, .25, 1.1, .6); unit("H-U12", "ghost_wail" if False else "idle", .3, turn=0); light((1, .75, .35), 1.8, power=1.4); camera((0, -7.2, 1.2), (0, 0, 1.55), 52)
+def heal(): unit("H-U12", "cast_raise", .55, turn=0); light((1, .8, .4), 1.8, power=1.3); camera((0, -4.4, 1.1), (0, 0, 1.55), 52)
+def haste(): unit("H-U12", "run", .3, turn=68, x=.25); light((.55, .8, 1), 1.6, power=1.3); camera((0, -4.8, 1.), (0, 0, 1.12), 50)
 
-ALL = [steel, thirst, execute, leap, split, giant, banner, ember, brand, phoenix, lightning, nova, rain, tornado, voice, well, archers, mire, thorns, charge, guardian, evade, stab, blink, drain, mirror, fog, raising, wings]
+ALL = [steel, thirst, execute, leap, split, giant, banner, ember, brand, phoenix, lightning, nova, rain, tornado, voice, well, archers, mire, thorns, charge, guardian, evade, stab, blink, drain, mirror, fog, raising, wings, heal, haste]
 for f in ALL:
     if ONLY and f.__name__ not in ONLY or not ONLY and os.path.exists(f"{OUT}/{f.__name__}.png"): continue
     try:

@@ -8,8 +8,13 @@ const TREE := [[0, 1, 3, 2, 4, 5, 6], [7, 8, 10, 9, 11, 12, 13], [14, 15, 17, 16
 const ROOTS := [0, 7, 14, 21] # these have three ranks
 const WINGS := 28 # every hero has them from the start
 const SUMMONS := [6, 16, 19, 20, 25, 27]
+const HEAL := 29 # Healing Light and Swiftness, known to every hero too
+const HASTE := 30
+const GIVEN := [HEAL, HASTE]
+## What a spell does, for the wheel and the tree: name, colour, skills. In the order of the wheel.
+const TYPES := [["Attack", Color("ff5f46"), [4, 10, 11, 12, 13, 24]], ["Summon", Color("5fe0a0"), [6, 16, 19, 20, 25, 27]], ["Move", Color("62b4ff"), [30, 3, 23]], ["Protect", Color("ffd45c"), [29, 5, 17, 18, 26]]]
 ## The active ones in the order of ACTIVE in magic.rs: seconds until the same one is ready again, and mana.
-const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 28: [1.5, 0]}
+const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 29: [15, 35], 30: [12, 20], 28: [1.5, 0]}
 const PLACES := 8 # in the book
 const KEYS := ["Z", "X", "V", "B", "G", "T", "H", "N"]
 const CODES := [KEY_Z, KEY_X, KEY_V, KEY_B, KEY_G, KEY_T, KEY_H, KEY_N]
@@ -46,6 +51,8 @@ const ALL := [
 	["fog", "Night Fog", "A bank of black fog, 36 metres wide, for 18 seconds. Enemies cannot see or shoot into it, out of it or through it."],
 	["raising", "Raise the Dead", "Up to twelve fallen soldiers of either side get up and fight for you for 35 seconds."],
 	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms all in its way while nothing harms you. From the air your blows do half their harm, and you take a quarter less; the same key brings you back down."],
+	["heal", "Healing Light", "Light mends you: 45% of your full health within three seconds, and 25% to every comrade within ten metres. Every hero knows it."],
+	["haste", "Swiftness", "For six seconds you walk and run twice as fast. Not in the saddle, on a beast or on wings. Every hero knows it."],
 ]
 
 const VERSION := 2 # of the tree
@@ -65,19 +72,23 @@ static func load() -> void:
 	var known := f.load(file()) == OK
 	xp = int(f.get_value("hero", "xp", 0)) if known else 0
 	ranks = PackedByteArray(); ranks.resize(ALL.size())
-	slots = _empty(); ranks[WINGS] = 1
-	if not known or int(f.get_value("hero", "tree", 1)) != VERSION: return # other skills: all points are free again
+	slots = _empty(); _given()
+	if not known or int(f.get_value("hero", "tree", 1)) != VERSION: _put_given(); return # other skills: all points are free again
 	var old: Variant = f.get_value("hero", "ranks", [])
 	if old is Array: for i in mini(old.size(), ranks.size()): ranks[i] = clampi(int(old[i]), 0, most(i))
-	ranks[WINGS] = 1
+	_given()
 	if left() < 0: _none() # a changed file
 	var kept: Variant = f.get_value("hero", "slots", [])
 	if kept is Array: for i in mini(kept.size(), PLACES): if ACTIVE.has(int(kept[i])) and int(kept[i]) != WINGS and ranks[int(kept[i])] > 0 and not int(kept[i]) in slots: slots[i] = int(kept[i])
+	# Put on a free key once; taken off by the player it stays off.
+	for i: int in GIVEN:
+		if not f.get_value("hero", ALL[i][0], false) and not i in slots and -1 in slots: slots[slots.find(-1)] = i
 
 
 static func save() -> void:
 	var f := ConfigFile.new()
-	f.set_value("hero", "tree", VERSION); f.set_value("hero", "xp", xp); f.set_value("hero", "ranks", Array(ranks)); f.set_value("hero", "slots", slots)
+	f.set_value("hero", "tree", VERSION); f.set_value("hero", "xp", xp); f.set_value("hero", "ranks", Array(ranks)); f.set_value("hero", "slots", slots); 
+	for i: int in GIVEN: f.set_value("hero", ALL[i][0], true)
 	var err := f.save(file())
 	if err != OK: push_warning("Skills not saved: " + error_string(err))
 
@@ -100,7 +111,7 @@ static func left() -> int:
 	if Settings.cheats: return 99
 	var used := 0
 	for r in ranks: used += r
-	used -= ranks[WINGS]
+	used -= ranks[WINGS] + ranks[HEAL] + ranks[HASTE]
 	return FIRST + level()[0] - 1 - used
 
 
@@ -131,16 +142,24 @@ static func press(i: int) -> bool:
 
 
 static func forget() -> void:
-	_none(); slots = _empty(); save()
+	_none(); slots = _empty(); _put_given(); save()
 
 
 static func _empty() -> Array: var a := []; a.resize(PLACES); a.fill(-1); return a
-static func _none() -> void: ranks.fill(0); ranks[WINGS] = 1
+static func _none() -> void: ranks.fill(0); _given()
+static func _given() -> void: ranks[WINGS] = 1; for i: int in GIVEN: ranks[i] = 1
+static func _put_given() -> void: for i: int in GIVEN: slots[slots.find(-1)] = i
 
 
 ## Branch it belongs to, -1 for the wings.
 static func branch(i: int) -> int:
 	for b in 4: if i in TREE[b]: return b
+	return -1
+
+
+## Place of its type in TYPES, -1 for what is not a spell.
+static func type_of(i: int) -> int:
+	for t in TYPES.size(): if i in TYPES[t][2]: return t
 	return -1
 
 

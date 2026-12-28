@@ -116,8 +116,10 @@ def mirror(c): c.figure(1.25); c.sparks(24, (200, 160, 255))
 def fog(c): c.light(lambda d: ball(d, .52, .30, .17), VIO, 22, .5); c.figure(1.); c.smoke((92, 70, 130), .85, 3, .38); c.smoke((46, 34, 74), .9, 8, .62); c.smoke((120, 96, 160), .5, 12, .2, .6); c.light(lambda d: [ball(d, .49 + s * .013, .265, .006) for s in (-1, 1)], (230, 190, 255), 5, 1.2)
 def raising(c): c.light(lambda d: ball(d, .5, .55, .40, .55), SOUL, 22, .75); c.figure(1.3); c.sparks(36, SOUL, (.1, .1, .9, .8), 1.3)
 def wings(c): c.light(lambda d: ball(d, .5, .36, .16), GOLD, 22, .7); c.figure(1.35); c.sparks(30, GOLD, size=1.2)
+def heal(c): c.light(lambda d: ball(d, .5, .46, .26), GOLD, 26, .8); c.figure(1.3); c.light(lambda d: [hoop(d, .5, y, r, .24, 6) for y, r in ((.88, .34), (.66, .27), (.44, .20))], (255, 225, 140), 7, .7); c.light(lambda d: [d.line([P(x, y), P(x, y - .13)], fill=255, width=5) for x, y in ((.16, .62), (.27, .88), (.74, .84), (.85, .55), (.68, .34), (.32, .36))], (255, 240, 180), 5, .9); c.sparks(40, (255, 240, 190))
+def haste(c): c.light(lambda d: ball(d, .66, .5, .2), (120, 190, 255), 26, .5); c.figure(1.4); c.light(lambda d: [d.line([P(x, y), P(x + w, y - w * .06)], fill=255, width=6) for x, y, w in ((.02, .24, .34), (.0, .40, .24), (.04, .56, .38), (.01, .72, .28), (.08, .86, .42))], (190, 230, 255), 6, .9); c.sparks(24, (210, 235, 255), (.05, .15, .5, .9))
 
-ALL = [(RED, [steel, thirst, execute, leap, split, giant, banner]), (FIRE, [ember, brand, phoenix, lightning, nova, rain, tornado]), (WILD, [voice, well, archers, mire, thorns, charge, guardian]), (VIO, [evade, stab, blink, drain, mirror, fog, raising]), (GOLD, [wings])]
+ALL = [(RED, [steel, thirst, execute, leap, split, giant, banner]), (FIRE, [ember, brand, phoenix, lightning, nova, rain, tornado]), (WILD, [voice, well, archers, mire, thorns, charge, guardian]), (VIO, [evade, stab, blink, drain, mirror, fog, raising]), (GOLD, [wings, heal, haste])]
 CARDS = [(c, f) for c, fs in ALL for f in fs]; OWN = {"lightning": BOLT, "nova": ICE, "drain": LIFE, "raising": SOUL, "well": (50, 140, 220), "charge": (70, 220, 190), "tornado": (200, 140, 70)} # their own light inside the branch
 def one(i): c, f = CARDS[i]; k = Card(f.__name__, OWN.get(f.__name__, c), i + 1); f(k); k.save()
 SRC = sys.argv[1] if len(sys.argv) > 1 else "."
