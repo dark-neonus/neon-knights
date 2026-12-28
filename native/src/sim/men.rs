@@ -29,6 +29,8 @@ pub(super) enum Act {
     Burnt,
     /// Ran onto the pike of this man.
     Speared(u32),
+    /// A horse rides down this man, going this way.
+    Trample(u32, [f32; 2]),
     /// Sets foot on a ladder, raises one again, or brings a new one.
     Climb(usize),
     Raise(usize),
@@ -145,7 +147,10 @@ impl Sim {
                     Act::Speared(by) => {
                         let p = self.units[by as usize];
                         self.hurt(i as usize, self.defs[p.team as usize][PIKEMAN as usize].damage * PIKE[3], Some(p.pos), by);
+                        // The flinch of the blow does not cut his daze short.
+                        self.units[i as usize].stun = self.units[i as usize].stun.max(PIKE[2]);
                     }
+                    Act::Trample(to, dir) => self.trample(i, to, dir),
                     Act::Shoot(to) => {
                         let t = self.units[to as usize];
                         self.shoot(&u, &t, &def, i);
@@ -182,6 +187,7 @@ impl Sim {
     /// One man after this tick.
     fn live(&self, i: usize, terrain: &Terrain, out: &mut Out) -> Unit {
         let mut u = self.units[i];
+        let head = u.yaw;
         if u.kind == u8::MAX || i as u32 == self.player.id {
             return u;
         }
@@ -239,7 +245,7 @@ impl Sim {
         // A rider who runs onto a pike stops short.
         if matches!(u.kind, RIDER | MOUNTED) && u.stun <= 0.0 {
             if let Some(p) = self.piked(&u) {
-                (u.vel, u.stun, u.strike, u.pass) = ([0.0; 2], PIKE[2], -1.0, 0.0);
+                (u.vel, u.stun, u.strike, u.pass, u.gait) = ([0.0; 2], PIKE[2], -1.0, 0.0, 0.0);
                 act(Act::Speared(p));
             }
         }
@@ -400,8 +406,8 @@ impl Sim {
                 want = [dx / far, dz / far];
             }
             if u.pass > 0.0 {
-                want = [u.yaw.sin(), u.yaw.cos()]; // rides through them and turns behind
-                in_range = false;
+                want = [u.yaw.sin(), u.yaw.cos()]; // rides through them, laying about, and turns behind
+                in_range &= u.kind == RIDER;
             }
             // Bowmen of a group stay with it between two shots.
             if let Some(v) = group.filter(|_| def.ranged && !leads && u.strike < 0.0 && u.cooldown > 0.3).and_then(|s| self.beside(&u, s)) {
@@ -524,6 +530,9 @@ impl Sim {
                     pace = 0.72 + 0.28 * groups::luck(u.squad * 4 + u.seed % 3 + 7777);
                     (band - 0.5) * 1.3 + ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.2
                 } else { ((u.seed % 100) as f32 / 100.0 - 0.5) * 0.7 };
+                if let Some(f) = goal.filter(|_| horse::mounted(u.kind)) {
+                    pace *= horse::near_pace(&u, f.0);
+                }
                 want = [(x * a.cos() - z * a.sin()) * pace, (x * a.sin() + z * a.cos()) * pace];
                 if u.deck == NONE && !leap && !self.owners.is_empty() {
                     want = terrain.around(&u.pos, want);
@@ -614,7 +623,7 @@ impl Sim {
                     let fast = u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 0.7 * def.speed;
                     act(Act::Hit(u.target, k * if fast { 2.0 } else { 1.0 }, u.pos));
                     if u.kind == RIDER {
-                        u.pass = 1.6 + 0.01 * (u.seed % 100) as f32;
+                        u.pass = horse::PASS + 0.01 * (u.seed % 100) as f32;
                     }
                     if u.kind == 5 {
                         // The long blade goes on through two more.
@@ -651,19 +660,38 @@ impl Sim {
         // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.
         let room = if u.kind == PIKEMAN && u.guard > 0.0 && u.target == NONE { (groups::PIKE_GAP[self.races[u.team as usize] as usize % 3] - 0.51).max(0.1) } else { def.wide * 1.1 };
         let push = self.crowd(i, &u, room);
+        let horse = horse::mounted(u.kind) && u.mount == 0;
         let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
-        for a in 0..2 {
-            u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
-        }
-        let walk = u.vel;
+        let walk = if horse {
+            // His body goes where it gallops: it does not turn on the spot.
+            u.yaw = head;
+            u.balk -= DT;
+            if u.balk > 0.0 {
+                let (s, c) = (if u.seed % 2 == 0 { 1.8f32 } else { -1.8 }).sin_cos();
+                want = [want[0] * c - want[1] * s, want[0] * s + want[1] * c];
+            }
+            horse::gallop(&mut u, want, s, 1.0);
+            horse::jostle(&mut u, push);
+            self.meet(i, &mut u, &mut acts);
+            [u.vel[0] + push[0] * 3.0, u.vel[1] + push[1] * 3.0]
+        } else {
+            for a in 0..2 {
+                u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
+            }
+            u.vel
+        };
         let shut = &self.shut[u.team as usize];
         let aboard = u.mount != 0 && self.carry(&mut u, [0.0; 2]);
         if !aboard {
+            let from = u.pos;
             slide(&mut u, terrain, walk, leap, shut);
             settle(&mut u, terrain);
+            if horse {
+                horse::bumped(&mut u, from, walk, if wades(terrain, &from) { WADE } else { 1.0 });
+            }
         }
         let moving = !aboard && u.vel[0].hypot(u.vel[1]) > 0.6;
-        if moving && !in_range && !stunned {
+        if moving && !in_range && !stunned && !horse {
             u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 8.0 * DT);
         }
         let attacking = (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) && u.anim_t < ATTACK_TIME.min(def.interval * 0.9);
@@ -674,6 +702,10 @@ impl Sim {
                 u.anim = a;
                 u.anim_t = (u.seed % 100) as f32 * 0.01;
             }
+        }
+        if horse && u.anim == ANIM_RUN {
+            // The legs keep time with the ground.
+            u.anim_t -= DT * (1.0 - (u.vel[0].hypot(u.vel[1]) / def.speed).clamp(0.3, 1.15));
         }
         out.acts.append(&mut acts);
         u
@@ -702,7 +734,9 @@ impl Sim {
             if touch && o.y > u.pos[1] + 3.0 && !o.up && o.y > self.terrain.height(o.x, o.z) + 3.0 {
                 return None;
             }
-            (near && !self.veiled(u, o.id as usize)).then_some(if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d })
+            // Riders look for men in the open and keep off pikes and woods.
+            let shy = if u.kind == RIDER { if o.kind == PIKEMAN { 6.0 } else if self.terrain.woody(o.x, o.z) { 3.0 } else { 1.0 } } else { 1.0 };
+            (near && !self.veiled(u, o.id as usize)).then_some(shy * if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d })
         })
     }
 }
