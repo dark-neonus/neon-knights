@@ -132,7 +132,8 @@ impl Sim {
                 e.1.iter_mut().zip([u.pos[0], u.pos[2], u.vel[0], u.vel[1]]).for_each(|(a, b)| *a += b);
             }
         }
-        let (view, now) = (self.notice(VIEW), self.tick.max(1));
+        // In the dark the commanders know little more than their men.
+        let (view, now) = (self.notice(VIEW).min(self.murk() * 1.5), self.tick.max(1));
         let middle = |o: usize| foes.get(&o).map_or(((o % n) as f32 * PLOT + PLOT / 2.0, (o / n) as f32 * PLOT + PLOT / 2.0), |f| (f.1[0] / f.0, f.1[1] / f.0));
         let mut each = |p: (f32, f32), r: f32, see: &dyn Fn((f32, f32)) -> bool| {
             let at = |v: f32| ((v / PLOT).max(0.0) as usize).min(n - 1);
@@ -146,10 +147,11 @@ impl Sim {
             }
         };
         for p in own.values() {
-            each((p[0], p[2]), view, &|to| { let d = off((p[0], p[2]), to); d < 30.0 || d < view && self.overland(*p, to) });
+            each((p[0], p[2]), view, &|to| { let d = off((p[0], p[2]), to); d < view.min(30.0) || d < view && self.overland(*p, to) });
         }
         for p in self.places.iter().filter(|p| p.kind == places::WATCH && p.owner == team as i8) {
-            each((p.pos[0], p.pos[2]), places::LOOKOUT, &|to| self.watched(team as u8, to.0, to.1));
+            let far = places::LOOKOUT.min(self.murk() * 2.0);
+            each((p.pos[0], p.pos[2]), far, &|to| off((p.pos[0], p.pos[2]), to) < far && self.watched(team as u8, to.0, to.1));
         }
         let keep = MEMORY[self.wits(team) - 1] * 30;
         eyes.sights.retain(|s| eyes.looked[s.plot as usize] != now && s.seen + keep > now);

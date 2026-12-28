@@ -257,7 +257,7 @@ impl Sim {
         let speed = missile(u.kind);
         let time = dist / speed;
         let skill = self.skill(u.team);
-        let spread = 0.02 * dist * skill.scatter;
+        let spread = 0.02 * dist * skill.scatter * self.blur();
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
         let aim = [dx + gone[0] * time * skill.lead + ex, Self::aim_height(t) - from[1], dz + gone[1] * time * skill.lead + ez];

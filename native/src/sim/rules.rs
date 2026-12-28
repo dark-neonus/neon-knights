@@ -2,11 +2,11 @@
 use super::*;
 
 // Balance of castle battles (modes 4 and 5). The lives themselves, N against 2 N, are in `_ready` of battle.gd.
-// Measured without a player: the garrison takes about two lives for each of its own.
+// Measured without a player, 1000 lives: at home the armies wear each other out in about a quarter of an hour.
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
 pub(super) const SIEGE_WAIT: u32 = 1200;
 /// Share of all harm that reaches the castle's own men while they are in it, by race: the elves' castle is open and hard to hold.
-const HOME: [f32; 3] = [0.15, 0.115, 0.135];
+const HOME: [f32; 3] = [0.21, 0.165, 0.2];
 /// Metres before the walls that still count as home.
 const BEFORE: f32 = 70.0;
 /// How much harder they strike there.
@@ -107,7 +107,14 @@ impl Sim {
             }
         }
         let most = counts.iter().map(|c| c.iter().sum::<u32>() as i32).max().unwrap_or(0);
-        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        // Camps send only so many, or no battle would end. Besiegers get none, a garrison few.
+        let keeper = self.owners.first().filter(|_| matches!(self.mode, 4 | 5)).map(|t| *t as usize);
+        let gifts = [0, 1].map(|t| match keeper {
+            Some(k) if k == t => pool[t] / 10,
+            Some(_) => 0,
+            None => pool[t] / 4,
+        });
+        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
         // Who shoots from the walls is there from the beginning.
