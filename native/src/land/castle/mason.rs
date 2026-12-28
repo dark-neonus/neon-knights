@@ -17,6 +17,9 @@ pub(super) struct Strip {
     pub thick: f32,
 }
 
+/// Paving is never raised more than this above the ground at its first point, in metres.
+const PAVE_RAISE: f32 = 0.35;
+
 impl Strip {
     /// Distance to the middle line, and how far along it.
     pub fn near(&self, x: f32, z: f32) -> P {
@@ -221,7 +224,7 @@ impl<'a> Mason<'a> {
     fn pave(&mut self, a: P, b: P, w: f32) {
         let (l, lift) = (far(a, b), 0.01 * (self.t.works.streets.len() % 6) as f32);
         if l < 1.0 {
-            let y = self.ground(a) + 0.07;
+            let y = self.over(&[a, (a.0 - w * 0.6, a.1), (a.0 + w * 0.6, a.1), (a.0, a.1 - w * 0.6), (a.0, a.1 + w * 0.6)]) + 0.07;
             return self.put("D16", a, y, 0.0, [w / 8.0, 1.0, w / 8.0]);
         }
         let n = (l / 8.0).round().max(1.0);
@@ -230,9 +233,17 @@ impl<'a> Mason<'a> {
             let at = |f: f32| toward(a, b, l * (i as f32 + f) / n);
             let (y0, y1) = (self.ground(at(0.0)), self.ground(at(1.0)));
             if (y0 - y1).abs() < 0.12 {
-                self.put(id, at(0.5), y0.max(y1) + lift, deg_of(a, b) - 90.0, [l / n / 8.0, 1.0, w / made]);
+                let (dx, dz) = ((a.1 - b.1) / l * w * 0.45, (b.0 - a.0) / l * w * 0.45);
+                let top = self.over(&[0.0, 0.25, 0.5, 0.75, 1.0].map(|f| at(f)).iter().flat_map(|p| [*p, (p.0 + dx, p.1 + dz), (p.0 - dx, p.1 - dz)]).collect::<Vec<_>>());
+                self.put(id, at(0.5), top.max(y0.max(y1)) + lift, deg_of(a, b) - 90.0, [l / n / 8.0, 1.0, w / made]);
             }
         }
+    }
+
+    /// Height that paving needs to lie above the ground at all these points, else bare earth shows through it.
+    fn over(&mut self, points: &[P]) -> f32 {
+        let y = points.iter().fold(f32::MIN, |m, &p| m.max(self.ground(p)));
+        y.min(self.ground(points[0]) + PAVE_RAISE)
     }
 
     pub fn free(&mut self, a: P, b: P, w: f32) {
