@@ -36,7 +36,7 @@ Use an absolute path for `out.png`. In the running game the Gallery shows every 
 
 ## 3. Where the project stands
 
-- Released: 0.7.0. On `dev`, waiting to become 0.8.0: everything under "Unreleased" in [CHANGELOG.md](../CHANGELOG.md), mainly better fighting, orders of the hero, pikemen, new sieges, sandstorm and mud.
+- Current: 0.8.0 on `dev` (see [CHANGELOG.md](../CHANGELOG.md)); `main` holds 0.7.0-dev until the next merge.
 - Last full test run: 64 passed, 0 failed, 3 skipped on purpose.
 - Branches `r9/humans`, `r9/elves`, `r9/undead` hold a first remake of 21 foot soldiers. **Rejected: do not merge.** `r9/knight` holds a trial (section 4). All other `r7`, `r8`, `r9` branches are old.
 

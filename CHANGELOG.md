@@ -2,7 +2,7 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
-## Unreleased (0.8.0)
+## 0.8.0 (2026-12-28)
 
 ### Added
 - New look for every unit of all three peoples, after drawings of their own: new helmets, armour, weapons, shields and faces in calm dark colours. Ghosts can be seen through.
