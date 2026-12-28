@@ -678,6 +678,13 @@ mod wall_tests {
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         s.level = 3;
+        // As in the game, where the land and the buildings' shapes stop shots, not their coarse outlines. The shapes
+        // themselves come from the game's models, which tests do not have: one far plate stands for them.
+        let mut plate = s.terrain.works.pieces[0].clone();
+        (plate.pos, plate.yaw, plate.scale) = ([0.0, 900.0, 0.0], 0.0, [1.0; 3]);
+        let shape = std::collections::HashMap::from([("far".to_string(), vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0f32]])]);
+        s.solid = std::sync::Arc::new(crate::land::solid::Solid::build(s.terrain.size, &shape, std::slice::from_ref(&plate), |_| "far".to_string()));
+        assert!(!s.solid.is_empty());
         s.start(&m.flags, [150; 2], &[0.35, 0.2, 0.3, 0.0, 0.15], [400; 2], 1e9);
         let own = s.owners[0];
         for u in s.units.iter_mut().filter(|u| u.team != own) {
