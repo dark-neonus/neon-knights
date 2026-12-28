@@ -26,7 +26,7 @@ const UNITS := {
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
 	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U04": "Flat bolts that pierce armour. Slow to load.", "U05": "Heavy armour, hard blows, slow feet.",
-	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Fast, and twice as deadly at full gallop.",
+	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Gathers speed slowly and turns wide. At full gallop rides men down. Good in the open, poor among trees.",
 	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball.",
 	"U14": "Jump to fly. A blow in the air is a dash through their ranks that nothing stops.", "U15": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.", "U16": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.",
 	"U17": "A long pike and a shield as tall as a man. Stops riders from the front. Slow, and weak from the side."}

@@ -86,6 +86,9 @@ impl Sim {
 
     /// Alone with an enemy at his side a pikeman can hardly use the pike.
     pub(super) fn cramped(&self, u: &Unit, t: &Unit) -> f32 {
+        if u.kind == RIDER && self.terrain.woody(u.pos[0], u.pos[2]) {
+            return horse::IN_WOOD;
+        }
         if u.kind != PIKEMAN || matches!(t.kind, RIDER | MOUNTED | BEAST) || gap(t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) > CLOSE[0] {
             return 1.0;
         }
@@ -142,8 +145,10 @@ impl Sim {
         if let Some(p) = from {
             let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
             let l = dx.hypot(dz).max(0.01);
-            let ahead = (dx * u.yaw.sin() + dz * u.yaw.cos()) / l;
-            let left = (dx * u.yaw.cos() - dz * u.yaw.sin()) / l;
+            // In the saddle the player's shield goes with his eyes, not with the horse.
+            let look = if mine && horse::mounted(u.kind) { self.player.input.yaw } else { u.yaw };
+            let ahead = (dx * look.sin() + dz * look.cos()) / l;
+            let left = (dx * look.cos() - dz * look.sin()) / l;
             facing = left.atan2(ahead);
             // A raised shield stops what comes from the front; one in ten finds a gap, or bowmen and a wall would stand there for ever.
             let raised = !mine && !bare && u.guard > 0.0 && (groups::bears(u.kind) || u.kind == HERO) && ahead > 0.3 && roll < 0.9;

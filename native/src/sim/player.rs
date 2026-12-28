@@ -1,6 +1,9 @@
 //! What the player does: entering, walking, fighting.
 use super::*;
 
+/// How much quicker a horse turns under the player than under a soldier.
+const PLAYER_NIMBLE: f32 = 1.4;
+
 impl Player {
     /// Share of the weapon's harm that the blow under way does.
     fn blow(&self) -> f32 {
@@ -111,6 +114,7 @@ impl Sim {
         u.cooldown -= DT;
         u.stun -= DT;
         u.poise -= DT;
+        let head = u.yaw;
         u.yaw = input.yaw;
         let stunned = u.stun > 0.0;
         let p = &mut self.player;
@@ -130,7 +134,7 @@ impl Sim {
         let riding = self.player.horse;
         let speared = if riding && u.stun <= 0.0 { self.piked(&u) } else { None };
         if speared.is_some() {
-            (u.vel, u.stun) = ([0.0; 2], PIKE[2]);
+            (u.vel, u.stun, u.gait) = ([0.0; 2], PIKE[2], 0.0);
         }
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
@@ -218,6 +222,7 @@ impl Sim {
             u.strike = -1.0;
         }
         let mut landing = 0.0;
+        let mut ridden = vec![];
         // On a ladder and on the back of a beast he does not walk on the ground.
         let held = if u.ladder != 0 {
             let yaw = u.yaw;
@@ -234,14 +239,24 @@ impl Sim {
         } else {
         let push = self.crowd(i, &u, def.wide.min(1.0));
         let grip = if self.player.air > 0.0 { 2.0 } else if riding { 4.0 } else { 12.0 };
-        for a in 0..2 {
-            u.vel[a] += (input.walk[a] * pace + push[a] * 3.0 - u.vel[a]) * (grip * DT);
+        // A horse of flesh is steered, not turned: the ghost horse of a hero goes as he does.
+        let horse = horse::mounted(u.kind);
+        if horse {
+            u.yaw = head;
+            self.rein(&mut u, input, pace);
+            horse::jostle(&mut u, push);
+            self.meet(i, &mut u, &mut ridden);
+        } else {
+            for a in 0..2 {
+                u.vel[a] += (input.walk[a] * pace + push[a] * 3.0 - u.vel[a]) * (grip * DT);
+            }
         }
         if input.jump && self.player.air <= 0.0 && !stunned {
             self.player.fall = 4.4;
         }
         let terrain = self.terrain.clone();
-        let walk = u.vel;
+        let walk = if horse { [u.vel[0] + push[0] * 3.0, u.vel[1] + push[1] * 3.0] } else { u.vel };
+        let from = u.pos;
         let grounded = self.player.air <= 0.0 && self.player.fall <= 0.0;
         let shut = &self.shut[u.team as usize];
         let solid = self.solid.clone();
@@ -290,11 +305,22 @@ impl Sim {
         if u.deck != NONE && u.pos[1] - terrain.works.decks[u.deck as usize].height(u.pos[0], u.pos[2]) > 2.5 {
             u.deck = NONE; // higher up than any soldier gets
         }
+        if horse {
+            horse::bumped(&mut u, from, walk, if wades(&terrain, &from) { WADE } else { 1.0 });
+        }
         }
         if u.anim >= ANIM_HIT && !stunned || u.anim < ANIM_HIT && (u.anim < ANIM_ATTACK || u.anim_t > ATTACK_TIME) {
             u.anim = if u.vel[0].hypot(u.vel[1]) > 0.6 { ANIM_RUN } else { ANIM_IDLE };
         }
+        if horse::mounted(u.kind) && u.anim == ANIM_RUN {
+            u.anim_t -= DT * (1.0 - (u.vel[0].hypot(u.vel[1]) / def.speed).clamp(0.3, 1.15));
+        }
         self.units[i] = u;
+        for (_, act) in ridden {
+            if let men::Act::Trample(to, dir) = act {
+                self.trample(i as u32, to, dir);
+            }
+        }
         if landing > 0.0 {
             self.hurt(i, landing, None, NONE);
         }
@@ -332,6 +358,24 @@ impl Sim {
                 self.units[j].shove = self.units[j].shove.map(|v| v * 1.6);
             }
         }
+    }
+
+    /// The keys as reins. Forward follows the eyes; to the sides it is pulled round from where it heads; back stops it, then backs.
+    fn rein(&self, u: &mut Unit, input: Input, pace: f32) {
+        let (sy, cy) = input.yaw.sin_cos();
+        let (ahead, side) = (input.walk[0] * sy + input.walk[1] * cy, input.walk[1] * sy - input.walk[0] * cy);
+        let (s, c) = u.yaw.sin_cos();
+        let v = u.vel[0] * s + u.vel[1] * c;
+        if ahead < -0.3 {
+            // Rein in; at a stand it steps back.
+            let v = if v > 0.2 { (v - 11.0 * DT).max(0.0) } else { (v - 3.0 * DT).max(-2.0) };
+            (u.vel, u.gait) = ([s * v, c * v], 0.0);
+            return;
+        }
+        let pull = side.abs() > 0.3;
+        let to = if pull { u.yaw - 1.2 * side.signum() } else { input.yaw };
+        let urge = if ahead > 0.3 { if pull { 0.8 } else { 1.0 } } else if pull { 0.45 } else { 0.0 };
+        horse::gallop(u, [to.sin() * urge, to.cos() * urge], pace, PLAYER_NIMBLE);
     }
 
     /// The player ends his life, whatever protects him.

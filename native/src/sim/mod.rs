@@ -21,6 +21,7 @@ pub mod probe;
 mod combat;
 pub mod groups;
 mod grid;
+mod horse;
 use grid::{Grid, Sides};
 mod men;
 pub use men::crew;
@@ -289,6 +290,8 @@ pub struct Unit {
     pub fear: f32,
     /// Seconds a rider goes straight on after a blow, before he turns.
     pass: f32,
+    /// Seconds a horse has been at a gallop.
+    pub gait: f32,
     /// Speed upwards of a man thrown into the air.
     pub fly: f32,
     /// Ladder he is on, from 1, and how far up.

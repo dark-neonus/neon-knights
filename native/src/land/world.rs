@@ -469,6 +469,12 @@ impl Terrain {
         }
     }
 
+    /// Do trees and rocks stand close about that place?
+    pub fn woody(&self, x: f32, z: f32) -> bool {
+        let (c, n) = (self.cell(x, z) as i32, self.n as i32);
+        [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n].iter().map(|k| self.trunks.get((c + k) as usize).map_or(0, |t| t.len())).sum::<usize>() >= 3
+    }
+
     /// Direction for a man who goes by `d`, led around the next round obstacle on the side that is open.
     pub fn around(&self, p: &[f32; 3], d: [f32; 2]) -> [f32; 2] {
         let (c, n) = (self.cell(p[0], p[2]) as i32, self.n as i32);
