@@ -244,7 +244,7 @@ func _won() -> float:
 func _look() -> void:
 	_match = sim.match_state()
 	army.show_flags(_match.flags)
-	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces()})
+	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces(), "painted": world._maps.get("path_map") if world is WorldView else null})
 	hud.survey(sim.soldiers(0), sim.soldiers(1))
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
 	hud.chart.sites = _sites

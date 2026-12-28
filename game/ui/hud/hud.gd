@@ -303,7 +303,7 @@ func update(s: Dictionary) -> void:
 func learn(about: Dictionary) -> void:
 	known = true
 	set_race(about.race)
-	chart.ground(about.heights, about.size, about.pieces, "battle")
+	chart.ground(about.heights, about.size, about.pieces, "battle", about.get("painted"))
 	land = {"bases": [], "castles": []}
 	for b: Vector3 in about.bases: land.bases.append(Vector2(b.x, b.z))
 	var count := [0, 0]

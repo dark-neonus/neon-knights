@@ -6,6 +6,12 @@ const SMALL := 272.
 const LARGE := 900.
 const VIEW := 560.            # metres shown by the small map
 const EDGE := 14. / 288.      # the frame's bar, as a share of its picture
+## Metres of the castle's pieces on the map as [long, wide]; `long` follows the piece's scale along x. Walls are drawn wider than built, to be read.
+const BOLD := 1.4                 # walls and houses are drawn this much thicker than given, for the small map
+const WALLS := {"B01": [15., 8.], "B02": [15., 8.], "B03": [15., 9.], "B04": [15., 8.], "B05": [18., 12.]}
+const TOWERS := {"B07": 6.5, "B09": 7.}   # radius
+const HOUSES := {"B10": [8., 8.], "B11": [9., 7.], "B12": [10., 8.], "B13": [10., 8.], "B23": [28., 24.], "B24": [10., 16.], "B25": [16., 12.], "B26": [14., 10.], "B27": [14., 10.]}
+const ROOFS := {"human": Color("8a4b36"), "elf": Color("6e8f7a"), "necropolis": Color("574a5e")}
 const TONES := {"human": [Color("46603a"), Color("b49a62"), Color("e6dcc0")], "elf": [Color("2f5a34"), Color("86984f"), Color("dcdca4")], "necropolis": [Color("3b4438"), Color("77705e"), Color("b9b1a0")]}
 
 var race := "human"
@@ -60,8 +66,9 @@ func place(to: int, screen: Vector2) -> void:
 	_frame.queue_redraw()
 
 
-## Colours by height, light from the upper left, water, trees and walls. Takes some 40 ms, once per battle.
-func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: String) -> void:
+## Colours by height, light from the upper left, water, then from the painted ground the woods and roads, and the walls and houses
+## of the castles. Takes some tenths of a second, once per battle.
+func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: String, painted: Texture2D = null) -> void:
 	if key == _made or heights.is_empty(): return
 	_made = key
 	_world = world
@@ -69,27 +76,62 @@ func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: Strin
 	var top := 1.
 	for h in heights: top = maxf(top, minf(h, 60.))
 	var tone: Array = TONES[race]
+	var mask: Image = painted.get_image() if painted else null # red: roads, green: woods
+	if mask: mask.resize(n, n, Image.INTERPOLATE_BILINEAR)
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
 	for z in n:
 		for x in n:
 			var h := heights[z * n + x]
 			var c: Color
-			if h < 0.: c = Color("3d6a7c").lerp(Color("1d3b4c"), clampf(-h / 4., 0., 1.))
+			if h < -.2: c = Color("3d7287").lerp(Color("1c3a52"), clampf(-h / 4., 0., 1.))
 			else:
 				var k := clampf(h / top, 0., 1.)
 				c = (tone[0] as Color).lerp(tone[1], k * 2.) if k < .5 else (tone[1] as Color).lerp(tone[2], k * 2. - 1.)
 				var slope := heights[z * n + mini(x + 1, n - 1)] - heights[z * n + maxi(x - 1, 0)] + heights[mini(z + 1, n - 1) * n + x] - heights[maxi(z - 1, 0) * n + x]
+				if mask:
+					var m := mask.get_pixel(x, z)
+					c = c.lerp(Color("1d2e1f"), clampf(m.g * 1.3, 0., .75)).lerp(Color("c3a772"), clampf(m.r * 1.5, 0., .85))
 				c = c.lightened(clampf(slope * .05, 0., .4)) if slope > 0. else c.darkened(clampf(-slope * .06, 0., .5))
-				if h < 1.4: c = c.lerp(Color("c9b98a"), .45)
+				if h < .9: c = c.lerp(Color("c9b98a"), .45)
 			img.set_pixel(x, z, c)
 	img.resize(n * 4, n * 4, Image.INTERPOLATE_CUBIC)
 	var k := n * 4 / world
-	for p: Dictionary in pieces: # walls and houses
-		var big: bool = p.id == "B18" or p.id == "B20"
-		var r := (4.5 if big else 1.7) * k
-		img.fill_rect(Rect2i(Vector2i((Vector2(p.pos.x, p.pos.z) * k - Vector2(r, r)).round()), Vector2i(Vector2.ONE * maxf(2., 2. * r))), Color("2b2622") if p.id in ["B01", "B02", "B03", "B04"] else Color("6b4a38"))
+	for pass_ in 2: # houses first, the walls over them; each dark round a lighter middle
+		for p: Dictionary in pieces:
+			var at := Vector2(p.pos.x, p.pos.z) * k
+			var yaw := deg_to_rad(p.yaw)
+			var along := Vector2(cos(yaw), -sin(yaw))
+			if pass_ == 0 and HOUSES.has(p.id):
+				var d: Array = HOUSES[p.id]
+				_bar(img, at, along, d[0] * BOLD * k, d[1] * BOLD * k, Color("1e1916"))
+				_bar(img, at, along, (d[0] * BOLD - 4.) * k, (d[1] * BOLD - 4.) * k, ROOFS[race])
+			elif pass_ == 1 and WALLS.has(p.id):
+				var d: Array = WALLS[p.id]
+				var long: float = d[0] * p.scale.x + 1.
+				_bar(img, at, along, long * k, d[1] * BOLD * k, Color("191614"))
+				_bar(img, at, along, long * k, d[1] * BOLD * .4 * k, Color("e8c98a") if p.id == "B05" else Color("a9a295"))
+			elif pass_ == 1 and (TOWERS.has(p.id) or p.id in ["B18", "B20"]):
+				var r: float = TOWERS.get(p.id, 16. if p.id == "B18" else 11.) * k
+				_disc(img, at, r, Color("191614"))
+				_disc(img, at, r * .6, ROOFS[race].lightened(.25))
 	img.generate_mipmaps()
 	_ground = ImageTexture.create_from_image(img)
+
+
+## A filled strip on the ground picture, `long` and `wide` in its pixels, lying along `along`.
+func _bar(img: Image, at: Vector2, along: Vector2, long: float, wide: float, tone: Color) -> void:
+	var across := along.orthogonal()
+	for i in range(int(long / .8) + 1):
+		var from := at + along * (minf(i * .8, long) - long * .5)
+		for j in range(int(wide / .8) + 1):
+			var q := Vector2i((from + across * (minf(j * .8, wide) - wide * .5)).floor())
+			if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height(): img.set_pixelv(q, tone)
+
+
+func _disc(img: Image, at: Vector2, r: float, tone: Color) -> void:
+	for y in range(int(-r), int(r) + 1):
+		var half := sqrt(maxf(r * r - y * y, 0.))
+		img.fill_rect(Rect2i(int(at.x - half), int(at.y) + y, int(half * 2.) + 1, 1), tone)
 
 
 func update(s: Dictionary, delta: float) -> void:
