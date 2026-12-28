@@ -35,6 +35,8 @@ pub mod places;
 mod rules;
 mod save;
 mod sight;
+mod summon;
+pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
 #[cfg(test)]
 mod tests;
 
@@ -136,7 +138,7 @@ const QUAKE: f32 = 3.0;
 
 /// Speed of what he shoots.
 fn missile(kind: u8) -> f32 {
-    match kind { 3 => 66.0, FIRE_MAGE => 44.0, _ => 44.0 }
+    match kind { 3 => 66.0, THROWER => 18.0, SUMMONER => 30.0, FIRE_MAGE => 44.0, _ => 44.0 }
 }
 
 /// The hero (U12): the player, or one bot of the enemy.
@@ -168,7 +170,7 @@ pub fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
 }
 
 /// Number of kinds. After the hero: general, flyer, peasant man and woman, the general while he rides, and the pikeman (model U17).
-pub const KINDS: usize = 18;
+pub const KINDS: usize = 21;
 pub const MOUNTED: u8 = 16;
 pub const PIKEMAN: u8 = 17;
 /// A pike stops a rider this far off, so fast, and then: seconds he is dazed, harm against a blow of the pike.
@@ -195,6 +197,10 @@ pub const DEFS: [UnitDef; KINDS] = [
     d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
     body(d(200.0, 0.35, 9.0, 45.0, 1.0, 2.8, false, 0.1, 1.0), 2.7, 0.6, 0.9),
     d(135.0, 0.30, 4.2, 34.0, 1.9, 4.0, false, 0.25, 1.0),
+    // U19 summoner, then his summoned fighter and thrower: weak and fast.
+    d(70.0, 0.05, 5.6, 14.0, 2.8, 26.0, true, 0.0, 1.0),
+    body(d(35.0, 0.0, 8.1, 8.0, 0.7, 1.6, false, 0.0, 1.0), 1.3, 0.35, 0.0),
+    body(d(35.0, 0.0, 8.1, 7.0, 2.6, 22.0, true, 0.0, 1.0), 1.3, 0.35, 0.0),
 ];
 
 /// What a level of difficulty changes about the enemy.
@@ -327,6 +333,12 @@ pub struct Unit {
     spell: f32,
     /// How the enemy's hero is drawn: 0 on foot, `ON_HORSE`, `WITH_WINGS`.
     pub look: u8,
+    /// A summon: his summoner, that one's seed, and seconds he lasts while he never fights.
+    lord: u32,
+    lord_seed: u32,
+    /// Seconds since that one fell.
+    gone: f32,
+    fade: f32,
 }
 pub const WITH_WINGS: u8 = 1;
 pub const ON_HORSE: u8 = 2;
@@ -348,6 +360,8 @@ pub struct Arrow {
     pierce: bool,
     /// Whom it has already gone through, from 1, with the relic of piercing.
     through: u32,
+    /// What it looks like: 0 arrow, 1 stone, 2 hammer, 3 bone, 4 a summoner's bolt.
+    pub look: u8,
     /// Height it was shot from.
     from: f32,
     /// The player's: how well it was let go, see `Player::grade`.
@@ -390,6 +404,7 @@ pub enum What {
     Place,      // a place of places.rs changes hands; a: its number, b: new owner
     Champion,   // the enemy's hero; a: 0 appears, 1 falls, 2 returns, b: team
     Parry,      // the player parried a blow; pos: the attacker
+    Summon,     // one summon appears; a: his number in the call, b: team
 }
 
 #[derive(Clone, Copy)]
@@ -999,7 +1014,7 @@ impl Sim {
             }
             let threat = if n > 0.0 { (at.0 / n, at.1 / n) } else { (castle.centre.0 + castle.turn.0 * 200.0, castle.centre.1 + castle.turn.1 * 200.0) };
             let far = |k: usize| (castle.posts[k].at.0 - threat.0).hypot(castle.posts[k].at.1 - threat.1);
-            let shooter = |u: &Unit| u.alive && u.team == team && u.squad != NONE && DEFS[u.kind as usize].ranged;
+            let shooter = |u: &Unit| u.alive && u.team == team && u.squad != NONE && u.kind != SUMMONER && DEFS[u.kind as usize].ranged;
             let all = self.units.iter().filter(|u| shooter(u)).count();
             let mut wanted = (all as f32 * share) as usize;
             if self.game.as_ref().is_some_and(|m| m.schemes.get(team as usize).is_some_and(|s| s.kind == mind::HUNT)) {
@@ -1203,7 +1218,7 @@ impl Sim {
     }
 
     pub fn alive(&self) -> usize {
-        self.units.iter().filter(|u| u.alive && !civil(u)).count()
+        self.units.iter().filter(|u| u.alive && soldier(u)).count()
     }
 
     /// A closed gate costs as much as a detour.
@@ -1268,6 +1283,7 @@ impl Sim {
         self.shot = false;
         self.step_champion();
         self.step_magic();
+        self.step_summons();
         // Whoever takes a basket has it to himself at once.
         if let Some(u) = self.units.get(self.player.id as usize).filter(|u| u.mount != 0 && u.rung.abs() >= 2.0) {
             self.man_baskets(u.mount - 1);

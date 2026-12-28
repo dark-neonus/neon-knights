@@ -141,7 +141,7 @@ impl Sim {
     fn man_engines(&mut self) {
         // The last men of an army leave the engines and go themselves.
         let mut men = [0u32; 2];
-        self.units.iter().filter(|u| u.alive && !civil(u)).for_each(|u| men[u.team as usize] += 1);
+        self.units.iter().filter(|u| u.alive && soldier(u)).for_each(|u| men[u.team as usize] += 1);
         let last = [0, 1].map(|t| self.game.as_ref().is_some_and(|m| men[t] < 12 && m.pool[t] <= 0 || m.schemes.get(t).is_some_and(|s| s.kind == mind::HUNT)));
         for k in 0..self.engines.len() {
             let e = self.engines[k];

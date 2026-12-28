@@ -184,10 +184,11 @@ impl Sim {
             away = [-dx / l, -dz / l];
         }
         let small = def.scale < 2.0 && kind_of != BEAST;
+        let light = foe_kind == Some(THROWER); // a thrown stone neither shoves nor staggers
         let down = damage >= KNOCKDOWN_DAMAGE * def.scale * def.scale && small && !matches!(kind_of, RIDER | MOUNTED) && !blocked && !mine;
-        let stagger = !blocked && u.poise <= 0.0 && small;
+        let stagger = !blocked && u.poise <= 0.0 && small && !light;
         // Metres the blow carries him: a shield block shifts him, a clean hit drives him back, a heavy one throws him.
-        let far = if !small { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
+        let far = if !small || light { 0.0 } else if down { 2.4 } else if blocked { 0.25 } else if stagger { (0.5 + damage * 0.015).min(1.3) } else { 0.3 } / def.scale;
         u.shove = away.map(|a| a * far * SHOVE_DRAG);
         if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
             t.harm[1 - u.team as usize][k as usize] += dmg.min(u.hp.max(0.0));
@@ -218,10 +219,12 @@ impl Sim {
             let grade = std::mem::replace(&mut self.player.grade, 1);
             let stopped = blocked || def.armour >= 0.4 && grade < 2;
             self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: if stopped { 3.0 } else { grade as f32 } });
-            self.player.kills += dead as u32;
+            self.player.kills += (dead && !matches!(kind, MINION | THROWER)) as u32;
         }
         if dead {
-            self.feast(by);
+            if !matches!(kind, MINION | THROWER) {
+                self.feast(by);
+            }
             let killer = self.units.get(by as usize).map_or(-1.0, |k| groups::named(k.kind) as f32);
             self.events.push(Event { what: What::Death, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
             self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
@@ -258,14 +261,14 @@ impl Sim {
                 }
             }
             let u = &mut self.units[i];
-            if !civil(u) {
+            if soldier(u) {
                 self.kills[1 - team as usize] += 1;
                 if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
                     t.kills[1 - team as usize][k as usize] += 1;
                 }
             }
             self.corpses.push_back(i as u32);
-            if self.reinforce {
+            if self.reinforce && !matches!(kind, MINION | THROWER) {
                 let b = self.base[team as usize];
                 self.spawn(team, kind, b.0, b.1, 25.0);
             }
@@ -304,6 +307,7 @@ impl Sim {
             life: 6.0,
             by,
             fire,
+            look: match u.kind { THROWER => 1 + (self.races[u.team as usize] % 3) as u8, SUMMONER => 4, _ => 0 },
             blast: MAGE_FIRE[0],
             pierce: u.kind == 3,
             through: 0,

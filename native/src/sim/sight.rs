@@ -125,14 +125,17 @@ impl Sim {
     /// How brightly magic shines in his hands: a mage or hero at a spell, or the player with a fireball ready.
     fn casting(&self, i: usize) -> f32 {
         let u = &self.units[i];
-        if !u.alive || !matches!(u.kind, FIRE_MAGE | ICE_MAGE | HERO) && !self.on_ghost(i) {
+        if !u.alive || !matches!(u.kind, FIRE_MAGE | ICE_MAGE | HERO | SUMMONER) && !self.on_ghost(i) {
             return 0.0;
         }
         let ghost = if self.on_ghost(i) { GHOST } else { 0.0 };
         let own = i as u32 == self.player.id;
         let fire = u.kind == FIRE_MAGE || own && u.kind == HERO && self.player.item == 3;
         let ready = u.cooldown <= 0.0 && self.player.wait[3] <= 0.0;
-        if self.hero_of(i as u32).is_some_and(|h| self.magic.heroes[h].unseen > 0.0) {
+        if u.kind == SUMMONER {
+            // His hands shine while the call goes out.
+            if u.spell > CALL_WAIT - FLARE { 1.0 } else { ghost }
+        } else if self.hero_of(i as u32).is_some_and(|h| self.magic.heroes[h].unseen > 0.0) {
             0.0
         } else if self.hero_of(i as u32).is_some_and(|h| self.tick < self.light.flares[h]) {
             1.0

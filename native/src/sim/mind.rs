@@ -118,7 +118,7 @@ impl Sim {
         }
         let mut bands = vec![Band::default(); m.squads.len()];
         let mut alive = [0u32; 2];
-        for u in self.units.iter().filter(|u| u.alive && !civil(u)) {
+        for u in self.units.iter().filter(|u| u.alive && soldier(u)) {
             alive[u.team as usize] += 1;
             if u.squad != NONE {
                 let b = &mut bands[u.squad as usize];
