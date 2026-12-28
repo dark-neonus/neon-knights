@@ -114,6 +114,12 @@ impl Sim {
 
     /// Where the side without a castle waits: several places around the enemy's one, a short walk from it
     /// and out of bow shot of its walls. None: both sides have a castle, or neither.
+    /// Camps of the besiegers and their engines (kind, x, z), for the tests of the maps.
+    #[cfg(test)]
+    pub(crate) fn siege_places(&self) -> (Vec<(f32, f32)>, Vec<(u8, f32, f32)>) {
+        (self.camps.as_ref().map_or(vec![], |c| c.1.clone()), self.engines.iter().map(|e| (e.kind, e.pos[0], e.pos[2])).collect())
+    }
+
     pub(super) fn pitch_camps(&self) -> Option<(u8, Vec<(f32, f32)>)> {
         let team = (0..2u8).find(|t| !self.owners.contains(t))?;
         let t = &self.terrain;
@@ -142,8 +148,8 @@ impl Sim {
         };
         let all: Vec<(f32, f32)> = (0..32).filter_map(|k| {
             let (sin, cos) = (k as f32 * std::f32::consts::TAU / 32.0).sin_cos();
-            (0..60).map(|n| (c.half + clear * 0.5 + n as f32 * 4.0, ())).map(|(r, _)| (c.centre.0 + sin * r, c.centre.1 + cos * r))
-                .take_while(|q| (q.0 - c.centre.0).hypot(q.1 - c.centre.1) < c.half + clear + 70.0).find(|q| off(*q) >= clear && open(*q) && near(*q))
+            (0..60).map(|n| ((c.half + clear * 0.5).max(t.stand) + n as f32 * 4.0, ())).map(|(r, _)| (c.centre.0 + sin * r, c.centre.1 + cos * r))
+                .take_while(|q| (q.0 - c.centre.0).hypot(q.1 - c.centre.1) < (c.half + clear + 70.0).max(t.stand + 90.0)).find(|q| off(*q) >= clear && open(*q) && near(*q))
         }).collect();
         // First the side of the old base, then always the one farthest from those already taken.
         let base = self.base[team as usize];
