@@ -10,7 +10,7 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
 const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L07", "The Narrows"], ["L08", "Drowned Marsh"], ["L09", "Great Steppe"],
 	["L03", "Canyon Castle"], ["L05", "Mountain Fortress"], ["L06", "Lake Castle"], ["L03D", "Canyon Castle"], ["L05D", "Mountain Fortress"], ["L06D", "Lake Castle"], ["L04", "Two Kingdoms"]]
@@ -20,7 +20,8 @@ const LAND_ABOUT := {"L01": "A fair valley: every kind of soldier finds work her
 	"L06": "Archers and flyers do well; wading men are easy targets.", "L07": "Shield walls and mages decide; riders cannot get around.", "L08": "Light foot, archers and flyers do well; the heavy are slow.",
 	"L09": "Riders and giants rule; archers have no cover."}
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
-	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"]]
+	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"],
+	["W16", "Racing clouds"], ["W17", "Far storm"], ["W18", "Morning fog"], ["W19", "Moonlit frost"], ["W20", "Ash storm"], ["W21", "Moonless night"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const PLACE := {"M04": ["L03D", "L05D", "L06D"], "M05": ["L03", "L05", "L06"], "M06": ["L04", "L09"]} # the lands of these kinds of battle, the others are fought on the open ones
 const CASTLES := ["L03", "L03D", "L04", "L05", "L05D", "L06", "L06D"]
@@ -152,6 +153,9 @@ func _choice(key: String, list: Array, place: Callable, style: String, font_size
 			options[key] = id
 			keep = key
 			if key == "mode": _fit_map()
+			if key == "weather": # nights by nature bring their hour, which may be changed
+				muster.hour = WeatherPresets.default_hour(id)
+				for c: Callable in refresh: c.call()
 			preview.display(options)
 			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
 		b.toggle_mode = true
@@ -174,6 +178,19 @@ func _slider(key: String, caption: String, y: float, low: float, high: float, st
 var refresh: Array[Callable] = []
 
 
+## The hour the battle begins, in half hours, and whether it goes on; beside the word "Weather".
+func _time_row(sheet: Control) -> void:
+	var at := func() -> float: return muster.hour if muster.hour >= 0.0 else WeatherPresets.default_hour(options.weather)
+	var clock := func(h: float) -> String: return "%02d:%02d" % [int(h), int(roundf(fposmod(h, 1.0) * 60.0))]
+	var s := _rail(Rect2(220, 636, 360, 40), 0.0, 23.5, .5, at.call(), sheet)
+	var l: Label = sheet.write(clock.call(at.call()), Vector2(600, 642), 26, Kit.bold)
+	s.value_changed.connect(func(v: float) -> void: muster.hour = v; l.text = clock.call(v))
+	refresh.push_back(func() -> void: s.set_value_no_signal(at.call()); l.text = clock.call(at.call()); s.queue_redraw())
+	var passes: Button = Tick.make(race, "Time passes", muster.day_cycle, 230)
+	_put(passes, Vector2(720, 634), sheet)
+	passes.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
+
+
 func _setup_page() -> void:
 	refresh.clear()
 	var sheet := _board(Rect2(30, 30, 1020, 1020)) # read from the top: kind of battle, land, weather, armies
@@ -194,12 +211,10 @@ func _setup_page() -> void:
 		land.caption = "Land %d" % options.seed
 		land.queue_redraw())
 	sheet.write("Weather", Vector2(70, 642), 27, Kit.title)
-	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 5) * 178, 678 + (i / 5) * 36, 172, 34), "token", 18, sheet, Callable())
-	sheet.write("Armies", Vector2(70, 800), 27, Kit.title)
-	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 794, 330, 50), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
-	var cycle: Button = Tick.make(race, "Day and night", muster.day_cycle, 230)
-	_put(cycle, Vector2(690, 796), sheet)
-	cycle.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
+	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 7) * 128, 682 + (i / 7) * 38, 124, 35), "token", 15, sheet, Callable())
+	_time_row(sheet)
+	sheet.write("Armies", Vector2(70, 808), 27, Kit.title)
+	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 804, 330, 46), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
 	if muster.heroes[1]: _slider("might", "Enemy hero", 854, 50, 300, 10, sheet, func(v: float) -> String: return "%d%% strong" % v)
 	if options.mode == "M01": _slider("limit", "Score to win", 904, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
 	elif options.mode in ["M04", "M05"]:

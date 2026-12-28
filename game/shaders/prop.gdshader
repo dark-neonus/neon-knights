@@ -19,6 +19,7 @@ uniform float trunk_dark = 0.0;
 varying vec3 tone;
 varying float up;
 
+#include "res://shaders/cloud.gdshaderinc"
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	float r = fract(sin(dot(floor(o.xz), vec2(12.9, 78.2))) * 437.5);
@@ -29,6 +30,7 @@ void vertex() {
 	float t = TIME * 3.0 + o.x + o.z;
 	VERTEX.z += UV2.x * (0.30 * sin(t - VERTEX.x * 2.6) + 0.10 * sin(t * 2.3 - VERTEX.x * 5.0 + VERTEX.y * 2.0));
 	up = normalize(MODEL_NORMAL_MATRIX * NORMAL).y;
+	cloud = cloud_over((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -39,4 +41,5 @@ void fragment() {
 	ALBEDO = mix(c, vec3(0.82, 0.86, 0.92), snow * mix(smoothstep(0.42, 0.78, up), 0.85 * smoothstep(-0.55, 0.25, up), leafy) * (1.0 - min(glow, 1.0)));
 	ROUGHNESS = mix(0.92, 0.75, wet);
 	SPECULAR = 0.18;
+	LIT(SPECULAR, 0.0, vec3(0.0));
 }

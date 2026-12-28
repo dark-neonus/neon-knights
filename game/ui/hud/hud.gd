@@ -32,6 +32,11 @@ var frames: Control
 var bars_text: Control             # unit, health, healing packs
 var items: Control
 var top_text: Control              # scores, time
+var clock: Control                 # the hour of the day
+var hour := -1.0:
+	set(h):
+		if clock and int(h * 60.0) != int(hour * 60.0): clock.queue_redraw()
+		hour = h
 var strip: TextureRect
 var marks: Array[Dictionary] = []     # flags and castles under the compass: {node, tick, wide, x, flag or castle; a flag over a keep also has keep}
 var marked := 0                         # flags and castles they were made for
@@ -101,6 +106,7 @@ func _ready() -> void:
 	bars_text = _layer(_draw_bars_text)
 	items = _layer(_draw_items)
 	top_text = _layer(_draw_top_text)
+	clock = _layer(_draw_clock)
 	beast_frame = _layer(func() -> void:
 		beast_frame.draw_texture_rect(Kit.pic(race, "trough"), Rect2(_beast_at(), TROUGH), false)
 		Kit.text(beast_frame, Kit.bold, _beast_at() + Vector2(14, 7), "Your beast", 19, skin.light, Kit.LEFT, 6))
@@ -181,6 +187,38 @@ func _beast_at() -> Vector2: return _mana_at() + Vector2(0, -36. if state.has("m
 func _top_at() -> Vector2: return Vector2(roundf(size.x * .5 - TOP.x * .5), 4)
 
 
+const DIAL := 27.0 # radius of the clock's face
+
+## A little dial left of the compass: noon at the top, sun and moon opposite on their round, the hour under it.
+func _draw_clock() -> void:
+	if hour < 0.0: return
+	var at := Vector2(_top_at().x - DIAL - 26.0, DIAL + 14.0)
+	var night := WeatherPresets.night_at(hour)
+	var ink: Color = skin.ink; var gold: Color = skin.accent
+	clock.draw_circle(at, DIAL + 6.0, ink, true, -1.0, true)
+	match race: # the frame of each people
+		"elf":
+			for k in 2: # leaves above and below
+				var d := Vector2(0, -1 if k == 0 else 1)
+				clock.draw_colored_polygon(PackedVector2Array([at + d * (DIAL + 15.0), at + d.rotated(.32) * (DIAL + 4.0), at + d.rotated(-.32) * (DIAL + 4.0)]), gold.darkened(.25))
+		"necropolis":
+			for k in 6:
+				var d := Vector2.UP.rotated(k * TAU / 6.0)
+				clock.draw_colored_polygon(PackedVector2Array([at + d * (DIAL + 13.0), at + d.rotated(.17) * (DIAL + 4.0), at + d.rotated(-.17) * (DIAL + 4.0)]), gold.darkened(.45))
+		_:
+			for k in 4: clock.draw_circle(at + Vector2.UP.rotated(k * PI / 2.0) * (DIAL + 6.0), 4.0, gold.darkened(.2), true, -1.0, true)
+	clock.draw_circle(at, DIAL, Color(.27, .42, .60).lerp(Color(.05, .07, .15), night), true, -1.0, true)
+	var ground := PackedVector2Array()
+	for k in 17: ground.append(at + Vector2.RIGHT.rotated(.25 + (PI - .5) * k / 16.0) * DIAL)
+	clock.draw_colored_polygon(ground, Color(.12, .11, .09))
+	clock.draw_arc(at, DIAL + 2.0, 0.0, TAU, 40, gold.darkened(.3), 2.5, true)
+	var sun := Vector2.DOWN.rotated(hour / 24.0 * TAU) * (DIAL - 9.0)
+	clock.draw_circle(at + sun, 6.0, Color(.95, .70, .28), true, -1.0, true)
+	clock.draw_circle(at - sun, 5.0, Color(.78, .84, .94), true, -1.0, true)
+	clock.draw_circle(at - sun + Vector2(2.4, -1.6), 4.2, Color(.27, .42, .60).lerp(Color(.05, .07, .15), night), true, -1.0, true)
+	Kit.text(clock, Kit.bold, at + Vector2(0, DIAL + 28.0), "%02d:%02d" % [int(hour), int(fposmod(hour, 1.0) * 60.0)], 19, skin.light, Kit.CENTER, 6)
+
+
 func _place() -> void:
 	edge.position = Vector2.ZERO
 	edge.size = size
@@ -195,7 +233,7 @@ func _place() -> void:
 	strip.size = WINDOW.size + Vector2(4, 4)
 	aim.position = size * .5 - aim.size * .5
 	chart.place(Cfg.map, size)
-	for c: Control in [frames, bars_text, items, top_text, beast_frame, mana_text, order_line, slain, log_box, cloth, cloth_text]: c.queue_redraw()
+	for c: Control in [frames, bars_text, items, top_text, beast_frame, mana_text, order_line, slain, log_box, cloth, cloth_text, clock]: c.queue_redraw()
 
 
 func _fit(on: ColorRect, r: Rect2) -> void:

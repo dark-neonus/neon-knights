@@ -51,6 +51,17 @@ static var firelight := 0.0 # how strong fires show in this weather and hour, 0 
 var _tick := 0.0
 var _lit := {} # the look at this hour
 var _mirrors: Array[ShaderMaterial] = [] # ground that shows the sky
+const CLOUD_SIDE := 256
+const CLOUD_METRES := 900.0 # one repeat of the cloud picture on the ground
+const CLOUD_DAY := .45 # share of the sun's light a cloud takes by day
+const CLOUD_NIGHT := .88 # and of the moon's
+var WIND := Vector2(7, 3).normalized() # the way grass bends and clouds go
+var _cloud_noise: PackedByteArray
+var _cloud_order: PackedByteArray # the same, sorted, to know where an edge lies
+var _clouds: PackedByteArray
+var _cloud_tex: ImageTexture
+var _cloud_at := Vector2.ZERO
+var _sim_tick := 0.0
 ## Colours of each map, see world.gdshaderinc: green valley, chalk island, red canyon, dark moor.
 const LANDS := {
 	"L01": {},
@@ -65,7 +76,8 @@ const LANDS := {
 }
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
-	_sim = sim; _opts = opts; day_cycle = opts.get("day_cycle", false); hour = opts.get("hour", 9.0); _size = sim.map_size()
+	_sim = sim; _opts = opts; day_cycle = opts.get("day_cycle", false); hour = opts.get("hour", -1.0)
+	if hour < 0: hour = 9.0 if day_cycle else WeatherPresets.default_hour(opts.get("weather", "W01")); _size = sim.map_size()
 	var places: Dictionary = sim.places()
 	_mask_n = 2048 if _size > 2500 else 1024 if _size > 700 else int(_size) * 2
 	_mask.resize(_mask_n * _mask_n * 4)
@@ -105,7 +117,41 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	if opts.get("classic", false): set_classic(true)
 
 ## Is the sun down, by the hour of the day?
-func is_night() -> bool: return hour < 5.8 or hour > 18.3
+func is_night() -> bool: return WeatherPresets.night_at(hour) > .5
+
+## How dark it is, for the simulation and for lamps: 0 a bright day, 1 the darkest night.
+func dark() -> float:
+	var w: Dictionary = _lit if _lit else _now
+	if w.is_empty(): return 0.0
+	var gloom := 1.0 - clampf((_now.sun_energy - .3) / 1.4, 0.0, 1.0); var n: float = w.night
+	return clampf(n * lerpf(.75, 1.0, smoothstep(.72, 1.0, _now.cover)) + (1.0 - n) * .3 * gloom, 0.0, 1.0)
+
+## The picture of the clouds for this weather: white is full shadow. The simulation gets the same bytes.
+func _cloud_picture(w: Dictionary) -> void:
+	if not _cloud_noise:
+		var f := FastNoiseLite.new(); f.seed = 11; f.frequency = 4.0 / CLOUD_SIDE; f.fractal_octaves = 4
+		var img := f.get_seamless_image(CLOUD_SIDE, CLOUD_SIDE, false, false, .2); img.convert(Image.FORMAT_L8); _cloud_noise = img.get_data()
+		var sorted := Array(_cloud_noise); sorted.sort(); _cloud_order = PackedByteArray(sorted)
+	var share: float = w.patch if w.patch >= 0.0 else clampf(w.cover - .45, 0.0, .5)
+	var even := smoothstep(.85, 1.0, w.cover) # overcast: one even shade
+	var edge: float = _cloud_order[int((1.0 - share) * (_cloud_order.size() - 1))]
+	_clouds.resize(_cloud_noise.size())
+	for i in _clouds.size():
+		var v := smoothstep(edge - 14.0, edge + 14.0, float(_cloud_noise[i])) if share > 0.0 else 0.0
+		_clouds[i] = int(255.0 * lerpf(v, .6, even))
+	var tex := ImageTexture.create_from_image(Image.create_from_data(CLOUD_SIDE, CLOUD_SIDE, false, Image.FORMAT_L8, _clouds))
+	_cloud_tex = tex; RenderingServer.global_shader_parameter_set("cloud_map", tex)
+	_sim_tick = 0.0
+
+## Clouds go with the wind, in the sky, on the land and in the simulation.
+func _drift(dt: float) -> void:
+	var w: Dictionary = _lit if _lit else _now
+	if w.is_empty() or _clouds.is_empty(): return
+	_cloud_at = (_cloud_at + WIND * w.wind * dt).posmod(CLOUD_METRES)
+	var strength := lerpf(CLOUD_DAY, CLOUD_NIGHT, w.night)
+	RenderingServer.global_shader_parameter_set("world_clouds", Vector4(_cloud_at.x, _cloud_at.y, 1.0 / CLOUD_METRES, strength))
+	_sim_tick -= dt
+	if _sim_tick <= 0.0 and _sim.has_method("set_clouds"): _sim_tick = 1.0; _sim.call("set_clouds", _clouds, CLOUD_SIDE, CLOUD_METRES, _cloud_at, strength)
 
 ## How far from the eye the ground is drawn in fine detail.
 func set_near(reach: float) -> void:
@@ -129,12 +175,15 @@ func set_quality(q: int) -> void:
 func set_mud(k: float) -> void:
 	for m in _ground: m.set_shader_parameter("mud", k)
 
+## No clouds over the menu and the gallery, which share the shaders.
+func _exit_tree() -> void: RenderingServer.global_shader_parameter_set("world_clouds", Vector4(0, 0, .001, 0))
+
 ## Changes the weather, within `blend_time` seconds if the world is already on show.
 func set_weather(id: String) -> void:
 	_id = id
 	if classic: _classic_weather(id); return
-	var to := WeatherPresets.by_day(id) if day_cycle else WeatherPresets.flat(id)
-	_to = to
+	var to := WeatherPresets.by_day(id)
+	_to = to; _cloud_picture(to)
 	if _now.is_empty() or not is_inside_tree() or blend_time <= 0: _now = to; _blend = 1.0; _look(_now)
 	else: _from = _now; _blend = 0.0
 	if _fall: _old_falls.append(_fall); _fall = null
@@ -174,13 +223,13 @@ func _shine(w: Dictionary) -> void:
 	_env.ambient_light_energy = w.ambient
 
 func _look(w: Dictionary, lights := false) -> void:
-	if day_cycle: w = WeatherPresets.at_hour(w, hour); _lit = w
+	w = WeatherPresets.at_hour(w, hour); _lit = w
 	firelight = w.lamps
 	_shine(w)
 	var to_sun := sun.basis.z
 	var three := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 	var fog := LookPass.undo(w.fog, w.contrast)
-	var thin := clampf(700.0 / _size, .45, 1.0)
+	var thin := clampf(700.0 / _size, .45, 1.0) if w.sight > .25 else 1.0 # where men see little, the fog on screen ends there on every map
 	var air := Vector4(w.air.x * thin, w.air.y, w.most, w.fog_sky); var mist := Vector4(w.mist.x * thin, w.mist.y, _floor, w.gust)
 	var glow: Vector3 = three.call(w.sun_fog)
 	var above: Vector3 = three.call(w.horizon.lerp(w.zenith, .45)).lerp(three.call(w.cloud_dark.lerp(w.cloud_light, .35)), .75 * w.cover)
@@ -196,12 +245,15 @@ func _look(w: Dictionary, lights := false) -> void:
 	for k in ["moon", "stars", "aurora"]: _env.sky.sky_material.set_shader_parameter(k, w[k])
 	for m in ([] if lights else _kit.materials + _ground):
 		for k in ["wet", "snow", "puddles", "splash", "drift", "drift_tint", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
-		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
+		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", 0.0) # clouds shade the sun itself now (cloud.gdshaderinc)
 	for m in _mirrors:
 		for k in sky: m.set_shader_parameter(k, sky[k])
 	for m: ShaderMaterial in _mists + [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
 		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog); m.set_shader_parameter("fog_above", above)
 	_share(air, mist, fog, above)
+	if _fall and _to.has("fall"): # flakes and drops have no light of their own
+		var c: Color = _to.fall.colour; var k := lerpf(1.0, .35, w.night * (1.0 - w.night_own))
+		_fall.material_override.set_shader_parameter("colour", Color(c.r * k, c.g * k, c.b * k, c.a))
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
 	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5
@@ -224,12 +276,13 @@ func _process(dt: float) -> void:
 			if _blend >= 1.0:
 				for n in _old_falls: n.queue_free()
 				_old_falls.clear()
+		_drift(dt)
 		if day_cycle:
 			hour = fposmod(hour + dt * 24.0 / WeatherPresets.DAY, 24.0); _tick -= dt
 			if _tick <= 0.0 and _blend >= 1.0: _tick = .1; _look(_now, true)
 			elif _blend >= 1.0: _lit = WeatherPresets.at_hour(_now, hour); _shine(_lit) # shadows and light move with every frame
 		var t := Time.get_ticks_msec() * .001
-		for i in _lamps.size(): _lamps[i].light_energy = (_lit if day_cycle else _now).lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
+		for i in _lamps.size(): _lamps[i].light_energy = _lit.lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
 	if not (WeatherClassic.of(_id).has("storm") if classic else _to.get("storm", false)):
 		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
 		return
@@ -238,7 +291,9 @@ func _process(dt: float) -> void:
 	var f := 0.0
 	if _bolt < 0: f = maxf(0, sin(_bolt * 34.0)) * (1.0 + _bolt / .45)
 	if _bolt < -.45: _bolt = randf_range(9, 24)
-	sun.light_energy = _sun_energy + 2.2 * f
+	var far: bool = _to.get("far", false) # a storm on the horizon lights the whole land
+	sun.light_energy = _sun_energy + (3.2 if far else 2.2) * f
+	_env.background_energy_multiplier = 1.0 + (1.6 * f if far else 0.0)
 	_env.background_energy_multiplier = 1.0 + 1.3 * f
 
 func _classic_weather(id: String) -> void:
