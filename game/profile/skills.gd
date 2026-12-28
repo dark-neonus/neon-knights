@@ -52,7 +52,7 @@ const ALL := [
 	["raising", "Raise the Dead", "Up to twelve fallen soldiers of either side get up and fight for you for 35 seconds."],
 	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms all in its way while nothing harms you. From the air your blows do half their harm, and you take a quarter less; the same key brings you back down."],
 	["heal", "Healing Light", "Light mends you: 45% of your full health within three seconds, and 25% to every comrade within ten metres. Every hero knows it."],
-	["haste", "Swiftness", "For six seconds you walk and run twice as fast. Not in the saddle, on a beast or on wings. Every hero knows it."],
+	["haste", "Swiftness", "For six seconds you walk, run and fly twice as fast. Not in the saddle or on a beast. Every hero knows it."],
 ]
 
 const VERSION := 2 # of the tree

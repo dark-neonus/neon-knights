@@ -314,7 +314,7 @@ func _hud() -> void:
 	if alive and s.kind == Player.FLYER:
 		var m := sim.magic_state(); var up := m[4] > 0
 		if up: item[0].name = "Dash"; item[0].wait = m[6]
-		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": "Space"})
+		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": Skills.WING_KEY[0] if up else "Space"})
 	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.kind == Player.HERO: item.insert(1, {"name": "Wings", "pic": Skills.pic(Skills.WINGS), "ammo": -1, "active": false, "on": sim.magic_state()[4] > 0, "wait": sim.skill_waits()[Skills.order(Skills.WINGS)], "key": Skills.WING_KEY[0]})
 	if alive and s.engine > 0: item[0].wait = s.loading

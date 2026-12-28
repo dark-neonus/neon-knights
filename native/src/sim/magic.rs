@@ -375,7 +375,7 @@ impl Sim {
         let cast = std::mem::take(&mut hero.cast) as usize;
         let id = hero.id;
         if h == 0 && self.units.get(id as usize).is_some_and(|u| u.alive && u.kind == FLYER) {
-            return self.step_flyer();
+            return self.step_flyer(cast == ACTIVES); // the wings are the last skill
         }
         if self.hero_of(id).is_none() || !self.units[id as usize].alive {
             return;
@@ -404,7 +404,7 @@ impl Sim {
             let hero = &self.magic.heroes[h];
             let paid = hero.mana >= mana || skill == WINGS && hero.winged;
             // With wings he only changes back.
-            let free = !seated && u.chill <= 0.0 && (skill == WINGS || !hero.winged);
+            let free = !seated && u.chill <= 0.0 && (skill == WINGS || skill == HASTE || !hero.winged);
             if free && paid && hero.ranks[skill] > 0 && hero.wait[k] <= 0.0 && self.conjure(h, skill) {
                 let hero = &mut self.magic.heroes[h];
                 hero.wait[k] = if hero.cheat { 0.3 } else { wait };
@@ -662,8 +662,8 @@ impl Sim {
         }
     }
 
-    /// The player as a flyer: a jump takes him up, wings cost him nothing.
-    fn step_flyer(&mut self) {
+    /// The player as a flyer: a jump or the key of the wings takes him up, the key brings him down.
+    fn step_flyer(&mut self, key: bool) {
         let u = self.units[self.player.id as usize];
         let hero = &mut self.magic.heroes[0];
         hero.dash_wait -= DT;
@@ -671,9 +671,9 @@ impl Sim {
         if hero.soft && !hero.winged && self.player.air <= 0.0 && hero.wait[ACTIVES - 1] < 1.2 {
             hero.soft = false;
         }
-        if hero.winged && u.chill > 0.0 {
+        if hero.winged && (u.chill > 0.0 || key) {
             self.fold(0);
-        } else if !hero.winged && self.player.input.jump && u.chill <= 0.0 && u.mount == 0 && u.ladder == 0 && self.player.engine == 0 {
+        } else if !hero.winged && (self.player.input.jump || key) && u.chill <= 0.0 && u.mount == 0 && u.ladder == 0 && self.player.engine == 0 {
             (hero.winged, hero.rise, hero.dash, hero.dash_wait) = (true, 9.0, 0.0, 0.2);
             (self.player.horse, self.player.fall) = (false, 0.0);
             self.tell(What::Skill, u.pos, WINGS as f32, 0.0);
@@ -683,7 +683,7 @@ impl Sim {
         }
     }
 
-    /// Moves a hero or the player through the air: where he looks, there he flies; jump lifts him, crouch lets him sink fast. Near the ground he lands by himself. False if he has no wings.
+    /// Moves a hero or the player through the air: where he looks, there he flies; jump lifts him, crouch lets him sink fast. Swiftness doubles his pace. False if he has no wings.
     pub(super) fn soar(&mut self, h: usize, u: &mut Unit, input: &Input, speed: f32) -> bool {
         if !self.magic.heroes[h].winged {
             return false;
@@ -696,7 +696,7 @@ impl Sim {
         let (want, up) = if hero.dash > 0.0 {
             ([yaw.sin() * pitch.cos() * DASH[1], yaw.cos() * pitch.cos() * DASH[1]], pitch.sin() * DASH[1])
         } else {
-            let v = speed * if input.run { 3.2 } else { 2.0 };
+            let v = speed * if input.run { 3.2 } else { 2.0 } * if hero.haste > 0.0 { 2.0 } else { 1.0 };
             let (sin, cos) = yaw.sin_cos();
             let ahead = input.walk[0] * sin + input.walk[1] * cos;
             let less = ahead * (1.0 - pitch.cos());
@@ -706,7 +706,8 @@ impl Sim {
             ([(input.walk[0] - sin * less) * v, (input.walk[1] - cos * less) * v], up.max(-1.5 - 2.6 * low.max(0.0)))
         };
         let k = if hero.dash > 0.0 { 1.0 } else { 6.0 * DT };
-        let land = hero.dash <= 0.0 && !input.jump && hero.rise < 0.5 && low < 1.1 && (up < -0.5 || input.walk == [0.0; 2]);
+        // The player stays on the wing until he says otherwise; heroes led by the computer come down by themselves.
+        let land = h != 0 && hero.dash <= 0.0 && !input.jump && hero.rise < 0.5 && low < 1.1 && (up < -0.5 || input.walk == [0.0; 2]);
         for a in 0..2 {
             u.vel[a] += (want[a] - u.vel[a]) * k;
         }
@@ -1241,6 +1242,44 @@ mod tests {
             s.step();
         }
         assert!(!s.magic.heroes[0].winged && s.player.air <= 0.0 && s.units[id].hp >= hp, "lands softly: winged {}, air {}, hp {hp} {}", s.magic.heroes[0].winged, s.player.air, s.units[id].hp);
+    }
+
+    /// On the ground he stays on the wing until the key is pressed, and Swiftness carries him twice as far through the air.
+    #[test]
+    fn wings_stay_open_on_the_ground_and_swiftness_speeds_them() {
+        let way = |kind: u8, haste: bool| {
+            let mut s = hero([0; SKILL_COUNT]);
+            let id = s.player.id as usize;
+            s.units[id].kind = kind;
+            s.magic.heroes[0].cast = number(WINGS);
+            for _ in 0..150 {
+                s.step(); // up, and down again with crouch
+                s.player.input.crouch = true;
+            }
+            s.player.input.crouch = false;
+            assert!(s.magic.heroes[0].winged, "kind {kind} folds his wings by himself");
+            for _ in 0..40 {
+                s.player.input.jump = true;
+                s.step();
+            }
+            if haste {
+                s.magic.heroes[0].cast = number(HASTE);
+            }
+            s.player.input.walk = [0.0, 1.0];
+            let p = place(&s);
+            for _ in 0..45 {
+                s.step();
+            }
+            let q = place(&s);
+            s.magic.heroes[0].cast = number(WINGS);
+            s.step();
+            assert!(!s.magic.heroes[0].winged, "kind {kind}: the key folds them");
+            (p[0] - q[0]).hypot(p[2] - q[2])
+        };
+        let (slow, fast) = (way(HERO, false), way(HERO, true));
+        println!("metres flown {slow:.1}, with swiftness {fast:.1}");
+        assert!(slow > 5.0 && fast > 1.7 * slow);
+        way(FLYER, false);
     }
 
     #[test]

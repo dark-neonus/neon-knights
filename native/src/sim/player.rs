@@ -71,10 +71,10 @@ impl Sim {
         }
     }
 
-    /// Does Swiftness carry him? Not in the saddle, on a beast or on wings.
+    /// Does Swiftness carry him? On wings too, but not in the saddle or on a beast.
     pub fn hasty(&self, u: &Unit) -> bool {
         let h = &self.magic.heroes[0];
-        h.haste > 0.0 && h.id == self.player.id && !self.player.horse && u.mount == 0 && !h.winged
+        h.haste > 0.0 && h.id == self.player.id && !self.player.horse && u.mount == 0
     }
 
     pub(super) fn step_player(&mut self, i: usize) {

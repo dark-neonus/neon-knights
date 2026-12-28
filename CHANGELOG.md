@@ -12,9 +12,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Fighting in the air: whoever flies hurts enemies by touching them, more the closer the contact. A dash does three times as much, but he who dashes takes double harm. Two flyers hurt each other only if one of them dashes. Flyers are easier to hit.
 - Spell wheel: hold Q, the battle slows to a tenth and every spell you know stands in a circle, grouped by kind. Point anywhere towards one and click: it goes where you aimed before you pressed Q. Let go of Q to close it.
 - Shift switches running on and off; the settings offer holding it as before.
-- Flying is a plain control of the hero (Y), no longer a skill.
+- Flying is a plain control (Y), no longer a skill. Whoever flies stays on the wing when he touches the ground, until Y is pressed again.
 - Battle setup: first the kind of battle, then only the maps that fit it. Units stand in framed groups.
-- Two new spells known to every hero: Healing Light gives back 45% of your health and 25% to comrades around you; Swiftness doubles your pace for six seconds.
+- Two new spells known to every hero: Healing Light gives back 45% of your health and 25% to comrades around you; Swiftness doubles your pace for six seconds, on foot and in flight.
 - Lanterns and windows of the giants light them in the dark.
 - Pikemen form a shield wall whenever enemies are near, and stand beside a player who blocks as a pikeman.
 - Sword and other blades hit the man at the crosshair first.
