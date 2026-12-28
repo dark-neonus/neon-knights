@@ -14,3 +14,4 @@ __pycache__/
 /tools/.progress.lock
 /tools/vsco/
 assets_src/units/kit_cache/
+/tools/balance/

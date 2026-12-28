@@ -122,7 +122,7 @@ impl Sim {
             }
             out
         };
-        let outs = if next.len() <= SHARE { next.chunks_mut(SHARE).enumerate().map(work).collect() } else { crew().install(|| next.par_chunks_mut(SHARE).enumerate().map(work).collect()) };
+        let outs = if next.len() <= SHARE || super::dials::solo() { next.chunks_mut(SHARE).enumerate().map(work).collect() } else { crew().install(|| next.par_chunks_mut(SHARE).enumerate().map(work).collect()) };
         self.next = std::mem::replace(&mut self.units, next);
         outs
     }

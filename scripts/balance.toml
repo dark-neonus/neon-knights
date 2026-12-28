@@ -1,0 +1,41 @@
+# Settings of scripts/balance.py. Any of them can be given on the command line too: --population 24, --minutes 60,
+# --set targets.siege_attacker=0.4 (for the ones in sections).
+
+# The search (cross-entropy evolution strategy).
+dials = "siege.*"      # which numbers to turn, patterns with commas; the list is in native/src/sim/dials.rs
+population = 16        # candidates tried in a generation
+elite = 0.3            # share of them that the next generation is drawn around
+sigma = 0.15           # first spread, as a share of each dial's range
+sigma_floor = 0.03     # the spread never shrinks under this
+smoothing = 0.7        # how far the centre moves to the elite's centre each generation
+generations = 30       # at most
+minutes = 30.0         # time budget: no generation is started that would not end in time
+battles = 24           # battles per candidate
+seed = 1               # same seeds for every candidate of one generation; `compare` uses other ones
+threads = 0            # battles side by side; 0: cores - 2
+out = "tools/balance"  # results (not in git)
+
+[battles_setup]
+kinds = "siege"        # "duel", "siege" or "duel,siege"
+army = 300             # men a side at the start of a duel; a siege has 2 x army lives, the attacker twice that
+level = 3              # skill of the bots; at 3 both sides are equal
+duel_maps = ["L01"]
+siege_maps = ["L03", "L03D"]   # L03: the second side defends; L03D: the first
+races = [0, 1, 2]      # 0 human, 1 elf, 2 necropolis
+duel_seconds = 900     # game time after which a battle is broken off
+siege_seconds = 1500
+
+[targets]
+duel = 0.5             # win share of each people against each other
+siege_attacker = 0.45  # win share of the attackers
+minutes_low = 10.0     # length of a siege
+minutes_high = 14.0
+# Units of one tier should be worth the same (kills per man fielded). Numbers are U01...
+tiers = [[1, 2, 3, 4], [5, 6], [8, 18]]
+
+[weights]
+duel = 4.0
+siege = 4.0
+length = 1.0
+worth = 0.3
+far = 0.2              # penalty for going far from the defaults
