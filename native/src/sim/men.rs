@@ -611,7 +611,9 @@ impl Sim {
         } else {
             want = self.bidden(i, &u, want);
         }
-        let push = self.crowd(i, &u, def.wide * 1.1);
+        // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.
+        let room = if u.kind == PIKEMAN && u.guard > 0.0 && u.target == NONE { (groups::PIKE_GAP[self.races[u.team as usize] as usize % 3] - 0.51).max(0.1) } else { def.wide * 1.1 };
+        let push = self.crowd(i, &u, room);
         let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
         for a in 0..2 {
             u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
