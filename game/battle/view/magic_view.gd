@@ -39,6 +39,10 @@ const LIFE := Color(1, .08, .16)
 const HUE := {"human": Color(.55, .8, 1), "elf": Color(.75, 1, .45), "necropolis": Color(.3, 1, .55)}
 var battle: Battle
 var wings := preload("res://battle/view/wings.gd").new()
+var dash := preload("res://battle/view/fx/dash.gd").new()
+const RAIN := 12 # the skill whose zone burns
+var _burning := PackedVector3Array() # clumps of men on fire, ten times a second
+var _burn_due := 0.
 var _horse: GhostHorse # of the enemy's hero
 var _bats := MultiMeshInstance3D.new()
 var _dark: ColorRect
@@ -52,6 +56,7 @@ static var _shaders := {}
 
 func _ready() -> void:
 	battle.effects.sim = battle.sim; wings.setup(battle.libs[0], battle.options.race, battle.effects); add_child(wings); battle.player.wings = wings
+	dash.fx = battle.effects; add_child(dash)
 	var b := SurfaceTool.new(); b.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w: float in [-1., 1.]:
 		for v: Vector3 in [Vector3(0, 0, -.10), Vector3(0, 0, .13), Vector3(w * .2, 0, .02), Vector3(0, 0, -.10), Vector3(w * .2, 0, .02), Vector3(w * .24, 0, -.13), Vector3(w * .24, 0, -.13), Vector3(w * .2, 0, .02), Vector3(w * .52, 0, .10)]: b.add_vertex(v)
@@ -110,8 +115,51 @@ func draw(dt: float, part: float) -> void:
 			var at := Vector3(balls[i].x, balls[i].y, balls[i].z)
 			if at.distance_to(p.cam.position) > 110: continue
 			var c: Color = Fireball.HUES[battle.sounds.races[int(balls[i].w)]][3]
-			fx.specks.add(S.FIRE, at, fx._any(.5), c, .55, .35, .7, 1., .8, 1.8); fx.specks.add(S.SPARK, at, fx._any(2.), c, .6, .02, .01, 1., -5., 4.)
+			fx.specks.add(S.FIRE, at, fx._any(.5), c, .55, .4, .8, 1., .8, 1.8); for k in 2: fx.specks.add(S.SPARK, at, fx._any(2.5), c, randf_range(.5, 1.1), .022, .01, 1., -5., 4.)
 	_field(dt, fresh)
+	_dashes(dt, part, s, alive)
+	_fires(dt, part)
+
+
+## Everyone who dashes: the player's own hero, seen from behind or through his eyes, and the others.
+func _dashes(dt: float, part: float, s: PackedFloat32Array, alive: bool) -> void:
+	var p := battle.player; var eye := p.cam.global_position; dash.begin()
+	if not dash.own.get_parent(): p.cam.add_child(dash.own)
+	if alive and s[5] > 0:
+		var v: Vector2 = p.state.vel; var way := Vector3(v.x, sin(p.pitch) * v.length(), v.y).normalized()
+		if way == Vector3.ZERO: way = Vector3(sin(p.yaw), 0, cos(p.yaw))
+		if wings.on: dash.flyer(-1, p.state.pos, way, battle.options.race, true, dt, eye)
+		else: dash.through_eyes(battle.options.race, p.state.kind == Player.HERO, dt)
+	var d: PackedFloat32Array = battle.sim.dashers(part)
+	for i in range(0, d.size(), 8):
+		dash.flyer(i, Vector3(d[i], d[i + 1], d[i + 2]), Vector3(d[i + 3], d[i + 4], d[i + 5]), battle.sounds.races[int(d[i + 6])], d[i + 7] > 0, dt, eye)
+
+## Light of all that burns: balls in flight, burning men, burning ground.
+func _fires(dt: float, part: float) -> void:
+	var fx := battle.effects; var fire := fx.fire; var eye := battle.player.cam.global_position; var t := _clock
+	var world: Node = battle.world
+	fire.dark = world.dark() if world.has_method("dark") else 1. if world.has_method("is_night") and world.is_night() else .25
+	_burn_due -= dt
+	if _burn_due <= 0.:
+		_burn_due = .1; var cells := {}
+		for at: Vector3 in battle.sim.burning(part):
+			var key := Vector2i(int(at.x / 6.), int(at.z / 6.))
+			var c: Vector4 = cells.get(key, Vector4.ZERO); cells[key] = c + Vector4(at.x, at.y, at.z, 1)
+		_burning = PackedVector3Array()
+		for c: Vector4 in cells.values(): _burning.append(Vector3(c.x, c.y, c.z) / c.w + Vector3(0, minf(c.w, 3.) * .25, 0))
+	for i in _burning.size():
+		fire.add(_burning[i] + Vector3(0, 1.5, 0), Color(1, .45, .12), 1.8 + .35 * sin(t * 13. + i * 2.1) * sin(t * 7.3 + i), 9.)
+	for q: Dictionary in _zones.values():
+		if q.skill == RAIN: fire.add((q.node as Node3D).position + Vector3(0, 2.5, 0), FIRE, 2.6 + .5 * sin(t * 11.) * sin(t * 5.7), 20.)
+	var balls := battle.sim.fireballs(part); fire.clear_cards()
+	for i in balls.size():
+		var at := Vector3(balls[i].x, balls[i].y, balls[i].z); var c: Color = Fireball.HUES[battle.sounds.races[int(balls[i].w)]][3]
+		if at.distance_squared_to(eye) > 22500.: continue
+		fire.add(at, c, 4.5, 13.)
+		if fire.lit(at): continue
+		var ground := Vector3(at.x, battle.sim.floor(at.x, at.y, at.z), at.z); var high := at.y - ground.y
+		if high < 9.: fire.card(ground, fx._up(ground), c * (.6 * (1. - high / 9.) * lerpf(.3, 1., fire.dark)), 2.5 + high * .4)
+	fire.show_cards(); fire.update(dt, eye)
 
 
 # --- what lies on the field -------------------------------------------------------------------------------------------
@@ -120,7 +168,7 @@ func _field(dt: float, fresh: bool) -> void:
 	for q: Dictionary in _zones.values(): q.seen = false
 	for i in range(0, z.size(), 10):
 		var at := Vector3(z[i + 2], z[i + 3], z[i + 4]); var key := int(z[i + 9]); var skill := int(z[i]); var people: String = battle.sounds.races[int(z[i + 1])]
-		if not _zones.has(key): _zones[key] = {"node": _lay(skill, at, z[i + 5], z[i + 8], people)}
+		if not _zones.has(key): _zones[key] = {"node": _lay(skill, at, z[i + 5], z[i + 8], people), "skill": skill}
 		var q: Dictionary = _zones[key]; q.seen = true; var n: Node3D = q.node; var share: float = minf(z[i + 6] * 1.8, 1.) * clampf(z[i + 7] * 1.2, 0, 1)
 		match skill:
 			13:

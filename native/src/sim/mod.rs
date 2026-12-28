@@ -767,7 +767,7 @@ pub struct Sim {
     /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
     might: f32,
     /// 0 Human, 1 Elf, 2 Necropolis.
-    races: [u32; 2],
+    pub(crate) races: [u32; 2],
     pub player: Player,
     /// Where the time of a tick goes, only while a benchmark asks for it.
     pub probe: probe::Probe,

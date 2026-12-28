@@ -16,6 +16,9 @@ void fragment() {
 }
 """
 const LOOK := {"human": [Color(.95, .93, .86), Color(.72, .56, .28), Color(1, .85, .5)], "elf": [Color(.42, .27, .12), Color(.12, .07, .03), Color(.5, .8, .2)], "necropolis": [Color(.30, .03, .05), Color(.045, .015, .03), Color(.6, .05, .1)]}
+const KING_GROWS := 1.35 # the vampire king in a dash, as in crowd.rs
+const DASH_FAST := 2.6 # the clip of the dash, played this much faster: a storm of blows
+var _grow := 1.
 var on := false
 var dash := 0.
 var fx: Effects
@@ -90,7 +93,8 @@ func ride(p: Node3D, dt: float) -> void:
 	_tilt = lerpf(_tilt, 1.15 + p.pitch * -.6 if dash > 0 else clampf(go.dot(ahead) * .045, -.25, .85), soft); _bank = lerpf(_bank, clampf(go.dot(Vector3(ahead.z, 0, -ahead.x)) * .05, -.5, .5), soft)
 	_beat += dt * (3.2 if dash > 0 else 5.5 + (2.5 if speed < 3 else 0.))
 	position = at + Vector3(0, sin(_t * 2.1) * .12, 0); basis = Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, _tilt * (.2 if own else 1.)) * Basis(Vector3.FORWARD, _bank)
-	var c: Dictionary = _clips[2 if dash > 0 else 1 if speed > 3 else 0]; var frame := 12. + fmod(_t * UnitLibrary.FPS, 10.) if own and dash > 0 else fmod(_t * UnitLibrary.FPS, c.frames); var big: float = 1. if own else 1.5
+	var c: Dictionary = _clips[2 if dash > 0 else 1 if speed > 3 else 0]; var frame := 12. + fmod(_t * UnitLibrary.FPS * DASH_FAST, 10.) if own and dash > 0 else fmod(_t * UnitLibrary.FPS, c.frames); var big: float = (1. if own else 1.5) * _grow
+	_grow = move_toward(_grow, KING_GROWS if dash > 0 and _race == "necropolis" else 1., dt * 3.)
 	body.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * big), Vector3(0, -1.2 if _tilt > .3 and not own else 0., 0) * absf(sin(_tilt)))); body.multimesh.set_instance_custom_data(0, Color(c.start + floorf(frame), 0, 0, 0))
 	if not own:
 		wings.position = Vector3(0, 2.0 - 1.2 * absf(sin(_tilt)), -.28); var m: ShaderMaterial = wings.material_override; m.set_shader_parameter("beat", .12 if dash > 0 else sin(_beat) * .55 + .18); m.set_shader_parameter("fold", 1. if dash > 0 else 0.)
@@ -100,5 +104,5 @@ func ride(p: Node3D, dt: float) -> void:
 	if dash > 0: p.cam.fov = lerpf(p.cam.fov, p.fov * 1.22, 1 - exp(-10 * dt))
 	if dash > 0 or randf() < .12:
 		var hue: Color = [Color(1, .85, .5), Color(.6, 1, .35), Color(.8, .1, .2)][["human", "elf", "necropolis"].find(_race)]; var tail := at + Vector3(0, 1.6, 0) + fx._any(1.6)
-		if dash > 0: for i in 3: fx.specks.add(fx.Specks.WISP, tail + fx._any(.8), go * .15, hue, .5, .5, 1.2, 1., 0., 1.1)
+		if dash > 0: fx.specks.add(fx.Specks.WISP, tail + fx._any(.8), go * .15, hue, .4, .3, .8, 1., 0., .45) # faint: the eyes fly through it
 		fx.specks.add(fx.Specks.LEAF if _race != "necropolis" else fx.Specks.WISP, tail, go * .3, LOOK[_race][0], 1.4, .10, .10, 1.4, -1.2, .1)

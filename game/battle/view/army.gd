@@ -83,7 +83,7 @@ func show_flags(flags: Array) -> void:
 		_flags[i][1].albedo_color = Color(c, .55)
 
 func _ball() -> Fireball:
-	var b := Fireball.new(.30, true); add_child(b); _fire.append(b)
+	var b := Fireball.new(.34, true); add_child(b); _fire.append(b)
 	return b
 
 func draw(cam: Camera3D, f: float) -> void:
