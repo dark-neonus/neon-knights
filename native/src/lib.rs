@@ -97,7 +97,7 @@ impl BattleSim {
     /// Three numbers per gate: strength left from 0 to 1, open, team.
     #[func]
     fn gates(&self) -> PackedFloat32Array {
-        self.sim.iter().flat_map(|s| &s.gates).flat_map(|g| [g.hp / 1500.0, g.open as u8 as f32, g.team as f32]).collect()
+        self.sim.iter().flat_map(|s| &s.gates).flat_map(|g| [g.hp / 3000.0, g.open as u8 as f32, g.team as f32]).collect()
     }
 
     /// Strength left of every piece of the castles, from 0 to 1.
