@@ -741,6 +741,8 @@ pub struct Sim {
     bare: bool,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
     pub decks: [[f32; 4]; 2],
+    /// The lookout on each side's beast: foot of its ladder x, z, middle of the platform x, z, its height, half its width.
+    pub towers: [[f32; 6]; 2],
     mark: u64,
     /// Gates closed to each team.
     shut: [Vec<bool>; 2],
@@ -808,6 +810,7 @@ impl Sim {
             #[cfg(test)]
             bare: false,
             decks: [[0.0; 4]; 2],
+            towers: [[0.0; 6]; 2],
             mark: 0,
             shut: [vec![], vec![]],
             fine: Grid::new(size, FINE),

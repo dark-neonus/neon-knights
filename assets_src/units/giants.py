@@ -43,7 +43,7 @@ class Giant(Beast):
         return h.mount([shrink({a: b for a, b in p.items() if a != "keep"}, max(4, int(n * k))) for (p, _), n in zip(ps, size) if lod < 2 or n > 11])
 
     def extra(self):
-        return {"deck": [round(SIZE * q, 2) for q in self.deck]}  # half width, height, half length, centre along the beast; metres
+        return {"deck": [round(SIZE * q, 2) for q in self.deck], "tower": [round(SIZE * q, 2) for q in self.tower]}  # half width, height, half length, centre along the beast; metres
 
     def rig_of(self):
         """What the game needs to move the bones of <uid>-rig.glb itself; metres, the beast looks along +Z."""
@@ -136,6 +136,7 @@ class Elephant(Giant):
                  ("ear_l", "head", (.19, 1.28, .66)), ("ear_r", "head", (-.19, 1.28, .66)), ("tail", "body", (0, 1.12, -.66))]
         b, legs = four_legs((V(.22, .98, .33), V(.23, .50, .37), V(.23, .10, .34)), (V(.21, .98, -.40), V(.22, .52, -.37), V(.22, .10, -.42)))
         self.deck = (.31, 1.50, .30, -.17)
+        self.tower = (0, -.44, 0, -.59, 2.06, .095)  # ladder foot x, z; platform x, z, height, half width
         super().__init__(rig, bones + b, legs, {"hl": 0, "fl": .25, "hr": .5, "fr": .75}, .30, .66, .10, 90)
 
     def base(self, body=(0, 0, 0), pitch=0.0, yaw=0.0, roll=0.0, head=0.0, hyaw=0.0, trunk=(0, 0, 0, 0), side=0.0, ears=0.0, tail=0.0):
@@ -267,6 +268,7 @@ class Bear(Elephant):
         bones = [("body", None, (0, 1.0, 0)), ("head", "body", (0, 1.14, .56)), ("jaw", "head", (0, 1.08, .93))]
         b, legs = four_legs((V(.24, .96, .44), V(.27, .54, .435), V(.28, .15, .48)), (V(.21, .94, -.55), V(.26, .55, -.46), V(.27, .15, -.59)))
         self.deck = (.30, 1.50, .28, -.20)
+        self.tower = (0, -.45, 0, -.59, 2.02, .095)
         Giant.__init__(self, rig, bones + b, legs, {"hl": 0, "fl": .25, "hr": .5, "fr": .75}, .30, .64, .13, 80)
 
     def base(self, body=(0, 0, 0), pitch=0.0, yaw=0.0, roll=0.0, head=0.0, hyaw=0.0, trunk=None, side=0.0, ears=0.0, tail=0.0):
@@ -322,6 +324,7 @@ class Widow(Giant):
                 bones += [(f"u{k}_{s}", "body", hip), (f"d{k}_{s}", f"u{k}_{s}", knee)]
                 legs[f"{k}{s}"] = (f"u{k}_{s}", f"d{k}_{s}", None, tuple(sole), (d[0] * .25, 1, d[2] * .25))
         self.deck = (.29, 1.345, .27, -.58)
+        self.tower = (0, -.83, 0, -.99, 1.925, .095)
         super().__init__(rig, bones, legs, {f"{k}{s}": (.5 if (k + (s == "r")) % 2 else 0) + .06 * k for k in range(4) for s in "lr"}, .20, .60, .16, 54)
 
     def base(self, body=(0, 0, 0), pitch=0.0, yaw=0.0, roll=0.0, belly=0.0, fang=0.0, sway=0.0):

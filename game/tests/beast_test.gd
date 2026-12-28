@@ -22,7 +22,30 @@ func run(args: Array) -> void:
 	print("BEAST %s rides %.1f m high, at hand %d" % [race, high, s.at_hand]); if s.at_hand != 5 or high < 7: bad += 1
 	b.player.pitch = -.25; await _wait(1.5); await _shot(out, race + "_back")
 	b.bot.walk = Vector2(0, -1); await _wait(1.2); b.bot.walk = Vector2.ZERO; b.player.pitch = -.1; await _shot(out, race + "_riders")
+	# Up the ladder to the lookout, two pictures from there, and down again.
+	var lib: UnitLibrary = b.libs[0]; var t: Array = lib.meta.units["%s-U11" % lib.letter].tower.map(func(v): return v * 15.0 / 7.0)
+	if not await _seat_to(Vector2(t[0], t[1]), 1): bad += 1; print("BEAST no ladder")
+	await _press(4, .1); b.bot.keys = 0; await _wait(1.4); s = b.sim.player_state(1); high = s.pos.y - b.sim.beast_at(0).y
+	print("BEAST %s lookout %.1f m over the deck" % [race, high - lib.meta.units["%s-U11" % lib.letter].deck[1] * 15.0 / 7.0]); if s.perch < 1.0: bad += 1; print("BEAST not up")
+	b.player.pitch = 0.0; await _wait(.8); await _shot(out, race + "_top")
+	b.player.pitch = -.75; await _wait(.4); await _shot(out, race + "_down")
+	if not await _seat_to(Vector2(t[2], t[3] + t[5] - .35), 3): bad += 1; print("BEAST no way down")
+	await _press(4, .1); b.bot.keys = 0; await _wait(1.4); if b.sim.player_state(1).perch > 0.0: bad += 1; print("BEAST not down")
+	await _seat_to(Vector2(0, t[1] + 4.0), 5)
 	await _press(16, .5); s = b.sim.player_state(1); if s.at_hand == 5 or s.hp < 40: bad += 1; print("BEAST step off failed")
 	b.player.pitch = 0.0
 	for k in [3, 5, 6, 7, 8, 9]: b.player.hands.equip(k); await _wait(.35); await _shot(out, "%s_hand%d" % [race, k])
 	print("BEAST ", race, " ok" if bad == 0 else " %d failed" % bad); get_tree().quit(bad)
+
+
+## Walks the rider to a place on his beast (metres to the side and ahead of its middle) until `hand` is offered.
+func _seat_to(to: Vector2, hand: int) -> bool:
+	for n in 60:
+		var at: Vector3 = b.sim.beast_at(0); var bones: Node3D = null
+		for k: Node3D in b.find_children("*", "Skeleton3D", true, false):
+			if bones == null or k.global_position.distance_to(at) < bones.global_position.distance_to(at): bones = k
+		var z := bones.global_basis.z; var ahead := Vector2(z.x, z.z).normalized(); var d: Vector3 = b.sim.player_state(1).pos - at
+		var seat := Vector2(Vector2(d.x, d.z).dot(Vector2(ahead.y, -ahead.x)), Vector2(d.x, d.z).dot(ahead))
+		if seat.distance_to(to) < .6 and b.sim.player_state(1).at_hand == hand: b.bot.walk = Vector2.ZERO; return true
+		b.player.yaw = atan2(ahead.x, ahead.y); b.bot.walk = Vector2(seat.x - to.x, to.y - seat.y).limit_length(1.0); await _wait(.07)
+	b.bot.walk = Vector2.ZERO; return false

@@ -6,6 +6,7 @@ from common import U, S, sculpt
 from heroes import ell, cap, join, mirrored
 from . import necropolis_parts as P
 from .beast_pack import opened
+from .lookout import lookout
 
 UP = np.array((0, 1.0, 0))
 
@@ -353,7 +354,7 @@ def chapel(b):
         ps.append(K.piece(v, [(0, 1, 2)] if s > 0 else [(0, 2, 1)], "stone", w=w, smooth=15))
         ps.append(K.tube([(-half - .035, eave - .012, z + s * .01), (0, ridge + .025, z + s * .01), (half + .035, eave - .012, z + s * .01)], .018, "stone", K.n(4, 4, 3), w=w, smooth=10))
         if lod < 2:
-            ps += cross((0, ridge + .03, z + s * .01), .14, w, "stone", .011)
+            ps += cross((0, ridge + .03, z + s * .01), .07, w, "stone", .011)
     ps.append(K.tube([(0, ridge + .006, front), (0, ridge + .006, back)], .012, "iron", 4, w=w, up=(0, 1, 0)))
     # windows: a great one in front, three along each side
     ps += window((0, y + .045, front), (0, 0, 1), .17, .31, w)
@@ -372,16 +373,14 @@ def chapel(b):
         for z in (front, back):
             top = eave + .085
             ps.append(K.tube([(s * half, y, z), (s * half, top, z)], .030, "stone", K.n(6, 4, 3), w=w, smooth=10))
-            ps.append(spire((s * half, top, z), .042, .19, "plate", w, K.n(6, 4, 4)))
-    # the bell tower at the back, with its tall spire
-    tz, th, r = back + .085, y + .66, .082
-    ps.append(box(-r, r, eave, th, tz - r, tz + r, "stone", w))
-    ps.append(box(-r - .014, r + .014, th - .014, th + .012, tz - r - .014, tz + r + .014, "stone", w))
-    for way in ((0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, 0, -1))[:K.n(4, 4, 2)]:
-        ps += window((way[0] * r, ridge + .015, tz + way[2] * r), way, .075, .15, w, False)
-    ps.append(spire((0, th + .012, tz), r * 1.35, .40, "plate", w, K.n(8, 6, 4)))
-    ps += cross((0, th + .39, tz), .11, w, "iron", .009)
-    return ps
+            ps.append(spire((s * half, top, z), .042, .14, "plate", w, K.n(6, 4, 4)))
+    # the bell tower, now an open lookout of bone and iron
+    tz, th, r = b.tower[3], b.tower[4] - .03, b.tower[5]
+    ps.append(box(-.06, .06, eave, ridge, tz - .06, tz + .06, "stone", w))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            ps.append(K.tube([(sx * .055, ridge - .02, tz + sz * .055), (sx * r * .9, th, tz + sz * r * .9)], [.016, .012], "iron", 4, w=w))
+    return ps + lookout(K, b, w, "iron", "plate", "silver")
 
 
 def spider(b, lod, driver):
