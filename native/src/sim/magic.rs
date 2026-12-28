@@ -53,12 +53,21 @@ const FEAST: [f32; 2] = [3.0, 12.0];
 /// A team has no more summoned men than this; the oldest go first.
 pub const MOST: usize = 40;
 /// The dash of the winged hero: seconds, speed, harm, seconds until the next.
-pub const DASH: [f32; 4] = [0.55, 34.0, 90.0, 1.1];
+pub const DASH: [f32; 4] = [0.95, 34.0, 90.0, 1.5];
 const HIGHEST: f32 = 75.0;
 /// Height one on wings needs under a roof.
 pub(super) const ROOM: f32 = 2.0;
-/// Harm the hero does and takes while he flies.
-const AIR_HARM: f32 = 0.5;
+/// The slam: radius, how steeply a dash or dive must point down (radians), and how high a dash must begin.
+pub(super) const SLAM: f32 = 5.0;
+pub(super) const SLAM_PITCH: f32 = 0.6;
+const SLAM_HEIGHT: f32 = 2.0;
+/// Metres a dash or slam throws a man, the share of it for one on wings, and the speed upwards it gives him.
+pub(super) const FLING: f32 = 5.0;
+const FLING_AIR: f32 = 0.45;
+const TOSS: f32 = 3.0;
+/// A fallen flyer: radius, metres he throws those there, harm to his enemies.
+const FALL_ON: [f32; 3] = [3.0, 2.5, 20.0];
+/// Harm a winged hero takes. (What anyone on wings does to those below is halved in `hurt`.)
 const AIR_WARD: f32 = 0.75;
 
 /// A battle saved before a skill was added has shorter tables: the rest is empty.
@@ -94,6 +103,9 @@ pub struct Hero {
     /// Seconds left of the dash; until the next one.
     pub dash: f32,
     pub dash_wait: f32,
+    /// This dash began well above the ground: pointed down, it can strike it.
+    #[serde(default)]
+    pub(super) high: bool,
     pub(super) rise: f32,
     /// A bot orders the dash.
     pub strike: bool,
@@ -111,7 +123,7 @@ impl Default for Hero {
     fn default() -> Self {
         let mut ranks = [0; SKILL_COUNT];
         (ranks[WINGS], ranks[HEAL], ranks[HASTE]) = (1, 1, 1);
-        Self { haste: 0.0, healing: 0.0, id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, mark: None, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
+        Self { haste: 0.0, healing: 0.0, id: NONE, ranks, wait: [0.0; ACTIVES], mana: MANA, cast: 0, mark: None, aim: [0.0; 2], cheat: false, giant: 0.0, unseen: 0.0, winged: false, dash: 0.0, dash_wait: 0.0, high: false, rise: 0.0, strike: false, dashed: vec![], soft: false, leap: 0.0, reborn: false, flames: false, fed: 0.0 }
     }
 }
 
@@ -644,11 +656,13 @@ impl Sim {
             strike |= std::mem::take(&mut input.attack) > 0.0;
             (input.horse, input.ladder, input.reins, input.block) = (false, false, false, false);
         }
-        let harm = DASH[2] * if u.kind == HERO { AIR_HARM * self.force(h) } else { 1.0 };
+        let harm = DASH[2] * if u.kind == HERO { self.force(h) } else { 1.0 };
+        let high = u.pos[1] - self.under(&u.pos) > SLAM_HEIGHT;
         let hero = &mut self.magic.heroes[h];
         if strike && hero.dash_wait <= 0.0 {
             (hero.dash, hero.dash_wait) = (DASH[0], if hero.cheat { 0.8 } else { DASH[3] });
             hero.dashed.clear();
+            hero.high = high;
             self.tell(What::Skill, u.pos, WINGS as f32, 2.0);
         }
         if self.magic.heroes[h].dash > 0.0 {
@@ -657,8 +671,68 @@ impl Sim {
                 if (self.units[j].pos[1] - u.pos[1]).abs() < 3.0 && !self.dashing(j) && !self.magic.heroes[h].dashed.contains(&(j as u32)) {
                     self.magic.heroes[h].dashed.push(j as u32);
                     self.hurt(j, harm, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
+                    // Thrown on, the way the dash goes.
+                    let yaw = self.magic.heroes[h].aim[0];
+                    self.fling(j, [u.pos[0] - 2.0 * yaw.sin(), u.pos[1], u.pos[2] - 2.0 * yaw.cos()], FLING);
                 }
             }
+        }
+    }
+
+    /// What one on wings would stand on there.
+    pub(super) fn under(&self, p: &[f32; 3]) -> f32 {
+        if self.solid.is_empty() { self.terrain.floor(p[0], p[2], p[1]) } else { self.solid.floor(&self.terrain, p[0], p[2], p[1] + STEP) }.max(self.terrain.height(p[0], p[2]))
+    }
+
+    /// Throws a man back from a place, `far` metres; one on wings less far, giants not at all.
+    pub(super) fn fling(&mut self, j: usize, from: [f32; 3], far: f32) {
+        if self.units[j].kind == BEAST || self.hero_of(j as u32).is_some_and(|k| self.magic.heroes[k].giant > 0.0) {
+            return;
+        }
+        let (aloft, mine) = (self.aloft(j), j as u32 == self.player.id);
+        let u = &mut self.units[j];
+        let (dx, dz) = (u.pos[0] - from[0], u.pos[2] - from[2]);
+        let v = far * if aloft { FLING_AIR } else { 1.0 } * SHOVE_DRAG / dx.hypot(dz).max(0.01);
+        u.shove = [dx * v, dz * v];
+        // A man on foot in the open also leaves the ground.
+        if u.alive && !aloft && !mine && u.kind != FLYER && u.mount == 0 && u.ladder == 0 && u.deck == NONE {
+            u.fly = TOSS;
+        }
+    }
+
+    /// A dive or a dash pointed down has struck the ground at `at`: a small shock wave, whole harm, since he is on his feet again.
+    pub(super) fn slam(&mut self, i: usize, at: [f32; 3], damage: f32) {
+        let team = self.units[i].team;
+        self.tell(What::Wave, at, SLAM, 1.0);
+        let mut near = vec![];
+        self.bodies(at[0], at[2], SLAM, |j| {
+            let o = &self.units[j];
+            if o.alive && o.team != team && (o.pos[1] - at[1]).abs() < 3.0 {
+                near.push(j);
+            }
+        });
+        self.burst(at, SLAM, damage, team, i as u32, None);
+        for j in near {
+            self.fling(j, at, FLING);
+        }
+    }
+
+    /// A flyer killed in the air has come down.
+    pub(super) fn crash(&mut self, i: usize) {
+        let (at, team) = (self.units[i].pos, self.units[i].team);
+        self.tell(What::Crash, at, FALL_ON[0], team as f32);
+        let mut near = vec![];
+        self.bodies(at[0], at[2], FALL_ON[0], |j| {
+            let o = &self.units[j];
+            if o.alive && (o.pos[1] - at[1]).abs() < 2.5 {
+                near.push(j);
+            }
+        });
+        for j in near {
+            if self.units[j].team != team {
+                self.hurt(j, FALL_ON[2], None, NONE);
+            }
+            self.fling(j, at, FALL_ON[1]);
         }
     }
 
@@ -688,9 +762,7 @@ impl Sim {
         if !self.magic.heroes[h].winged {
             return false;
         }
-        let real = !self.solid.is_empty();
-        let under = |s: &Self, p: &[f32; 3]| if real { s.solid.floor(&s.terrain, p[0], p[2], p[1] + STEP) } else { s.terrain.floor(p[0], p[2], p[1]) }.max(s.terrain.height(p[0], p[2]));
-        let low = u.pos[1] - under(self, &u.pos);
+        let low = u.pos[1] - self.under(&u.pos);
         let hero = &mut self.magic.heroes[h];
         let [yaw, pitch] = hero.aim;
         let (want, up) = if hero.dash > 0.0 {
@@ -714,12 +786,21 @@ impl Sim {
         hero.rise += (up - hero.rise) * k;
         let rise = hero.rise;
         let end = self.terrain.size - 3.0;
-        u.pos = self.fly(&self.terrain, u.pos, [u.vel[0] * DT, rise * DT, u.vel[1] * DT]);
+        u.pos = self.fly(&self.terrain, u.pos, [(u.vel[0] + u.shove[0]) * DT, rise * DT, (u.vel[1] + u.shove[1]) * DT]);
         (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
-        let floor = under(self, &u.pos);
+        let floor = self.under(&u.pos);
         u.pos[1] = u.pos[1].max(floor + 0.4).min(self.terrain.height(u.pos[0], u.pos[2]) + HIGHEST);
-        (u.shove, u.deck) = ([0.0; 2], NONE);
-        if land {
+        (u.shove, u.deck) = (u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) }), NONE);
+        let hero = &self.magic.heroes[h];
+        if hero.dash > 0.0 && hero.high && hero.aim[1] < -SLAM_PITCH && u.pos[1] - floor < 0.6 {
+            // On his feet where he struck.
+            let harm = DASH[2] * if u.kind == HERO { self.force(h) } else { 1.0 };
+            u.pos[1] = floor;
+            (u.vel, u.shove) = ([0.0; 2], [0.0; 2]);
+            let i = hero.id as usize;
+            self.fold(h);
+            self.slam(i, u.pos, harm);
+        } else if land {
             self.fold(h);
         }
         true
@@ -993,6 +1074,7 @@ impl Sim {
         let mut hit = vec![];
         self.tell(What::Skill, u.pos, BOLT as f32, 0.0);
         self.tell(What::Bolt, [u.pos[0], u.pos[1] + 2.2, u.pos[2]], 0.0, 0.0);
+        self.shot = true;
         for n in 0..10 {
             hit.push(j);
             let p = self.units[j].pos;
@@ -1001,6 +1083,7 @@ impl Sim {
             let Some((_, next)) = self.foes(u.team, p, 11.0).into_iter().find(|(_, k)| !hit.contains(k)) else { break };
             j = next;
         }
+        self.shot = false;
         true
     }
 }
@@ -1141,6 +1224,94 @@ mod tests {
         s.units[b].pass = 0.5;
         s.step_touch();
         assert_eq!(s.units[b].hp, hp, "both dashing");
+    }
+
+    /// Shots are doubled against one on wings, and his own harm to those on foot is halved.
+    #[test]
+    fn the_air_is_paid_for() {
+        let mut s = hero([0; SKILL_COUNT]);
+        let p = place(&s);
+        let man = s.spawn(1, 0, p[0] + 40.0, p[2], 1.0) as usize;
+        let bird = s.spawn(1, FLYER, p[0] + 44.0, p[2], 1.0) as usize;
+        let mine = s.spawn(0, FLYER, p[0] + 48.0, p[2], 1.0) as usize;
+        s.bare = true;
+        let lost = |s: &mut Sim, i: usize, shot: bool, by: u32| {
+            (s.units[i].hp, s.units[i].guard, s.shot) = (1000.0, 0.0, shot);
+            let at = s.units[i].pos;
+            s.hurt(i, 20.0, Some([at[0], at[1], at[2] - 1.0]), by);
+            s.shot = false;
+            (1000.0 - s.units[i].hp) / (1.0 - s.defs[s.units[i].team as usize][s.units[i].kind as usize].armour)
+        };
+        assert!((lost(&mut s, bird, true, NONE) - 2.0 * lost(&mut s, bird, false, NONE)).abs() < 0.1, "shots");
+        let whole = lost(&mut s, man, false, NONE);
+        assert!((lost(&mut s, man, true, NONE) - whole).abs() < 0.1, "shots at a man on foot are as ever");
+        assert!((lost(&mut s, man, false, mine as u32) - 0.5 * whole).abs() < 0.1, "from the air");
+        assert!((lost(&mut s, bird, false, mine as u32) - whole).abs() < 0.1, "both in the air");
+    }
+
+    /// A dash pointed down strikes the ground: a wave, whole harm, and he stands there.
+    #[test]
+    fn a_dash_downwards_slams() {
+        let mut s = hero([0; SKILL_COUNT]);
+        s.magic.heroes[0].cast = number(WINGS);
+        for _ in 0..32 {
+            s.player.input.jump = true;
+            s.step();
+        }
+        let p = place(&s);
+        let foes: Vec<usize> = (0..3).map(|k| s.spawn(1, 0, p[0] - 2.0 + 2.0 * k as f32, p[2] + 2.0, 0.1) as usize).collect();
+        for i in &foes {
+            (s.units[*i].stun, s.units[*i].hp, s.units[*i].guard) = (9.0, 1000.0, 0.0);
+        }
+        (s.player.input.yaw, s.player.input.pitch, s.player.input.attack) = (0.0, -1.4, 1.0);
+        s.events.clear();
+        for _ in 0..30 {
+            s.step();
+        }
+        assert!(!s.magic.heroes[0].winged && s.player.air < 0.1, "on his feet");
+        assert!(s.events.iter().any(|e| matches!(e.what, What::Wave) && e.a == SLAM));
+        assert!(foes.iter().all(|i| s.units[*i].hp < 960.0), "hurt {:?}", foes.iter().map(|i| s.units[*i].hp).collect::<Vec<_>>());
+    }
+
+    /// A flyer killed in the air flies on, falls, and strikes those where he comes down.
+    #[test]
+    fn a_dead_flyer_falls() {
+        let mut s = hero([0; SKILL_COUNT]);
+        let p = place(&s);
+        let bird = s.spawn(1, FLYER, p[0] + 40.0, p[2], 1.0) as usize;
+        s.units[bird].pos[1] += 12.0;
+        (s.units[bird].vel, s.units[bird].fly) = ([10.0, 0.0], 0.0);
+        let from = s.units[bird].pos;
+        s.hurt(bird, 1e6, None, NONE);
+        // About where it will come down.
+        let man = s.spawn(0, 0, from[0] + 16.0, from[2], 0.1) as usize;
+        (s.units[man].stun, s.units[man].hp) = (9.0, 1000.0);
+        s.step();
+        assert!(s.units[bird].pos[1] > from[1] - 1.0 && s.units[bird].pos[0] > from[0] + 0.2, "not on the ground at once");
+        for _ in 0..90 {
+            s.step();
+        }
+        let at = s.units[bird].pos;
+        assert!(at[0] - from[0] > 8.0 && at[1] - s.under(&at) < 0.1, "{from:?} {at:?}");
+        assert!(s.units[man].hp < 1000.0, "struck {:?} {at:?}", s.units[man].pos);
+    }
+
+    /// Flyers of nobody against men: how they fare (printed, to weigh the rules).
+    #[test]
+    fn a_bot_flyer_is_useful() {
+        let (mut dead, mut lost) = (0, 0);
+        for seed in 0..4 {
+            let mut s = Sim::new(Terrain::generate(512.0, 7 + seed), [(230.0, 256.0), (300.0, 256.0)]);
+            let birds: Vec<usize> = (0..10).map(|k| s.spawn(0, FLYER, 240.0 + k as f32 * 2.0, 250.0, 1.0) as usize).collect();
+            let men: Vec<usize> = (0..60).map(|k| s.spawn(1, if k % 4 == 0 { 2 } else { 0 }, 270.0 + (k / 12) as f32 * 2.0, 244.0 + (k % 12) as f32 * 2.0, 0.1) as usize).collect();
+            for _ in 0..1800 {
+                s.step();
+            }
+            dead += men.iter().filter(|i| !s.units[**i].alive).count();
+            lost += birds.iter().filter(|i| !s.units[**i].alive).count();
+        }
+        println!("10 flyers against 60 men (15 bows), 60 s, four fields: men killed {dead} of 240, flyers lost {lost} of 40");
+        assert!(dead > 20);
     }
 
     #[test]
