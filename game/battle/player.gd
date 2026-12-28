@@ -139,7 +139,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	var shake: float = Settings.shake / .7 # 1 at the usual setting
 	cam.position = state.pos + Vector3(0, _eye - _drop + _hover - (0.0 if floats else absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5)), 0)
 	cam.rotation = Vector3(pitch + (_punch.x + (randf() - .5) * _shake * .12) * shake, yaw + PI + (_punch.y + (randf() - .5) * _shake * .12) * shake, _roll + (_punch.z + (randf() - .5) * _shake * .1) * shake)
-	horse.ride(dt, riding, cam.position, yaw + PI, speed)
+	horse.ride(dt, riding, cam.position, state.heading + PI, speed)
 	if wings: wings.ride(self, dt)
 	var rush: bool = sim.magic_state()[5] > 0 and not (wings and wings.on)
 	hands.dashing = rush

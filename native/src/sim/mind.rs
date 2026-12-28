@@ -33,6 +33,10 @@ const LONG: [u32; 2] = [45, 300];
 /// Metres outside the wall where besiegers wait, and seconds until they lose patience.
 const CAMP: f32 = 66.0;
 const PATIENCE: u32 = 110;
+/// Minutes without a storm on the enemy's castle after which it is wanted however the open field stands.
+const IMPATIENT: f32 = 3.0;
+/// Seconds for the march to the enemy's castle and the storm, share of the men who may be sent against hordes meanwhile, and how close such a horde must be to a squad on its way.
+const TO_CASTLE: (u32, f32, f32) = (600, 0.25, 55.0);
 /// Metres a second of a marching group.
 const PACE: f32 = 4.0;
 
@@ -45,6 +49,8 @@ pub struct Scheme {
     since: u32,
     /// Men alive when it was made.
     men: u32,
+    /// When the side last went for the enemy's castle.
+    stormed: u32,
     /// The last orders that were called out: for the field, and for a siege.
     told: [u32; 2],
 }
@@ -164,22 +170,29 @@ impl Sim {
         let age = now - s.since;
         let goal = s.goal.min(flags - 1);
         let done = end == 0 && ours(&m.flags[goal]) && near[goal] == 0 && s.kind != HOLD;
+        let castle_goal = s.kind == MASS && Some(goal) == theirs && !matches!(m.mode, 4 | 5);
+        let long = if castle_goal { TO_CASTLE.0 } else { LONG[(s.kind != HOLD) as usize] };
+        if castle_goal && m.fronts.get(team * flags + goal).is_some_and(|q| q.stage == STORM) {
+            s.stormed = now;
+        }
         let bleeding = s.men > 20 && men * 10.0 < s.men as f32 * 6.0;
-        if s.kind == 0 || age > LONG[(s.kind != HOLD) as usize] * 30 || done || bleeding && s.kind != HOLD || end != if s.kind >= STAND { s.kind } else { 0 } || end == HUNT && age > 10 * 30 {
+        if s.kind == 0 || age > long * 30 || done || bleeding && s.kind != HOLD || end != if s.kind >= STAND { s.kind } else { 0 } || end == HUNT && age > 10 * 30 {
             let old = s;
             // The enemy's castle comes once half of the open field is ours, or at once if it is all that counts.
-            let ready = held * 2 >= flags - 1 || matches!(m.mode, 4 | 5);
+            // Fights over the open field must not go on for ever while nobody goes for the castle.
+            let waited = (now - s.stormed) as f32 / 1800.0 / IMPATIENT;
+            let ready = held * 2 >= flags - 1 || matches!(m.mode, 4 | 5) || waited > 1.0 && strength > 0.7;
             let mut worth: Vec<(f32, usize)> = (0..flags).filter(|k| !ours(&m.flags[*k])).map(|k| {
                 let f = &m.flags[k];
                 let crowd = near[k] as f32;
                 let castle = self.castle_of(f.pos).is_some();
-                let v = if castle { if ready { 3.0 } else { 0.05 } } else if m.mode == 2 && crowd > 0.0 { 4.0 } else { 1.0 };
+                let v = if castle { if ready { 3.0 + 6.0 * (waited - 1.0).clamp(0.0, 2.0) } else { 0.05 } } else if m.mode == 2 && crowd > 0.0 { 4.0 } else { 1.0 };
                 // Bad commanders guess more.
                 let whim = [0.9, 0.6, 0.4, 0.25, 0.15][wits - 1];
                 (v * (1.0 + whim * (self.rand() - 0.5)) / (1.0 + off(f.pos, mid) / 160.0) / (1.0 + 1.5 * crowd / men.max(1.0)), k)
             }).collect();
             worth.sort_by(|a, b| b.0.total_cmp(&a.0));
-            s = Scheme { since: now, men: alive[team], told: old.told, ..Default::default() };
+            s = Scheme { since: now, men: alive[team], told: old.told, stormed: s.stormed, ..Default::default() };
             let ahead = m.mode < 2 && held * 2 > flags && m.score[team] > m.score[1 - team] + 0.12 * m.limit;
             if hunting {
                 s.kind = HUNT;
@@ -208,6 +221,9 @@ impl Sim {
             self.order(m, team, s.kind, s.goal);
         }
 
+        // Who is on his way to the castle does not let every horde turn him back to the middle of the field.
+        let march = s.kind == MASS && Some(s.goal) == theirs && !matches!(m.mode, 4 | 5) && end == 0;
+
         // --- which tasks are done, lost or wrong
         let walled: Vec<Option<f32>> = m.flags.iter().map(|f| self.castle_of(f.pos).map(|c| self.terrain.works.castles[c].half + 130.0)).collect();
         let reach: Vec<f32> = walled.iter().map(|w| w.unwrap_or(120.0)).collect();
@@ -232,13 +248,15 @@ impl Sim {
                         next = FREE;
                     } else if far > reach[q.goal] {
                         // Who is close goes through with it. The others turn on a horde that comes past, and follow a new plan.
-                        if wits > 1 && away.iter().any(|h| h.n >= 12.0 && h.n > b.n * 0.4 && off(h.at, b.at) < 150.0 && off(h.at, f.pos) > reach[q.goal]) {
+                        if wits > 1 && away.iter().any(|h| h.n >= 12.0 && h.n > b.n * 0.4 && off(h.at, b.at) < if march && q.goal == s.goal { TO_CASTLE.2 } else { 150.0 } && off(h.at, f.pos) > reach[q.goal]) {
                             next = MEET;
                         } else if ![s.goal, s.other].contains(&q.goal) && Some(q.goal) != theirs || s.kind >= STAND {
                             next = FREE;
                         }
                     }
                 }
+                // The call to the castle takes along who is not in the fight yet.
+                MEET if march && s.since == now && to.is_none_or(|t| off(t, b.at) > 90.0) => next = FREE,
                 MEET => {}
                 GUARD if !ours(&m.flags[q.goal]) && far > 60.0 || near[q.goal] == 0 && age > 25 * 30 => next = FREE,
                 GARRISON if home.is_none() || s.kind == HUNT => next = FREE,
@@ -327,14 +345,14 @@ impl Sim {
                 continue;
             }
             let goal = asset.map_or(s.goal, |a| a.1);
-            let want = if end == HUNT { (men * 0.5).max(h.n * 2.0) } else { (h.n * 1.25).min(men * 0.65 - out) } - engaged[i];
+            let want = if end == HUNT { (men * 0.5).max(h.n * 2.0) } else { (h.n * 1.25).min(men * if march { TO_CASTLE.1 } else { 0.65 } - out) } - engaged[i];
             if want < if end == HUNT { 0.5 } else { 4.0 } {
                 continue;
             }
             let p = self.meeting(&m.flags[goal], h, mid);
             let mut got = pick(&mut free, m, bands, p, want, |_| true);
             let short = want - got.iter().map(|k| bands[*k].n).sum::<f32>();
-            if short > 0.3 * want && h.n >= 15.0 {
+            if short > 0.3 * want && h.n >= 15.0 && !march {
                 let mut back = mine.iter().copied().filter(|k| loose(m, *k) && off(bands[*k].at, p) < 600.0).collect();
                 got.extend(pick(&mut back, m, bands, p, short, |_| true));
             }
@@ -439,14 +457,17 @@ impl Sim {
                 have[part] += bands[k].n;
                 let goal = if part == 3 { s.other } else { s.goal };
                 let mut to = 0;
-                if part == 1 || part == 2 {
+                if part == 1 || part == 2 || part == 0 && march {
                     let g = m.flags[goal].pos;
                     let d = off(mid, g);
                     if off(bands[k].at, g) > reach[goal] + 60.0 {
                         to = *via[part].get_or_insert_with(|| {
                             // Around a castle to its side gates, else halfway beside the road.
                             let (wide, f) = if walled[goal].is_some() { (reach[goal] + 10.0, 1.0) } else { ((0.38 * d).clamp(110.0, 380.0), 0.62) };
-                            let wide = if part == 1 { wide } else { -wide };
+                            // On the way to a far castle all but a small part go round the middle of the field, where the enemy is.
+                            let (wide, f) = if march && part < 2 { ((0.24 * d).clamp(150.0, 420.0), 0.5) } else { (wide, f) };
+                            let wide = if part == 1 || part == 0 && s.since / 30 % 2 == 0 { wide } else { -wide };
+                            let wide = if march && part == 1 && s.since / 30 % 2 != 0 { -wide } else { wide };
                             let v = ((g.0 - mid.0) / d.max(1.0), (g.1 - mid.1) / d.max(1.0));
                             self.way_to((mid.0 + v.0 * d * f + v.1 * wide, mid.1 + v.1 * d * f - v.0 * wide), 0.0)
                         });

@@ -43,7 +43,7 @@ const PUSH: f32 = 1.6;
 pub(super) const STEP: f32 = 5.5;
 /// Seconds riders have to get around, and until they try it again.
 const RIDE: u32 = 16 * 30;
-const RIDE_REST: u32 = 45 * 30;
+const RIDE_REST: u32 = 22 * 30;
 
 /// The hero's orders to the groups within reach of his voice, and the seconds they last.
 const FOLLOW_ME: u8 = 1;
@@ -459,11 +459,13 @@ impl Sim {
         if s.bid != 0 && s.bid != CHARGE {
             // To his place, and there he stays.
             let close = (s.spot.0 - u.pos[0]).hypot(s.spot.1 - u.pos[2]) < 1.5;
-            return if close { Some([0.0; 2]) } else { self.straight(u, s.spot, f32::MAX) };
+            let k = if u.kind == MOUNTED { horse::near_pace(u, s.spot) } else { 1.0 };
+            return if close { Some([0.0; 2]) } else { self.straight(u, s.spot, f32::MAX).map(|v| v.map(|v| v * k)) };
         }
         if s.spot != (0.0, 0.0) && sight > 0.0 {
             if let Some(v) = self.straight(u, s.spot, f32::MAX) {
-                return Some(v);
+                let k = if u.kind == MOUNTED { horse::near_pace(u, s.spot) } else { 1.0 };
+                return Some(v.map(|v| v * k));
             }
         }
         let t = self.units.get(s.foe as usize).filter(|t| t.alive && dist2(&t.pos, &u.pos) < sight * sight)?;

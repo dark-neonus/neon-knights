@@ -10,13 +10,21 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
+const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
-const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L03", "Storm the Castle"], ["L03D", "Hold the Castle"], ["L04", "Two Kingdoms"]]
+const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L07", "The Narrows"], ["L08", "Drowned Marsh"], ["L09", "Great Steppe"],
+	["L03", "Canyon Castle"], ["L05", "Mountain Fortress"], ["L06", "Lake Castle"], ["L03D", "Canyon Castle"], ["L05D", "Mountain Fortress"], ["L06D", "Lake Castle"], ["L04", "Two Kingdoms"]]
+## Who does well on each land.
+const LAND_ABOUT := {"L01": "A fair valley: every kind of soldier finds work here.", "L02": "Who holds the hill tops with archers wins the island.",
+	"L03": "Engines and ladders decide before the long walls.", "L04": "Two great castles: every arm of an army is needed.", "L05": "Archers, climbers and flyers do well; riders have no room.",
+	"L06": "Archers and flyers do well; wading men are easy targets.", "L07": "Shield walls and mages decide; riders cannot get around.", "L08": "Light foot, archers and flyers do well; the heavy are slow.",
+	"L09": "Riders and giants rule; archers have no cover."}
 const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
-	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"]]
+	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"],
+	["W16", "Racing clouds"], ["W17", "Far storm"], ["W18", "Morning fog"], ["W19", "Moonlit frost"], ["W20", "Ash storm"], ["W21", "Moonless night"]]
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
-const PLACE := {"M04": "L03D", "M05": "L03", "M06": "L04"} # these kinds of battle need their own land, the others are fought on the rest
+const PLACE := {"M04": ["L03D", "L05D", "L06D"], "M05": ["L03", "L05", "L06"], "M06": ["L04", "L09"]} # the lands of these kinds of battle, the others are fought on the open ones
+const CASTLES := ["L03", "L03D", "L04", "L05", "L05D", "L06", "L06D"]
 const KIND := {"M01": "Take the flags and hold them: the first side to the winning score wins.", "M02": "No points: the last army standing wins.", "M03": "Five minutes. Most fallen enemies wins.", "M04": "Hold your keep until the attackers have no lives left.",
 	"M05": "Take the enemy's keep, or their last life.", "M06": "Two castles. Take theirs before they take yours."}
 const UNITS := {
@@ -26,7 +34,7 @@ const UNITS := {
 }
 const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
 	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U04": "Flat bolts that pierce armour. Slow to load.", "U05": "Heavy armour, hard blows, slow feet.",
-	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Fast, and twice as deadly at full gallop.",
+	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Gathers speed slowly and turns wide. At full gallop rides men down. Good in the open, poor among trees.",
 	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball.",
 	"U14": "Jump to fly. A blow in the air is a dash that throws them back; aimed down, it strikes the ground. Shots hurt twice as much aloft, and your blows from there half.", "U15": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.", "U16": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.",
 	"U17": "A long pike and a shield as tall as a man. Stops riders from the front. Slow, and weak from the side."}
@@ -54,7 +62,7 @@ func _start() -> void:
 
 ## The lands on which this kind of battle can be fought.
 static func maps_of(mode: String) -> Array:
-	return MAPS.filter(func(m: Array) -> bool: return m[0] == PLACE[mode] if PLACE.has(mode) else not m[0] in PLACE.values())
+	return MAPS.filter(func(m: Array) -> bool: return m[0] in PLACE[mode] if PLACE.has(mode) else not m[0] in CASTLES)
 
 
 ## The kind of battle is chosen first: a land that does not fit it gives way to the first that does.
@@ -145,6 +153,9 @@ func _choice(key: String, list: Array, place: Callable, style: String, font_size
 			options[key] = id
 			keep = key
 			if key == "mode": _fit_map()
+			if key == "weather": # nights by nature bring their hour, which may be changed
+				muster.hour = WeatherPresets.default_hour(id)
+				for c: Callable in refresh: c.call()
 			preview.display(options)
 			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
 		b.toggle_mode = true
@@ -167,6 +178,19 @@ func _slider(key: String, caption: String, y: float, low: float, high: float, st
 var refresh: Array[Callable] = []
 
 
+## The hour the battle begins, in half hours, and whether it goes on; beside the word "Weather".
+func _time_row(sheet: Control) -> void:
+	var at := func() -> float: return muster.hour if muster.hour >= 0.0 else WeatherPresets.default_hour(options.weather)
+	var clock := func(h: float) -> String: return "%02d:%02d" % [int(h), int(roundf(fposmod(h, 1.0) * 60.0))]
+	var s := _rail(Rect2(220, 636, 360, 40), 0.0, 23.5, .5, at.call(), sheet)
+	var l: Label = sheet.write(clock.call(at.call()), Vector2(600, 642), 26, Kit.bold)
+	s.value_changed.connect(func(v: float) -> void: muster.hour = v; l.text = clock.call(v))
+	refresh.push_back(func() -> void: s.set_value_no_signal(at.call()); l.text = clock.call(at.call()); s.queue_redraw())
+	var passes: Button = Tick.make(race, "Time passes", muster.day_cycle, 230)
+	_put(passes, Vector2(720, 634), sheet)
+	passes.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
+
+
 func _setup_page() -> void:
 	refresh.clear()
 	var sheet := _board(Rect2(30, 30, 1020, 1020)) # read from the top: kind of battle, land, weather, armies
@@ -175,10 +199,11 @@ func _setup_page() -> void:
 	sheet.write(KIND[options.mode], Vector2(70, 176), 22, Kit.bold)
 	sheet.write("Battlefield", Vector2(70, 208), 27, Kit.title)
 	var maps := maps_of(options.mode)
-	_choice("map", maps, func(i: int) -> Rect2: return Rect2(66 + i * 296, 244, 290, 48), "token", 22, sheet, Callable(), true)
+	_choice("map", maps, func(i: int) -> Rect2: return Rect2(66 + i * 178, 244, 172, 48), "token", 18, sheet, Callable(), true)
 	if not preview: preview = Preview.new(Vector2(884, 336))
 	_put(preview, Vector2(66, 298), sheet)
 	preview.display(options)
+	sheet.write(LAND_ABOUT[options.map.trim_suffix("D")], Vector2(88, 314), 20, Kit.bold)
 	var land := _button("token", "Land %d" % options.seed, Rect2(758, 308, 180, 44), Callable(), 21, sheet)
 	land.tooltip_text = "Every number is another valley. Press for a new one."
 	land.pressed.connect(func() -> void:
@@ -186,12 +211,10 @@ func _setup_page() -> void:
 		land.caption = "Land %d" % options.seed
 		land.queue_redraw())
 	sheet.write("Weather", Vector2(70, 642), 27, Kit.title)
-	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 5) * 178, 678 + (i / 5) * 36, 172, 34), "token", 18, sheet, Callable())
-	sheet.write("Armies", Vector2(70, 800), 27, Kit.title)
-	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 794, 330, 50), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
-	var cycle: Button = Tick.make(race, "Day and night", muster.day_cycle, 230)
-	_put(cycle, Vector2(690, 796), sheet)
-	cycle.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
+	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 7) * 128, 682 + (i / 7) * 38, 124, 35), "token", 15, sheet, Callable())
+	_time_row(sheet)
+	sheet.write("Armies", Vector2(70, 808), 27, Kit.title)
+	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 804, 330, 46), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
 	if muster.heroes[1]: _slider("might", "Enemy hero", 854, 50, 300, 10, sheet, func(v: float) -> String: return "%d%% strong" % v)
 	if options.mode == "M01": _slider("limit", "Score to win", 904, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
 	elif options.mode in ["M04", "M05"]:

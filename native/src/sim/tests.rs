@@ -955,6 +955,7 @@ fn charge(kind: u8, facing: bool) -> (f32, u32) {
         let id = s.spawn(0, RIDER, 256.0, 256.0, 0.0) as usize;
         let p = at(&s, 228.0, 250.0 + k as f32 * 1.6);
         (s.units[id].pos, s.units[id].prev, s.units[id].yaw, s.units[id].hp) = (p, p, std::f32::consts::FRAC_PI_2, 1000.0);
+        s.units[id].vel = [12.0, 0.0]; // already at a run
         id
     }).collect();
     let mut stopped = 0;
@@ -1114,4 +1115,103 @@ fn only_lamp_bearers_and_burning_men_give_light() {
     let at = [100.0, s.units[0].pos[1], 100.0];
     let lit: Vec<f32> = s.glowers(at, 30.0, 8, 1.0).iter().map(|p| p[3]).collect();
     assert_eq!(lit, vec![0.0, 0.0, 2.0]);
+}
+
+/// One battle of bots on each new land: they meet, and besiegers get to the walls.
+#[test]
+#[ignore = "takes minutes"]
+fn new_lands_are_fought_over() {
+    std::thread::scope(|t| {
+        for id in ["L07", "L08", "L09"] {
+            t.spawn(move || {
+                let s = duel(id, 5, 3, 1, 420);
+                println!("{id}: kills {:?} winner {}", s.kills, s.game.as_ref().unwrap().winner);
+                assert!(s.kills.iter().sum::<u32>() > 40, "{id}: nobody meets {:?}", s.kills);
+            });
+        }
+        for id in ["L03", "L05", "L06"] {
+            t.spawn(move || {
+                let m = crate::land::world::Map::of(id, 5, [0; 2]);
+                let mut s = Sim::new(m.terrain, m.bases);
+                s.hold(&m.owners);
+                (s.level, s.mode) = (3, 5);
+                s.set_sides([0; 2], 1.0);
+                s.start(&m.flags, [120, 120], &[0.36, 0.24, 0.22, 0.0, 0.18], [360, 120], 500.0);
+                let c = s.terrain.works.castles[0].clone();
+                let (mut reached, mut inside) = (None, 0);
+                while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 900 {
+                    s.step();
+                    if s.tick % 300 == 0 {
+                        let near = |far: f32| s.units.iter().filter(|u| u.alive && u.team == 0 && (u.pos[0] - c.centre.0).hypot(u.pos[2] - c.centre.1) < far).count();
+                        if near(c.half + 30.0) >= 10 { reached.get_or_insert(s.tick / 30); }
+                        inside = inside.max(near(c.half - 60.0));
+                    }
+                }
+                println!("{id}: at the wall after {reached:?} s, most inside {inside}, ended {} s winner {} kills {:?}", s.tick / 30, s.game.as_ref().unwrap().winner, s.kills);
+                assert!(reached.is_some(), "{id}: nobody reaches the wall");
+            });
+        }
+    });
+}
+
+/// 200 riders against 400 foot, in the open or among trees: the dead of both after `seconds`.
+fn ride_down(wood: bool, foot: u8, seed: u32) -> (usize, usize) {
+    let mut s = Sim::new(Terrain::generate(512.0, seed), [(120.0, 256.0), (392.0, 256.0)]);
+    let t = std::sync::Arc::make_mut(&mut s.terrain);
+    t.trunks.iter_mut().for_each(|v| v.clear());
+    if wood {
+        for x in 0..44 {
+            for z in 0..30 {
+                let (x, z) = (150.0 + x as f32 * 5.0 + ((x * 7 + z * 3) % 5) as f32 * 0.6, 180.0 + z as f32 * 5.0 + ((x * 3 + z * 11) % 7) as f32 * 0.5);
+                let c = t.cell(x, z);
+                t.trunks[c].push([x, z, 0.45]);
+            }
+        }
+    }
+    for k in 0..200 {
+        s.spawn(0, RIDER, 170.0 - (k / 20) as f32 * 3.0, 226.0 + (k % 20) as f32 * 3.0, std::f32::consts::FRAC_PI_2);
+    }
+    for k in 0..400 {
+        s.spawn(1, foot, 260.0 + (k / 25) as f32 * 2.0, 232.0 + (k % 25) as f32 * 2.0, -std::f32::consts::FRAC_PI_2);
+    }
+    for _ in 0..30 * 60 {
+        s.step();
+        s.events.clear();
+    }
+    let dead = |team: u8| s.units.iter().filter(|u| u.team == team && !u.alive).count();
+    (dead(1), dead(0))
+}
+
+/// `cargo test ride_bench -- --ignored --nocapture`: foot dead and riders dead.
+#[test]
+#[ignore]
+fn ride_bench() {
+    for (name, foot) in [("swords", 0u8), ("spears", 1), ("bows", 2)] {
+        for wood in [false, true] {
+            let r = [3, 7].map(|seed| ride_down(wood, foot, seed));
+            println!("RIDE {name} {}: foot dead {}, riders dead {}", if wood { "wood" } else { "open" }, (r[0].0 + r[1].0) / 2, (r[0].1 + r[1].1) / 2);
+        }
+    }
+}
+
+#[test]
+fn a_horse_gathers_speed_turns_wide_and_stops_dead_at_a_tree() {
+    let mut s = Sim::new(Terrain::generate(512.0, 7), [(200.0, 256.0), (312.0, 256.0)]);
+    let id = s.spawn(0, RIDER, 256.0, 256.0, 0.0) as usize;
+    let mut u = s.units[id];
+    let east = |u: &Unit| u.vel[0].hypot(u.vel[1]);
+    for _ in 0..30 {
+        horse::gallop(&mut u, [0.0, 1.0], 13.5, 1.0);
+    }
+    assert!(east(&u) > 3.0 && east(&u) < 6.0 && u.gait == 0.0, "after a second {}", east(&u));
+    for _ in 0..30 * 5 {
+        horse::gallop(&mut u, [0.0, 1.0], 13.5, 1.0);
+    }
+    assert!(u.gait >= horse::CHARGE_RUN, "a long run is a charge");
+    horse::gallop(&mut u, [0.0, -1.0], 13.5, 1.0);
+    assert!(angle_delta(u.yaw, 0.0).abs() < 0.05 && east(&u) > 13.0, "neither turns nor stops at once: {} {}", u.yaw, east(&u));
+    let from = u.pos;
+    let walk = u.vel;
+    assert!(horse::bumped(&mut u, from, walk, 1.0) && east(&u) == 0.0 && u.gait == 0.0);
+
 }

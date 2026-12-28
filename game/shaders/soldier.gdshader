@@ -31,6 +31,7 @@ mat4 bone(int b, int row) {
 	return transpose(mat4(x, y, z, vec4(0.0, 0.0, 0.0, 1.0)));
 }
 
+#include "res://shaders/cloud.gdshaderinc"
 void vertex() {
 	near = CUSTOM1.xy;
 	own_uv = CUSTOM1.zw;
@@ -51,9 +52,11 @@ void vertex() {
 	team = INSTANCE_CUSTOM.y < 0.5 ? team_a : team_b;
 	flash = INSTANCE_CUSTOM.z;
 	cold = max(-INSTANCE_CUSTOM.w, 0.0);
+	cloud = cloud_over(MODEL_MATRIX[3].xyz); // the whole man at once
 }
 
 void fragment() {
+	SPECULAR = 0.5;
 	if (UV2.y > 0.0 && dot(VERTEX, VERTEX) < 0.8) discard; // a neighbour's glowing arrow or eyes right at the player's eye would smear a streak across the view
 	// Team colour covers cloth: UV2.x marks whole parts, atlas alpha marks patterns (1 - 0.8 * tint).
 	bool borrowed = UV.x > 1.5;
@@ -117,4 +120,5 @@ void fragment() {
 	float fire = UV2.y > 0.0 && COLOR.g < 0.99 ? COLOR.b : 0.0;
 	float beat = fire > 0.0 ? 0.75 + 0.45 * sin(TIME * 13.0 + who - fire * 9.0) * sin(TIME * 7.1 + who * 2.0 - fire * 5.0) : 1.0;
 	EMISSION = mix(t.rgb, t.rgb * t.rgb * 1.3, fire * 0.7) * UV2.y * 1.6 * beat * (1.0 + 0.5 * (1.0 - fire) * step(0.001, fire)) * shine; // flames, ice, eyes of the undead
+	LIT(SPECULAR, RIM, vec3(0.0));
 }

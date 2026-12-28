@@ -1,11 +1,14 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
+mod more;
 pub mod woods;
 use wild::{Climber, Fin, Wild};
 
 pub const CELL: f32 = 4.0;
 pub const WATER: f32 = 0.0;
+/// Water this deep cannot be waded.
+pub const DEEP: f32 = -2.2;
 
 fn hash(x: i32, z: i32, seed: u32) -> f32 {
     let mut h = (x as u32).wrapping_mul(0x9E37_79B1) ^ (z as u32).wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
@@ -52,6 +55,8 @@ pub struct Terrain {
     /// Who cannot stand on a cell, one bit per `wild::Climber`.
     pub closed: Vec<u8>,
     pub wild: Wild,
+    /// Camps and throwing engines of besiegers stay this far from the castle's middle (a shore), 0: as near as they like.
+    pub stand: f32,
 }
 
 /// Level ground around the middle of a castle, for the city and for the siege lines.
@@ -168,7 +173,14 @@ struct Nature {
     towers: Vec<(f32, f32, u32)>,
     /// Where to start looking for a cliff, and in which direction.
     falls: Vec<((f32, f32), (f32, f32))>,
+    /// Caves through rock that the land itself has: middle, direction, half length.
+    tunnels: Vec<((f32, f32), (f32, f32), f32)>,
+    /// Reshapes the land after the castle is founded: (u, v, height, level of the first castle).
+    shape: Option<Shape>,
+    stand: f32,
 }
+
+type Shape = Box<dyn Fn(f32, f32, f32, f32) -> f32>;
 
 fn fin(from: (f32, f32), to: (f32, f32), part: f32, thick: f32, half: f32, height: f32) -> Fin {
     Fin { from, to, part, thick, half, height }
@@ -187,17 +199,24 @@ impl Map {
 
     /// `races` of both teams (0 Human, 1 Elf, 2 Necropolis) decide what their castles look like.
     pub fn of(id: &str, seed: u32, races: [u32; 2]) -> Self {
+        // The same castle with the player inside.
+        let held = |mut m: Self| {
+            m.bases.swap(0, 1);
+            m.owners = vec![0];
+            m
+        };
         match id {
             "L02" => Self::twin_hills(seed),
             "L03" => Self::border_castle(seed, races[1]),
-            // The same castle with the player inside.
-            "L03D" => {
-                let mut m = Self::border_castle(seed, races[0]);
-                m.bases.swap(0, 1);
-                m.owners = vec![0];
-                m
-            }
+            "L03D" => held(Self::border_castle(seed, races[0])),
             "L04" => Self::two_kingdoms(seed, races),
+            "L05" => Self::mountain_fortress(seed, races[1]),
+            "L05D" => held(Self::mountain_fortress(seed, races[0])),
+            "L06" => Self::lake_castle(seed, races[1]),
+            "L06D" => held(Self::lake_castle(seed, races[0])),
+            "L07" => Self::narrows(seed),
+            "L08" => Self::drowned_marsh(seed),
+            "L09" => Self::great_steppe(seed),
             _ => Self::green_valley(seed),
         }
     }
@@ -218,7 +237,7 @@ impl Map {
                 });
             }
         });
-        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
+        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
@@ -252,13 +271,25 @@ impl Map {
             terrain.watchtower(x + c, z + c, *yaw);
         }
         // Banks and rocks may have reached into the level places.
-        for (i, h) in terrain.h.iter_mut().enumerate() {
+        let relevel = |h: &mut [f32]| for (i, h) in h.iter_mut().enumerate() {
             let (x, z) = ((i % w) as f32 * CELL, (i / w) as f32 * CELL);
             for (f, l) in flats.iter().zip(&level).filter(|f| f.0.2 < 100.0) {
                 *h = mix(*l, *h, step(f.2 - 1.0, f.2 + 9.0, (x - f.0).hypot(z - f.1)));
             }
-        }
+        };
+        relevel(&mut terrain.h);
         let courts: Vec<_> = castles.iter().map(|s| (s.at, castle::found(&mut terrain, (s.at.0 + c, s.at.1 + c), s.yaw, s.race, s.plan, seed))).collect();
+        terrain.stand = nature.stand;
+        if let Some(shape) = &nature.shape {
+            let top = terrain.works.castles.first().map_or(0.0, |k| k.level);
+            for (i, h) in terrain.h.iter_mut().enumerate() {
+                *h = shape((i % w) as f32 * CELL - c, (i / w) as f32 * CELL - c, *h, top);
+            }
+            relevel(&mut terrain.h);
+        }
+        for ((x, z), dir, reach) in &nature.tunnels {
+            terrain.tunnel((x + c, z + c), *dir, *reach);
+        }
         terrain.settle_wild();
         let home = flats.iter().find(|f| f.2 < 100.0).map_or((c, c), |f| (f.0, f.1));
         terrain.drain(home);
@@ -305,6 +336,7 @@ impl Map {
             lanes: 3,
             towers: vec![(-104.0, -76.0, 1), (104.0, 76.0, 3)],
             falls: vec![((river.side(v) + 78.0, v), (-1.0, 0.0)), ((river.side(-v) - 78.0, -v), (1.0, 0.0))],
+            ..Default::default()
         };
         Self::build(512.0, [base, (164.0, 0.0)], vec![(0.0, 0.0), (near, -ford), far], vec![], nature, seed, |u, v| {
             let hills = step(0.80, 1.04, rim(u, v, 256.0) + 0.09 * even(u, v, 70.0, 2, seed ^ 5));
@@ -351,6 +383,7 @@ impl Map {
             lanes: 5,
             towers: vec![(-500.0, 330.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
             falls: [-500.0, -165.0, 165.0, 500.0].iter().enumerate().map(|(k, v)| { let s = if k % 2 == 0 { 1.0 } else { -1.0 }; ((river.side(*v) - 240.0 + 95.0 * s, *v), (-s, 0.0)) }).collect(),
+            ..Default::default()
         };
         Self::build(
             3072.0,
@@ -390,6 +423,7 @@ impl Map {
             lanes: 5,
             towers: vec![(-235.0, 62.0, 1), (235.0, -62.0, 3), (-230.0, -430.0, 0), (230.0, 430.0, 2)],
             falls: [fall(185.0, 1.0), fall(555.0, -1.0), fall(920.0, 1.0)].concat(),
+            ..Default::default()
         };
         Self::build(
             3072.0,
@@ -435,7 +469,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default() };
+        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
         t.rebuild_blocked();
         t
     }
@@ -470,6 +504,12 @@ impl Terrain {
                 }
             }
         }
+    }
+
+    /// Do trees and rocks stand close about that place?
+    pub fn woody(&self, x: f32, z: f32) -> bool {
+        let (c, n) = (self.cell(x, z) as i32, self.n as i32);
+        [0, 1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n].iter().map(|k| self.trunks.get((c + k) as usize).map_or(0, |t| t.len())).sum::<usize>() >= 3
     }
 
     /// Direction for a man who goes by `d`, led around the next round obstacle on the side that is open.
@@ -513,6 +553,9 @@ impl Terrain {
                 let k = (i / self.n) * w + i % self.n;
                 let c = [self.h[k], self.h[k + 1], self.h[k + w], self.h[k + w + 1]];
                 let lo = c.iter().cloned().fold(f32::MAX, f32::min);
+                if c.iter().all(|y| *y < DEEP) {
+                    return (true, 7);
+                }
                 let slope = (c.iter().cloned().fold(f32::MIN, f32::max) - lo) / CELL;
                 let shut = [0u8, 7, 10].iter().enumerate().map(|(b, kind)| ((slope > Self::steep(*kind)) as u8) << b).sum::<u8>();
                 (shut & 1 != 0, shut)
@@ -634,11 +677,40 @@ mod tests {
         }
     }
 
+    /// The new castles, every people inside: camps for the besiegers, a way from each to the flag, engines on dry land.
+    #[test]
+    fn new_castles_can_be_stormed() {
+        for id in ["L05", "L06", "L05D", "L06D"] {
+            for race in 0..3 {
+                for seed in [3, 7] {
+                    let m = Map::of(id, seed, [race; 2]);
+                    let own = m.owners[0] as usize;
+                    let castle = m.terrain.works.castles[0].clone();
+                    let mut s = crate::sim::Sim::new(m.terrain, m.bases);
+                    s.set_sides([race; 2], 1.0);
+                    s.hold(&m.owners);
+                    s.mode = if own == 1 { 5 } else { 4 };
+                    s.start(&m.flags, [120, 120], &[1.0], [60, 60], 500.0);
+                    let (camps, engines) = s.siege_places();
+                    let t = &s.terrain;
+                    for from in camps.iter().chain(&m.flags).chain([&m.bases[1 - own]]) {
+                        assert!(way(t, *from, castle.flag).is_some(), "{id} {race} {seed}: no way from {from:?}");
+                    }
+                    println!("{id} race {race} seed {seed}: {} camps, engines {:?}", camps.len(), engines.iter().map(|e| (e.0, (e.1 - castle.centre.0).hypot(e.2 - castle.centre.1) as i32)).collect::<Vec<_>>());
+                    assert!(camps.len() >= 3 && engines.len() == 4, "{id} {race} {seed}: {} camps, {} engines", camps.len(), engines.len());
+                    for e in &engines {
+                        assert!(t.height(e.1, e.2) > 0.0 && (t.stand == 0.0 || e.0 == 2 || (e.1 - castle.centre.0).hypot(e.2 - castle.centre.1) > t.stand - 80.0), "{id} {race} {seed}: {e:?}");
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn maps_are_fair() {
-        for id in ["L01", "L02", "L03", "L04"] {
+        for id in ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09"] {
             let mut worst = 0.0f32;
-            for seed in 0..if id >= "L03" { 6 } else { 24 } {
+            for seed in 0..if id >= "L03" { 6 - 3 * (id > "L04") as u32 } else { 24 } {
                 let m = Map::load(id, seed);
                 let t = &m.terrain;
                 assert!(t.h == Map::load(id, seed).terrain.h, "{id} {seed} differs");
@@ -661,7 +733,7 @@ mod tests {
                 for f in &m.flags {
                     second(t, m.bases[0], *f, &format!("{id} {seed}"));
                     let d = m.bases.map(|b| way(t, b, *f).unwrap_or_else(|| panic!("{id} {seed}: no way {b:?} to {f:?}")));
-                    if *f == m.flags[0] && !id.starts_with("L03") {
+                    if *f == m.flags[0] && !["L03", "L05", "L06"].contains(&id) {
                         worst = worst.max((d[0] - d[1]).abs() / d[0].min(d[1]));
                     }
                 }

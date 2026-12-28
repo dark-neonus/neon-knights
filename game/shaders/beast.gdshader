@@ -18,13 +18,16 @@ uniform float relief = 0.6; // metres that the whole range of G stands for
 varying vec3 rise; // height above the feet, how far the surface looks up, how far it looks down
 varying vec2 own_uv;
 
+#include "res://shaders/cloud.gdshaderinc"
 void vertex() {
 	float up = normalize(NORMAL).y;
 	rise = vec3(VERTEX.y, max(up, 0.0), max(-up, 0.0));
 	own_uv = CUSTOM0.xy;
+	cloud = cloud_over((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
+	SPECULAR = 0.5;
 	bool hide = UV.y > 1.0;
 	vec4 t;
 	if (hide && near) {
@@ -79,4 +82,5 @@ void fragment() {
 	RIM = 0.35 * open; RIM_TINT = 0.6;
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	EMISSION = t.rgb * UV2.y * 1.6 + c * (0.035 + 0.05 * facing) * open; // light thrown back by the ground: the form reads on the side away from the sun
+	LIT(SPECULAR, 0.0, vec3(0.0));
 }

@@ -12,7 +12,7 @@ const HERO := 11
 const RESPAWN := 5.0
 enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE, CHAMPION, PARRY } # order of `What` in sim/mod.rs
 var _horn := 0 # no other horn of a battle line before this time
-var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false}
+var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false, "hour": -1.0}
 var sim := BattleSim.new()
 var magic := MagicView.new()
 var libs: Array[UnitLibrary] = [] # own and enemy race
@@ -31,6 +31,7 @@ var hud: Node
 var respawn: Node
 var pause: Node
 var _acc := 0.0
+var _hour0 := 9.0 # the hour at which the battle began
 var _slow := 0.0
 var _near := Vector2i.ZERO
 var _near_far := Vector2i.ZERO
@@ -47,7 +48,8 @@ func _ready() -> void:
 	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(options.map, options.seed, peoples.find(options.race), peoples.find(options.enemy_race)); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
 	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://world/plain_world.gd").new(); add_child(world)
-	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle})
+	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle, "hour": options.get("hour", -1.0)})
+	if world is WorldView: _hour0 = world.hour
 	if world.has_method("warm"): world.warm()
 	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
@@ -216,7 +218,7 @@ func _process(dt: float) -> void:
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)
 	if world is WorldView and world.day_cycle:
-		world.hour = WeatherPresets.hour_of(_match.get("time", 0.0)); sounds.night = world.is_night()
+		world.hour = WeatherPresets.hour_of(_match.get("time", 0.0), _hour0)
 	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0, player.state.get("hp", 100.0) / player.state.get("hp_max", 100.0) if player.state.get("alive", false) else 1.0, _won()); sounds.words(dt, p, _near.x, _near.y)
 	_hud()
 	t.append(Time.get_ticks_usec())
@@ -265,11 +267,13 @@ func _look_for_hero() -> void:
 ## How far soldiers see: the air of the weather, and apart from it how dark it is and where lamps burn.
 func _weather_sight() -> void:
 	var id: String = options.weather
-	var share: float = WeatherPresets.WEATHER.get(WeatherPresets.BY_DAY.get(id, id), {}).get("sight", 1.0)
-	var dark := clampf((.75 - WeatherPresets.WEATHER.get(id, {}).get("sight", 1.0)) / .5, 0.0, 1.0) if id in WeatherPresets.DARK else 0.0
-	if world is WorldView and world.day_cycle: dark = 1.0 - smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI))
-	if world.has_method("dark"): dark = world.dark()
-	sim.set_sight(share); sim.set_dark(dark)
+	var share: float = WeatherPresets.WEATHER.get(id, {}).get("sight", 1.0)
+	if world is WorldView:
+		# Only the air counts here; how dark it is goes by `dark`.
+		if not id in WeatherPresets.EVENINGS: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY.get(id, id)].get("sight", 1.0)
+		if WeatherPresets.WEATHER[id].get("lift", 0.0) > 0.0: share = lerpf(share, .9, WeatherPresets.lifted_at(world.hour))
+		sounds.night = world.is_night(); hud.hour = world.hour
+	sim.set_sight(share); sim.set_dark(world.dark() if world.has_method("dark") else 0.0)
 	if not _lamped:
 		_lamped = true
 		var lamps := PackedVector4Array()

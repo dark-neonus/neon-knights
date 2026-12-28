@@ -11,9 +11,11 @@ uniform bool cut = false; // cave: ends where the hill ends
 varying vec3 at;
 varying vec3 side;
 
+#include "res://shaders/cloud.gdshaderinc"
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	side = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	cloud = cloud_over((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -69,4 +71,5 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.5;
 	ROUGHNESS = mix(0.9, 0.7, wet);
 	SPECULAR = 0.2;
+	LIT(SPECULAR, 0.0, vec3(0.0));
 }

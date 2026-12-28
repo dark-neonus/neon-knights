@@ -9,11 +9,13 @@ uniform float mud = 0.0; // the ground after rain
 // Flat grid chunks lifted by the height map. UV.x = 1 marks skirts that hide cracks between detail levels.
 varying vec3 pos;
 
+#include "cloud.gdshaderinc"
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX.y = ground_height(w.xz) - UV.x * 3.0;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	pos = vec3(w.x, VERTEX.y, w.z);
+	cloud = cloud_over(pos);
 }
 
 void fragment() {
@@ -174,7 +176,7 @@ void fragment() {
 	}
 	col *= 1.0 - 0.50 * mask.a;
 
-	ALBEDO = col * shade_of_clouds(p, TIME);
+	ALBEDO = col;
 	EMISSION = mirror;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.12, 0.18, puddle);
@@ -183,4 +185,5 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.45;
 	float near = smoothstep(260.0, 40.0, length(VERTEX)) * (1.0 - 0.7 * white);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + lean * near), 0.0)).xyz);
+	LIT(SPECULAR, 0.0, vec3(0.0));
 }

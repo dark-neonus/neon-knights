@@ -51,16 +51,33 @@ static var firelight := 0.0 # how strong fires show in this weather and hour, 0 
 var _tick := 0.0
 var _lit := {} # the look at this hour
 var _mirrors: Array[ShaderMaterial] = [] # ground that shows the sky
+const CLOUD_SIDE := 256
+const CLOUD_METRES := 900.0 # one repeat of the cloud picture on the ground
+const CLOUD_DAY := .45 # share of the sun's light a cloud takes by day
+const CLOUD_NIGHT := .88 # and of the moon's
+var WIND := Vector2(7, 3).normalized() # the way grass bends and clouds go
+var _cloud_noise: PackedByteArray
+var _cloud_order: PackedByteArray # the same, sorted, to know where an edge lies
+var _clouds: PackedByteArray
+var _cloud_tex: ImageTexture
+var _cloud_at := Vector2.ZERO
+var _sim_tick := 0.0
 ## Colours of each map, see world.gdshaderinc: green valley, chalk island, red canyon, dark moor.
 const LANDS := {
 	"L01": {},
 	"L02": {grass_low = Color(.058, .092, .030), grass_high = Color(.135, .160, .052), grass_dry = Color(.300, .262, .110), earth_low = Color(.135, .105, .070), earth_high = Color(.300, .240, .160), rock_low = Color(.200, .185, .160), rock_high = Color(.560, .525, .450)},
 	"L03": {grass_low = Color(.092, .090, .034), grass_high = Color(.190, .162, .060), grass_dry = Color(.340, .245, .098), earth_low = Color(.165, .092, .048), earth_high = Color(.360, .222, .120), rock_low = Color(.150, .072, .044), rock_high = Color(.480, .285, .165)},
 	"L04": {grass_low = Color(.046, .066, .030), grass_high = Color(.092, .112, .046), grass_dry = Color(.205, .172, .080), earth_low = Color(.078, .062, .050), earth_high = Color(.185, .145, .105), rock_low = Color(.058, .060, .068), rock_high = Color(.215, .210, .205)},
+	"L05": {grass_low = Color(.062, .078, .040), grass_high = Color(.120, .130, .062), grass_dry = Color(.245, .212, .112), earth_low = Color(.092, .080, .066), earth_high = Color(.215, .185, .140), rock_low = Color(.092, .094, .104), rock_high = Color(.345, .340, .332)},
+	"L06": {grass_low = Color(.044, .082, .038), grass_high = Color(.096, .140, .058), grass_dry = Color(.215, .205, .096), rock_low = Color(.110, .112, .100), rock_high = Color(.370, .360, .310)},
+	"L07": {grass_low = Color(.058, .068, .040), grass_high = Color(.110, .112, .060), grass_dry = Color(.220, .175, .095), earth_low = Color(.105, .076, .058), earth_high = Color(.250, .180, .130), rock_low = Color(.085, .070, .068), rock_high = Color(.300, .245, .215)},
+	"L08": {grass_low = Color(.030, .052, .034), grass_high = Color(.074, .100, .048), grass_dry = Color(.160, .148, .074), earth_low = Color(.048, .040, .032), earth_high = Color(.120, .100, .072)},
+	"L09": {grass_low = Color(.105, .112, .032), grass_high = Color(.215, .190, .056), grass_dry = Color(.390, .300, .105), earth_low = Color(.140, .100, .060), earth_high = Color(.310, .230, .140)},
 }
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
-	_sim = sim; _opts = opts; day_cycle = opts.get("day_cycle", false); hour = opts.get("hour", 9.0); _size = sim.map_size()
+	_sim = sim; _opts = opts; day_cycle = opts.get("day_cycle", false); hour = opts.get("hour", -1.0)
+	if hour < 0: hour = 9.0 if day_cycle else WeatherPresets.default_hour(opts.get("weather", "W01")); _size = sim.map_size()
 	var places: Dictionary = sim.places()
 	_mask_n = 2048 if _size > 2500 else 1024 if _size > 700 else int(_size) * 2
 	_mask.resize(_mask_n * _mask_n * 4)
@@ -100,7 +117,41 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	if opts.get("classic", false): set_classic(true)
 
 ## Is the sun down, by the hour of the day?
-func is_night() -> bool: return hour < 5.8 or hour > 18.3
+func is_night() -> bool: return WeatherPresets.night_at(hour) > .5
+
+## How dark it is, for the simulation and for lamps: 0 a bright day, 1 the darkest night.
+func dark() -> float:
+	var w: Dictionary = _lit if _lit else _now
+	if w.is_empty(): return 0.0
+	var gloom := 1.0 - clampf((_now.sun_energy - .3) / 1.4, 0.0, 1.0); var n: float = w.night
+	return clampf(n * lerpf(.75, 1.0, smoothstep(.72, 1.0, _now.cover)) + (1.0 - n) * .3 * gloom, 0.0, 1.0)
+
+## The picture of the clouds for this weather: white is full shadow. The simulation gets the same bytes.
+func _cloud_picture(w: Dictionary) -> void:
+	if not _cloud_noise:
+		var f := FastNoiseLite.new(); f.seed = 11; f.frequency = 4.0 / CLOUD_SIDE; f.fractal_octaves = 4
+		var img := f.get_seamless_image(CLOUD_SIDE, CLOUD_SIDE, false, false, .2); img.convert(Image.FORMAT_L8); _cloud_noise = img.get_data()
+		var sorted := Array(_cloud_noise); sorted.sort(); _cloud_order = PackedByteArray(sorted)
+	var share: float = w.patch if w.patch >= 0.0 else clampf(w.cover - .45, 0.0, .5)
+	var even := smoothstep(.85, 1.0, w.cover) # overcast: one even shade
+	var edge: float = _cloud_order[int((1.0 - share) * (_cloud_order.size() - 1))]
+	_clouds.resize(_cloud_noise.size())
+	for i in _clouds.size():
+		var v := smoothstep(edge - 14.0, edge + 14.0, float(_cloud_noise[i])) if share > 0.0 else 0.0
+		_clouds[i] = int(255.0 * lerpf(v, .6, even))
+	var tex := ImageTexture.create_from_image(Image.create_from_data(CLOUD_SIDE, CLOUD_SIDE, false, Image.FORMAT_L8, _clouds))
+	_cloud_tex = tex; RenderingServer.global_shader_parameter_set("cloud_map", tex)
+	_sim_tick = 0.0
+
+## Clouds go with the wind, in the sky, on the land and in the simulation.
+func _drift(dt: float) -> void:
+	var w: Dictionary = _lit if _lit else _now
+	if w.is_empty() or _clouds.is_empty(): return
+	_cloud_at = (_cloud_at + WIND * w.wind * dt).posmod(CLOUD_METRES)
+	var strength := lerpf(CLOUD_DAY, CLOUD_NIGHT, w.night)
+	RenderingServer.global_shader_parameter_set("world_clouds", Vector4(_cloud_at.x, _cloud_at.y, 1.0 / CLOUD_METRES, strength))
+	_sim_tick -= dt
+	if _sim_tick <= 0.0 and _sim.has_method("set_clouds"): _sim_tick = 1.0; _sim.call("set_clouds", _clouds, CLOUD_SIDE, CLOUD_METRES, _cloud_at, strength)
 
 ## How far from the eye the ground is drawn in fine detail.
 func set_near(reach: float) -> void:
@@ -124,12 +175,15 @@ func set_quality(q: int) -> void:
 func set_mud(k: float) -> void:
 	for m in _ground: m.set_shader_parameter("mud", k)
 
+## No clouds over the menu and the gallery, which share the shaders.
+func _exit_tree() -> void: RenderingServer.global_shader_parameter_set("world_clouds", Vector4(0, 0, .001, 0))
+
 ## Changes the weather, within `blend_time` seconds if the world is already on show.
 func set_weather(id: String) -> void:
 	_id = id
 	if classic: _classic_weather(id); return
-	var to := WeatherPresets.by_day(id) if day_cycle else WeatherPresets.flat(id)
-	_to = to
+	var to := WeatherPresets.by_day(id)
+	_to = to; _cloud_picture(to)
 	if _now.is_empty() or not is_inside_tree() or blend_time <= 0: _now = to; _blend = 1.0; _look(_now)
 	else: _from = _now; _blend = 0.0
 	if _fall: _old_falls.append(_fall); _fall = null
@@ -169,13 +223,13 @@ func _shine(w: Dictionary) -> void:
 	_env.ambient_light_energy = w.ambient
 
 func _look(w: Dictionary, lights := false) -> void:
-	if day_cycle: w = WeatherPresets.at_hour(w, hour); _lit = w
+	w = WeatherPresets.at_hour(w, hour); _lit = w
 	firelight = w.lamps
 	_shine(w)
 	var to_sun := sun.basis.z
 	var three := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 	var fog := LookPass.undo(w.fog, w.contrast)
-	var thin := clampf(700.0 / _size, .45, 1.0)
+	var thin := clampf(700.0 / _size, .45, 1.0) if w.sight > .25 else 1.0 # where men see little, the fog on screen ends there on every map
 	var air := Vector4(w.air.x * thin, w.air.y, w.most, w.fog_sky); var mist := Vector4(w.mist.x * thin, w.mist.y, _floor, w.gust)
 	var glow: Vector3 = three.call(w.sun_fog)
 	var above: Vector3 = three.call(w.horizon.lerp(w.zenith, .45)).lerp(three.call(w.cloud_dark.lerp(w.cloud_light, .35)), .75 * w.cover)
@@ -191,12 +245,15 @@ func _look(w: Dictionary, lights := false) -> void:
 	for k in ["moon", "stars", "aurora"]: _env.sky.sky_material.set_shader_parameter(k, w[k])
 	for m in ([] if lights else _kit.materials + _ground):
 		for k in ["wet", "snow", "puddles", "splash", "drift", "drift_tint", "tips", "sparkle", "trunk_dark", "autumn"]: m.set_shader_parameter(k, w[k])
-		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", w.shade)
+		m.set_shader_parameter("rain", w.splash); m.set_shader_parameter("cloud_shade", 0.0) # clouds shade the sun itself now (cloud.gdshaderinc)
 	for m in _mirrors:
 		for k in sky: m.set_shader_parameter(k, sky[k])
 	for m: ShaderMaterial in _mists + [_halo, _smoke] + ([_fall.material_override] if _fall else []) + _old_falls.map(func(n: Node) -> Material: return n.material_override):
 		m.set_shader_parameter("air", air); m.set_shader_parameter("mist", mist); m.set_shader_parameter("fog_colour", fog); m.set_shader_parameter("fog_above", above)
 	_share(air, mist, fog, above)
+	if _fall and _to.has("fall"): # flakes and drops have no light of their own
+		var c: Color = _to.fall.colour; var k := lerpf(1.0, .35, w.night * (1.0 - w.night_own))
+		_fall.material_override.set_shader_parameter("colour", Color(c.r * k, c.g * k, c.b * k, c.a))
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
 	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5
@@ -219,12 +276,13 @@ func _process(dt: float) -> void:
 			if _blend >= 1.0:
 				for n in _old_falls: n.queue_free()
 				_old_falls.clear()
+		_drift(dt)
 		if day_cycle:
 			hour = fposmod(hour + dt * 24.0 / WeatherPresets.DAY, 24.0); _tick -= dt
 			if _tick <= 0.0 and _blend >= 1.0: _tick = .1; _look(_now, true)
 			elif _blend >= 1.0: _lit = WeatherPresets.at_hour(_now, hour); _shine(_lit) # shadows and light move with every frame
 		var t := Time.get_ticks_msec() * .001
-		for i in _lamps.size(): _lamps[i].light_energy = (_lit if day_cycle else _now).lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
+		for i in _lamps.size(): _lamps[i].light_energy = _lit.lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
 	if not (WeatherClassic.of(_id).has("storm") if classic else _to.get("storm", false)):
 		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
 		return
@@ -233,7 +291,9 @@ func _process(dt: float) -> void:
 	var f := 0.0
 	if _bolt < 0: f = maxf(0, sin(_bolt * 34.0)) * (1.0 + _bolt / .45)
 	if _bolt < -.45: _bolt = randf_range(9, 24)
-	sun.light_energy = _sun_energy + 2.2 * f
+	var far: bool = _to.get("far", false) # a storm on the horizon lights the whole land
+	sun.light_energy = _sun_energy + (3.2 if far else 2.2) * f
+	_env.background_energy_multiplier = 1.0 + (1.6 * f if far else 0.0)
 	_env.background_energy_multiplier = 1.0 + 1.3 * f
 
 func _classic_weather(id: String) -> void:
@@ -458,10 +518,13 @@ func _built(p: Vector2, floor_y: float) -> bool:
 	var w := int(_size / CELL) + 1; var q := (p / CELL).clamp(Vector2.ZERO, Vector2.ONE * (w - 1.001)); var i := Vector2i(q); var f := q - Vector2(i); var k := i.y * w + i.x
 	return absf(lerpf(lerpf(heights[k], heights[k + 1], f.x), lerpf(heights[k + w], heights[k + w + 1], f.x), f.y) - floor_y) > .6
 
+const WOODS := {"L05": .35, "L06": .6, "L07": .2, "L08": .45, "L09": .02} # how much of the usual wood grows there
+
 func _plants(places: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = int(_opts.get("seed", 1)) + 17
 	var woods := FastNoiseLite.new(); woods.seed = rng.seed; woods.frequency = .009; woods.fractal_octaves = 3
-	var mirror: bool = not String(_opts.get("map", "L01")).begins_with("L03") # these maps are equal for both teams, so cover must be too
+	var id := String(_opts.get("map", "L01")).left(3)
+	var mirror: bool = not id in ["L03", "L05", "L06"] # these maps are equal for both teams, so cover must be too
 	var open: Array = [] # places to keep free: x, z, radius
 	for b: Vector3 in places.bases: open.append([Vector2(b.x, b.z), 46.0 if _size < 700 else 105.0])
 	for f: Vector3 in places.flags: open.append([Vector2(f.x, f.z), 34.0])
@@ -482,7 +545,7 @@ func _plants(places: Dictionary) -> void:
 			var r := (p - mid).abs() / mid
 			var edge := smoothstep(.70, .86, pow(pow(r.x, 4) + pow(r.y, 4), .25))
 			if _opts.get("map", "") == "L02": edge *= .0
-			var dense := smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y)
+			var dense: float = smoothstep(.02, .22, woods.get_noise_2dv(p) + edge * .5 - .05) * smoothstep(1.8, 3.4, y) * WOODS.get(id, 1.0)
 			var t := rng.randf(); var what := ""; var size := rng.randf(); var solid := 0.0
 			if _in_castle(p, 14 if slope > .75 else 26): # only rocks on the crag
 				if slope > .75 and t < .30: what = "X-P07"; size = lerpf(.9, 2.6, size); solid = 1.25 * size
