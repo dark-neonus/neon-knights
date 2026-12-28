@@ -14,8 +14,8 @@ from siege import engine, rope, stone, wheel
 # Own colours on the same trim sheet, so that skin, bark and soul fire have a place.
 PAINT = {
     "H": dict(roof=(.12, .25, .60), accent=(.92, .68, .22), wood=(.50, .32, .17), metal=(.36, .37, .42), glow=(1.0, .72, .30)),
-    "E": dict(log=(.56, .40, .24), wood=(.60, .42, .23), plaster=(.80, .62, .38), core=(.72, .55, .33), glow=(1.0, .78, .25), accent=(.95, .74, .30), leaf=(.33, .56, .15), gap=(.24, .16, .09)),
-    "N": dict(big=(.31, .29, .31), plaster=(.43, .49, .36), core=(.44, .13, .11), accent=(.84, .79, .64), glow=(.25, 1.0, .55), glass=(.25, 1.0, .55), thatch=(.46, .38, .27), wood=(.30, .20, .16), metal=(.25, .23, .25), leaf=(.42, .16, .52))}
+    "E": dict(log=(.24, .17, .12), wood=(.33, .23, .15), plaster=(.40, .39, .36), big=(.34, .34, .31), core=(.40, .31, .21), glow=(1.0, .66, .22), glass=(1.0, .66, .22), accent=(.55, .50, .39), leaf=(.13, .17, .09), roof=(.30, .23, .09), thatch=(.42, .33, .20), metal=(.20, .19, .18), gap=(.10, .07, .05)),
+    "N": dict(big=(.25, .25, .26), roof=(.12, .12, .14), core=(.20, .18, .17), accent=(.50, .46, .36), glow=(.25, 1.0, .55), glass=(.16, .62, .38), thatch=(.38, .31, .22), wood=(.17, .12, .10), log=(.20, .15, .12), metal=(.17, .17, .19), leaf=(.20, .22, .16))}
 RNG = np.random.default_rng(1)
 V = lambda *a: np.array(a, float)
 
@@ -203,287 +203,313 @@ def h_ram():
     return d
 
 
-# --- Necropolis -------------------------------------------------------------------------------------------------------
-def boulder(c, r, race):
-    """What the machine throws."""
-    if race == "N":
-        q = skull((0, 0, 0), r * .85)
-        return move(q[0] + q[1] + flame((0, r * .4, -r * .5), r * 1.9, r * 1.1), *c)
-    if race == "E":
-        ps = [ball((0, 0, 0), r * .86, "log", 9, "log", jitter=.08)]
-        for i in range(6):
-            q = rot(RNG.normal(size=3), RNG.uniform(0, 360))
-            ps.append(tube([q @ V(np.sin(t) * r * .92, np.cos(t) * r * .92, .25 * r * np.sin(2 * t)) for t in np.linspace(0, 5.2, 8)], r * .12, 5, "log"))
-        ps += [spike(q * r * .85, q * r * 1.35, r * .09) for q in (norm(RNG.normal(size=3)) for _ in range(12))]
-        return move(ps + [clump(norm(RNG.normal(size=3)) * r * .8, r * .3, rng=RNG) for _ in range(3)], *c)
-    return [stone(c, r)]
+# --- Necropolis and elves: wagons after the player's drawings ----------------------------------------------------------
+# The arms, pivots and poses are those of the human machines (siege.py), so they wind, throw and follow through alike.
+ARM = V(0, np.sin(np.radians(14)), -np.cos(np.radians(14)))  # the cocked catapult arm
+PIV = V(0, .95, -.1)
+END = PIV + ARM * 3.1
+TOP = 6.6
+LONG = V(0, -np.sin(np.radians(41)), -np.cos(np.radians(41)))  # the cocked trebuchet arm
+SHORT, TIP = V(0, TOP, 0) - LONG * 2.2, V(0, TOP, 0) + LONG * 8.0
+POUCH = V(0, .62, TIP[2] + 3.6)
+THROW = {"wind": {"arm": [0]}, "release": {"arm": [66]}, "follow": {"arm": [84]}, "idle": {"arm": [82]}, "reach": {"arm": [40], "winch": [720]}, "wait": {"arm": [0], "winch": [1440]}}
+SLING = {"wind": {"arm": [0]}, "release": {"arm": [112], "counterweight": [-112], "sling": [104]}, "follow": {"arm": [146], "counterweight": [-138], "sling": [150]},
+         "idle": {"arm": [139], "counterweight": [-139], "sling": [40]}, "reach": {"arm": [60], "counterweight": [-60], "sling": [-12]}}
+WHEELS = (("wheel_fl", 1, 1), ("wheel_fr", -1, 1), ("wheel_bl", 1, -1), ("wheel_br", -1, -1))
 
 
-def hand(c, s, strip, down=V(0, -1, 0), claws=True):
-    """Fingers half closed around something held in front of the palm (towards +Z when the arm hangs)."""
-    ps = [ball((0, -.25, 0), (.42, .40, .30), strip, 9)]
-    for i, x in enumerate((-.33, -.11, .11, .33)):
-        a, b, e = V(x, -.50, .05), V(x * 1.25, -.95, .18), V(x * 1.2, -1.18, .55)
-        ps += [tube([a, b, e], [.15, .14, .10], 6, strip, core="core")] + ([spike(e, e + (0, -.02, .28), .08)] if claws else [])
-    ps += [tube([(.38, -.15, .1), (.62, -.45, .32), (.50, -.78, .58)], [.15, .14, .09], 6, strip, core="core")]
-    return move(ps, *c, s=s)
+def ring(x, y, z, r, w, strip, n=12):
+    """A hoop around the X axis."""
+    return tube([(x, y + r * np.cos(a), z + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, n + 1)], w, 4, strip, core=strip)
 
 
-def n_zombie():
-    sk = "plaster"
-    legs = []
-    for x, z in ((-1, .38), (1, -.30)):
-        legs += [limb((x * .60, 1.45, z * .4), (x * .82, .72, z), .50, .42, sk), limb((x * .82, .80, z), (x * .88, .16, z - .05), .42, .36, sk), ball((x * .88, .17, z + .28), (.42, .20, .62), sk)]
-        legs += [ball((x * .88 + t, .14, z + .82), (.13, .12, .16), sk, 7) for t in (-.25, 0, .25)] + [torus((0, 0, 0), .42, .06, "metal").move(x * .87, .36, z - .03, r=rot((1, 0, 0), 90))]
-    legs += [tube([(-.62, .30, .5), (-.3, .1, .75), (.2, .08, .3), (.62, .28, -.2)], .05, 5, "metal", core="metal")]
-    legs += [rock((x, .2, z), s, "big", RNG) for x, z, s in ((-1.0, -1.7, .6), (.7, -2.1, .5), (1.2, -1.5, .35), (-.2, -2.3, .4))]
-    b = [ball((0, 1.95, .18), (1.18, .92, 1.02), sk, 14), ball((0, 2.72, -.05), (1.28, .74, .85), sk, 14), ball((0, 3.08, -.38), (.95, .48, .62), sk, 12)]
-    b += [ball((x * 1.18, 2.98, -.02), (.50, .46, .48), sk, 10) for x in (-1, 1)] + [ball((x * .50, 2.52, .60), (.50, .34, .30), sk, 10) for x in (-1, 1)]
-    # torn belly with ribs, stitches, spikes on the back
-    b += [ball((.42, 1.78, 1.02), (.36, .42, .16), "core", 9)] + [tube([(.12, y, 1.16 - .05 * i), (.42, y + .05, 1.24 - .06 * i), (.76, y - .02, 1.0 - .04 * i)], .055, 5, "accent", core="accent") for i, y in enumerate((1.98, 1.80, 1.62))]
-    b += [beam((-.62 + .13 * i, 2.02 - .10 * i, 1.10 + .02 * i), (-.48 + .13 * i, 2.20 - .10 * i, 1.10 + .02 * i), .05, strip="metal") for i in range(4)]
-    b += [spike((x, 3.38 - abs(x) * .2, -.45), (x * 1.3, 3.92 - abs(x) * .25, -.75), .13) for x in (-.7, -.25, .25, .7)]
-    b += [lathe([(1.12, -.13), (1.18, .0), (1.10, .13)], 16, "log", core="log").move(0, 1.42, .12, s=(1, 1, .92))] + [drape(-.62, .62, .62, 1.42, 1.12, 2, .09, .2), drape(-.8, .8, .75, 1.42, -.95, 2, -.09, .15)]
-    b += skull((0, 1.42, 1.22), .20)[0]
-    # the bag: a wide sack held by chains, full of rocks and skulls
-    b += [lathe([(0, -1.0), (.62, -.92), (1.0, -.35), (1.02, .15), (.80, .62), (.92, .86), (.80, .86), (.66, .60), (0, .55)], 14, "thatch", core="thatch", smooth=60, jitter=.03, rng=RNG).move(0, 2.62, -1.42, r=rot((1, 0, 0), -10), s=(1.12, 1.0, .82))]
-    b += [torus((0, 0, 0), .84, .07, "log").move(0, 3.24, -1.52, r=rot((1, 0, 0), 80), s=(1.12, .85, 1))]
-    b += [rock((x, y, z), s, "big", RNG) for x, y, z, s in ((-.42, 3.40, -1.5, .62), (.35, 3.36, -1.75, .58), (.1, 3.45, -1.25, .5))] + skull((.55, 3.50, -1.25), .24)[0]
-    b += [tube([(x * .80, 3.36, -1.05), (x * .92, 3.40, -.3), (x * .86, 2.95, .72), (x * .60, 2.2, 1.12), (x * .95, 1.5, .55)], .085, 6, "metal", core="metal") for x in (-1, 1)]
-    b += [box(-.36, .36, 2.0, 2.5, -2.35, -2.22, "wood", core="wood").move(0, 0, 0)] + [ball((x, 2.5, -2.2), .09, "metal", 6, "metal") for x in (-.3, .3)]
-    h = [ball((0, .12, .10), (.44, .46, .46), sk, 12), ball((0, -.22, .26), (.42, .28, .40), sk, 10), ball((0, .06, .56), (.11, .10, .08), "core", 6)]
-    h += [ball((x * .18, .17, .49), (.10, .09, .07), "glow", 7, "glow") for x in (-1, 1)] + [limb((-.34, .30, .42), (.34, .34, .42), .09, .09, sk, core="core")]
-    h += [spike((x, -.34, .60), (x * 1.05, -.06, .66), .055) for x in (-.24, .24)] + [box(x - .035, x + .035, -.30, -.20, .60, .68, "accent", core="accent") for x in (-.12, 0, .12)] + [beam((.12, .56, .1), (.34, .42, .28), .05, strip="metal"), spike((.05, .5, 0), (.10, .95, -.12), .05, "metal")]
-    H = V(0, 3.14, .72)
-    n = {"frame": (legs, (0, 0, 0)), "body": (b, (0, 1.35, 0)), "head": (move(h, *H), tuple(H), "body")}
-    for s, x in (("r", -1), ("l", 1)):  # hanging arms; his right one throws
-        S = V(x * 1.42, 2.95, 0)
-        E = S - (0, 1.08, 0)
-        n[f"arm_{s}"] = ([limb(S + (0, .1, 0), E, .40, .32, sk, 1.2), ball(S + (x * .05, .12, 0), (.46, .36, .44), sk, 10)] + ([torus((0, 0, 0), .40, .07, "metal").move(*(S - (0, .62, 0)), r=rot((1, 0, 0), 90))] if x < 0 else [ball(S - (-.18 * x, .55, -.2), (.2, .3, .2), "core", 7)]), tuple(S), "body")
-        n[f"fore_{s}"] = ([ball(E, .34, sk, 9), limb(E, E - (0, 1.0, 0), .34, .28, sk, 1.35)] + hand(E - (0, .95, 0), .62, sk) + [torus((0, 0, 0), .33, .08, "metal").move(*(E - (0, .82, 0)), r=rot((1, 0, 0), 90))], tuple(E), f"arm_{s}")
-    L = V(-1.42, .72, .48) + (0, 0, 0)
-    n["load"] = (boulder(L, .44, "H"), tuple(L), "fore_r")
-    d = engine(n, {"body": {"sway": [1.6, 0, 1.3]}, "head": {"sway": [4, 1.4, 1.3, 6]}, "arm_l": {"sway": [3, .8, 1.3]}, "fore_l": {"sway": [4, 1.6, 1.3]}}, 400, [3.3, 4.0, 5.0], [((.9, 2.5, .6), .7), ((-.4, 2.7, -1.9), .7)], 10)
-    d["poses"] = {"wind": {"body": [-14, -22, 0], "head": [10, 18, 0], "arm_r": [165, 0, -8], "fore_r": [-62], "arm_l": [-70, 0, 12], "fore_l": [-25]},
-                  "release": {"body": [16, 18, 0], "head": [-8, -12, 0], "arm_r": [222, 0, 14], "fore_r": [-12], "arm_l": [20, 0, 18], "fore_l": [-50]},
-                  "follow": {"body": [34, 34, 0], "head": [-24, -20, 0], "arm_r": [318, 0, 24], "fore_r": [-22], "arm_l": [48, 0, 24], "fore_l": [-40]},
-                  "idle": {"body": [6, 0, 0], "head": [0, 0, 0], "arm_r": [350, 0, -7], "fore_r": [-24], "arm_l": [-6, 0, 8], "fore_l": [-26]},
-                  "reach": {"body": [10, 14, 6], "head": [4, 34, 0], "arm_r": [212, 0, 16], "fore_r": [-128], "arm_l": [-20, 0, 10], "fore_l": [-60]}}
-    d["grab"] = .46
+def hearse_wheel(x, z, r=.66):
+    """Thin spoked wheel with an iron tyre."""
+    q = rot((0, 0, 1), -90)
+    ps = [lathe([(r * .82, -.09), (r, -.09), (r, .09), (r * .82, .09), (r * .82, -.09)], 14, "wood", core="wood", smooth=0).move(x, r, z, r=q), ring(x, r, z, r, .05, "metal", 14)]
+    ps += [beam((x, r - np.cos(a) * r * .84, z - np.sin(a) * r * .84), (x, r + np.cos(a) * r * .84, z + np.sin(a) * r * .84), .08) for a in np.arange(4) * np.pi / 4]
+    ps += [lathe([(.17, -.17), (.17, .13), (.07, .26)], 8, "metal", core="metal").move(x, r, z, r=rot((0, 0, 1), -90 * np.sign(x)))]
+    return ps, (x, r, z)
+
+
+def disc_wheel(x, z, r=.66):
+    """Thick wooden disc bound with iron."""
+    q = rot((0, 0, 1), -90)
+    ps = [lathe([(r * .9, -.19), (r, -.11), (r, .11), (r * .9, .19)], 11, "wood", core="wood", smooth=0).move(x, r, z, r=q), ring(x + np.sign(x) * .2, r, z, r * .72, .05, "metal", 11)]
+    ps += [box(x - .22, x + .22, r - .07, r + .07, z - r * .85, z + r * .85, "log", core="log"), box(x - .23, x + .23, r - r * .85, r + r * .85, z - .07, z + .07, "log", core="log")]
+    ps += [lathe([(.19, -.25), (.19, .24), (.08, .3)], 8, "metal", core="metal").move(x, r, z, r=rot((0, 0, 1), -90 * np.sign(x)))]
+    return ps, (x, r, z)
+
+
+def lantern(x, y, z, s=1.0):
+    """Hangs below the point given."""
+    return [tube([(x, y, z), (x, y - .2 * s, z)], .025, 4, "metal", core="metal"), box(x - .13 * s, x + .13 * s, y - .58 * s, y - .24 * s, z - .13 * s, z + .13 * s, "glass", (.85, .85), core="glow"),
+            box(x - .17 * s, x + .17 * s, y - .25 * s, y - .17 * s, z - .17 * s, z + .17 * s, "metal", (.5, .5), core="metal"), box(x - .16 * s, x + .16 * s, y - .66 * s, y - .57 * s, z - .16 * s, z + .16 * s, "metal", core="metal")]
+
+
+def ogive(at, w, spring, apex, r, strip, side=False):
+    """Pointed arch on two posts, foot at `at`; across X, or along Z."""
+    h = w / 2
+    pts = [(-h, 0), (-h, spring), (-h * .72, spring + (apex - spring) * .62), (0, apex), (h * .72, spring + (apex - spring) * .62), (h, spring), (h, 0)]
+    return tube([V(*at) + (V(0, y, a) if side else V(a, y, 0)) for a, y in pts], r, 4, strip, core=strip)
+
+
+def pinnacle(x, y, z, h=1.0, w=.16):
+    return [box(x - w, x + w, y - .1, y + .22, z - w, z + w, "big", core="big"), spike((x, y + .2, z), (x, y + .2 + h, z), w * 1.15, "big"), ball((x, y + .22 + h, z), .07, "accent", 6, "accent")]
+
+
+def bones(at, n=5, s=.45):
+    ps = []
+    for i in range(n):
+        c, a = V(*at) + (RNG.uniform(-.2, .2), .03 * i, RNG.uniform(-.45, .45)), RNG.uniform(0, 3.1)
+        d = V(np.sin(a), RNG.uniform(-.2, .4), np.cos(a)) * s * .5
+        ps += bone(c - d, c + d, .05)
+    return ps
+
+
+def coil():
+    return [tube([(-1.2, .95, -.1), (1.2, .95, -.1)], .24, 8, "thatch", core="thatch")]
+
+
+def winch():
+    return [tube([(-1.25, 1.12, -2.1), (1.25, 1.12, -2.1)], .13, 8, "log")] + [beam((x, 1.12 - .5 * c, -2.1 - .5 * s), (x, 1.12 + .5 * c, -2.1 + .5 * s), .07) for x in (-1.3, 1.3) for c, s in ((1, 0), (0, 1))]
+
+
+def thrower(frame, arm, load, at, wheels, height):
+    n = {"frame": (frame, (0, 0, 0)), "arm": (arm, tuple(PIV)), "load": (load, tuple(at), "arm"), "winch": (winch(), (0, 1.12, -2.1)),
+         **{k: wheels(1.4 * x, 1.75 * z) for k, x, z in WHEELS}}
+    d = engine(n, {**{k: {"axis": "x", "radius": .66} for k, *_ in WHEELS}, "load": {"release_deg": 70}}, 400, [3.3, height, 5.6], [((.9, 2.7, .6), .8), ((-1.0, .9, -2.0), .7)], 10)
+    d["poses"], d["grab"] = THROW, .13
     return d
+
+
+def n_catapult():
+    f = [beam((x, .75, -2.7), (x, .75, 2.6), .3, .34) for x in (-.95, .95)] + [beam((-1.2, .75, z), (1.2, .75, z), .26) for z in (-2.45, -1.2, 1.1, 2.35)]
+    for x in (-.95, .95):
+        f += [beam((x, .85, .55), (x, 3.0, .55), .3), beam((x, .9, 2.3), (x, 2.7, .66), .24), beam((x, .9, -1.0), (x, 2.0, .42), .2)]
+        f += [spike((x, 3.05, .55), (x, 3.85, .55), .2, "metal"), box(x - .2, x + .2, 2.82, 3.18, .36, .74, "metal", core="metal"), box(x - .22, x + .22, .55, 1.1, -.38, .22, "metal", core="metal")]
+        s = np.sign(x)
+        f += [spike((s * 1.1, .75, z), (s * 1.75, .62, z + .1), .09) for z in (-.6, .1, .8)] + move(skull((0, 0, 0), .24)[0], s * 1.18, 1.35, .55)
+        f += lantern(s * 1.32, 2.5, .55, .8)
+    f += [beam((-1.3, 3.0, .55), (1.3, 3.0, .55), .32), tube([(-.55, 2.98, .40), (.55, 2.98, .40)], .22, 8, "thatch", core="thatch"), ogive((0, 3.1, .55), 1.9, 0, .8, .09, "metal")] + coil()
+    f += move(pieces.pennant(3.6, h=.9, L=.8), 0, 0, .55)
+    # the open coffin at the end of the arm
+    o = [(-.3, -.85), (.3, -.85), (.55, .25), (.34, .85), (-.34, .85), (-.55, .25)]
+    c = [prism(o, -.12, .02, "y", "wood", core="wood"), prism([(a * .82, b * .9) for a, b in o], .02, .14, "y", "glow", core="glow")]
+    for (a, b), (e, g) in zip(o, o[1:] + o[:1]):
+        c += [beam((a, .18, b), (e, .18, g), .12, .42), beam((a, .41, b), (e, .41, g), .09, .07, "metal", core="metal")]
+    c += bones((0, .26, 0), 6, .7) + move(skull((0, 0, 0), .2)[0], .05, .36, -.25)
+    c += [prism([(a * .9, b * .9) for a, b in o], 0, .1, "y", "wood", core="wood").move(0, .55, -1.15, r=rot((1, 0, 0), -62))]  # the lid thrown back
+    q = rot((1, 0, 0), 14)
+    arm = [beam(PIV - ARM * .25, END, .28, w1=.2)] + [box(-.19, .19, -.13, .13, -.14, .14, "metal", core="metal").move(*(PIV + ARM * t), r=q) for t in (.9, 1.8, 2.5)] + [p.move(*(END + (0, .05, 0)), r=q, s=1.3) for p in c]
+    at = END + (0, .5, 0)
+    load = move(skull((0, 0, 0), .3)[0], *at) + [ball(at + (x * .28, -.06, z), .17, "accent", 7, "accent") for x, z in ((-1, -1), (1, -.6), (.3, 1.3))] + [ball(at + (0, .1, -.2), .16, "glow", 6, "glow")]
+    return thrower(f, arm, load, at, hearse_wheel, 4.6)
 
 
 def n_tower():
-    f = []
-    legs = [(x, z) for x in (-1, 1) for z in (-1, 1)]
-    for x, z in legs:  # four long bones to a stage, crossed by more
-        f += bone((x * 1.75, .15, z * 2.3 - .2), (x * 1.25, 3.3, z * 1.45), .22) + bone((x * 1.25, 3.3, z * 1.45), (x * .85, 6.1, z * .7), .19)
-        f += skull((x * 1.8, .32, z * 2.45 - .2), .34)[0]
-        f += [spike((x * 1.35, 3.4, z * 1.5), (x * 2.2, 3.9, z * 2.1), .13)]
+    f = [beam((x, .55, -4.4), (x, .55, 3.0), .3, .34) for x in (-1.5, 1.5)] + [beam((-1.6, .55, z), (1.6, .55, z), .3) for z in (-4.2, -1.9, 2.6)]
+    X, Z0, Z1 = 1.3, -1.0, 2.4
+    for x in (-X, X):
+        for z in (Z0, Z1):  # corner buttresses with pinnacles
+            f += [box(x - .25, x + .25, .5, 4.9, z - .25, z + .25, "big", (.78, .78), core="big"), box(x - .15, x + .15, 4.9, 7.6, z - .15, z + .15, "big", core="big")] + pinnacle(x, 7.6, z, 1.5, .2)
+            f += [box(x - .32, x + .32, y, y + .16, z - .32, z + .32, "big", core="big") for y in (.55, 2.55)]
+        for y, spring, apex in ((2.85, .9, 1.75), (5.05, 1.45, 2.45)):  # two storeys of pointed windows in the sides
+            f += [ogive((x, y, z), 1.45, spring, apex, .11, "big", True) for z in (Z0 + .85, Z1 - .85)] + [beam((x, y - .05, Z0), (x, y - .05, Z1), .26, .2, "big", core="big")]
+        f += [box(x - .08, x + .08, 2.9, 3.9, z - .34, z + .34, "glass", core="glow") for z in (Z0 + .85, Z1 - .85)]
+        f += [box(x - .12, x + .12, .7, 2.5, Z0 + .2, Z1 - .2, "big", core="big")] + [spike((x, 2.6, (Z0 + Z1) / 2), (x * 1.55, 2.95, (Z0 + Z1) / 2), .12, "big")]
+        f += [beam((x * 1.5, .6, -2.9), (x, 4.4, Z0), .28), tube([(x * 1.02, TOP, -.0), (x, TOP, 0)], .28, 8, "metal")] + lantern(x * 1.45, 5.0, Z1, 1.1)
+        f += [box(x - .16, x + .16, TOP - .28, TOP + .2, Z0, .28, "big", core="big")]
+    f += [tube([(-X - .1, TOP, 0), (X + .1, TOP, 0)], .13, 8, "metal")]
+    # the front: a door, a gable over it and a row of windows
+    f += [box(-X, X, .7, 4.6, Z1 - .18, Z1 + .02, "big", core="big"), box(-.48, .48, .7, 1.9, Z1, Z1 + .08, "wood", core="wood"), ogive((0, .7, Z1 + .12), 1.1, 1.2, 2.0, .12, "accent")]
+    f += [ogive((x * .72, 2.85, Z1 + .09), .52, .8, 1.35, .07, "accent") for x in (-1, 0, 1)] + [box(x * .72 - .2, x * .72 + .2, 2.9, 3.7, Z1, Z1 + .06, "glass", (.6, .6), core="glow") for x in (-1, 0, 1)]
+    f += [beam((x, 4.55, Z1 + .1), (0, 5.5, Z1 + .1), .18, .14, "big", core="big") for x in (-X, X)] + pinnacle(0, 5.35, Z1 + .1, .7, .12) + [beam((-X, 4.6, Z1), (X, 4.6, Z1), .3, .24, "big", core="big")]
+    f += [beam((x, .55, -4.4), (x, .55, -1.2), .1) for x in (-.9, .9)]  # rails for the sling
     for x in (-1, 1):
-        f += bone((x * 1.7, .7, -2.2), (x * 1.32, 3.0, 1.3), .12) + bone((x * 1.7, .7, 1.8), (x * 1.32, 3.0, -1.5), .12) + bone((x * 1.25, 3.5, -1.3), (x * .95, 5.7, .7), .1) + bone((x * 1.25, 3.5, 1.3), (x * .95, 5.7, -.7), .1)
-        f += bone((x * 1.55, .55, -4.0), (x * 1.55, .55, 3.4), .2)
-        f += [tube([(x * .25, 5.0 - .55 * i, .5), (x * 1.0, 5.1 - .55 * i, .85), (x * 1.12, 4.8 - .55 * i, 1.5), (x * .30, 4.45 - .55 * i, 1.85)], [.11, .11, .1, .06], 6, "accent", core="accent") for i in range(5)]
-        f += [drape(-.7, .7, 3.3, 4.9, 0, 2, .1, .45).move(x * 1.42, 0, -.2, yaw=90 * x)]
-        f += [tube([(x * 1.0, 6.0, .2), (x * 1.9, 5.2, 1.0), (x * 1.9, .4, 3.2)], .045, 5, "metal", core="metal")]
-    for y, w, z in ((3.3, 1.25, 1.45), (3.3, 1.25, -1.45), (6.1, .85, .7), (6.1, .85, -.7), (.5, 1.8, 2.9), (.5, 1.8, -3.6)):
-        f += bone((-w - .25, y, z), (w + .25, y, z), .16)
-    f += [lathe([(.28, -.2), (.34, 0), (.26, .2)], 7, "accent", core="accent").move(0, 3.4 + .42 * i, .35) for i in range(7)]  # the spine
-    f += bone((-1.05, 6.35, 0), (1.05, 6.35, 0), .26) + [ball((0, .1, -.2), (1.5, .55, 1.7), "big", 11, jitter=.12)]
-    f += [p for i in range(9) for p in skull((RNG.uniform(-1.0, 1.0), .55 + .12 * (i % 3), RNG.uniform(-1.4, 1.2)), .27)[0]]
-    # crate of the next skulls, behind
-    f += [beam((x, .7, z), (x * 1.25, 2.1, z), .12) for x in (-.8, .8) for z in (-3.9, -2.7)] + [beam((-.95, y, z), (.95, y, z), .09) for y in (1.1, 1.6, 2.05) for z in (-3.95, -2.65)] + [beam((x, y, -3.9), (x, y, -2.7), .09) for x in (-.92, .92) for y in (1.1, 1.6, 2.05)]
-    f += [p for x, y, z in ((-.4, 1.35, -3.5), (.4, 1.35, -3.0), (.05, 1.8, -3.3)) for p in boulder(V(x, y, z), .42, "N")]
-    hd, jaw = skull((0, 5.55, 1.55), .95)
-    hd += [horn([(x * .7, 6.1, 1.4), (x * 1.5, 6.6, 1.1), (x * 1.9, 7.4, 1.3), (x * 1.7, 8.1, 1.7)], .26) for x in (-1, 1)] + flame((0, 6.25, 1.25), 1.7, 1.15, 6)
-    P = V(0, 6.35, 0)
-    E, W = P - (0, 2.7, 0), P - (0, 5.2, 0)
-    arm = bone(P + (0, .1, 0), E, .27) + [ball(P, .42, "accent", 10, "accent"), torus((0, 0, 0), .36, .08, "metal").move(*(P - (0, 1.3, 0)), r=rot((1, 0, 0), 90))]
-    fore = bone(E + (-.2, 0, 0), W + (-.14, .1, 0), .15) + bone(E + (.2, 0, 0), W + (.14, .1, 0), .13) + [ball(E, .32, "accent", 9, "accent")]
-    fore += [spike(E + (0, 0, -.2), E + (0, .1, -.95), .16)]
-    for x in (-.36, -.12, .12, .36):
-        a = [W + (x * .7, 0, 0), W + (x * 1.5, -.55, .02), W + (x * 1.7, -1.0, .30), W + (x * 1.45, -1.15, .75)]
-        for p, q in zip(a, a[1:]):
-            fore += bone(p, q, .075)
-        fore += [spike(a[-1], a[-1] + (0, .08, .4), .07)]
-    for p, q in (((.3, -.05, .05), (.62, -.4, .4)), ((.62, -.4, .4), (.5, -.7, .8))):
-        fore += bone(W + p, W + q, .08)
-    L = W + (0, -.68, .52)
-    n = {"frame": (f, (0, 0, 0)), "head": (hd, (0, 5.4, .8)), "jaw": (jaw, (0, 5.3, 1.5), "head"), "arm": (arm, tuple(P)), "fore": (fore, tuple(E), "arm"), "load": (boulder(L, .56, "N"), tuple(L), "fore")}
-    d = engine(n, {"head": {"sway": [3, 0, .9, 7]}, "jaw": {"sway": [3, .5, 1.7]}, "arm": {"sway": [1.5, .3, .8]}, "fore": {"sway": [2.5, 1.2, .8]}}, 700, [4.4, 8.4, 8.0], [((1.0, 4.8, .8), 1.0), ((-1.4, .8, -2.6), .9)], 13)
-    d["poses"] = {"wind": {"arm": [128], "fore": [-58], "jaw": [4]}, "release": {"arm": [184], "fore": [-6], "jaw": [34], "head": [-8]}, "follow": {"arm": [226], "fore": [-6], "jaw": [26], "head": [8]},
-                  "idle": {"arm": [150], "fore": [-78], "jaw": [2]}, "reach": {"arm": [72], "fore": [-46], "jaw": [10], "head": [-6]}}
-    d["grab"] = .46
+        for z in (-3.2, 1.6):
+            f += hearse_wheel(x * 1.85, z, .62)[0]
+        f += [tube([(x * 1.4, .62, z), (x * 1.9, .62, z)], .1, 6, "metal") for z in (-3.2, 1.6)]
+    f += move(pieces.pennant(TOP + .2, h=2.6, L=1.0), -X, 0, Z0)
+    # arm: a spine on a bone beam; the bell is its counterweight
+    arm = [beam(SHORT - LONG * .25, TIP, .34, .3, "wood", w1=.17)]
+    for t in np.arange(-1.8, 7.4, .55):
+        k = 1 - max(t, 0) / 12
+        arm += [ball(V(0, TOP, 0) + LONG * t + (0, .24 * k, 0), (.22 * k, .14 * k, .2 * k), "accent", 7, "accent"), spike(V(0, TOP, 0) + LONG * t + (0, .3 * k, 0), V(0, TOP, 0) + LONG * (t - .15) + (0, .65 * k, 0), .07 * k)]
+    arm += move(skull((0, 0, 0), .34)[0], *(SHORT - LONG * .35))
+    bell = [tube([SHORT - (x, 0, 0), SHORT - (x, .55, 0)], .08, 5, "metal", core="metal") for x in (-.18, .18)]
+    bell += [lathe([(.0, 1.15), (.34, 1.08), (.46, .75), (.52, .35), (.78, .0), (.66, .0), (.0, .2)], 12, "thatch", core="thatch", smooth=40).move(*(SHORT - (0, 1.95, 0)), s=1.25),
+             ring_y(SHORT - (0, 1.9, 0), .95, .08, "accent"), ball(SHORT - (0, 2.08, 0), .2, "metal", 8, "metal")]
+    sl = [rope(TIP + (x * .08, 0, 0), POUCH + (x * .34, .12, -.2)) for x in (-1, 1)] + [lathe([(0, 0), (.4, .08), (.5, .32), (.4, .28), (0, .1)], 8, "wood", core="wood").move(*(POUCH - (0, .08, 0)))]
+    at = POUCH + (0, .36, 0)
+    load = move(skull((0, 0, 0), .4)[0], *at) + [ball(at + (0, .05, -.1), .3, "glow", 7, "glow")]
+    n = {"frame": (f, (0, 0, 0)), "arm": (arm, (0, TOP, 0)), "counterweight": (bell, tuple(SHORT), "arm"), "sling": (sl, tuple(TIP), "arm"), "load": (load, tuple(at), "sling")}
+    d = engine(n, {"load": {"release_deg": 135}}, 700, [4.4, 9.2, 9.0], [((1.2, 5.6, .8), 1.2), ((-1.4, .8, -3.4), 1.0)], 13)
+    d["poses"], d["grab"] = SLING, .13
     return d
 
 
-def bone_wheel(x, z, r=.72):
-    q = rot((0, 0, 1), -90)
-    ps = [lathe([(r * .80, -.12), (r, -.12), (r, .12), (r * .80, .12)], 14, "wood", core="wood", smooth=0).move(r=q), lathe([(r * 1.02, -.05), (r * 1.02, .05)], 14, "metal", core="metal", smooth=0).move(r=q)]
-    for a in np.arange(3) * np.pi / 3:
-        ps += [p for p in bone((0, -np.cos(a) * r * .86, -np.sin(a) * r * .86), (0, np.cos(a) * r * .86, np.sin(a) * r * .86), .06)]
-    ps += turn(skull((0, 0, 0), .2)[0], 90 * np.sign(x))
-    return [p.move(x + (np.sign(x) * .1 if False else 0), r, z) for p in ps], (x, r, z)
+def ring_y(c, r, w, strip, n=12):
+    return tube([V(*c) + (r * np.cos(a), 0, r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, n + 1)], w, 4, strip, core=strip)
+
+
+def rammer(f, head, wheels, chain, strip, size):
+    n = {"frame": (f, (0, 0, 0)), "ram": (head, (0, 1.6, 0)), **{k: wheels(1.75 * x, 2.0 * z, .66) for k, x, z in WHEELS}}
+    hang(n, chain[0], chain[1], (-1.6, 1.2), strip, .05)
+    d = engine(n, {k: {"axis": "x", "radius": .66} for k, *_ in WHEELS}, 900, size, [((1.0, 3.2, -1.6), 1.0), ((-1.4, 1.6, 1.7), .8)], 12, crew=4)
+    d["poses"] = swing(48, -36)
+    return d
 
 
 def n_ram():
-    f = bone((-1.15, .72, -3.3), (-1.15, .72, 3.0), .2) + bone((1.15, .72, -3.3), (1.15, .72, 3.0), .2)
-    for z in (-3.0, -1.9, 1.9, 2.8):
-        f += bone((-1.45, .72, z), (1.45, .72, z), .13)
-    for i, z in enumerate(np.linspace(-3.0, 2.7, 8)):  # a giant's ribcage arches over the coffin
-        k = 1 - .10 * abs(i - 3.5) / 3.5
-        f += [tube([(0, 3.75 * k + .2, z - .1), (x * .75, 3.7 * k, z), (x * 1.45, 2.85 * k, z + .08), (x * 1.55, 1.75, z + .12), (x * 1.18, .8, z + .05)], [.13, .15, .15, .13, .08], 7, "accent", core="accent") for x in (-1, 1)]
-        f += [lathe([(.24, -.26), (.31, 0), (.24, .26)], 7, "accent", core="accent").move(0, 3.78 * k + .2, z, r=rot((1, 0, 0), 90)), spike((0, 3.9 * k + .25, z), (0, 4.6 * k + .2, z - .28), .12)]
-    f += [drape(-1.3, 1.3, 1.5, 2.9, 0, 4, .07, .3).move(x * 1.66, 0, z, yaw=90 * x) for x in (-1, 1) for z in (-1.7, 1.3)]
-    for x in (-1, 1):  # lanterns of soul fire
-        f += [tube([(x * 1.0, 3.5, 2.7), (x * 1.35, 3.8, 3.2), (x * 1.4, 3.45, 3.4)], .05, 5, "metal", core="metal"), box(x * 1.4 - .15, x * 1.4 + .15, 2.95, 3.35, 3.25, 3.55, "glass", (.8, .8), core="glow"), box(x * 1.4 - .19, x * 1.4 + .19, 3.35, 3.44, 3.21, 3.59, "metal", core="metal")]
-    # the coffin, bound in iron, and the skull at its head
-    o = [(-.45, -3.0), (.45, -3.0), (.82, .9), (.50, 2.5), (-.50, 2.5), (-.82, .9)]
-    c = [prism(o, 1.15, 1.95, "y", "wood", core="wood"), prism([(a * .82, b * .95) for a, b in o], 1.95, 2.18, "y", "wood", core="wood"), prism([(a * 1.03, b * 1.01) for a, b in o], 1.88, 1.97, "y", "glow", core="glow")]
-    c += [prism([(a * 1.05, b * 1.02) for a, b in o], y, y + .1, "y", "metal", core="metal") for y in (1.12, 1.76)]
-    c += [box(-.08, .08, 2.14, 2.26, -2.2, 1.7, "accent", core="accent"), box(-.42, .42, 2.14, 2.26, .5, .68, "accent", core="accent")]
-    c += [ball((x * (.62 + .16 * (z + 2) / 3), 1.5, z), .11, "metal", 6, "metal") for x in (-1, 1) for z in (-2, -1, 0, .9)]
-    sk, jw = skull((0, 0, 0), .72)
-    sk += [horn([(x * .55, .45, .0), (x * 1.15, .75, -.15), (x * 1.55, .55, .25), (x * 1.50, .25, .85), (x * 1.15, .25, 1.25)], .24) for x in (-1, 1)]
-    sk += [box(-.46, .46, .52, .70, .15, .72, "metal", (.8, .9), core="metal").move(r=rot((1, 0, 0), 18)), spike((0, .5, .55), (0, .58, 1.1), .16, "metal")]
-    c += move(sk + jw, 0, 1.68, 2.72) + [lathe([(.5, 0), (.62, .15), (.5, .3)], 10, "metal", core="metal").move(0, 1.58, 2.2, r=rot((1, 0, 0), 90))]
-    n = {"frame": (f, (0, 0, 0)), "ram": (c, (0, 1.6, 0)), **{k: bone_wheel(x, z) for k, x, z in (("wheel_fl", 1.72, 2.1), ("wheel_fr", -1.72, 2.1), ("wheel_bl", 1.72, -2.3), ("wheel_br", -1.72, -2.3))}}
-    hang(n, (1.05, 3.2), (.66, 1.75), (-1.9, 1.0), "metal", .055)
-    d = engine(n, {**{k: {"axis": "x", "radius": .72} for k in n if "wheel" in k}}, 900, [3.9, 4.8, 7.8], [((1.0, 3.2, -1.6), 1.0), ((-1.4, 1.6, 1.7), .8)], 12, crew=4)
-    d["poses"] = swing(48, -36)
-    return d
+    f = [beam((x, .7, -3.0), (x, .7, 3.0), .34) for x in (-1.3, 1.3)] + [beam((-1.45, .7, z), (1.45, .7, z), .26) for z in (-2.85, -.95, .95, 2.85)]
+    for x in (-1.3, 1.3):
+        for z in (-2.7, 0, 2.7):
+            f += [box(x - .19, x + .19, .8, 3.2, z - .19, z + .19, "big", core="big"), box(x - .26, x + .26, .8, 1.15, z - .26, z + .26, "big", core="big")] + pinnacle(x, 3.2, z, .85 if z else .5)
+            if z:
+                f += move(skull((0, 0, 0), .2)[0], x + np.sign(x) * .2, 2.85, z)
+        f += [ogive((x, .9, z), 2.3, 1.35, 2.35, .13, "accent", True) for z in (-1.35, 1.35)] + [beam((x, 3.25, -2.75), (x, 3.25, 2.75), .3, .28, "big", core="big")]
+        f += [beam((x, 1.25, -2.7), (x, 1.25, 2.7), .12, .16, "big", core="big")] + [box(x - .05, x + .05, .85, 1.25, z - .07, z + .07, "big", core="big") for z in np.arange(-2.25, 2.3, .45)]
+        f += [p for z in (-1.35, 1.35) for p in lantern(x * 1.12, 3.0, z)]
+    f += move(pieces.gable(-2.95, 2.95, 1.4, 3.3, 1.75, .25, "roof"), yaw=90)
+    f += [tube([(0, 5.08, -3.0), (0, 5.08, 3.0)], .09, 5, "metal", core="metal")] + [spike((0, 5.1, z), (0, 5.55, z), .08, "metal") for z in np.arange(-1.6, 1.7, .8)]
+    for z in (-2.95, 2.95):  # gable ends: arch, rose window and finial
+        f += [beam((x, 3.3, z), (0, 5.15, z), .26, .24, "big", core="big") for x in (-1.45, 1.45)] + [beam((-1.45, 3.3, z), (1.45, 3.3, z), .24, .24, "big", core="big")]
+        f += [hoop((0, 4.05, z), .38, .08, "accent"), lathe([(.33, -.05), (.33, .05)], 10, "glass", core="glow").move(0, 4.05, z, r=rot((1, 0, 0), 90))] + pinnacle(0, 5.1, z, .9, .14)
+    f += move(pieces.pennant(5.3, h=1.0, L=.8), 0, 0, -2.95)
+    # a stone sarcophagus with a great skull at its head
+    o = [(-.45, -2.6), (.45, -2.6), (.72, .8), (.5, 2.5), (-.5, 2.5), (-.72, .8)]
+    c = [prism(o, 1.2, 1.9, "y", "big", core="big"), prism([(a * 1.1, b * 1.02) for a, b in o], 1.9, 2.05, "y", "big", core="big"), prism([(a * .75, b * .92) for a, b in o], 2.05, 2.22, "y", "big", core="big")]
+    c += [prism([(a * 1.07, b * 1.02) for a, b in o], y, y + .09, "y", "metal", core="metal") for y in (1.18, 1.78)] + [box(-.09, .09, 2.2, 2.3, -1.9, 1.5, "accent", core="accent"), box(-.36, .36, 2.2, 2.3, .4, .58, "accent", core="accent")]
+    sk, jw = skull((0, 0, 0), .7)
+    c += [tube([(0, 1.6, 2.4), (0, 1.66, 3.1)], .3, 8, "big", core="big")] + move(sk + jw, 0, 1.68, 3.2) + [lathe([(.52, 0), (.64, .15), (.52, .3)], 10, "metal", core="metal").move(0, 1.6, 2.3, r=rot((1, 0, 0), 90))]
+    return rammer(f, c, hearse_wheel, ((1.05, 3.15), (.62, 1.75)), "metal", [4.0, 5.6, 7.8])
 
 
-# --- Elves ------------------------------------------------------------------------------------------------------------
-def root(a, b, r, h=.35):
-    a, b = np.array(a, float), np.array(b, float)
-    m = (a + b) / 2 + (RNG.uniform(-.15, .15), h, RNG.uniform(-.15, .15))
-    return tube([a, a * .6 + m * .4 + (0, .12, 0), m, b * .65 + m * .35 - (0, h * .4, 0), b], np.linspace(r, .04, 5), 7, "log", core="core")
+def antler(at, side, s=1.0, r=.09):
+    """A stag's antler rising from `at` towards `side` (±1), `s` metres tall."""
+    a = [V(*at) + V(side * x, y, z) * s for x, y, z in ((0, 0, 0), (.22, .34, -.08), (.38, .68, -.03), (.34, 1.0, .12))]
+    ps = [tube(a, [r * s ** .5 * 1.3, r * s ** .5, r * s ** .5 * .8, .012], 6, "accent", core="accent")]
+    ps += [tube([p, p + V(side * x, y, z) * s * .55 + (0, .02, 0), p + V(side * x, y, z) * s], [r * s ** .5 * .8, r * s ** .5 * .55, .01], 5, "accent", core="accent")
+           for p, (x, y, z) in ((a[1], (-.06, .2, .34)), (a[2], (-.12, .38, .14)), (a[2], (.3, .18, .05)))]
+    return ps
 
 
-def bark_face(c, s, up=0.0):
-    """Eyes, brows, nose and mouth of old wood, looks along +Z."""
-    ps = [ball((x * .32, .12, .0), (.15, .11, .12), "glow", 8, "glow") for x in (-1, 1)] + [limb((x * .10, .20, .08), (x * .62, .42, -.05), .10, .07, "log") for x in (-1, 1)]
-    ps += [tube([(0, .22, .05), (.02, -.05, .24), (0, -.18, .10)], [.08, .13, .07], 6, "log"), ball((0, -.42, .02), (.34, .13, .10), "metal", 9, "core").dim(.3)]
-    ps += [tube([(x * .16, -.52, .08), (x * .26, -.95, .18), (x * .10, -1.35, .10)], [.12, .09, .02], 6, "leaf", core="leaf") for x in (-1, 0, 1)]
-    return move(ps, *c, s=s)
+def moss(at, r=.22):
+    return clump(at, r, rng=RNG, squash=.45)
+
+
+def vine_round(a, b, r=.15, turns=3):
+    """Ivy wound around a beam from a to b, with a few leaves."""
+    a, b = V(*a), V(*b)
+    x = norm(np.cross(b - a, (.3, .2, 1.0)))
+    y = norm(np.cross(b - a, x))
+    pts = [a + (b - a) * t + (x * np.cos(t * turns * 6.28) + y * np.sin(t * turns * 6.28)) * r for t in np.linspace(0, 1, turns * 6 + 1)]
+    return [tube(pts, .035, 4, "leaf", core="leaf")] + [clump(p, .1, rng=RNG, squash=.6) for p in pts[1::4]]
+
+
+def roots(at, out, r=.22):
+    at = V(*at)
+    return [tube([at + (0, .5, 0), at + V(out * np.cos(a) * .45, .05, np.sin(a) * .6), at + V(out * np.cos(a) * .9, -.22, np.sin(a) * 1.15)], [r, r * .6, .03], 6, "log") for a in (-1.1, .1, 1.2)]
+
+
+def e_catapult():
+    f = [beam((x, .75, -2.7), (x, .75, 2.6), .34, .38, "log", core="log") for x in (-.95, .95)] + [beam((-1.2, .75, z), (1.2, .75, z), .28) for z in (-2.45, -1.2, 1.1, 2.35)]
+    for x in (-1, 1):  # two great antlers hold the crossbar
+        f += [tube([(x * .95, .8, .75), (x * 1.0, 2.0, .65), (x * 1.08, 3.05, .55)], [.3, .23, .17], 8, "accent", core="accent")] + antler((x * 1.06, 2.95, .55), x, 1.45, .13)
+        f += [tube([(x * 1.05, 2.0, .65), (x * 1.55, 2.45, 1.0), (x * 1.6, 3.2, 1.25)], [.13, .09, .012], 6, "accent", core="accent"), beam((x * .95, .9, 2.3), (x * 1.0, 2.5, .7), .24, strip="log", core="log")]
+        f += vine_round((x * .95, .9, .75), (x * 1.08, 2.9, .57), .28, 2) + [moss((x * .95, .98, z), .27) for z in (-2.2, -.7, 1.7)] + lantern(x * 1.45, 2.7, .55, .9)
+    f += [beam((-1.3, 3.0, .55), (1.3, 3.0, .55), .3, strip="log", core="log"), tube([(-.55, 2.98, .40), (.55, 2.98, .40)], .22, 8, "thatch", core="thatch")] + coil()
+    f += [rope((x * 1.05, 3.9, .5), (x * .9, .9, 2.5)) for x in (-1, 1)] + move(pieces.pennant(3.1, h=1.0, L=.8), 0, 0, .55)
+    at = END + (0, .45, -.1)
+    spoon = [lathe([(0, -.05), (.45, .05), (.62, .42), (.5, .42), (.38, .18), (0, .14)], 10, "thatch", core="thatch", smooth=0).move(*END, r=rot((1, 0, 0), 14))]
+    spoon += [ring_y(END + (0, y, 0), r, .05, "log") for y, r in ((.14, .5), (.42, .62))]
+    arm = [tube([PIV - ARM * .25, PIV + ARM * 1.2 + (.05, .03, 0), PIV + ARM * 2.2 - (.04, 0, 0), END], [.19, .17, .14, .12], 8, "log")] + vine_round(PIV + ARM * .5, END - ARM * .4, .19, 4) + spoon
+    load = [stone(at + (x * .2, y, z * .2), .24, 3 + i) for i, (x, y, z) in enumerate(((-1, 0, -.5), (1, 0, .4), (0, .26, 0), (0, -.02, 1.2)))]
+    return thrower(f, arm, load, at, disc_wheel, 4.6)
+
+
+def deer_skull(c, s=1.0):
+    """Looks along +Z."""
+    c = V(*c)
+    ps = [ball(c, (.34 * s, .32 * s, .34 * s), "accent", 10, "accent"), limb(c + V(0, -.05, .2) * s, c + V(0, -.62, .66) * s, .25 * s, .11 * s, "accent", 1.0, 8, "accent")]
+    ps += [ball(c + V(x * .19, -.03, .28) * s, .1 * s, "log", 7, "log") for x in (-1, 1)]
+    for x in (-1, 1):
+        ps += antler(c + V(x * .18, .22, -.05) * s, x, 1.5 * s, .1)
+    return ps
 
 
 def e_tree():
-    f = [root((np.sin(a) * .5, .55, np.cos(a) * .5 - .5), (np.sin(a) * w, -.05, np.cos(a) * l - .3), .30, .25) for a, w, l in ((.25, 1.4, 2.9), (-.3, 1.5, 2.7), (1.3, 1.7, 1.5), (-1.35, 1.7, 1.4), (2.2, 1.5, 2.2), (-2.3, 1.5, 2.3), (3.0, 1.0, 2.6))]
-    f += [ball((0, .35, -.5), (.85, .55, .85), "log", 11, jitter=.05)] + [clump((x, .15, z), .32, rng=RNG) for x, z in ((1.0, .8), (-1.1, .5), (.9, -1.7), (-.8, -1.8), (0, 1.5))]
-    f += boulder(V(1.0, .42, -2.2), .40, "E") + boulder(V(.35, .40, -2.6), .38, "E") + [p for x in (-.7, .7) for p in flower((x, .35, 1.4), .14)]
-    # a bending trunk of four joints; each ring of leaves hides the seam
-    J = [V(0, .55, -.5), V(0, 1.55, -.5), V(0, 2.45, -.5), V(0, 3.25, -.5)]
-    R = [.62, .52, .42, .33]
-    n = {"frame": (f, (0, 0, 0))}
-    for i in range(3):
-        a, b = J[i], J[i + 1]
-        ps = [limb(a - (0, .1, 0), b + (0, .08, 0), R[i], R[i + 1], "log", 1.03, 11), ball(b, R[i + 1] * 1.04, "log", 11), tube([a + (R[i] * .7, 0, .2), a + (R[i], .5, 0), b + (R[i + 1] * .8, 0, -.2)], [.13, .11, .08], 6, "log")]
-        ps += [clump(b + (np.sin(t) * R[i + 1], -.05, np.cos(t) * R[i + 1]), .20, rng=RNG) for t in np.arange(5) * 1.26 + i]
-        ps += [box(-.06, .06, a[1] + .35, a[1] + .8, a[2] + t * R[i] * .97 - .03, a[2] + t * R[i] * .97 + .03, "glow", core="glow") for t in (-1,)]
-        if i == 1:
-            ps += bark_face(a + (0, .55, R[i] * .98), .62)
-        n[f"t{i + 1}"] = (ps, tuple(a), *([f"t{i}"] if i else []))
-    T = J[3]
-    cup = [tube([T, T + (np.sin(a) * .32, .30, np.cos(a) * .32), T + (np.sin(a) * .62, .66, np.cos(a) * .62), T + (np.sin(a) * .52, 1.08, np.cos(a) * .52)], [.20, .14, .10, .03], 6, "log") for a in np.arange(6) * np.pi / 3]
-    cup += [clump(T + (np.sin(a) * .85, .55 + .2 * (i % 2), np.cos(a) * .85), .36, rng=RNG) for i, a in enumerate(np.arange(9) * 2 * np.pi / 9)] + [ball(T + (0, .12, 0), (.36, .2, .36), "log", 9)]
-    n["crown"] = (cup, tuple(T), "t3")
-    L = T + (0, .74, 0)
-    n["load"] = (boulder(L, .42, "E"), tuple(L), "crown")
-    for s, x in (("r", -1), ("l", 1)):
-        S = J[2] + V(x * .42, -.25, .05)
-        E = S + V(x * .55, -.55, .25)
-        n[f"arm_{s}"] = ([tube([S, (S + E) / 2 + (0, .10, 0), E], [.20, .15, .13], 7, "log"), clump(S + (x * .1, .16, -.1), .24, rng=RNG)], tuple(S), "t2")
-        n[f"fore_{s}"] = ([tube([E, E + (x * .15, -.40, .25), E + (x * .05, -.80, .45)], [.14, .12, .09], 7, "log")] + [tube([E + (x * .05, -.78, .44), E + V(x * .05 + q, -1.05, .60), E + V(x * .05 + q * .8, -1.18, .82)], [.06, .05, .012], 5, "log") for q in (-.18, 0, .18)], tuple(E), f"arm_{s}")
-    d = engine(n, {"t1": {"sway": [1.4, 0, .9]}, "t2": {"sway": [1.8, .7, .9]}, "t3": {"sway": [2.2, 1.4, .9]}, "crown": {"sway": [3, 2.0, .9]}, "arm_r": {"sway": [5, .4, 1.1]}, "arm_l": {"sway": [5, 2.4, 1.1]}, "fore_r": {"sway": [6, 1, 1.1]}, "fore_l": {"sway": [6, 3, 1.1]}}, 400, [3.4, 4.7, 5.6], [((.3, 2.3, -.3), .5), ((-1.0, .3, -1.2), .7)], 10)
-    d["poses"] = {"wind": {"t1": [-24], "t2": [-36], "t3": [-38], "crown": [-10], "arm_r": [-70, 0, -20], "arm_l": [-70, 0, 20]}, "release": {"t1": [8], "t2": [10], "t3": [8], "crown": [16], "arm_r": [40, 0, -30], "arm_l": [40, 0, 30]},
-                  "follow": {"t1": [20], "t2": [26], "t3": [24], "crown": [22], "arm_r": [70, 0, -30], "arm_l": [70, 0, 30]}, "idle": {"t1": [2], "t2": [3], "t3": [2], "crown": [0]},
-                  "reach": {"t1": [-20], "t2": [-42], "t3": [-48], "crown": [-34], "arm_r": [30, 0, -50], "arm_l": [110, 0, 40], "fore_l": [30]}}
-    d["grab"] = .46
+    f = [beam((x, .55, -4.3), (x, .55, 3.0), .34, .38, "log", core="log") for x in (-1.5, 1.5)] + [beam((-1.6, .55, z), (1.6, .55, z), .3) for z in (-4.1, -1.8, 2.6)]
+    for x in (-1, 1):  # a hollow dead tree: two forked trunks
+        for z in (-2.3, 2.3):
+            f += [tube([(x * 1.55, .4, z), (x * 1.5, 2.0, z * .68), (x * 1.2, 4.3, z * .34), (x * 1.1, TOP + .1, z * .06)], [.42, .33, .27, .22], 8, "log")] + roots((x * 1.55, .5, z), x, .24)
+        f += [tube([(x * 1.45, 2.3, -1.45), (x * 1.3, 2.9, 0), (x * 1.45, 2.4, 1.45)], [.16, .2, .16], 6, "log"), tube([(x * 1.1, TOP - .2, 0), (x * 1.25, TOP + .9, .25), (x * 1.55, TOP + 1.6, .1)], [.24, .14, .02], 6, "log")]
+        f += [tube([(x * 1.2, TOP, 0), (x * 1.0, TOP + .8, -.5), (x * 1.1, TOP + 1.35, -.75)], [.17, .1, .015], 5, "log"), tube([(x * 1.3, 4.0, .9), (x * 2.0, 4.55, 1.3), (x * 2.2, 5.2, 1.3)], [.16, .09, .02], 5, "log")]
+        f += [tube([(x * 1.02, TOP, 0), (x * 1.3, TOP, 0)], .26, 8, "log")] + vine_round((x * 1.55, .6, 2.2), (x * 1.2, 4.6, .6), .42, 3) + lantern(x * 2.05, 4.55, 1.3, 1.2)
+        f += [moss((x * 1.5, .85, z), .34) for z in (-3.4, .3)]
+        for z in (-3.0, 1.7):
+            f += disc_wheel(x * 1.95, z, .68)[0]
+    f += [tube([(-1.35, TOP, 0), (1.35, TOP, 0)], .13, 8, "metal"), beam((-1.4, 2.9, 1.3), (1.4, 2.9, 1.3), .24, strip="log", core="log")]
+    f += deer_skull((0, 4.3, 1.55), 1.15) + bone((1.55, .9, 2.9), (1.3, 3.2, 1.7), .08) + move(pieces.pennant(TOP + 1.3, h=.9, L=1.0), -1.45, 0, .2)
+    f += [beam((x, .55, -4.3), (x, .55, -1.2), .1) for x in (-.9, .9)]
+    arm = [tube([SHORT - LONG * .3, V(0, TOP, 0), V(.12, TOP, 0) + LONG * 3, V(-.1, TOP, 0) + LONG * 5.6, TIP], [.3, .33, .25, .18, .09], 8, "log")]
+    for t, s in ((2.0, 1), (3.8, -1), (5.9, 1)):
+        p = V(0, TOP, 0) + LONG * t
+        arm += [tube([p, p + (s * .4, .45, -.1), p + (s * .5, .95, -.4)], [.1, .06, .012], 5, "log"), moss(p + (s * .5, .9, -.4), .2)]
+    arm += [ring(0, *(V(0, TOP, 0) + LONG * t)[1:], .3, .07, "thatch", 8) for t in (-1.0, .8, 7.0)]
+    c = SHORT - (0, 1.75, 0)  # an ivy cage full of stones
+    cage = [rope(SHORT + (x * .1, 0, 0), c + (0, .85, 0), .06) for x in (-1, 1)]
+    cage += [tube([c + (0, .9, 0), c + (np.cos(a) * .7, .55, np.sin(a) * .7), c + (np.cos(a + .35) * .95, -.1, np.sin(a + .35) * .95), c + (np.cos(a + .7) * .65, -.65, np.sin(a + .7) * .65), c + (0, -.85, 0)], .07, 5, "log") for a in np.arange(7) * 2 * np.pi / 7]
+    cage += [stone(c + (x * .36, y, z * .36), .42, 7 + i) for i, (x, y, z) in enumerate(((-1, -.3, -.6), (1, -.3, .5), (-.4, -.25, 1.1), (.5, -.3, -1.1), (0, .25, 0)))]
+    cage += [ring_y(c + (0, .1, 0), .95, .035, "leaf")] + [clump(c + (np.cos(a) * .92, RNG.uniform(-.3, .4), np.sin(a) * .92), .17, rng=RNG, squash=.6) for a in np.arange(8) * .8]
+    sl = [rope(TIP + (x * .08, 0, 0), POUCH + (x * .34, .12, -.2)) for x in (-1, 1)] + [lathe([(0, 0), (.4, .08), (.5, .32), (.4, .28), (0, .1)], 8, "thatch", core="thatch").move(*(POUCH - (0, .08, 0)))]
+    at = POUCH + (0, .36, 0)
+    n = {"frame": (f, (0, 0, 0)), "arm": (arm, (0, TOP, 0)), "counterweight": (cage, tuple(SHORT), "arm"), "sling": (sl, tuple(TIP), "arm"), "load": ([stone(at, .44, 5)], tuple(at), "sling")}
+    d = engine(n, {"load": {"release_deg": 135}}, 700, [4.8, 9.2, 9.4], [((1.2, 5.6, .8), 1.2), ((-1.4, .8, -3.4), 1.0)], 13)
+    d["poses"], d["grab"] = SLING, .13
     return d
 
 
-def flower(c, r):
-    return [ball(c, r * .5, "glow", 6, "glow")] + [ball(V(*c) + (np.sin(a) * r, .02, np.cos(a) * r), (r * .5, r * .2, r * .5), "plaster", 6, "plaster") for a in np.arange(5) * 1.257]
-
-
-def e_giant():
-    f = []
-    for x in (-1, 1):  # legs that have become roots
-        f += [tube([(x * .75, 4.0, 0), (x * 1.0, 2.8, .15), (x * 1.15, 1.4, 0), (x * 1.3, .3, .1)], [.72, .62, .60, .78], 10, "log")]
-        f += [root((x * 1.3 + np.sin(a) * .4, .6, np.cos(a) * .4), (x * 1.35 + np.sin(a) * w, -.05, np.cos(a) * l), .30, .3) for a, w, l in ((.2, .7, 3.4), (x * .9, .95, 2.4), (x * 1.9, .95, 1.8), (2.7, .8, 3.0), (-x * 2.4, .8, 2.4))]
-        f += [clump((x * 1.6, .25, z), .5, rng=RNG) for z in (-1.4, 1.3)] + [tube([(x * 1.6, .6, .3), (x * 1.75, 1.6, .5), (x * 1.0, 2.5, .8), (x * .5, 3.4, .5)], [.09, .1, .08, .05], 6, "leaf", core="leaf")]
-    f += [p for q in ((.0, .55, -3.1), (-.9, .5, -2.6), (.8, .5, -2.7)) for p in boulder(V(*q), .55, "E")] + [p for q in ((.3, .2, 2.4), (-.5, .2, 2.0)) for p in flower(q, .22)]
-    b = [ball((0, 4.0, 0), (1.05, .75, .85), "log", 12), tube([(0, 3.8, 0), (0, 4.9, -.05), (0, 6.0, .0), (0, 6.9, .1)], [.98, 1.02, 1.32, .85], 13, "log"), ball((0, 6.45, -.05), (1.72, .85, 1.05), "log", 13)]
-    b += [tube([(x * .5, 3.6, .75), (x * .7, 4.8, 1.0), (x * 1.0, 6.0, 1.05), (x * 1.4, 6.8, .6)], [.16, .2, .22, .15], 7, "log") for x in (-1, 1)] + [tube([(x * .3, 4.0, -.8), (x * .5, 5.2, -1.0), (x * .9, 6.6, -.9)], [.2, .22, .18], 7, "log") for x in (-1, 1)]
-    b += [clump((x, y, z), r, rng=RNG) for x, y, z, r in ((-1.35, 7.05, -.3, .72), (1.35, 7.05, -.3, .75), (-.7, 7.1, -.75, .65), (.7, 7.1, -.75, .65), (0, 6.7, -1.1, .7), (1.75, 6.7, .1, .5), (-1.75, 6.7, .1, .5), (0, 5.4, -1.1, .4))]
-    b += [ball((0, 5.6, .95), (.34, .48, .22), "glow", 9, "glow")] + [tube([(np.sin(a) * .5, 5.6 + np.cos(a) * .66, 1.02 - .05 * abs(np.sin(a))) for a in np.linspace(q, q + 2.6, 5)], .10, 6, "log") for q in (0, 2.1, 4.2)]  # the heart
-    b += [drape(-.75, .75, 2.75, 4.0, .98, 2, .1, .4), drape(-.75, .75, 2.75, 4.0, -.9, 2, -.1, .4), lathe([(1.02, -.1), (1.1, 0), (1.02, .1)], 13, "accent", core="accent").move(0, 4.02, 0, s=(1, 1, .92))]
-    H = V(0, 7.0, .55)
-    h = [limb((0, -.2, -.2), (0, .45, .0), .50, .55, "log", 1.0, 11), ball((0, .55, .05), (.60, .62, .58), "log", 12)] + bark_face((0, .50, .58), .85)
-    h += [tube([(x * .35, .95, -.05), (x * .85, 1.7, -.2), (x * .95, 2.5, -.1), (x * 1.35, 3.1, .1)], [.18, .15, .11, .03], 7, "log") for x in (-1, 1)] + [tube([(x * .88, 1.75, -.2), (x * 1.5, 2.0, .1), (x * 1.8, 2.5, .15)], [.11, .08, .02], 6, "log") for x in (-1, 1)] + [tube([(x * .93, 2.2, -.12), (x * .5, 2.7, -.1), (x * .5, 3.1, 0)], [.09, .06, .02], 6, "log") for x in (-1, 1)]
-    h += [clump(q, r, rng=RNG) for q, r in (((0, 1.15, -.25), .55), ((-.5, 1.05, -.2), .4), ((.5, 1.05, -.2), .4), ((-1.35, 3.0, .1), .28), ((1.35, 3.0, .1), .28))]
-    n = {"frame": (f, (0, 0, 0)), "body": (b, (0, 3.9, 0)), "head": (move(h, *H), tuple(H), "body")}
-    for s, x in (("r", -1), ("l", 1)):
-        S = V(x * 1.75, 6.5, 0)
-        E = S - (0, 2.1, 0)
-        n[f"arm_{s}"] = ([limb(S + (0, .15, 0), E, .48, .36, "log", 1.1, 9), ball(S, (.56, .52, .56), "log", 10), tube([S + (x * .35, 0, .2), S + (x * .42, -1.1, .1), E + (x * .2, 0, -.2)], [.12, .13, .08], 6, "log"), clump(S + (x * .25, .35, 0), .48, rng=RNG)], tuple(S), "body")
-        n[f"fore_{s}"] = ([ball(E, .42, "log", 9), limb(E, E - (0, 1.75, 0), .38, .42, "log", 1.2, 9), torus((0, 0, 0), .46, .09, "accent").move(*(E - (0, 1.3, 0)), r=rot((1, 0, 0), 90)), clump(E + (x * .1, .05, -.35), .30, rng=RNG)] + band(hand(E - (0, 1.7, 0), .95, "log", claws=False), "x", "log"), tuple(E), f"arm_{s}")
-    L = V(-1.75, 6.5 - 2.1 - 2.45, .62)
-    n["load"] = (boulder(L, .62, "E"), tuple(L), "fore_r")
-    d = engine(n, {"body": {"sway": [1.4, 0, .8]}, "head": {"sway": [3, 1.4, .8, 6]}, "arm_l": {"sway": [3, .8, .8]}, "fore_l": {"sway": [4, 1.6, .8]}, "arm_r": {"sway": [2, .4, .8]}}, 700, [5.0, 10.1, 7.2], [((1.2, 5.6, .8), 1.0), ((-1.4, 1.2, 0), .9)], 13)
-    d["poses"] = {"wind": {"body": [-12, -18, 0], "head": [8, 14, 0], "arm_r": [168, 0, -6], "fore_r": [-52], "arm_l": [-62, 0, 14], "fore_l": [-20]},
-                  "release": {"body": [10, 14, 0], "head": [-4, -10, 0], "arm_r": [204, 0, 14], "fore_r": [-10], "arm_l": [16, 0, 16], "fore_l": [-40]},
-                  "follow": {"body": [27, 28, 0], "head": [-18, -14, 0], "arm_r": [306, 0, 20], "fore_r": [-20], "arm_l": [36, 0, 20], "fore_l": [-36]},
-                  "idle": {"body": [2, 0, 0], "head": [2, 0, 0], "arm_r": [354, 0, -6], "fore_r": [-16], "arm_l": [-4, 0, 6], "fore_l": [-18]},
-                  "reach": {"body": [-6, -30, -8], "head": [22, -30, 0], "arm_r": [402, 0, -4], "fore_r": [-6], "arm_l": [-28, 0, 12], "fore_l": [-40]}}
-    d["grab"] = .46
-    return d
+def leaf_roof(half, y0, y1, z0, z1):
+    """Two slopes of large overlapping leaves over a plank roof."""
+    ps = [sheet([[(x * half * t, y1 - (y1 - y0) * t - .1, z) for z in (z0 + .2, z1 - .2)] for t in (0, .5, 1.02)], "log") for x in (-1, 1)]
+    n = 8
+    w = (z1 - z0) / n
+    for x in (-1, 1):
+        for row in range(4):  # from the eaves up, so that each row lies over the one below
+            t = 1.0 - row * .26
+            for i in range(n + row % 2):
+                z = z0 + w * (i + .5 - .5 * (row % 2)) + RNG.uniform(-.08, .08)
+                p = lambda dt, dz, lift: (x * half * (t + dt), y1 - (y1 - y0) * (t + dt) + lift, z + dz)
+                ps.append(sheet([[p(-.34, -.1 * w, .02), p(-.36, 0, .03), p(-.34, .1 * w, .02)], [p(-.1, -.66 * w, .08), p(-.1, 0, .2), p(-.1, .66 * w, .08)], [p(.14, -.06, .06), p(.22, 0, .08), p(.14, .06, .06)]],
+                                "roof" if (i * 3 + row) % 5 in (0, 2) else "leaf"))
+    return ps
 
 
 def e_ram():
-    f = []
-    for z in (-2.3, 0, 2.3):  # living arches, grown from the shoulders of the legs
-        f += [tube([(-1.45, 1.5, z), (-1.35, 2.7, z), (-.7, 3.5, z + .1), (.05, 3.75, z), (.75, 3.5, z - .1), (1.35, 2.7, z), (1.45, 1.5, z)], [.26, .22, .19, .18, .19, .22, .26], 8, "log")]
-        f += [clump((x * 1.5, 1.9, z), .3, rng=RNG) for x in (-1, 1)]
-    f += [tube([(x, y, -2.9), (x * 1.03, y + .1, -1), (x * 1.03, y + .05, 1), (x, y, 2.9)], [.12, .16, .16, .10], 7, "log") for x, y in ((-1.42, 1.65), (1.42, 1.65), (0, 3.7), (-1.05, 3.05), (1.05, 3.05))]
-    for i, z in enumerate(np.linspace(-2.7, 2.7, 8)):  # roof of big leaves
-        for x in (-1, 1):
-            y = .06 * (i % 2)
-            leaf = lambda q, h, a, b, c: [(x * q, h + y, z + a), (x * q, h + .05 + y, z + b), (x * q, h - .07 + y, z + c)]
-            f += [sheet([leaf(0, 4.0, -.45, 0, .45), leaf(1.0, 3.5, -.52, 0, .50), leaf(1.65, 2.95, -.42, -.05, .32), leaf(2.0, 2.5, -.18, -.12, -.06)], "roof")]
-    f += [clump((0, 4.0, z), .34, rng=RNG) for z in np.linspace(-2.5, 2.5, 6)] + [p for z in (-1.2, .6, 2.0) for x in (-1, 1) for p in flower((x * .6, 4.02 - .2, z), .16)]
-    f += [drape(-.75, .75, 1.3, 2.35, 0, 2, .06, .3).move(x * 1.62, 0, z, yaw=90 * x) for x in (-1, 1) for z in (-1.15, 1.15)]
-    f += [tube([(x * 1.2, 3.0, 2.7), (x * 1.3, 3.3, 3.2), (x * 1.3, 3.0, 3.45)], .05, 5, "log") for x in (-1, 1)] + [ball((x * 1.3, 2.8, 3.45), (.14, .19, .14), "glow", 8, "glow") for x in (-1, 1)]
-    log = [tube([(0, 1.6, -3.3), (.03, 1.62, -1), (-.02, 1.58, 1.4), (0, 1.6, 3.0)], [.40, .44, .42, .36], 11, "log")] + [lathe([(.47, -.1), (.47, .1)], 11, "accent", core="accent").move(0, 1.6, z, r=rot((1, 0, 0), 90)) for z in (-2.6, -1.0, 1.0, 2.4)] + [clump((.1, 2.0, z), .22, rng=RNG) for z in (-1.9, .2, 1.8)]
-    # the stag, carved in pale wood with golden antlers
-    s = [limb((0, -.05, -.35), (0, .10, .15), .36, .34, "plaster", 1.05, 10, "plaster"), ball((0, .14, .22), (.33, .34, .36), "plaster", 11, "plaster"), limb((0, .06, .35), (0, -.10, .95), .27, .17, "plaster", 1.0, 9, "plaster"), ball((0, -.09, .96), (.18, .15, .12), "log", 8)]
-    s += [ball((x * .27, .20, .38), (.07, .08, .10), "glow", 7, "glow") for x in (-1, 1)] + [tube([(x * .26, .34, .05), (x * .55, .48, -.05), (x * .72, .44, -.18)], [.09, .10, .015], 6, "plaster", core="plaster") for x in (-1, 1)]
+    f = [beam((x, .7, -3.0), (x, .7, 3.0), .36, .38, "log", core="log") for x in (-1.3, 1.3)] + [beam((-1.45, .7, z), (1.45, .7, z), .28) for z in (-2.85, -.95, .95, 2.85)]
+    for x in (-1.3, 1.3):
+        f += [beam((x, .8, z), (x, 3.25, z), .3, strip="log", core="log") for z in (-2.7, 0, 2.7)] + [beam((x, 3.2, -2.9), (x, 3.2, 2.9), .28, strip="log", core="log"), beam((x, 1.45, -2.7), (x, 1.45, 2.7), .14)]
+        f += [beam((x, 2.4, z), (x, 3.15, z + s * .8), .14) for z, s in ((-2.7, 1), (0, -1), (0, 1), (2.7, -1))] + vine_round((x, .9, -2.7), (x, 3.1, -2.7), .22, 2) + vine_round((x, .9, 0), (x, 3.1, 0), .22, 2)
+        f += bone((x * 1.1, .9, .2), (x * 1.08, 2.4, 1.5), .1) + [p for z in (-1.35, 2.7) for p in lantern(x * 1.22, 3.0, z + .25)] + [moss((x, .95, z), .28) for z in (-1.8, 1.7)]
+    f += [beam((x, 3.25, z), (0, 4.85, z), .22, strip="log", core="log") for x in (-1.5, 1.5) for z in (-2.85, 2.85)] + [beam((-1.45, 3.22, z), (1.45, 3.22, z), .24, strip="log", core="log") for z in (-2.85, 0, 2.85)]
+    f += leaf_roof(1.95, 3.0, 5.0, -3.1, 2.75) + [tube([(0, 5.05, -3.3), (.05, 5.12, 0), (0, 5.05, 3.3)], .14, 7, "log")] + [tube([(0, 5.0, z), (x * .4, 5.45, z + s * .15), (x * .45, 5.9, z + s * .05)], [.1, .06, .012], 5, "log") for z, s in ((3.15, 1), (-3.15, -1)) for x in (-1, 1)]
+    f += move(pieces.pennant(5.2, h=.9, L=.8), 0, 0, -1.0)
+    log = [tube([(0, 1.6, -3.3), (.03, 1.62, -1), (-.02, 1.58, 1.4), (0, 1.6, 2.9)], [.40, .46, .42, .36], 11, "log")] + [lathe([(.48, -.1), (.48, .1)], 11, "metal", core="metal").move(0, 1.6, z, r=rot((1, 0, 0), 90)) for z in (-2.6, -1.0, 1.0, 2.4)]
+    # the stag, carved in wood, with great antlers
+    s = [limb((0, -.05, -.35), (0, .16, .2), .42, .4, "wood", 1.05, 10, "wood"), ball((0, .22, .3), (.4, .4, .42), "wood", 11, "wood"), limb((0, .12, .45), (0, -.14, 1.15), .31, .18, "wood", 1.0, 9, "wood"), ball((0, -.13, 1.16), (.19, .16, .13), "metal", 8, "metal")]
+    s += [ball((x * .33, .3, .48), (.08, .08, .1), "glow", 7, "glow") for x in (-1, 1)] + [tube([(x * .3, .46, .1), (x * .68, .6, 0), (x * .9, .52, -.15)], [.1, .11, .015], 6, "wood", core="wood") for x in (-1, 1)]
     for x in (-1, 1):
-        a = [V(x * .15, .42, .12), V(x * .45, .80, -.10), V(x * .85, 1.05, -.05), V(x * 1.0, 1.35, .25)]
-        s += [tube(a, [.10, .085, .07, .015], 7, "accent", core="accent")] + [tube([p, p + q * .6 + (0, .06, 0), p + q], [.06, .05, .012], 6, "accent", core="accent") for p, q in ((V(x * .33, .64, -.02), V(x * .1, .12, .55)), (a[1], V(x * .02, .42, .25)), ((a[1] + a[2]) / 2, V(-x * .02, .45, .15)), (a[2], V(x * .28, .16, .28)))]
-    log += move(s, 0, 1.6, 2.75)
-    n = {"frame": (f, (0, 0, 0)), "ram": (log, (0, 1.6, 0))}
-    hang(n, (.85, 3.1), (.40, 1.7), (-1.7, 1.5), "leaf", .06)
-    legs = {}
-    for i, z in enumerate((-2.3, 0, 2.3)):  # six root legs walk in two groups
-        for s, x in (("l", 1), ("r", -1)):
-            P = V(x * 1.45, 1.6, z)
-            ps = [ball(P, (.34, .34, .36), "log", 9), tube([P, P + (x * .28, -.45, .05), P + (x * .30, -1.05, .0), P + (x * .20, -1.5, .05)], [.28, .25, .19, .20], 8, "log")]
-            ps += [tube([P + (x * .20, -1.42, .05), P + V(x * .20 + np.sin(a) * .25, -1.50, .05 + np.cos(a) * .3), P + V(x * .20 + np.sin(a) * .45, -1.62, .05 + np.cos(a) * .55)], [.13, .10, .02], 6, "log") for a in (0, x * 1.1, 3.1)]
-            k = f"leg_{'bmf'[i]}{s}"
-            n[k] = (ps, tuple(P))
-            legs[k] = {"step": [20, ((i + (x > 0)) % 2) * .5, 1.1]}
-    d = engine(n, legs, 900, [3.9, 4.6, 7.8], [((1.0, 3.2, -1.6), 1.0), ((-1.4, 1.6, 1.7), .8)], 12, crew=4)
-    d["poses"] = swing(48, -36)
-    return d
+        s += antler((x * .2, .55, .2), x, 1.3, .12)
+    log += [tube([(0, 1.6, 2.8), (0, 1.62, 3.5)], .38, 10, "wood")] + move(s, 0, 1.62, 3.55, s=1.08)
+    return rammer(f, log, disc_wheel, ((1.0, 3.15), (.42, 1.72)), "thatch", [4.2, 5.9, 8.2])
 
 
 MACHINES = {
     "H": {"S01": ("Lion Catapult", h_catapult), "S02": ("Royal Trebuchet", h_trebuchet), "S03": ("Golden Ram", h_ram)},
-    "E": {"S01": ("Bending Willow", e_tree), "S02": ("Rooted Giant", e_giant), "S03": ("Stag Ram", e_ram)},
-    "N": {"S01": ("Grave Hurler", n_zombie), "S02": ("Tower of Bones", n_tower), "S03": ("Horned Hearse", n_ram)}}
+    "E": {"S01": ("Antler Catapult", e_catapult), "S02": ("Dead Oak", e_tree), "S03": ("Stag Ram", e_ram)},
+    "N": {"S01": ("Grave Hurler", n_catapult), "S02": ("Bell Tower", n_tower), "S03": ("Chapel Hearse", n_ram)}}
 
 def inner(fn):
     """Keeps bones and gold away from the edge of their strip: from afar the glowing strip beside it would shine through."""
