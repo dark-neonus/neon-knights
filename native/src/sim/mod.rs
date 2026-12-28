@@ -330,7 +330,7 @@ pub struct Unit {
     /// Seconds he still looks for a way round what he ran against.
     balk: f32,
     mark: u32,
-    spell: f32,
+    pub spell: f32,
     /// How the enemy's hero is drawn: 0 on foot, `ON_HORSE`, `WITH_WINGS`.
     pub look: u8,
     /// A summon: his summoner, that one's seed, and seconds he lasts while he never fights.

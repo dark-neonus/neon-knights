@@ -1,6 +1,6 @@
 class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
-const KINDS := 18 # of the simulation, see sim/mod.rs
+const KINDS := 21 # of the simulation, see sim/mod.rs
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
 ## Glow of each kind, by the number in its id: the same kinds in all three peoples have lamps to be seen by at night
 ## (lamps.gd gives them real light too); on all others eyes, arrows and candles only rest faintly. Giants have their own.
@@ -53,7 +53,29 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	_arrows.mesh = st.commit(); sim.set_arrows(_arrows)
 	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/human/units/atlas.png")
 	_show(_arrows, m, false, size)
+	_missiles(size)
 	for p: Vector3 in sim.places().flags: _flag(p)
+
+## What throwers and summoners send, in the order of `Arrow.look` from 1: a stone, a hammer, a bone and a bolt of light. Small and built here.
+func _missiles(size: float) -> void:
+	var stone := SphereMesh.new(); stone.radius = .12; stone.height = .2; stone.radial_segments = 5; stone.rings = 2
+	var haft := BoxMesh.new(); haft.size = Vector3(.05, .05, .42)
+	var head := BoxMesh.new(); head.size = Vector3(.24, .13, .12)
+	var shaft := BoxMesh.new(); shaft.size = Vector3(.06, .06, .36)
+	var knob := BoxMesh.new(); knob.size = Vector3(.14, .09, .08)
+	var bolt := SphereMesh.new(); bolt.radius = .1; bolt.height = .45; bolt.radial_segments = 6; bolt.rings = 2
+	var lie := Basis(Vector3.RIGHT, PI / 2) # the bolt's long axis along the flight
+	var looks := [[[[stone, Transform3D()]], Color(.34, .33, .31)],
+		[[[haft, Transform3D()], [head, Transform3D(Basis(), Vector3(0, 0, .2))]], Color(.3, .24, .18)],
+		[[[shaft, Transform3D()], [knob, Transform3D(Basis(), Vector3(0, 0, .2))], [knob, Transform3D(Basis(), Vector3(0, 0, -.2))]], Color(.62, .58, .48)],
+		[[[bolt, Transform3D(lie, Vector3.ZERO)]], Color(.75, .8, .95)]]
+	for i in looks.size():
+		var st := SurfaceTool.new()
+		for part: Array in looks[i][0]: st.append_from(part[0], 0, part[1])
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = st.commit(); sim.set_missile(i + 1, mm)
+		var mat := StandardMaterial3D.new(); mat.albedo_color = looks[i][1]; mat.roughness = 1.0
+		if i == 3: mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_show(mm, mat, false, size)
 
 func _show(mm: MultiMesh, mat: Material, shadow: bool, size: float, glow := 1.0) -> void:
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.set_instance_shader_parameter("shine", glow)

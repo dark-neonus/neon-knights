@@ -3,9 +3,11 @@ class_name UnitLibrary
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
 const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
 ## Stand-ins for kinds whose own model (U01 to U17) is missing.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13", "U02"]
+const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13", "U02", "U15", "U15", "U15"]
 const WORK := ["hoe", "hammer", "talk", "sit", "sit_talk", "mend", "arms_folded"] # by kind of place, see ANIM_WORK in the simulation
 const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
+## The summoner of each people and what he calls (kinds 18 to 20).
+const SUMMON_NAMES := {"H": ["Priest", "Believer", "Stone Thrower"], "E": ["Beast Druid", "Wolf", "Gnome"], "N": ["Necromancer", "Small Spider", "Bone Thrower"]}
 const BONES := 23
 const FPS := 30.0
 ## Clips per simulation state, in the order of native/src/sim/mod.rs:
@@ -70,6 +72,7 @@ func id_of(kind: int) -> String:
 	var own := "%s-U13r" % letter if kind == 16 else "%s-%s" % [letter, UnitGroups.id(kind)]
 	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
 func name_of(kind: int) -> String:
+	if kind >= 18: return SUMMON_NAMES[letter][kind - 18]
 	return NAMES[letter][kind - 12] if kind > 11 and kind < 16 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
 
 func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
