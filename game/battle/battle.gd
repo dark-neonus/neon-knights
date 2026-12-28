@@ -114,7 +114,7 @@ func _ready() -> void:
 static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 	var all: Array[PackedInt32Array] = []; var total := 0
 	for team in 2:
-		var n := PackedInt32Array(); n.resize(18)
+		var n := PackedInt32Array(); n.resize(21)
 		if o.has("counts"):
 			for k in mini(o.counts[team].size(), n.size()): n[k] = maxi(o.counts[team][k], 0)
 		else:
