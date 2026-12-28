@@ -8,6 +8,7 @@ from more import near
 from . import heads
 from .elf_parts import leaf, lit
 from .beast_pack import opened
+from .lookout import lookout
 
 UP = np.array((0, 1.0, 0))
 FRONT = ((.24, .96, .44), (.27, .54, .435), (.28, .15, .48))  # hip, knee, ankle, as the bones of giants.Bear
@@ -193,7 +194,12 @@ def wood(K, b):
     w, ps = b.w("body"), []
     x, y, hz, cz = b.deck
     back = cz - hz
-    ps += tree(K, (-.20, 1.24, back - .14), (-.34, 2.02, back - .22), .23, w, 1)
+    ps += tree(K, (-.20, 1.24, back - .14), (-.36, 1.76, back - .22), .21, w, 1)
+    tx, tz, ty = b.tower[2], b.tower[3], b.tower[4]  # the lookout stands on an old trunk
+    ps.append(K.tube([(tx, 1.24, tz - .03), (tx + .015, (ty + 1.24) / 2, tz), (tx, ty - .02, tz)], [.075, .050, .062], "trunk", K.n(7, 5, 4), w=w, smooth=20, caps=(False, False)))
+    for s in (-1, 1):
+        ps.append(K.tube([(tx, ty - .20, tz), (tx + s * .085, ty - .025, tz + .06)], [.022, .016], "trunk", 4, w=w, caps=(False, False)))
+    ps += lookout(K, b, w, "muzzle", "trunk", "trunk")
     ps += tree(K, (.24, 1.22, back - .20), (.44, 1.80, back - .24), .18, w, 2, ("crown_d", "leaf", "crown"))
     ps += tree(K, (-.37, 1.20, cz + .06), (-.57, 1.70, cz), .15, w, 3, ("leaf", "crown", "crown_d"))
     ps += tree(K, (.37, 1.20, cz - .12), (.55, 1.62, cz - .18), .13, w, 4)

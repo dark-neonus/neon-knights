@@ -472,7 +472,7 @@ impl Sim {
     /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it; and whether F raises a ladder.
     pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
         if u.mount != 0 {
-            return (5, false);
+            return (self.at_tower(u), false);
         }
         if u.ladder != 0 {
             return (6, false);
@@ -500,6 +500,7 @@ impl Sim {
             d(a).total_cmp(&d(b))
         }).unwrap_or(0);
         match self.at_hand(u).0 {
+            1 | 3 if u.mount != 0 => self.tower_key(u, true, true),
             1 => {
                 let k = near(self, false);
                 if self.ladders[k].up >= 1.0 { (u.ladder, u.rung) = (k as u32 + 1, 0.0) } else { self.ladders[k].raise = true }
@@ -511,7 +512,7 @@ impl Sim {
                 (u.ladder, u.rung) = (k as u32 + 1, s.rim[1] - s.foot[1] + OVER * 0.9);
             }
             4 => {
-                u.mount = self.mount_near(u).unwrap_or(0);
+                (u.mount, u.rung) = (self.mount_near(u).unwrap_or(0), 0.0);
                 u.seat = [0.0, self.decks[u.team as usize][3]];
             }
             5 => {
@@ -560,7 +561,7 @@ impl Sim {
         if self.decks[0][1] > 0.0 {
             let b = self.units[beast];
             let u = &mut self.units[self.player.id as usize];
-            u.mount = beast as u32 + 1;
+            (u.mount, u.rung) = (beast as u32 + 1, 0.0);
             u.seat = [0.0, self.decks[0][3] + self.decks[0][2] * 0.8];
             u.pos = [b.pos[0], b.pos[1] + self.decks[0][1], b.pos[2]];
             u.prev = u.pos;
@@ -578,18 +579,75 @@ impl Sim {
             return false;
         };
         let (sin, cos) = b.yaw.sin_cos();
-        let deck = self.decks[b.team as usize];
+        let (deck, t) = (self.decks[b.team as usize], self.towers[b.team as usize]);
         let (ax, az) = (walk[0] * cos - walk[1] * sin, walk[0] * sin + walk[1] * cos);
-        u.seat[0] = (u.seat[0] + ax * DT).clamp(-deck[0], deck[0]);
-        u.seat[1] = (u.seat[1] + az * DT).clamp(deck[3] - deck[2], deck[3] + deck[2]);
-        u.pos = [b.pos[0] + u.seat[0] * cos + u.seat[1] * sin, b.pos[1] + deck[1], b.pos[2] - u.seat[0] * sin + u.seat[1] * cos];
+        let mut high = deck[1];
+        if u.rung == 0.0 {
+            u.seat[0] = (u.seat[0] + ax * DT).clamp(-deck[0], deck[0]);
+            u.seat[1] = (u.seat[1] + az * DT).clamp(deck[3] - deck[2], deck[3] + deck[2]);
+        } else if u.rung == 1.0 {
+            let room = (t[5] - 0.35).max(0.0);
+            u.seat = [(u.seat[0] + ax * DT).clamp(t[2] - room, t[2] + room), (u.seat[1] + az * DT).clamp(t[3] - room, t[3] + room)];
+            high = t[4];
+        } else {
+            // On the ladder: up while the number is above nought, down while it is below.
+            let next = u.rung + DT / CLIMB_TOWER;
+            u.rung = if u.rung > 0.0 { next.min(1.0) } else { next.min(0.0) };
+            let (k, top) = (u.rung.abs(), t[3] + t[5]);
+            u.seat = [t[0] + (t[2] - t[0]) * k, t[1] + (top - t[1]) * k];
+            high += (t[4] - deck[1]) * k;
+            if u.rung == 1.0 {
+                (u.seat, high) = ([t[2], t[3]], t[4]);
+            }
+        }
+        u.pos = [b.pos[0] + u.seat[0] * cos + u.seat[1] * sin, b.pos[1] + high, b.pos[2] - u.seat[0] * sin + u.seat[1] * cos];
         (u.vel, u.shove, u.fly) = (b.vel, [0.0; 2], 0.0);
         true
+    }
+
+    /// On a beast's back: 1 at the foot of the ladder to the lookout, 3 at its head, 5 on the deck, 0 where one cannot step off.
+    fn at_tower(&self, u: &Unit) -> u8 {
+        let t = self.towers[self.units[u.mount as usize - 1].team as usize];
+        let near = |x: f32, z: f32, r: f32| (u.seat[0] - x).hypot(u.seat[1] - z) < r;
+        if u.rung == 0.0 {
+            if t[4] > 0.0 && near(t[0], t[1], 1.7) { 1 } else { 5 }
+        } else if u.rung == 1.0 && near(t[2], t[3] + t[5] - 0.35, 0.8) {
+            3
+        } else {
+            0
+        }
+    }
+
+    /// Takes the ladder of the lookout, if he stands at it: `up` at its foot, `down` at its head.
+    pub(super) fn tower_key(&self, u: &mut Unit, up: bool, down: bool) {
+        match self.at_tower(u) {
+            1 if up => u.rung = DT,
+            3 if down => u.rung = DT - 1.0,
+            _ => {}
+        }
     }
 
     /// The beast of his side that a man can step onto.
     pub(super) fn mount_near(&self, u: &Unit) -> Option<u32> {
         self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < 5.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+    }
+
+    /// One of the bowmen riding keeps watch from the lookout, and leaves it to the player.
+    fn man_tower(&mut self, b: u32) {
+        if self.towers[self.units[b as usize].team as usize][4] <= 0.0 {
+            return;
+        }
+        let player = self.player.id as usize;
+        let aboard: Vec<usize> = (0..self.units.len()).filter(|i| self.units[*i].alive && self.units[*i].mount == b + 1).collect();
+        let taken = aboard.iter().any(|i| *i == player && self.units[*i].rung != 0.0);
+        let watch = aboard.iter().copied().find(|i| *i != player && self.units[*i].rung > 0.0);
+        if let Some(i) = watch.filter(|_| taken) {
+            self.units[i].rung = DT - 1.0;
+        } else if !taken && aboard.iter().all(|i| *i == player || self.units[*i].rung == 0.0) {
+            if let Some(i) = aboard.iter().copied().find(|i| *i != player && matches!(self.units[*i].kind, 2 | 3)) {
+                self.units[i].rung = DT;
+            }
+        }
     }
 
     /// Bowmen on the ground close to a beast with free places climb up.
@@ -607,14 +665,18 @@ impl Sim {
                 if u.alive && u.team == o.team && u.mount == 0 && u.post == NONE && u.deck == NONE && matches!(u.kind, 2 | 3) && u.target == NONE && dist2(&u.pos, &o.pos) < 30.0 * 30.0 && i as u32 != self.player.id {
                     let deck = self.decks[o.team as usize];
                     let u = &mut self.units[i];
-                    u.mount = b + 1;
+                    (u.mount, u.rung) = (b + 1, 0.0);
                     u.seat = [if on % 2 == 0 { -0.7 } else { 0.7 } * deck[0], deck[3] + if on < 2 { 0.6 } else { -0.6 } * deck[2]];
                     on += 1;
                 }
             }
+            self.man_tower(b);
         }
     }
 }
+
+/// Seconds up or down the ladder of a beast's lookout.
+const CLIMB_TOWER: f32 = 0.9;
 
 /// Plain stretches of the outer wall. Towers, stairs and gatehouses stand firm.
 pub fn soft(id: &str) -> bool {
@@ -810,5 +872,36 @@ mod tests {
             let g = s.game.as_ref().unwrap();
             println!("race {race}: winner {} after {} s, gate {gate:?}, {most} ladders of {} places, {} climbs, riders {} s, walls broken {}, kills {:?}", g.winner, s.tick / 30, s.spots.len(), on.len(), up / 30, s.walls.iter().filter(|w| **w <= 0.0).count(), s.kills);
         }
+    }
+
+    #[test]
+    fn rider_climbs_the_lookout_and_comes_down() {
+        let mut s = Sim::new(Terrain::generate(512.0, 7), [(130.0, 256.0), (400.0, 256.0)]);
+        (s.decks, s.towers) = ([[4.6, 22.5, 4.5, -2.5]; 2], [[0.0, -6.6, 0.0, -8.8, 31.0, 1.4]; 2]);
+        let b = s.spawn(0, BEAST, 200.0, 256.0, 0.1) as usize;
+        let i = s.spawn(0, 2, 200.0, 256.0, 0.1) as usize;
+        let mut u = s.units[i];
+        (u.mount, u.seat) = (b as u32 + 1, [0.0, -6.0]);
+        s.tower_key(&mut u, true, false);
+        for _ in 0..40 {
+            assert!(s.carry(&mut u, [0.0; 2]));
+        }
+        assert!(u.rung == 1.0 && (u.pos[1] - s.units[b].pos[1] - 31.0).abs() < 0.01, "on top: {} {}", u.rung, u.pos[1]);
+        // The beast walks on, he stays on his platform.
+        s.units[b].pos[0] += 5.0;
+        for _ in 0..90 {
+            s.carry(&mut u, [0.0, -3.0]);
+        }
+        let o = s.units[b].pos;
+        assert!(u.rung == 1.0 && ((u.pos[0] - o[0]).hypot(u.pos[2] - o[2]) - 8.8).abs() < 2.0 && (u.seat[1] + 8.8).abs() < 1.1, "{:?} {}", u.seat, u.rung);
+        for _ in 0..60 {
+            s.carry(&mut u, [0.0, 3.0]);
+        }
+        u.seat = [0.0, -7.75];
+        s.tower_key(&mut u, false, true);
+        for _ in 0..40 {
+            s.carry(&mut u, [0.0; 2]);
+        }
+        assert!(u.rung == 0.0 && (u.pos[1] - s.units[b].pos[1] - 22.5).abs() < 0.01, "down: {} {}", u.rung, u.pos[1]);
     }
 }

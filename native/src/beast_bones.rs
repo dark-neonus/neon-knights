@@ -156,6 +156,10 @@ impl BeastBones {
             Some(Leg { hip, knee, ankle, up: home(knee) - home(hip), low: end - home(knee), foot, sole: end - foot, bend: point(&l, "bend").normalized(), phase: l.at("phase").to(), ..Default::default() })
         }).collect();
         self.spider = self.legs.len() > 4;
+        // The spider takes long, low, unhurried steps: half as many over the same ground, so that one can shoot from its back.
+        if self.spider {
+            (self.stride, self.lift) = (self.stride * 1.9, self.lift * 0.65);
+        }
         (self.cycle, self.t) = (chance, chance * 50.0);
         self.skins = meshes.iter_shared().filter_map(|m| m.get_skin_reference()).map(|s| s.get_skeleton()).collect();
         self.root = Some(root);
@@ -256,8 +260,8 @@ impl BeastBones {
             }
             l.lifted = 0.0;
             if let Some(s) = l.step {
-                let s = s + dt * (rate / (1.0 - duty)).max(1.1);
-                let to = ground(home + go * (duty * 0.5 / rate.max(0.3)) + Vector3::UP.cross(home - pos) * whirl * 0.4);
+                let s = s + dt * (rate / (1.0 - duty)).max(if self.spider { 0.55 } else { 1.1 });
+                let to = ground(home + go * (duty * 0.5 / rate.max(if self.spider { 0.15 } else { 0.3 })) + Vector3::UP.cross(home - pos) * whirl * 0.4);
                 l.at = l.from.lerp(to, smooth(0.0, 1.0, s));
                 l.lifted = (PI * s.min(1.0)).sin() * high;
                 l.step = (s < 1.0).then_some(s);
@@ -280,10 +284,11 @@ impl BeastBones {
         self.lean = self.lean.lerp(want, soft);
         self.sink = lerp(self.sink, mean.clamp(-0.35, 0.25), soft);
         let (go, beat) = ((self.speed / 2.0).clamp(0.0, 1.0), self.cycle * TAU);
-        let mut pitch = self.lean.x + 0.012 * (beat * 2.0).sin() * go;
-        let mut roll = self.lean.y + if self.spider { 0.010 } else { 0.022 } * beat.sin() * go;
-        let mut turn = 0.02 * beat.sin() * go;
-        let mut down = self.sink - 0.10 - 0.06 * (beat * 2.0).sin().abs() * go + 0.04 * (self.t * 1.1).sin();
+        let calm = if self.spider { 0.35 } else { 1.0 };
+        let mut pitch = self.lean.x + 0.012 * calm * (beat * 2.0).sin() * go;
+        let mut roll = self.lean.y + if self.spider { 0.004 } else { 0.022 } * beat.sin() * go;
+        let mut turn = 0.02 * calm * beat.sin() * go;
+        let mut down = self.sink - 0.10 - 0.06 * calm * (beat * 2.0).sin().abs() * go + 0.04 * calm * (self.t * 1.1).sin();
         let mut ahead = 0.0;
         if d.hit {
             // Draws back, then throws its weight forward.

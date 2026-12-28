@@ -124,7 +124,7 @@ impl Sim {
         if driven {
             let l = want[0].hypot(want[1]);
             if l > 0.1 {
-                u.yaw = turn(u.yaw, want[0].atan2(want[1]), 0.9 * DT);
+                u.yaw = turn(u.yaw, want[0].atan2(want[1]), 0.5 * DT);
             }
             let go = (want[0] * u.yaw.sin() + want[1] * u.yaw.cos()).max(0.0);
             want = [u.yaw.sin() * go, u.yaw.cos() * go];
@@ -148,7 +148,7 @@ impl Sim {
         settle(&mut u, terrain);
         let moving = u.vel[0].hypot(u.vel[1]) > 0.4;
         if moving && !sweeping && !driven {
-            u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 0.8 * DT);
+            u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 0.45 * DT);
         }
         if !sweeping {
             let a = if moving { ANIM_RUN } else { ANIM_IDLE };

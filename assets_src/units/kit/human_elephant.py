@@ -8,6 +8,7 @@ from giants import around, elephant as old_elephant
 from elephant import ElephantBody
 from .core import unit
 from .beast_pack import opened
+from .lookout import lookout
 
 SIDES = (("l", 1), ("r", -1))
 # The fan of an ear, as ElephantBody.ear draws it: its root, the way out, the way it faces, and the rim by angle.
@@ -367,12 +368,12 @@ def chapel(K, b):
         ps += glass(K, (s * .175, y + .11, front), (0, 0, 1), .070, .21)
         for z in np.linspace(front - .085, back + .085, K.n(3, 2, 1)):
             ps += glass(K, (s * kx, y + .12, z), (s, 0, 0), .062, .20)
-    ps += sun(K, (0, y + .50, front + .025), .082, 1, K.n(16, 12, 6))
+    ps += sun(K, (0, y + .37, front + .025), .082, 1, K.n(16, 12, 6))
     if K.lod < 2:
-        ps += sun(K, (0, y + .50, front + .024), .082, -1, 0)
+        ps += sun(K, (0, y + .37, front + .024), .082, -1, 0)
     # Towers: two tall ones at the keep, two half way, two at the front corners.
     for s in (-1, 1):
-        ps += tower(K, s * (kx + .075), front - .03, y - .05, y + .57, .048, .21)
+        ps += tower(K, s * (kx + .075), front - .03, y - .05, y + .40, .048, .12)
         ps += tower(K, s * (wx + .018), z0 + hz * .98, y - .05, y + .34, .036, .15)
         ps += tower(K, s * (wx + .018), z1 + .045, y - .05, y + .30, .040, .15)
     # Walls between them.
@@ -390,6 +391,10 @@ def chapel(K, b):
             z = z0 + hz * .45
             ps.append(K.tube([(px, y + .42, z), (px, y + .375, z)], .006, "dark", 3, w="spine_03"))
             ps.append(K.tube([(px, y + .385, z), (px, y + .365, z), (px, y + .30, z), (px, y + .285, z)], [.008, .026, .034, .046], "gold", K.n(8, 5), w="spine_03", smooth=30))
+    # the lookout on a turret of the keep
+    tx, tz, ty, r = b.tower[2], b.tower[3], b.tower[4], b.tower[5]
+    ps.append(box(K, tx - r * .8, tx + r * .8, top, ty - .03, tz - r * .8, tz + r * .8))
+    ps += lookout(K, b, "spine_03", "timber", "timber", "timber")
     return [on(b, p, "body") for p in ps]
 
 
@@ -405,7 +410,7 @@ def banners(K, b):
         if K.lod < 2:
             ps.append(K.tube([(s * .28, y + .25, z - .11), (px + s * .01, y + .25, z - .11)], .008, "gold", 4, w="spine_03"))
             ps.append(K.tube([(px, y + .25, z - .115), (px, y + .25, z + .115)], .008, "gold", 4, w="spine_03"))
-    tx, tz, h = -(.28 + .075), cz - hz - .05, y + .78
+    tx, tz, h = -(.28 + .075), cz - hz - .05, y + .42
     ps.append(K.cloth([[(tx, h + .10, tz), (tx, h + .11, tz - .11), (tx, h + .08, tz - .27)], [(tx, h + .01, tz), (tx, h + .04, tz - .11), (tx, h + .065, tz - .27)]], "wool", out=(1, 0, 0), w="spine_03", gap=.006))
     ps.append(K.tube([(tx, h - .08, tz), (tx, h + .12, tz)], .007, "gold", 3, w="spine_03"))
     return [on(b, p, "body") for p in ps]
