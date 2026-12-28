@@ -241,7 +241,7 @@ impl Sim {
         let Some(k) = self.hero_of(i as u32) else { return dash };
         let dodge = aimed && self.rand() < 0.12 * self.magic.heroes[k].ranks[EVADE] as f32;
         let h = &self.magic.heroes[k];
-        if h.cheat || dodge || h.soft && !aimed { 0.0 } else { dash * if h.giant > 0.0 { 0.5 } else if h.winged { AIR_WARD } else { 1.0 } }
+        if h.cheat || dodge || h.soft && !aimed { 0.0 } else { dash * if h.giant > 0.0 { 0.5 } else if h.winged && !self.shot { AIR_WARD } else { 1.0 } }
     }
 
     /// More harm to the weak and from behind, and fire on the blade.
