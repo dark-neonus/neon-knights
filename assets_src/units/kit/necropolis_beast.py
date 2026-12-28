@@ -377,7 +377,7 @@ def chapel(b):
     # the bell tower, now an open lookout of bone and iron
     tz, th, r = b.tower[3], b.tower[4] - .03, b.tower[5]
     ps.append(box(-.06, .06, eave, ridge, tz - .06, tz + .06, "stone", w))
-    for sx in (-1, 1):
+    for sx in (-1, 1) if K.lod < 2 else ():
         for sz in (-1, 1):
             ps.append(K.tube([(sx * .055, ridge - .02, tz + sz * .055), (sx * r * .9, th, tz + sz * r * .9)], [.016, .012], "iron", 4, w=w))
     return ps + lookout(K, b, w, "iron", "plate", "silver")

@@ -393,7 +393,8 @@ def chapel(K, b):
             ps.append(K.tube([(px, y + .385, z), (px, y + .365, z), (px, y + .30, z), (px, y + .285, z)], [.008, .026, .034, .046], "gold", K.n(8, 5), w="spine_03", smooth=30))
     # the lookout on a turret of the keep
     tx, tz, ty, r = b.tower[2], b.tower[3], b.tower[4], b.tower[5]
-    ps.append(box(K, tx - r * .8, tx + r * .8, top, ty - .03, tz - r * .8, tz + r * .8))
+    if K.lod < 2:
+        ps.append(box(K, tx - r * .8, tx + r * .8, top, ty - .03, tz - r * .8, tz + r * .8))
     ps += lookout(K, b, "spine_03", "timber", "timber", "timber")
     return [on(b, p, "body") for p in ps]
 
