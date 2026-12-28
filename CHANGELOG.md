@@ -20,6 +20,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - By night the same seven kinds in every army carry glowing parts and light those beside them.
 - Finer surfaces on all soldiers: woven cloth, hammered metal, leather, bark and bone, with shade in the folds.
 - `scripts/balance.py`: battles without pictures search the numbers of the game for a fair balance by themselves (docs/BALANCE.md).
+- New war machines. Undead: Grave Hurler, Bell Tower, Chapel Hearse. Elves: Antler Catapult, Dead Oak, Stag Ram.
 
 ### Changed
 - Shots hurt whoever flies twice as much, and flyers hurt men on the ground half as much.
