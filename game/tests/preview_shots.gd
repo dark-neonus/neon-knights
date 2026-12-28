@@ -22,7 +22,9 @@ func _map(dir: String, map: String, race: String, weathers: PackedStringArray) -
 		var like: String = map.replace("L05", "L03").replace("L06", "L03")
 		var from: Vector3 = {"L03": o * (h + 150) + l * 70 + Vector3(0, 26, 0), "L03D": o * (h + 78) - l * 145 + Vector3(0, 74, 0), "L04": o * (h + 215) - l * 120 + Vector3(0, 60, 0)}[like]
 		at = c.centre + from; to = c.centre + Vector3(0, {"L03": 26, "L03D": 30, "L04": 18}[like], 0)
+		if map.begins_with("L05") or map.begins_with("L06"): at = c.centre + o * (h + 470) + l * 330 + Vector3(0, 330, 0); to = c.centre + o * 90 # from high up: the rock or the lake is the point
 		at.y = maxf(at.y, sim.height(at.x, at.z) + 9)
+	elif map == "L07": at = mid + Vector3(-s * .50, 190, s * .30); to = mid + Vector3(0, 0, 0) # into the gorge
 	else:
 		at = mid + (Vector3(s * .10, s * .12, s * .46) if map == "L01" else Vector3(s * .16, s * .13, s * .56)); to = mid + Vector3(0, 8, -s * (.05 if map == "L01" else .02))
 	cam.position = at; cam.look_at(to)
