@@ -46,6 +46,7 @@ var heights: PackedFloat32Array
 var _wild := WildView.new()
 var day_cycle := false
 var hour := 9.0 # of the day, 0 to 24
+static var firelight := 0.0 # how strong fires show in this weather and hour, 0 by a clear day, about 2 in the darkest night
 var _tick := 0.0
 var _lit := {} # the look at this hour
 var _mirrors: Array[ShaderMaterial] = [] # ground that shows the sky
@@ -168,6 +169,7 @@ func _shine(w: Dictionary) -> void:
 
 func _look(w: Dictionary, lights := false) -> void:
 	if day_cycle: w = WeatherPresets.at_hour(w, hour); _lit = w
+	firelight = w.lamps
 	_shine(w)
 	var to_sun := sun.basis.z
 	var three := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
@@ -255,6 +257,7 @@ func _classic_weather(id: String) -> void:
 	var grade: Array = w.get("grade", [1.12, 1.10])
 	_env.adjustment_saturation = grade[0]; _env.adjustment_contrast = grade[1]
 	for l in _lamps: l.visible = w.has("lamps"); l.light_energy = 3.2 * w.get("lamps", 0.0)
+	firelight = w.get("lamps", 0.0)
 	if _fall: _fall.queue_free(); _fall = null
 	if w.has("fall"): _weather_cards(w.fall)
 

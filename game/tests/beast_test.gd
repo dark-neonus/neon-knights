@@ -3,7 +3,7 @@ extends "siege_test.gd"
 
 func run(args: Array) -> void:
 	var race: String = args[0]; var out: String = args[1]; var bad := 0
-	b = Battle.new(); b.options.merge({"map": "L01", "race": race, "enemy_race": "human" if race != "human" else "elf", "weather": "W01", "army": 2}, true)
+	b = Battle.new(); b.options.merge({"map": "L01", "race": race, "enemy_race": "human" if race != "human" else "elf", "weather": args[2] if args.size() > 2 else "W01", "army": 2}, true)
 	b.bot = Quiet.new(); add_child(b); await _wait(.4)
 	var at: Vector3 = b.sim.player_state(1).pos; var mid := Vector2(256, 256) if b.sim.map_size() > 500 else Vector2.ONE * b.sim.map_size() / 2
 	var way := (mid - Vector2(at.x, at.z)).normalized(); var spot := Vector2(at.x, at.z) + way * 24
@@ -17,6 +17,10 @@ func run(args: Array) -> void:
 	for k in [1, -1]: # the whole giant, from the sunny side and from the other
 		p = b.sim.beast_at(0); from = Vector2(p.x, p.z) + (side * k + way * .6) * 26
 		b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x - from.x, p.z - from.y); b.player.pitch = .3; await _wait(.2); await _shot(out, race + ("_whole" if k == 1 else "_whole2"))
+	if args.size() > 2: # a dark weather: one picture of the lamps on the giant
+		p = b.sim.beast_at(0); from = Vector2(p.x, p.z) + (side + way * .6) * 46
+		b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x - from.x, p.z - from.y); b.player.pitch = .36; await _wait(.6); await _shot(out, "night_" + race)
+		print("BEAST %s lamps at %.2f" % [race, WorldView.firelight]); get_tree().quit(); return
 	p = b.sim.beast_at(0); b.sim.put_player(p.x + side.x * 4.5, p.y, p.z + side.y * 4.5); await _wait(.1); await _shot(out, race + "_near")
 	await _press(16, .6); var s: Dictionary = b.sim.player_state(1); var high: float = s.pos.y - b.sim.height(s.pos.x, s.pos.z)
 	print("BEAST %s rides %.1f m high, at hand %d" % [race, high, s.at_hand]); if s.at_hand != 5 or high < 7: bad += 1
