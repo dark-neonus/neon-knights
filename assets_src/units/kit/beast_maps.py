@@ -285,4 +285,5 @@ def main(race):
     print("maps", race, len(idx), "triangles", len(first), "corners")
 
 
-main(sys.argv[sys.argv.index("--") + 1])
+if __name__ == "__main__":
+    main(sys.argv[sys.argv.index("--") + 1])

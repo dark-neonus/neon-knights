@@ -89,7 +89,13 @@ func mesh(id: String, lod: int) -> ArrayMesh:
 	if _cache.has(key): return _cache[key]
 	if lod == 3: return _far(id)
 	var root: Node = (load(dir + id + ".glb") as PackedScene).instantiate()
-	var src := (root.find_child("LOD%d" % lod, true, false) as MeshInstance3D).mesh
+	var m := skinned((root.find_child("LOD%d" % lod, true, false) as MeshInstance3D).mesh)
+	root.free()
+	_cache[key] = m
+	return m
+
+## A mesh as imported, made ready for the soldier shader.
+static func skinned(src: Mesh) -> ArrayMesh:
 	var a := src.surface_get_arrays(0)
 	var n: int = a[Mesh.ARRAY_VERTEX].size()
 	var per: int = a[Mesh.ARRAY_BONES].size() / n
@@ -105,10 +111,10 @@ func mesh(id: String, lod: int) -> ArrayMesh:
 	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	if a[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array and a[Mesh.ARRAY_CUSTOM0].size() == n * 2: # the hero's place on his baked shade
 		out[Mesh.ARRAY_CUSTOM1] = a[Mesh.ARRAY_CUSTOM0]; flags |= Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	elif a[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array and a[Mesh.ARRAY_CUSTOM0].size() == n * 4: # also a place on its own maps (kit/unit_maps.py)
+		out[Mesh.ARRAY_CUSTOM1] = a[Mesh.ARRAY_CUSTOM0]; flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, flags)
-	root.free()
-	_cache[key] = m
 	return m
 
 ## The third mesh once more with as few triangles as keep his shape, for men who are only a few pixels tall.
