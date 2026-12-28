@@ -149,6 +149,7 @@ func _apply() -> void:
 
 func _capture(on: bool) -> void:
 	player.active = on
+	if not on and hud: hud.book.close() # the spell wheel does not outlive a pause, a death or the battle
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on and bot == null else Input.MOUSE_MODE_VISIBLE
 
 ## Writes the battle as it is now. `auto`: the one file that is kept on leaving.
