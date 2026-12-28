@@ -214,8 +214,8 @@ class Animal(forms.Form):
                 skin = np.tile(np.eye(4), (len(BONES), 1, 1))
                 for bone, at in self.pose(name, i / (frames if loop else frames - 1)).items():
                     skin[IDX[bone]] = at
-                m[i] = skin @ np.array([self.bind[b] for b in BONES])
-            made[name] = m, loop, m
+                m[i] = skin
+            made[name] = m, loop, m @ np.array([self.bind[b] for b in BONES])  # what the game reads, and the bones themselves
         return self.STATES, made
 
 
@@ -242,26 +242,26 @@ def wolf():
     ps = []
     ring = K.n(12, 8, 6)
     body = lambda path, radii, mat, **kw: K.tube(path, radii, mat, ring, w="pelvis", up=(0, 1, 0), **kw)
-    ps.append(body([(0, .66, -.50), (0, .69, -.36), (0, .66, -.10), (0, .66, .18), (0, .70, .36), (0, .70, .46)], [.07, .16, .145, .19, .17, .09], "coat"))
-    ps.append(body([(0, .76, -.40), (0, .76, -.05), (0, .82, .30), (0, .80, .42)], [.04, .09, .12, .05], "coat_d"))
+    ps.append(body([(0, .66, -.50), (0, .69, -.36), (0, .66, -.10), (0, .66, .18), (0, .70, .36), (0, .70, .46)], [.07, .16, .145, .19, .17, .09], "coat_d"))
+    ps.append(body([(0, .76, -.40), (0, .76, -.05), (0, .82, .30), (0, .80, .42)], [.04, .09, .12, .05], "fur"))
     neck = [(0, .72, .38), (0, .84, .52), (0, .91, .60)]
-    ps.append(K.tube(neck, [.15, .115, .095], "coat", ring, w="Head", up=(0, 1, 0)))
-    ps.append(K.ball((0, .94, .62), .115, .105, .12, "coat", K.n(12, 8, 6), K.n(7, 5, 4), w="Head"))
-    ps.append(K.tube([(0, .93, .68), (0, .90, .78), (0, .895, .87)], [.078, .050, .034], "coat_d", K.n(8, 6, 4), w="Head", up=(0, 1, 0)))
-    ps.append(K.tube([(0, .865, .66), (0, .845, .76), (0, .85, .83)], [.048, .032, .018], "coat", K.n(7, 5, 3), w="Head", up=(0, 1, 0)))
+    ps.append(K.tube(neck, [.15, .115, .095], "coat_d", ring, w="Head", up=(0, 1, 0)))
+    ps.append(K.ball((0, .94, .62), .115, .105, .12, "coat_d", K.n(12, 8, 6), K.n(7, 5, 4), w="Head"))
+    ps.append(K.tube([(0, .93, .68), (0, .90, .78), (0, .895, .87)], [.078, .050, .034], "fur", K.n(8, 6, 4), w="Head", up=(0, 1, 0)))
+    ps.append(K.tube([(0, .865, .66), (0, .845, .76), (0, .85, .83)], [.048, .032, .018], "coat_d", K.n(7, 5, 3), w="Head", up=(0, 1, 0)))
     ps.append(K.ball((0, .905, .885), .026, .022, .022, "black", 6, 3, w="Head"))
     for q in (-1, 1):
-        ps.append(K.tube([(q * .065, 1.00, .59), (q * .082, 1.08, .565), (q * .095, 1.15, .55)], [.052, .030, .002], "coat_d", K.n(6, 4, 3), w="Head", flat=.45))
+        ps.append(K.tube([(q * .065, 1.00, .59), (q * .082, 1.08, .565), (q * .095, 1.15, .55)], [.052, .030, .002], "fur", K.n(6, 4, 3), w="Head", flat=.45))
         if K.lod < 2:
             ps.append(lit(K.ball((q * .058, .965, .722), .017, .013, .012, "glow", 6, 3, w="Head"), .45))
     ps.append(K.tube([(0, .70, .40), (0, .80, .50)], [.168, .140], "cloth_b", ring, w="Head", up=(0, 1, 0), caps=(False, False)))  # a collar of the side's colour
-    ps.append(K.tube([(0, .70, -.48), (0, .62, -.66), (0, .50, -.80), (0, .40, -.86)], [.055, .085, .065, .008], "coat_d", K.n(8, 6, 4), w="spine_01", up=(0, 1, 0)))
+    ps.append(K.tube([(0, .70, -.48), (0, .62, -.66), (0, .50, -.80), (0, .40, -.86)], [.055, .085, .065, .008], "fur", K.n(8, 6, 4), w="spine_01", up=(0, 1, 0)))
     for upper, (lower, side, front) in WOLF_LEGS.items():
         a, b, c = wolf_joints(side, front)
         n = K.n(7, 5, 4)
-        ps.append(K.tube([a + (-side * .02, .05, 0), a * .5 + b * .5, b], [.095 if front < 0 else .075, .062, .045], "coat", n, w=upper))
-        ps.append(K.tube([b, b * .3 + c * .7 + (0, 0, -.02 if front < 0 else 0), c], [.046, .032, .033], "coat_d", n, w=lower))
-        ps.append(K.ball(c + (0, -.005, .035), .045, .036, .072, "coat_d", K.n(8, 6, 4), 4, w=lower))
+        ps.append(K.tube([a + (-side * .02, .05, 0), a * .5 + b * .5, b], [.095 if front < 0 else .075, .062, .045], "coat_d", n, w=upper))
+        ps.append(K.tube([b, b * .3 + c * .7 + (0, 0, -.02 if front < 0 else 0), c], [.046, .032, .033], "fur", n, w=lower))
+        ps.append(K.ball(c + (0, -.005, .035), .045, .036, .072, "fur", K.n(8, 6, 4), 4, w=lower))
     return ps
 
 
