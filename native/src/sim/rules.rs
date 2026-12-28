@@ -6,7 +6,7 @@ use super::*;
 /// Ticks until a fallen attacker returns; everybody else needs `RESPAWN_TICKS`.
 pub(super) const SIEGE_WAIT: u32 = 1200;
 /// Share of all harm that reaches the castle's own men while they are in it, by race: the elves' castle is open and hard to hold.
-const HOME: [f32; 3] = [0.21, 0.165, 0.2];
+const HOME: [f32; 3] = [0.33, 0.27, 0.30];
 /// Metres before the walls that still count as home.
 const BEFORE: f32 = 70.0;
 /// How much harder they strike there.
