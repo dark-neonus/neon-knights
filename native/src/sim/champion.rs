@@ -49,7 +49,7 @@ impl Sim {
         for k in LORE[people].iter().take(LEVELS[self.level.clamp(1, 5) as usize - 1].2) {
             ranks[*k] = if matches!(*k, STEEL | EMBER | EVADE) { 2 } else { 1 };
         }
-        ranks[WINGS] = 1;
+        (ranks[WINGS], ranks[HEAL]) = (1, 1);
         self.magic.heroes[1] = Hero { id, ranks, ..Default::default() };
         self.magic.champion = Champion { side: 1.0, next: 3.0, known: self.magic.champion.known, ..Default::default() };
     }
@@ -285,6 +285,9 @@ impl Sim {
                 cast = [MIRROR, FOG, THORNS, NOVA].into_iter().map(|k| use_(self, k)).find(|k| *k != 0).unwrap_or(cast);
                 c.next = 2.0;
             }
+        }
+        if u.hp < 0.4 * most && use_(self, HEAL) != 0 {
+            cast = use_(self, HEAL);
         }
         let hero = &mut self.magic.heroes[1];
         if cast != 0 {

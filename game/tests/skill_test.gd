@@ -4,7 +4,7 @@ static func run(main: Node, race: String, folder: String) -> void:
 	var args := OS.get_cmdline_user_args(); var first := int(args[3]) if args.size() > 3 else 0; var last := int(args[4]) if args.size() > 4 else 99
 	DirAccess.make_dir_recursive_absolute(folder); Settings.load(); Skills.path = "user://hero_test.cfg"; Skills.load(); Skills.ranks.fill(1); Skills.xp = 99999
 	var shoot := func(file: String) -> void: main.get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [folder, file], .9)
-	Skills.slots = [3, 10, 11, 16, 19, 23, 12, 20]
+	Skills.slots = [29, 10, 11, 16, 30, 23, 12, 17]
 	if first == 0:
 		var page := preload("res://ui/pages/tree.gd").new(); page.race = race; Skills.ranks[13] = 0; Skills.ranks[27] = 0; Skills.ranks[25] = 0; Skills.ranks[0] = 3
 		var layer := CanvasLayer.new(); main.add_child(layer); layer.add_child(page); page.set_deferred("over", 19)
@@ -48,5 +48,16 @@ static func run(main: Node, race: String, folder: String) -> void:
 			if k % 5 == 0: b.sim.spawn(1, 0, 6, Vector2(s.pos.x + sin(b.player.yaw) * 2.5, s.pos.z + cos(b.player.yaw) * 2.5), 1.6)
 			b.player.pitch = -.3; b.sim.player_input(Vector2.ZERO, b.player.yaw, -.3, 0, 1.); await wait.call(.22)
 			if k in [6, 13]: shoot.call("blood_%d" % k)
+	if last >= 18: # the right button closes without casting, Y takes off and lands
+		var q := InputEventKey.new(); q.physical_keycode = KEY_Q; q.pressed = true; var had := b.sim.magic_state()[0]; b.sim.cheat(false)
+		had = b.sim.magic_state()[0]; b.hud.book.input(q); var m := InputEventMouseMotion.new(); m.relative = Vector2(0, -80); b.hud.book.input(m); await main.get_tree().create_timer(.4, true, false, true).timeout
+		var no := InputEventMouseButton.new(); no.button_index = MOUSE_BUTTON_RIGHT; no.pressed = true; b.hud.book.input(no); await wait.call(.2)
+		var cancel := Engine.time_scale == 1. and b.hud.book.open == 0. and b.sim.magic_state()[0] >= had; print("CANCEL ", cancel); bad += int(not cancel)
+		b.sim.cheat(true)
+		if not b.sim.player_state(1.).alive: b._enter("U12", 0); await wait.call(.3)
+		var y := InputEventKey.new(); y.physical_keycode = KEY_Y; y.pressed = true
+		for up in [true, false]:
+			await wait.call(2.); b.player.state = b.sim.player_state(1.); b.player.active = true; b.player._unhandled_input(y); await wait.call(.4)
+			var flies: bool = b.sim.magic_state()[4] > 0; print("Y flies ", flies); bad += int(flies != up)
 	if b.player.wings == null: bad += 1 # a view that did not load must not pass
 	print("SKILLS ", race, " ok" if bad == 0 else " FAILED %d" % bad); main.get_tree().quit()
