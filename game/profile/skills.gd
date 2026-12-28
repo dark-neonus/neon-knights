@@ -50,7 +50,7 @@ const ALL := [
 	["mirror", "Mirror Images", "Three images of you fight on for 14 seconds, while nobody sees you for the first six."],
 	["fog", "Night Fog", "A bank of black fog, 36 metres wide, for 18 seconds. Enemies cannot see or shoot into it, out of it or through it."],
 	["raising", "Raise the Dead", "Up to twelve fallen soldiers of either side get up and fight for you for 35 seconds."],
-	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms all in its way while nothing harms you. From the air your blows do half their harm, and you take a quarter less; the same key brings you back down."],
+	["wings", "Wings", "Every hero can fly: as an angel, on the wings of an eagle, or as lord of the bats. Jump and crouch rise and sink, a blow is a dash that harms and throws back all in its way, and aimed down it strikes the ground. From the air you do half the harm to those on the ground; you take a quarter less, but shots hurt twice as much; the same key brings you back down."],
 	["heal", "Healing Light", "Light mends you: 45% of your full health within three seconds, and 25% to every comrade within ten metres. Every hero knows it."],
 	["haste", "Swiftness", "For six seconds you walk, run and fly twice as fast. Not in the saddle or on a beast. Every hero knows it."],
 ]

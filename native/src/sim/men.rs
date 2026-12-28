@@ -13,6 +13,12 @@ const HIGH: f32 = 1.35;
 pub(super) enum Act {
     /// A blow: whom, how hard, from where.
     Hit(u32, f32, [f32; 3]),
+    /// The blow of a diving flyer: it also throws back.
+    Dive(u32, f32, [f32; 3]),
+    /// The dive has struck the ground here.
+    Slam([f32; 3], f32),
+    /// A dead flyer has fallen to the ground.
+    Crash,
     Shoot(u32),
     /// A captain's arrow (1) or fireball (2).
     Loose(u32, u8),
@@ -130,6 +136,12 @@ impl Sim {
                 let def = self.defs[u.team as usize][u.kind as usize % KINDS];
                 match act {
                     Act::Hit(to, harm, from) => self.hurt(to as usize, harm, Some(from), i),
+                    Act::Dive(to, harm, from) => {
+                        self.hurt(to as usize, harm, Some(from), i);
+                        self.fling(to as usize, from, magic::FLING);
+                    }
+                    Act::Slam(at, harm) => self.slam(i as usize, at, harm),
+                    Act::Crash => self.crash(i as usize),
                     Act::Speared(by) => {
                         let p = self.units[by as usize];
                         self.hurt(i as usize, self.defs[p.team as usize][PIKEMAN as usize].damage * PIKE[3], Some(p.pos), by);
@@ -180,6 +192,21 @@ impl Sim {
             u.anim_t += DT;
             u.flash = (u.flash - DT * 5.0).max(0.0);
             u.burn -= DT;
+            if u.rung < 0.0 {
+                // Killed in the air: on the way he was going, and down.
+                u.fly -= GRAVITY * DT;
+                let p = self.fly(terrain, u.pos, [u.vel[0] * DT, u.fly * DT, u.vel[1] * DT]);
+                let end = terrain.size - 3.0;
+                let stopped = u.fly < -1.0 && p[1] >= u.pos[1];
+                u.pos = [p[0].clamp(3.0, end), p[1], p[2].clamp(3.0, end)];
+                let floor = self.under(&u.pos);
+                if u.pos[1] <= floor || stopped {
+                    u.pos[1] = u.pos[1].max(floor);
+                    (u.rung, u.fly, u.vel) = (0.0, 0.0, [0.0; 2]);
+                    out.acts.push((i as u32, Act::Crash));
+                }
+                return u;
+            }
             slide(&mut u, terrain, [0.0; 2], true, &[]);
             settle(&mut u, terrain);
             return u;
@@ -306,6 +333,13 @@ impl Sim {
                         (u.target, open) = (other, true);
                     }
                     hidden.push(self.units[other as usize].pos);
+                }
+            }
+            // Better one with no tree in the way; if all stand in the woods, he shoots into them all the same.
+            if open && def.ranged && u.target != NONE && !self.wood_free(&u, &self.units[u.target as usize], &def) {
+                let other = self.find_target(&u, far, false, wing, wary, &[self.units[u.target as usize].pos]);
+                if other != NONE && self.wood_free(&u, &self.units[other as usize], &def) && self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
+                    u.target = other;
                 }
             }
             // A great beast in reach is a mark nobody misses.

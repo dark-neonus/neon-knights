@@ -35,6 +35,7 @@ const HERO := 11
 const RAIL := 1.5 # metres he stands higher on a beast, to look over the rail of its deck
 const RIDER := 7
 const FLYER := 13
+const DASH_WIDE := 1.18 # how much wider the view is in a dash
 const FOLK := [14, 15] # peasants: fists and a hoe
 const FIRE_MAGE := 8
 const ICE_MAGE := 9
@@ -140,8 +141,11 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	cam.rotation = Vector3(pitch + (_punch.x + (randf() - .5) * _shake * .12) * shake, yaw + PI + (_punch.y + (randf() - .5) * _shake * .12) * shake, _roll + (_punch.z + (randf() - .5) * _shake * .1) * shake)
 	horse.ride(dt, riding, cam.position, yaw + PI, speed)
 	if wings: wings.ride(self, dt)
+	var rush: bool = sim.magic_state()[5] > 0 and not (wings and wings.on)
+	hands.dashing = rush
 	var near := 1.5 if state.kind == HERO and state.item == 3 or state.kind == FIRE_MAGE else 1.0 if state.kind == ICE_MAGE else 3.0 # how much closer things look while he aims
 	var zoom: float = rad_to_deg(2 * atan(tan(deg_to_rad(fov) / 2) / near)) / fov if state.ranged and (block or hands.charge > .0) else 1.16 if riding and speed > 15.0 else 1.13 if state.haste and speed > 1.0 else 1.07 if running else 1.0
+	if rush: zoom = DASH_WIDE
 	cam.fov = lerpf(cam.fov, fov * zoom, 1 - exp(-8 * dt))
 	var same := tan(deg_to_rad(cam.fov) / 2) / tan(deg_to_rad(fov) / 2)
 	hands.scale = Vector3(same, same, 1) # what he holds does not come closer with the view

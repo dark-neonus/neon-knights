@@ -80,7 +80,7 @@ After that: tune the castles, look for the slow frames, release 0.8.0.
 - Commit small and often on a branch, merge into `dev` when the tests pass. The owner decides when `main` changes.
 - `README.md` was removed by the owner on purpose.
 - Every asset from outside must be free (CC0 if possible) and listed in [ASSETS.md](ASSETS.md) before use. Every change a player notices gets a line in the changelog.
-- Decided, please keep: no stamina, arrows without limit, the ghost horse without waiting time, no permanent key hints during battle, skills over the whole field only for the hero, the great beasts seven times the size of a man (not the 15 times named in ROUND8.md). Menus follow the style of each people. Metal must not shine too much.
+- Decided, please keep: no stamina, arrows without limit, the ghost horse without waiting time, no permanent key hints during battle, skills over the whole field only for the hero, the great beasts fifteen men tall on the field (their models are built seven). Menus follow the style of each people. Metal must not shine too much.
 
 ## 6. Working with Claude Code
 

@@ -74,8 +74,8 @@ impl Sim {
             }
         }
         let told = self.told(1);
-        let near = self.eyesight().min(self.murk() * 1.4).powi(2);
-        self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| ((d < near || told.as_ref().is_none_or(|t| t.contains(&self.plot(o.x, o.z)))) && o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
+        let near = self.eyesight();
+        self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| ((d < near.min(self.shows(&self.units[o.id as usize]) * 1.4).powi(2) || told.as_ref().is_none_or(|t| t.contains(&self.plot(o.x, o.z)))) && o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
     }
 
     /// Does he see him, or does somebody of his side just now? He knows no more than that.
@@ -368,7 +368,7 @@ impl Sim {
             let (dx, dz) = (t.pos[0] - from[0], t.pos[2] - from[2]);
             let l = dx.hypot(dz).max(1.0);
             let time = l / if fire { 46.0 } else { 72.0 };
-            let spread = 0.02 * l * skill.scatter * self.blur();
+            let spread = 0.02 * l * skill.scatter * self.blur_at(&t);
             let e = [(self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread];
             let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT * skill.lead);
             let y = t.pos[1] + if fire { 0.3 } else { 0.6 } * DEFS[t.kind as usize].tall - from[1];

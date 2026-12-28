@@ -1,6 +1,12 @@
 //! Harm: blows, arrows, blasts and frost.
 use super::*;
 
+/// Arrows, bolts, fireballs and engines against one on wings; and what one on wings does to those not flying.
+const AIR_SHOT: f32 = 2.0;
+const AIR_DOWN: f32 = 0.5;
+/// Share of shots that get through one crown or bush.
+const CROWN_PASS: f32 = 0.25;
+
 /// Is this arrow the player's?
 fn own_shot(a: &Arrow, p: &Player) -> bool {
     a.by == p.id && p.id != NONE && !a.fire
@@ -102,6 +108,8 @@ impl Sim {
             return;
         }
         let damage = if self.units.get(by as usize).is_some_and(|u| u.team == 1 && u.kind == HERO && self.units[i].team == 0) { damage * self.might } else { damage };
+        // Shots are worse for one on wings; from the wings, less reaches those below.
+        let damage = damage * if self.shot && self.aloft(i) { AIR_SHOT } else if from.is_some() && (by as usize) < self.units.len() && self.aloft(by as usize) && !self.aloft(i) { AIR_DOWN } else { 1.0 };
         let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i, by);
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
@@ -131,6 +139,11 @@ impl Sim {
         #[cfg(not(test))]
         let bare = false;
         let foe_kind = self.units.get(by as usize).map(|a| a.kind);
+        // Should he die in the air: how he was moving.
+        let fall = self.aloft(i).then(|| {
+            let hero = self.hero_of(i as u32).or((i as u32 == self.player.id).then_some(0));
+            (self.units[i].vel, hero.map_or(self.units[i].fly, |h| self.magic.heroes[h].rise), hero)
+        });
         let u = &mut self.units[i];
         let kind_of = u.kind;
         let def = self.defs[u.team as usize][u.kind as usize];
@@ -229,6 +242,14 @@ impl Sim {
             u.died = tick;
             u.vel = [0.0; 2];
             u.shove = u.shove.map(|v| v * 1.3);
+            if let Some((vel, up, hero)) = fall {
+                (u.vel, u.fly, u.shove, u.rung) = (vel, up, [0.0; 2], -1.0);
+                if let Some(h) = hero {
+                    u.look = WITH_WINGS;
+                    self.magic.heroes[h].winged = false;
+                }
+            }
+            let u = &mut self.units[i];
             if !civil(u) {
                 self.kills[1 - team as usize] += 1;
             }
@@ -258,7 +279,7 @@ impl Sim {
         let speed = missile(u.kind);
         let time = dist / speed;
         let skill = self.skill(u.team);
-        let spread = 0.02 * dist * skill.scatter * self.blur();
+        let spread = 0.02 * dist * skill.scatter * self.blur_at(t);
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
         let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
@@ -280,6 +301,7 @@ impl Sim {
     }
 
     pub(super) fn step_arrows(&mut self, terrain: &Terrain) {
+        self.shot = true;
         let mut arrows = std::mem::take(&mut self.arrows);
         arrows.retain_mut(|a| {
             a.prev = a.pos;
@@ -300,6 +322,18 @@ impl Sim {
                 if let Some(k) = wall {
                     a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * (k - 0.05).max(0.0));
                 }
+                // Trunks stop every shot; every crown of leaves lets one in four through. Fire bursts at trunks only.
+                let (stem, leaves) = terrain.woods.meets(old, a.pos);
+                if !a.fire && (0..leaves).any(|_| self.rand() >= CROWN_PASS) {
+                    return false;
+                }
+                let wall = match stem {
+                    Some(k) => {
+                        a.pos = [0, 1, 2].map(|i| old[i] + (a.pos[i] - old[i]) * k);
+                        Some(k)
+                    }
+                    None => wall,
+                };
                 let mut hit = NONE;
                 let units = &self.units;
                 // A hand's breadth beside him is still a hit of the player's arrow.
@@ -350,5 +384,6 @@ impl Sim {
             a.life > 0.0 && a.pos[1] > if !self.solid.is_empty() { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }
         });
         self.arrows = arrows;
+        self.shot = false;
     }
 }

@@ -261,14 +261,26 @@ func _look_for_hero() -> void:
 	var h := sim.hero_at(1); var lives := h.w > 0.0
 	hud.chart.hero = Vector2(h.x, h.z) if lives else Vector2.INF; hud.chart.hero_race = options.enemy_race
 
-## How far soldiers see: by weather, and less in the night.
+## How far soldiers see: the air of the weather, and apart from it how dark it is and where lamps burn.
 func _weather_sight() -> void:
-	var share: float = WeatherPresets.WEATHER.get(options.weather, {}).get("sight", 1.0)
-	if world is WorldView and world.day_cycle:
-		if options.weather in WeatherPresets.BY_DAY: share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY[options.weather]].get("sight", 1.0)
-		share *= lerpf(.3, 1.0, smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI)))
-	sim.set_sight(share)
+	var id: String = options.weather
+	var share: float = WeatherPresets.WEATHER.get(WeatherPresets.BY_DAY.get(id, id), {}).get("sight", 1.0)
+	var dark := clampf((.75 - WeatherPresets.WEATHER.get(id, {}).get("sight", 1.0)) / .5, 0.0, 1.0) if id in WeatherPresets.DARK else 0.0
+	if world is WorldView and world.day_cycle: dark = 1.0 - smoothstep(-.2, .15, sin((world.hour - 6.0) / 12.0 * PI))
+	if world.has_method("dark"): dark = world.dark()
+	sim.set_sight(share); sim.set_dark(dark)
+	if not _lamped:
+		_lamped = true
+		var lamps := PackedVector4Array()
+		for l: OmniLight3D in world.find_children("*", "OmniLight3D", true, false):
+			var p := l.global_position
+			lamps.append(Vector4(p.x, p.y, p.z, l.omni_range * LAMP_REACH))
+		sim.set_lamps(lamps)
 	if world is WorldView: world.set_mud(sim.mud())
+
+## Share of a lamp's drawn range at which a man is still the easier to see for it.
+const LAMP_REACH := .85
+var _lamped := false
 
 const PLACES := ["camp", "shrine", "watchtower", "relic"]
 const WORTH := ["fresh men will join us", "our blades strike harder", "we see all around it", ""]
@@ -378,7 +390,7 @@ func _events(e: PackedFloat32Array) -> void:
 				elif far < 60: sounds.at(pos + Vector3(0, 1.4, 0), "block", 0.0); if far < 50: effects.burst("wood", pos + Vector3(0, 1.4, 0))
 				continue
 			WAVE: sounds.at(pos, "wave", 3.0); effects.wave(pos, a); if far < 30: player._shake += .5
-			BLAST: sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 25: player._shake += .5 * (1 - far / 25)
+			BLAST: sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 32: player._shake += .7 * (1 - far / 32)
 			CAST: sounds.at(pos, "cast", 0.0)
 			CHILL:
 				if far < 90: effects.chill(pos, a, sounds.races[int(b)])
@@ -402,7 +414,7 @@ func _events(e: PackedFloat32Array) -> void:
 				continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
-				sounds.at(pos, "blast", 6.0, .7); effects.wave(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
+				sounds.at(pos, "blast", 6.0, .7); effects.crash(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
 				for k in 5: effects.burst("dust", pos + Vector3(randf_range(-2, 2), randf_range(.2, 1.5), randf_range(-2, 2)))
 				continue
 			LADDER: sounds.at(pos, "block" if a > 0 else "fall", 0.0, .8); continue
