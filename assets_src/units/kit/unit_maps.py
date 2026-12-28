@@ -51,7 +51,7 @@ def surface(kind, p, dv, dc):
         a = np.sin(warp[:, 0] * 2 * np.pi / .030 + warp[:, 2] * 2 * np.pi / .030)
         b = np.sin(warp[:, 1] * 2 * np.pi / .030)
         w = a * b
-        h, c = .0022 * w, c * (1 + .16 * w + .12 * s(p, 45, 2))
+        h, c = .0022 * w, c * (1 + .07 * w + .12 * s(p, 45, 2))
     elif kind == "metal":  # hammered: shallow round facets
         d = np.abs(s(p, 27, 3))
         h, c = .0085 * np.minimum(d, .25), c * (1 + .55 * (np.minimum(d, .25) - .1) + .08 * s(p, 9, 4))
