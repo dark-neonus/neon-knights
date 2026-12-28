@@ -13,17 +13,17 @@ def lookout(K, b, w, floor, wall, ladder):
     """Floor, parapet as high as the hip (open where the ladder arrives) and the ladder from the deck."""
     fx, fz, x, z, y, r = b.tower
     low, e = .053, .012
-    ps = [slab(K, w, x - r - e, x + r + e, y - .03, y, z - r - e, z + r + e, floor),
+    deck = b.deck[1]
+    foot, top = np.array((fx, deck, fz)), np.array((x, y, z + r + e * 2))
+    rails = [K.tube([foot + (s * .033, 0, 0), top + (s * .033, 0, 0)], .008, ladder, 4 if K.lod < 2 else 3, w=w, caps=(False, False)) for s in (-1, 1)]
+    if K.lod == 2:  # far away: one block and the two sides of the ladder
+        return rails + [slab(K, w, x - r - e, x + r + e, y - .03, y + low, z - r - e, z + r + e, wall)]
+    ps = rails + [slab(K, w, x - r - e, x + r + e, y - .03, y, z - r - e, z + r + e, floor),
           slab(K, w, x - r - e, x + r + e, y, y + low, z - r - e, z - r + e, wall)]
     for s in (-1, 1):
         ps.append(slab(K, w, x + s * r - e, x + s * r + e, y, y + low, z - r + e, z + r + e, wall))
         ps.append(slab(K, w, x + s * .045 if s > 0 else x - r + e, x + r - e if s > 0 else x - .045, y, y + low, z + r - e, z + r + e, wall))
-    deck = b.deck[1]
-    foot, top = np.array((fx, deck, fz)), np.array((x, y, z + r + e * 2))
-    for s in (-1, 1):
-        side = np.array((s * .033, 0, 0))
-        ps.append(K.tube([foot + side, top + side], .008, ladder, 4, w=w, caps=(False, False)))
-    for t in np.linspace(.08, .97, K.n(11, 6, 3)):
+    for t in np.linspace(.08, .97, K.n(11, 6)):
         q = foot + (top - foot) * t
         ps.append(K.tube([q - (.033, 0, 0), q + (.033, 0, 0)], .0055, ladder, 3, w=w, caps=(False, False)))
     return ps
