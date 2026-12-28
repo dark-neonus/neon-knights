@@ -246,7 +246,8 @@ impl Terrain {
         if climb > most && (self.lot(from) != 0 || self.lot(to) != 0) {
             return None;
         }
-        let wet = if b < WATER - 0.25 { 30 } else { 0 };
+        // Water takes four times the time and is shunned half as much again, deep water twice: only a long way round is worse.
+        let wet = if b < WATER - 0.25 { 50 + ((WATER - 0.25 - b).min(1.0) * 20.0) as u32 } else { 0 };
         Some((climb * if class == Climber::Beast { 2.0 } else { 6.0 }) as u32 + wet)
     }
 

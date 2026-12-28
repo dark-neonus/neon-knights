@@ -1058,3 +1058,27 @@ fn darkness_hides_men_from_men() {
     println!("light {day:?}, dark {night:?}");
     assert!(night.0 * 2 < day.0 && night.1 < day.1 * 0.6, "light {day:?}, dark {night:?}");
 }
+
+/// Men go round by bridges and fords: how much of their time they spend in deep water on the first land.
+#[test]
+fn men_keep_out_of_the_water() {
+    let (mut wet, mut all, mut taken) = (0u32, 0u32, None);
+    let mut s = conquest(250, 400, 1e9);
+    let start = std::time::Instant::now();
+    for t in 0..30 * 180 {
+        s.step();
+        s.events.clear();
+        if t % 30 == 0 {
+            for u in s.units.iter().filter(|u| u.alive) {
+                all += 1;
+                wet += wades(&s.terrain, &u.pos) as u32;
+            }
+        }
+        if taken.is_none() && s.game.as_ref().unwrap().flags.iter().any(|f| f.owner >= 0) {
+            taken = Some(t / 30);
+        }
+    }
+    let share = wet as f32 / all as f32;
+    println!("in water {:.2} % of the time, first flag after {taken:?} s, {:.2} ms a step", share * 100.0, start.elapsed().as_secs_f32() / 5.4);
+    assert!(share < 0.04, "{share}"); // 13 % without the ways by bridges
+}

@@ -557,7 +557,7 @@ impl Terrain {
         self.flow_for(Climber::Man, goal, most)
     }
 
-    /// The same for men, riders or beasts: each has cells of his own, and water costs four times the way.
+    /// The same for men, riders or beasts: each has cells of his own, and water costs six to eight times the way.
     pub fn flow_for(&self, class: Climber, goal: (f32, f32), most: f32) -> Flow {
         let (n, cells) = (self.n as i32, self.n * self.n);
         let most = if most == f32::MAX { u32::MAX } else { (most * 2.5) as u32 };
