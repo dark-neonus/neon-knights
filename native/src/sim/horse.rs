@@ -14,8 +14,11 @@ const SHARP: f32 = 0.25;
 /// A gallop: above this speed, for this many seconds, and the horse rides men down.
 pub(super) const CHARGE_SPEED: f32 = 9.0;
 pub(super) const CHARGE_RUN: f32 = 2.0;
+/// A blow of a rider at speed, and at the end of a real charge.
+pub(super) const FAST_BLOW: f32 = 2.0;
+pub(super) const CHARGE_BLOW: f32 = 3.0;
 /// Ridden down: harm, speed thrown away with (and upwards), seconds down; share of speed the horse keeps for each man.
-const TRAMPLE_HARM: f32 = 45.0;
+const TRAMPLE_HARM: f32 = 60.0;
 const TRAMPLE_THROW: f32 = 9.0;
 const TRAMPLE_DOWN: f32 = 0.9;
 const TRAMPLE_KEEPS: f32 = 0.82;

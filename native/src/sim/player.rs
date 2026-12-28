@@ -21,6 +21,10 @@ impl Sim {
         if point == 0 && self.camps.as_ref().is_some_and(|c| c.0 == 0) && self.game.as_ref().is_some_and(|m| m.pool[0] > 0) {
             p = self.safe_home(0).unwrap_or(p);
         }
+        // At the very start he is where his army is.
+        if point == 0 && self.tick < 30 {
+            p = self.muster.unwrap_or(p);
+        }
         if let Some(m) = &mut self.game {
             if m.pool[0] <= 0 {
                 // No fresh men: he goes on as one of those who still stand.

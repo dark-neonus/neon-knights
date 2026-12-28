@@ -403,6 +403,9 @@ impl Sim {
         }
         for (k, s) in m.squads.iter_mut().enumerate().filter(|(k, s)| s.lead == 0 && horse[*k].0 > 0.0) {
             let p = (horse[k].1 / horse[k].0, horse[k].2 / horse[k].0);
+            if s.stalk != 0 {
+                continue;
+            }
             if s.ride != (0.0, 0.0) && (self.tick > s.ride_end || eyes::off(p, s.ride) < 22.0) {
                 (s.ride, s.rest) = ((0.0, 0.0), self.tick + RIDE_REST);
             }

@@ -257,6 +257,7 @@ impl Sim {
         let squad = self.game.as_ref().and_then(|m| m.squads.get(u.squad as usize));
         let leads = squad.is_some_and(|s| s.lead == i as u32 + 1);
         let ride = squad.filter(|s| u.kind == RIDER && s.ride != (0.0, 0.0)).map(|s| s.ride);
+        let group = group.filter(|_| ride.is_none()); // riders on a way of their own leave the ranks
         let waver = squad.is_some_and(|s| s.waver > self.tick);
         let skill = self.skill(u.team);
         // Mages come close and burn.
@@ -562,6 +563,12 @@ impl Sim {
             }
         }
 
+        if u.kind == PIKEMAN && !stunned && u.strike < 0.0 {
+            if let Some(v) = squad.and_then(|s| self.covering(&u, s)) {
+                (want, in_range) = (v, v == [0.0; 2]);
+            }
+        }
+
         if groups::named(u.kind) == groups::CAPTAIN {
             if (self.tick + i as u32) % 30 == 0 && u.arm == 0 {
                 u.mark = if u.target == NONE { self.far_foe(&u) } else { NONE };
@@ -621,7 +628,7 @@ impl Sim {
                     act(Act::Quake);
                 } else if gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (u.kind != PIKEMAN || ahead_of(&u, &t.pos) > 0.3) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
                     let fast = u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 0.7 * def.speed;
-                    act(Act::Hit(u.target, k * if fast { 2.0 } else { 1.0 }, u.pos));
+                    act(Act::Hit(u.target, k * if fast && u.gait >= horse::CHARGE_RUN { horse::CHARGE_BLOW } else if fast { horse::FAST_BLOW } else { 1.0 }, u.pos));
                     if u.kind == RIDER {
                         u.pass = horse::PASS + 0.01 * (u.seed % 100) as f32;
                     }
