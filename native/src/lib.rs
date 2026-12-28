@@ -402,6 +402,13 @@ impl BattleSim {
         s.units.iter().filter(|u| u.burn > 0.0 && u.kind != u8::MAX && (u.alive || u.burn > 2.0)).map(|u| Vector3::new(l(u, 0), l(u, 1), l(u, 2))).collect()
     }
 
+    /// The nearest lights to `at` for lamps.gd: x, y, z and whose (team, 2 = a burning man).
+    #[func]
+    fn glowers(&self, at: Vector3, reach: f32, most: u32, f: f32) -> PackedVector4Array {
+        let Some(s) = self.sim.as_ref() else { return PackedVector4Array::new() };
+        s.glowers(at.to_array(), reach, most as usize, f).into_iter().map(|p| Vector4::new(p[0], p[1], p[2], p[3])).collect()
+    }
+
     /// For tests: puts the player somewhere, on the highest floor not above `y`.
     #[func]
     fn put_player(&mut self, x: f32, y: f32, z: f32) {

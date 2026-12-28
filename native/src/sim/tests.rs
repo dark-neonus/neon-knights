@@ -1082,3 +1082,14 @@ fn men_keep_out_of_the_water() {
     println!("in water {:.2} % of the time, first flag after {taken:?} s, {:.2} ms a step", share * 100.0, start.elapsed().as_secs_f32() / 5.4);
     assert!(share < 0.04, "{share}"); // 13 % without the ways by bridges
 }
+
+#[test]
+fn only_lamp_bearers_and_burning_men_give_light() {
+    let mut s = battle(0);
+    s.units.clear();
+    for (kind, x) in [(0u8, 1.0), (5, 2.0), (8, 3.0), (0, 4.0)] { s.spawn(0, kind, 100.0 + x, 100.0, 0.0); }
+    s.units[3].burn = 3.0;
+    let at = [100.0, s.units[0].pos[1], 100.0];
+    let lit: Vec<f32> = s.glowers(at, 30.0, 8, 1.0).iter().map(|p| p[3]).collect();
+    assert_eq!(lit, vec![0.0, 0.0, 2.0]);
+}

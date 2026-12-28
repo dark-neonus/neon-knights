@@ -552,7 +552,16 @@ def u06():
             ps.append(K.tube([(x, .97, .165), (x, .84 + x * .2, .19)], .006, "gold", 4, w="pelvis"))
             ps.append(move(K.plate(round_outline(.022, 8), "gold", .006, w="pelvis"), at=(x, .97, .175)))
             ps.append(move(K.plate([(-.004, -.015), (.022, -.015), (.022, .012), (-.004, .012)], "gold", .006, w="pelvis"), at=(x + .004, .85 + x * .2, .19)))
-    return ps + [blade(1.18, .066, .34, .36, "gold")]
+    return ps + lamp((-.265, .83, .12), "pelvis", .055) + [blade(1.18, .066, .34, .36, "gold")]
+
+
+def lamp(at, bone, r=.045, shine=.85):
+    """A small hanging lantern: a warm core between two gilt caps; at every level."""
+    at = np.asarray(at, float)
+    ps = [lit(K.ball(at, r * .8, r, r * .8, "fire", K.n(8, 6, 4), K.n(6, 4, 3), w=bone), shine),
+          K.revolve([(.001, r * 1.75), (r * .95, r * .80)], at, "gold", K.n(6, 5, 4), w=bone, caps=(True, False)),
+          K.revolve([(r * .75, -r * .85), (.001, -r * 1.35)], at, "gold", K.n(6, 5, 4), w=bone, caps=(False, True))]
+    return [free(keep(p), .85) for p in ps]
 
 
 def wing(q):
@@ -697,7 +706,8 @@ def lance():
     p = merge(ps)
     w = np.zeros((len(p["v"]), len(BONES)))
     w[:, HORSE.i["body"]] = 1
-    return [free(keep({**p, "w": w}), .7)]
+    on = lambda q: {**q, "w": np.tile(w[0], (len(q["v"]), 1))}
+    return [free(keep({**p, "w": w}), .7)] + [on(q) for q in lamp(at(.86) + (-.07, -.06, .03), "spine_02", .065)]  # a lantern hung from the lance
 
 
 def helm_wing(q):
@@ -891,7 +901,7 @@ def captain(cape_to=.46):
         d = K.plate(round_outline(.055, K.n(12, 8)), "gold", .012, .02, w="spine_03")
         ps.append(move(d, at=(.12, 1.41, .17), bone="spine_03"))
         ps += M.pouch(-.17, .93, .12) + M.pouch(.20, .95, .06)
-    return ps + captain_head() + back_banner() + [blade(1.02, .062, .28, .26, "gold")]
+    return ps + captain_head() + back_banner() + lamp((0, 2.71, -.43), "spine_03", .07) + [blade(1.02, .062, .28, .26, "gold")]
 
 
 def pike_shield():
