@@ -151,6 +151,20 @@ impl BattleSim {
         }
     }
 
+    /// The point looked at, for a skill that is chosen now and cast later with `cast_at`.
+    #[func]
+    fn looked_at(&mut self, yaw: f32, pitch: f32) -> Vector3 {
+        self.sim.as_mut().and_then(|s| s.looked_at(yaw, pitch)).map_or(Vector3::ZERO, Vector3::from_array)
+    }
+
+    /// As `cast`, at a point instead of where the player looks now.
+    #[func]
+    fn cast_at(&mut self, skill: u8, at: Vector3) {
+        if let Some(s) = self.sim.as_mut() {
+            (s.magic.heroes[0].cast, s.magic.heroes[0].mark) = (skill, Some([at.x, at.y, at.z]));
+        }
+    }
+
     /// Share of the waiting time left of each active skill.
     #[func]
     fn skill_waits(&self) -> PackedFloat32Array {
