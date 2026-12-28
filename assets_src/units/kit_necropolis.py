@@ -702,7 +702,7 @@ def banner(mat="banner_sk", x=.17, top=2.55):
 def grave_lamp(at, r=.06):
     """A green lantern on a leader's banner; at every level."""
     at = np.asarray(at, float)
-    ps = [lit(K.revolve([(.001, -r), (r * .75, -r * .4), (r * .75, r * .4), (.001, r)], at, "glow", K.n(6, 5, 4), w="spine_03"), .85),
+    ps = [lit(S.rigid(S.lathe([(.001, -r), (r * .75, -r * .4), (r * .75, r * .4), (.001, r)], K.n(6, 5, 4), "glow", center=tuple(at)), "spine_03"), .85),
           K.revolve([(.001, r * 1.9), (r, r * .85)], at, "iron", K.n(6, 5, 4), w="spine_03", caps=(True, False)),
           K.revolve([(r * .8, -r * .85), (.001, -r * 1.4)], at, "iron", K.n(6, 5, 4), w="spine_03", caps=(False, True))]
     return [P.free(keep(p), .45) for p in ps]

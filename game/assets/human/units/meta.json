@@ -2210,9 +2210,9 @@
    "name": "Horseman",
    "race": "Human",
    "tris": [
-    8864,
-    2167,
-    716
+    8877,
+    2197,
+    736
    ],
    "clips": [
     "ride_idle",
@@ -2616,9 +2616,9 @@
    "name": "Captain on his horse",
    "race": "Human",
    "tris": [
-    8859,
-    2681,
-    887
+    8879,
+    2698,
+    900
    ],
    "clips": [
     "ride_idle",

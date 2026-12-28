@@ -856,9 +856,9 @@
    "name": "Captain of the Dead",
    "race": "Necropolis",
    "tris": [
-    8863,
-    2133,
-    776
+    8850,
+    2113,
+    773
    ],
    "clips": [
     "u13_sword_idle",
@@ -903,9 +903,9 @@
    "name": "Captain of the Dead on his horse",
    "race": "Necropolis",
    "tris": [
-    7449,
-    2616,
-    850
+    7388,
+    2633,
+    869
    ],
    "clips": [
     "ride_idle",
