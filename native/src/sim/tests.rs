@@ -1082,3 +1082,40 @@ fn men_keep_out_of_the_water() {
     println!("in water {:.2} % of the time, first flag after {taken:?} s, {:.2} ms a step", share * 100.0, start.elapsed().as_secs_f32() / 5.4);
     assert!(share < 0.04, "{share}"); // 13 % without the ways by bridges
 }
+
+/// One battle of bots on each new land: they meet, and besiegers get to the walls.
+#[test]
+#[ignore = "takes minutes"]
+fn new_lands_are_fought_over() {
+    std::thread::scope(|t| {
+        for id in ["L07", "L08", "L09"] {
+            t.spawn(move || {
+                let s = duel(id, 5, 3, 1, 420);
+                println!("{id}: kills {:?} winner {}", s.kills, s.game.as_ref().unwrap().winner);
+                assert!(s.kills.iter().sum::<u32>() > 40, "{id}: nobody meets {:?}", s.kills);
+            });
+        }
+        for id in ["L03", "L05", "L06"] {
+            t.spawn(move || {
+                let m = crate::land::world::Map::of(id, 5, [0; 2]);
+                let mut s = Sim::new(m.terrain, m.bases);
+                s.hold(&m.owners);
+                (s.level, s.mode) = (3, 5);
+                s.set_sides([0; 2], 1.0);
+                s.start(&m.flags, [120, 120], &[0.36, 0.24, 0.22, 0.0, 0.18], [360, 120], 500.0);
+                let c = s.terrain.works.castles[0].clone();
+                let (mut reached, mut inside) = (None, 0);
+                while s.game.as_ref().unwrap().winner < 0 && s.tick < 30 * 900 {
+                    s.step();
+                    if s.tick % 300 == 0 {
+                        let near = |far: f32| s.units.iter().filter(|u| u.alive && u.team == 0 && (u.pos[0] - c.centre.0).hypot(u.pos[2] - c.centre.1) < far).count();
+                        if near(c.half + 30.0) >= 10 { reached.get_or_insert(s.tick / 30); }
+                        inside = inside.max(near(c.half - 60.0));
+                    }
+                }
+                println!("{id}: at the wall after {reached:?} s, most inside {inside}, ended {} s winner {} kills {:?}", s.tick / 30, s.game.as_ref().unwrap().winner, s.kills);
+                assert!(reached.is_some(), "{id}: nobody reaches the wall");
+            });
+        }
+    });
+}

@@ -8,11 +8,11 @@ const LAKE: f32 = 150.0;
 /// Radius from the castle where its rock ends and where it reaches the low land.
 const CLIFF: (f32, f32) = (400.0, 428.0);
 /// The lake around the island: shore of the island, deep water, far shore, and the depth of both.
-const WATERS: (f32, f32, f32, f32) = (404.0, 418.0, 532.0, 556.0);
+const WATERS: (f32, f32, f32, f32) = (404.0, 418.0, 500.0, 524.0);
 const BED: f32 = -4.5;
 const SHALLOW: f32 = -0.6;
 /// Besiegers of the lake castle stay this far from its middle: their camps and throwing engines are on the shore.
-const SHORE: f32 = 565.0;
+const SHORE: f32 = 532.0;
 
 /// Distance from a path of points, and the share of its length at the nearest place.
 fn along(path: &[(f32, f32)], u: f32, v: f32) -> (f32, f32) {
@@ -94,7 +94,7 @@ impl Map {
             ..Default::default()
         };
         Self::build(2048.0, [(-800.0, 0.0), castle], vec![(-720.0, 440.0), (-720.0, -440.0), (-700.0, 0.0), castle], vec![Site { at: castle, yaw: 3, plan: castle::BORDER, owner: 1, race }], nature, seed,
-            move |u, v| mix(5.0, ground(u, v), step(420.0, 560.0, (u - LAKE).hypot(v))))
+            move |u, v| mix(5.0, ground(u, v), step(420.0, 530.0, (u - LAKE).hypot(v))))
     }
 
     /// A gorge between walls of rock with three ways side by side: the bottom, a ledge above it and a tunnel.
