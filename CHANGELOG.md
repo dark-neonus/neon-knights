@@ -16,6 +16,10 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Dashes in flight last longer, throw enemies back and show a storm of blades or claws. The vampire king grows and shows another face.
 - A dash down to the ground ends the flight with a shock wave.
 - Flyers killed in the air fall on along their way and crash.
+- Two hanging baskets low on the sides of the giant spider: jump at the edge of the deck to get down into one and shoot at enemies beside and under it.
+- By night the same seven kinds in every army carry glowing parts and light those beside them.
+- Finer surfaces on all soldiers: woven cloth, hammered metal, leather, bark and bone, with shade in the folds.
+- `scripts/balance.py`: battles without pictures search the numbers of the game for a fair balance by themselves (docs/BALANCE.md).
 
 ### Changed
 - Shots hurt whoever flies twice as much, and flyers hurt men on the ground half as much.

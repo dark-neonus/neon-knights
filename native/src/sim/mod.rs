@@ -81,6 +81,8 @@ const PARRY_REST: f32 = 0.4;
 const GATE_HARM: f32 = 0.3;
 /// Men this far above or below each other cannot touch.
 const LEVEL: f32 = 1.8;
+/// Weapons this long reach into a beast's basket.
+const LONG_REACH: f32 = 2.5;
 
 #[derive(Clone, Copy)]
 pub struct UnitDef {
@@ -690,6 +692,12 @@ fn gap(o: &Unit, def: &UnitDef, x: f32, z: f32) -> f32 {
 
 /// Can they touch each other, going by height? The taller one bends down, and is hit where he can be reached.
 fn level(a: &Unit, b: &Unit) -> bool {
+    // One in the basket of a beast hangs too high for short blades.
+    let hung = |u: &Unit| u.mount != 0 && u.rung.abs() >= 2.0;
+    if hung(a) || hung(b) {
+        let low = if hung(b) { a } else { b };
+        return DEFS[low.kind as usize % KINDS].range >= LONG_REACH && (a.pos[1] - b.pos[1]).abs() < LONG_REACH + 1.0;
+    }
     level_at(a.pos[1], a.kind, b.pos[1], b.kind)
 }
 
@@ -766,6 +774,8 @@ pub struct Sim {
     pub decks: [[f32; 4]; 2],
     /// The lookout on each side's beast: foot of its ladder x, z, middle of the platform x, z, its height, half its width.
     pub towers: [[f32; 6]; 2],
+    /// Baskets hung low on a beast's sides: x (mirrored), z, height of the floor, half width. All zero without.
+    pub baskets: [[f32; 4]; 2],
     mark: u64,
     /// Gates closed to each team.
     shut: [Vec<bool>; 2],
@@ -839,6 +849,7 @@ impl Sim {
             shot: false,
             decks: [[0.0; 4]; 2],
             towers: [[0.0; 6]; 2],
+            baskets: [[0.0; 4]; 2],
             mark: 0,
             shut: [vec![], vec![]],
             fine: Grid::new(size, FINE),
@@ -1217,6 +1228,10 @@ impl Sim {
         self.shot = false;
         self.step_champion();
         self.step_magic();
+        // Whoever takes a basket has it to himself at once.
+        if let Some(u) = self.units.get(self.player.id as usize).filter(|u| u.mount != 0 && u.rung.abs() >= 2.0) {
+            self.man_baskets(u.mount - 1);
+        }
         if self.tick % 60 == 1 {
             self.man_beasts();
         }

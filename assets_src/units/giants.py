@@ -11,6 +11,7 @@ SIDES = (("l", 1), ("r", -1))
 
 
 class Giant(Beast):
+    basket = None  # baskets low on both sides: x (mirrored), z, height of the floor, half width
     DRIVER = (0, 1.42, .40)
 
     def __init__(self, rig, bones, legs, order, stride, duty, lift, frames):
@@ -43,7 +44,8 @@ class Giant(Beast):
         return h.mount([shrink({a: b for a, b in p.items() if a != "keep"}, max(4, int(n * k))) for (p, _), n in zip(ps, size) if lod < 2 or n > 11])
 
     def extra(self):
-        return {"deck": [round(SIZE * q, 2) for q in self.deck], "tower": [round(SIZE * q, 2) for q in self.tower]}  # half width, height, half length, centre along the beast; metres
+        metres = lambda v: [round(SIZE * q, 2) for q in v]
+        return {"deck": metres(self.deck), "tower": metres(self.tower), **({"basket": metres(self.basket)} if self.basket else {})}  # half width, height, half length, centre along the beast; metres
 
     def rig_of(self):
         """What the game needs to move the bones of <uid>-rig.glb itself; metres, the beast looks along +Z."""
@@ -324,6 +326,7 @@ class Widow(Giant):
                 bones += [(f"u{k}_{s}", "body", hip), (f"d{k}_{s}", f"u{k}_{s}", knee)]
                 legs[f"{k}{s}"] = (f"u{k}_{s}", f"d{k}_{s}", None, tuple(sole), (d[0] * .25, 1, d[2] * .25))
         self.deck = (.29, 1.345, .27, -.58)
+        self.basket = (1.0, .24, .19, .09)
         self.tower = (0, -.83, 0, -.99, 1.925, .095)
         super().__init__(rig, bones, legs, {f"{k}{s}": (.5 if (k + (s == "r")) % 2 else 0) + .06 * k for k in range(4) for s in "lr"}, .20, .60, .16, 54)
 

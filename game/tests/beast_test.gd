@@ -35,11 +35,51 @@ func run(args: Array) -> void:
 	b.player.pitch = -.75; await _wait(.4); await _shot(out, race + "_down")
 	if not await _seat_to(Vector2(t[2], t[3] + t[5] - .35), 3): bad += 1; print("BEAST no way down")
 	await _press(4, .1); b.bot.keys = 0; await _wait(1.4); if b.sim.player_state(1).perch > 0.0: bad += 1; print("BEAST not down")
+	var bk: Array = lib.meta.units["%s-U11" % lib.letter].get("basket", []).map(func(v): return v * 15.0 / 7.0)
+	if bk: bad += await _baskets(out, race, bk)
 	await _seat_to(Vector2(0, t[1] + 4.0), 5)
 	await _press(16, .5); s = b.sim.player_state(1); if s.at_hand == 5 or s.hp < 40: bad += 1; print("BEAST step off failed")
 	b.player.pitch = 0.0
 	for k in [3, 5, 6, 7, 8, 9]: b.player.hands.equip(k); await _wait(.35); await _shot(out, "%s_hand%d" % [race, k])
 	print("BEAST ", race, " ok" if bad == 0 else " %d failed" % bad); get_tree().quit(bad)
+
+
+## Down into both baskets from the deck's edge, pictures with enemies beside the legs, and up again.
+func _baskets(out: String, race: String, k: Array) -> int:
+	var bad := 0; var deck: Array = b.libs[0].meta.units["%s-U11" % b.libs[0].letter].deck.map(func(v): return v * 15.0 / 7.0)
+	for side: int in [1, -1]: # the seat's +x is on his left
+		for n in 40:
+			var yaw := _beast_yaw(); var at: Vector3 = b.sim.beast_at(0); var d: Vector3 = b.sim.player_state(1).pos - at
+			var x := Vector2(d.x, d.z).dot(Vector2(cos(yaw), -sin(yaw)))
+			if x * side > deck[0] - .4: break
+			b.player.yaw = yaw; b.bot.walk = Vector2(-side, 0); await _wait(.07)
+		b.bot.walk = Vector2.ZERO; await _press(4, .1); b.bot.keys = 0; await _wait(1.4)
+		var s: Dictionary = b.sim.player_state(1); var high: float = s.pos.y - b.sim.beast_at(0).y
+		print("BEAST basket %d floor %.1f m" % [side, high]); if absf(high - k[2]) > .3: bad += 1; print("BEAST not in basket"); continue
+		var yaw := _beast_yaw(); var fwd := Vector2(sin(yaw), cos(yaw)); var out_way := Vector2(cos(yaw), -sin(yaw)) * side
+		var me := Vector2(s.pos.x, s.pos.z)
+		# Enemies by the near legs: below, ahead, behind and under the belly.
+		for p in [me - out_way * 4, me + fwd * 7, me - fwd * 7 - out_way * 2, me - out_way * 9]: b.sim.spawn(1, 0, 2, p, 1.2)
+		await _wait(.15)
+		for view in [["down", -out_way, -.75], ["fwd", fwd, -.3]]:
+			b.player.yaw = atan2(view[1].x, view[1].y); b.player.pitch = view[2]; await _wait(.25); await _shot(out, "%s_basket%d_%s" % [race, side, view[0]])
+		var eye := Camera3D.new(); add_child(eye); var by := me + out_way * 8 + fwd * 6
+		eye.position = Vector3(by.x, s.pos.y + 3, by.y); eye.look_at(Vector3(me.x, s.pos.y + 1, me.y)); eye.current = true
+		await _wait(.2); await _shot(out, "%s_basket%d_close" % [race, side]); eye.queue_free()
+		await _press(4, .1); b.bot.keys = 0; await _wait(1.4)
+		if b.sim.player_state(1).perch > 0.0 or b.sim.player_state(1).pos.y - b.sim.beast_at(0).y < k[2] + 5: bad += 1; print("BEAST not out of basket")
+	var at: Vector3 = b.sim.beast_at(0); var yaw := _beast_yaw(); var from := Vector2(at.x, at.z) + Vector2(cos(yaw), -sin(yaw)) * 34 + Vector2(sin(yaw), cos(yaw)) * 24
+	var back: Vector3 = b.sim.player_state(1).pos; var seen := b.player.yaw
+	var cam := Camera3D.new(); add_child(cam); cam.position = Vector3(from.x, at.y + 9, from.y); cam.look_at(Vector3(at.x, at.y + 8, at.z)); cam.current = true
+	await _wait(.3); await _shot(out, race + "_basket_outside"); cam.queue_free(); b.player.yaw = seen
+	return bad
+
+
+func _beast_yaw() -> float:
+	var at: Vector3 = b.sim.beast_at(0); var bones: Node3D = null
+	for k: Node3D in b.find_children("*", "Skeleton3D", true, false):
+		if bones == null or k.global_position.distance_to(at) < bones.global_position.distance_to(at): bones = k
+	var z := bones.global_basis.z; return atan2(z.x, z.z)
 
 
 ## Walks the rider to a place on his beast (metres to the side and ahead of its middle) until `hand` is offered.
