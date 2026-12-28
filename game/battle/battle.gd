@@ -70,6 +70,7 @@ func _ready() -> void:
 		var deck: Array = libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("deck", [])
 		if deck.size() == 4: sim.set_deck(team, Vector4(deck[0], deck[1], deck[2], deck[3]))
 		sim.set_tower(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("tower", [])))
+		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sites.build(sim); add_child(sites); sounds.ear = player.cam

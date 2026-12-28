@@ -515,6 +515,7 @@ impl Sim {
                 (u.mount, u.rung) = (self.mount_near(u).unwrap_or(0), 0.0);
                 u.seat = [0.0, self.decks[u.team as usize][3]];
             }
+            5 if u.rung.abs() == 3.0 => self.drop_off(u),
             5 => {
                 // Down its side, without harm.
                 let b = self.units[u.mount as usize - 1];
@@ -582,7 +583,30 @@ impl Sim {
         let (deck, t) = (self.decks[b.team as usize], self.towers[b.team as usize]);
         let (ax, az) = (walk[0] * cos - walk[1] * sin, walk[0] * sin + walk[1] * cos);
         let mut high = deck[1];
-        if u.rung == 0.0 {
+        let basket = self.baskets[b.team as usize];
+        if u.rung.abs() >= 2.0 {
+            // A basket low on one side: 2..3 the way down into it, 3 in it, 4..5 the way up; the sign is the side.
+            let (side, mut a) = (u.rung.signum(), u.rung.abs());
+            if a != 3.0 {
+                a += DT / CLIMB_TOWER;
+                if u.rung.abs() < 3.0 { a = a.min(3.0); }
+            }
+            let (edge, at) = ([side * (deck[0] - 0.2), deck[3] + deck[2]], [side * basket[0], basket[1]]);
+            if a >= 5.0 {
+                (u.rung, u.seat, high) = (0.0, edge, deck[1]);
+            } else {
+                u.rung = side * a;
+                if a == 3.0 {
+                    let room = (basket[3] - 0.35).max(0.0);
+                    u.seat = [(u.seat[0] + ax * DT).clamp(at[0] - room, at[0] + room), (u.seat[1] + az * DT).clamp(at[1] - room, at[1] + room)];
+                    high = basket[2];
+                } else {
+                    let k = if a < 3.0 { a - 2.0 } else { 5.0 - a };
+                    u.seat = [edge[0] + (at[0] - edge[0]) * k, edge[1] + (at[1] - edge[1]) * k];
+                    high += (basket[2] - deck[1]) * k;
+                }
+            }
+        } else if u.rung == 0.0 {
             u.seat[0] = (u.seat[0] + ax * DT).clamp(-deck[0], deck[0]);
             u.seat[1] = (u.seat[1] + az * DT).clamp(deck[3] - deck[2], deck[3] + deck[2]);
         } else if u.rung == 1.0 {
@@ -609,7 +633,9 @@ impl Sim {
     fn at_tower(&self, u: &Unit) -> u8 {
         let t = self.towers[self.units[u.mount as usize - 1].team as usize];
         let near = |x: f32, z: f32, r: f32| (u.seat[0] - x).hypot(u.seat[1] - z) < r;
-        if u.rung == 0.0 {
+        if u.rung.abs() == 3.0 {
+            5
+        } else if u.rung == 0.0 {
             if t[4] > 0.0 && near(t[0], t[1], 1.7) { 1 } else { 5 }
         } else if u.rung == 1.0 && near(t[2], t[3] + t[5] - 0.35, 0.8) {
             3
@@ -619,12 +645,32 @@ impl Sim {
     }
 
     /// Takes the ladder of the lookout, if he stands at it: `up` at its foot, `down` at its head.
+    /// Also the baskets: `up` at a side edge of the deck goes down into one and climbs back out of it, `down` alone leaves it for the ground.
     pub(super) fn tower_key(&self, u: &mut Unit, up: bool, down: bool) {
+        let team = self.units[u.mount as usize - 1].team as usize;
+        if u.rung.abs() == 3.0 {
+            if up {
+                u.rung = u.rung.signum() * (4.0 + DT);
+            } else if down {
+                self.drop_off(u);
+            }
+            return;
+        }
+        if up && u.rung == 0.0 && self.baskets[team][2] > 0.0 && u.seat[0].abs() > self.decks[team][0] - 0.7 && self.at_tower(u) == 5 {
+            u.rung = u.seat[0].signum() * (2.0 + DT);
+            return;
+        }
         match self.at_tower(u) {
             1 if up => u.rung = DT,
             3 if down => u.rung = DT - 1.0,
             _ => {}
         }
+    }
+
+    /// From a basket down to the ground under it.
+    fn drop_off(&self, u: &mut Unit) {
+        u.pos[1] = self.terrain.height(u.pos[0], u.pos[2]);
+        (u.mount, u.rung, u.prev) = (0, 0.0, u.pos);
     }
 
     /// The beast of his side that a man can step onto.
@@ -639,13 +685,35 @@ impl Sim {
         }
         let player = self.player.id as usize;
         let aboard: Vec<usize> = (0..self.units.len()).filter(|i| self.units[*i].alive && self.units[*i].mount == b + 1).collect();
-        let taken = aboard.iter().any(|i| *i == player && self.units[*i].rung != 0.0);
-        let watch = aboard.iter().copied().find(|i| *i != player && self.units[*i].rung > 0.0);
+        let taken = aboard.iter().any(|i| *i == player && (0.01..=1.0).contains(&self.units[*i].rung.abs()));
+        let watch = aboard.iter().copied().find(|i| *i != player && self.units[*i].rung > 0.0 && self.units[*i].rung <= 1.0);
         if let Some(i) = watch.filter(|_| taken) {
             self.units[i].rung = DT - 1.0;
-        } else if !taken && aboard.iter().all(|i| *i == player || self.units[*i].rung == 0.0) {
+        } else if !taken && aboard.iter().all(|i| *i == player || self.units[*i].rung == 0.0 || self.units[*i].rung.abs() >= 2.0) {
             if let Some(i) = aboard.iter().copied().find(|i| *i != player && matches!(self.units[*i].kind, 2 | 3)) {
                 self.units[i].rung = DT;
+            }
+        }
+    }
+
+    /// A bowman riding stands in each basket, and climbs out of the one the player takes.
+    pub(super) fn man_baskets(&mut self, b: u32) {
+        if self.baskets[self.units[b as usize].team as usize][2] <= 0.0 {
+            return;
+        }
+        let player = self.player.id as usize;
+        for side in [1.0, -1.0] {
+            let there = |u: &Unit| u.alive && u.mount == b + 1 && u.rung.abs() >= 2.0 && u.rung.signum() == side;
+            if self.units.get(player).is_some_and(there) {
+                for (i, u) in self.units.iter_mut().enumerate() {
+                    if i != player && there(u) && u.rung.abs() == 3.0 {
+                        u.rung = side * (4.0 + DT);
+                    }
+                }
+            } else if !self.units.iter().any(there) {
+                if let Some((_, u)) = self.units.iter_mut().enumerate().find(|(i, u)| *i != player && u.alive && u.mount == b + 1 && u.rung == 0.0 && matches!(u.kind, 2 | 3)) {
+                    u.rung = side * (2.0 + DT);
+                }
             }
         }
     }
@@ -671,6 +739,7 @@ impl Sim {
                 }
             }
             self.man_tower(b);
+            self.man_baskets(b);
         }
     }
 }
@@ -903,5 +972,30 @@ mod tests {
             s.carry(&mut u, [0.0; 2]);
         }
         assert!(u.rung == 0.0 && (u.pos[1] - s.units[b].pos[1] - 22.5).abs() < 0.01, "down: {} {}", u.rung, u.pos[1]);
+    }
+
+    #[test]
+    fn rider_takes_a_basket_and_only_long_reach_gets_at_him() {
+        let mut s = Sim::new(Terrain::generate(512.0, 7), [(130.0, 256.0), (400.0, 256.0)]);
+        (s.decks, s.baskets) = ([[4.6, 20.0, 4.5, -8.7]; 2], [[15.0, 3.6, 2.85, 1.35]; 2]);
+        let b = s.spawn(0, BEAST, 200.0, 256.0, 0.1) as usize;
+        let i = s.spawn(0, 2, 200.0, 256.0, 0.1) as usize;
+        let mut u = s.units[i];
+        (u.mount, u.seat) = (b as u32 + 1, [4.4, -7.0]);
+        s.tower_key(&mut u, true, true);
+        for _ in 0..40 {
+            assert!(s.carry(&mut u, [0.0; 2]));
+        }
+        assert!(u.rung == 3.0 && (u.seat[0] - 15.0).abs() < 1.1 && (u.pos[1] - s.units[b].pos[1] - 2.85).abs() < 0.01, "in it: {} {:?}", u.rung, u.seat);
+        let mut foe = s.units[i];
+        (foe.mount, foe.pos, foe.kind) = (0, [u.pos[0], s.units[b].pos[1], u.pos[2]], 0);
+        assert!(!crate::sim::level(&foe, &u));
+        foe.kind = 1;
+        assert!(crate::sim::level(&foe, &u));
+        s.tower_key(&mut u, true, true);
+        for _ in 0..40 {
+            s.carry(&mut u, [0.0; 2]);
+        }
+        assert!(u.rung == 0.0 && (u.seat[0] - 4.4).abs() < 0.01, "up again: {} {:?}", u.rung, u.seat);
     }
 }

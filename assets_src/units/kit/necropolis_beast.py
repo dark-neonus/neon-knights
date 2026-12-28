@@ -6,6 +6,7 @@ from common import U, S, sculpt
 from heroes import ell, cap, join, mirrored
 from . import necropolis_parts as P
 from .beast_pack import opened
+from .basket import baskets
 from .lookout import lookout
 
 UP = np.array((0, 1.0, 0))
@@ -387,5 +388,5 @@ def spider(b, lod, driver):
     P.K.lod, P.K.count = lod, 0
     ps = [sculpted(belly_field, (-.46, .46, -1.24), (.46, 1.38, .06), P.K.n(.03, .04, .05), P.K.n(900, 420, 200), b.w("belly"), belly_paint),
           sculpted(front_field, (-.34, .66, -.14), (.34, .98, .60), P.K.n(.022, .03, .04), P.K.n(800, 360, 160), b.w("body"), front_paint)]
-    ps += head(b) + legs(b) + hanging(b) + cobwebs(b) + skull(b) + blanket(b) + opened(deck(b) + chapel(b))
+    ps += head(b) + legs(b) + hanging(b) + cobwebs(b) + skull(b) + blanket(b) + opened(deck(b) + chapel(b) + baskets(P.K, b, b.w("belly"), "wood", "iron", "silver"))
     return ps + b.driver(driver, lod)
