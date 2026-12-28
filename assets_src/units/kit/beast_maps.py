@@ -9,6 +9,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+THREADS = 4
 SIZE, RELIEF = 2048, .04  # pixels; model units (15 m in the game) that the whole range of G stands for
 TYPE = {5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -87,7 +88,7 @@ def occlusion(v, f, uv, nor, reaches):
     me.materials.append(m)
     sc = bpy.context.scene
     sc.render.engine, sc.cycles.samples, sc.cycles.device = "CYCLES", 8, "CPU"
-    sc.render.threads_mode, sc.render.threads = "FIXED", 4
+    sc.render.threads_mode, sc.render.threads = "FIXED", THREADS
     sc.world = sc.world or bpy.data.worlds.new("w")
     out = []
     for reach in reaches:

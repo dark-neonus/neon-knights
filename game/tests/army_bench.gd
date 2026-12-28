@@ -33,6 +33,7 @@ func _next() -> void:
 	if _todo.is_empty(): get_tree().quit(); return
 	_men = int(_todo.pop_front()); _view = 0; _clock = 0.0
 	_battle = Battle.new(); _battle.bot = self
+	UnitLibrary.surfaces = not _more.has("nomaps")
 	_battle.options.merge({"map": "L04", "mode": "M06", "army": _men, "race": "human", "enemy_race": "necropolis", "seed": 5}, true); _battle.options.merge(_more, true)
 	if _more.has("all"): # every kind alike, and a hero on the enemy's side
 		var n := PackedInt32Array(); n.resize(16); n.fill(_men / 30); _battle.options.counts = [n, n]; _battle.options.heroes = [true, true]

@@ -26,6 +26,8 @@ const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
 var kit: ShaderMaterial # null for a people without one
 var ghost: ShaderMaterial
+static var surfaces := true # the baked surface of the kit units (kit/unit_maps.py); off only to compare
+var _looks := {}
 var meta: Dictionary
 var _cache := {}
 
@@ -57,7 +59,12 @@ func _dress(m: ShaderMaterial) -> void:
 	like.resize(40); m.set_shader_parameter("surface", like); m.set_shader_parameter("kit_row", about.row)
 
 ## What a unit is drawn with: ghosts let the light through; units built from the kit have the picture of their people, kit.png, in the place of beasts.
-func look(id: String) -> ShaderMaterial: return ghost if meta.units[id].get("ghost", false) else kit if meta.units[id].get("kit", false) else material
+func look(id: String) -> ShaderMaterial:
+	var base: ShaderMaterial = ghost if meta.units[id].get("ghost", false) else kit if meta.units[id].get("kit", false) else material
+	if not surfaces or base == ghost or not ResourceLoader.exists(dir + id + "-maps.png"): return base
+	if not _looks.has(id):
+		var m: ShaderMaterial = base.duplicate(); m.set_shader_parameter("maps", load(dir + id + "-maps.png")); m.set_shader_parameter("mapped", true); _looks[id] = m
+	return _looks[id]
 
 func id_of(kind: int) -> String:
 	var own := "%s-U13r" % letter if kind == 16 else "%s-%s" % [letter, UnitGroups.id(kind)]
@@ -190,7 +197,8 @@ func _is_kit(id: String) -> bool: return meta.units[id].get("kit", false)
 
 static func _flags(a: Array) -> int:
 	var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	return flags | Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT if a[Mesh.ARRAY_CUSTOM1] != null else flags
+	if a[Mesh.ARRAY_CUSTOM1] == null: return flags
+	return flags | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT if a[Mesh.ARRAY_CUSTOM1].size() == a[Mesh.ARRAY_VERTEX].size() * 4 else Mesh.ARRAY_CUSTOM_RG_FLOAT) << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 
 ## Makes the corners of another model fit the man who takes them over, before they are appended to his. A kit picture and
 ## beasts.png share the same UVs: what comes from the other one is marked by 2 added to u (see soldier.gdshader, `lent`).
@@ -201,9 +209,13 @@ static func _fit(taken: Array, taken_kit: bool, man: Array, man_kit: bool) -> vo
 		for i in uv.size():
 			if uv[i].y > 1.0: uv[i].x += 2.0
 		taken[Mesh.ARRAY_TEX_UV] = uv
-	if man[Mesh.ARRAY_CUSTOM1] == null: taken[Mesh.ARRAY_CUSTOM1] = null
-	elif not (taken_kit and man_kit and taken[Mesh.ARRAY_CUSTOM1] != null):
-		var none := PackedFloat32Array(); none.resize(taken[Mesh.ARRAY_VERTEX].size() * 2); taken[Mesh.ARRAY_CUSTOM1] = none
+	if man[Mesh.ARRAY_CUSTOM1] == null: taken[Mesh.ARRAY_CUSTOM1] = null; return
+	var n: int = taken[Mesh.ARRAY_VERTEX].size(); var per: int = man[Mesh.ARRAY_CUSTOM1].size() / man[Mesh.ARRAY_VERTEX].size()
+	var at := PackedFloat32Array(); at.resize(n * per)
+	if taken_kit and man_kit and taken[Mesh.ARRAY_CUSTOM1] != null: # the place on kit_shade stays; a place on the other unit's maps does not
+		var w: int = taken[Mesh.ARRAY_CUSTOM1].size() / n
+		for i in n: at[i * per] = taken[Mesh.ARRAY_CUSTOM1][i * w]; at[i * per + 1] = taken[Mesh.ARRAY_CUSTOM1][i * w + 1]
+	taken[Mesh.ARRAY_CUSTOM1] = at
 
 ## Corners of the long things a hand holds: joined pieces that hang on that hand alone. Bones as in poses.gd.
 static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:
