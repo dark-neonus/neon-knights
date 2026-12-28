@@ -94,13 +94,31 @@ func _board(r: Rect2) -> Control:
 	return b
 
 
+## The backing of one group of soldiers: a dark plate with a thin frame, its name set into the upper edge; the hero's in gold.
+func _panel(r: Rect2, title: String, font_size: int, on: Control = null) -> void:
+	var c := Control.new()
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var skin := Kit.skin(race)
+		var tone: Color = Kit.GOLD if title == "Hero" else skin.accent
+		c.draw_rect(Rect2(Vector2.ZERO, r.size), Color(.035, .028, .03, .82))
+		c.draw_rect(Rect2(Vector2.ZERO, r.size), Color(tone, .85), false, 2.)
+		var size_now := font_size
+		while size_now > 14 and Kit.title.get_string_size(title, Kit.LEFT, -1, size_now).x > r.size.x - 34: size_now -= 1
+		var w := Kit.title.get_string_size(title, Kit.LEFT, -1, size_now).x
+		c.draw_rect(Rect2((r.size.x - w) * .5 - 8, -size_now * .5 - 1, w + 16, size_now + 2), Color(.035, .028, .03))
+		Kit.text(c, Kit.title, Vector2(r.size.x * .5, size_now * .36), title, size_now, Kit.GOLD if title == "Hero" else skin.light, Kit.CENTER, 4))
+	c.size = r.size
+	_put(c, r.position, on)
+
+
 ## Rows of the settings on a sheet of paper; used by the main menu and the pause.
 func _settings(at: Vector2, back: Callable) -> void:
 	var sheet := _board(Rect2(at, Vector2(900, 860)))
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
 		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Camera shake", .01]]
-	var y := 124.
+	var y := 112.
 	var first: Control
 	for r: Array in rows:
 		sheet.write(r[1], Vector2(80, y), 27, Kit.bold)
@@ -114,7 +132,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 			show_value.call(v)
 			Cfg.apply())
 		if not first: first = s
-		y += 45.
+		y += 43.
 	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
 	var foes := ButtonGroup.new()
 	for q in 5:
@@ -178,6 +196,13 @@ func _settings(at: Vector2, back: Callable) -> void:
 	frames.pressed.connect(func() -> void:
 		Cfg.write("frames", (Cfg.frames + 1) % 3)
 		frames.caption = LIMITS[Cfg.frames])
+	y += 62.
+	sheet.write("Running with Shift", Vector2(80, y + 10), 27, Kit.bold)
+	var run := _button("token", "Switch" if Cfg.run_toggle else "Hold", Rect2(370, y, 114, 54), Callable(), 22, sheet)
+	run.tooltip_text = "Switch: press once to run, again to walk. Hold: run while it is held"
+	run.pressed.connect(func() -> void:
+		Cfg.write("run_toggle", not Cfg.run_toggle)
+		run.caption = "Switch" if Cfg.run_toggle else "Hold")
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)
@@ -203,16 +228,16 @@ func _controls(back: Callable) -> void:
 		column = 0 if column == 0 else 1
 		var p: Vector2 = at[column]
 		sheet.write(part[0], p, 31, Kit.title)
-		p.y += 46
+		p.y += 40
 		for line: Array in part[1]:
 			var cap := Label.new()
 			cap.text = line[0]
 			cap.position = p
-			cap.size = Vector2(158, 36)
+			cap.size = Vector2(158, 31)
 			cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			cap.add_theme_font_override("font", Kit.bold)
-			cap.add_theme_font_size_override("font_size", 23)
+			cap.add_theme_font_size_override("font_size", 21)
 			cap.add_theme_color_override("font_color", light)
 			var box := StyleBoxFlat.new() # a key cap: lit from the upper left, resting on its shadow
 			box.bg_color = Color(1, .97, .88, .30)
@@ -229,8 +254,8 @@ func _controls(back: Callable) -> void:
 			tell.size = Vector2(440, 30)
 			tell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tell.add_theme_constant_override("line_spacing", -4)
-			p.y += 46 if line[1].length() < 54 else 66
-		at[column] = p + Vector2(0, 18)
+			p.y += 36 if line[1].length() < 54 else 54
+		at[column] = p + Vector2(0, 10)
 	_focus(_button("sign", "Back", Rect2(800, 925, 320, 107), back, 32))
 
 

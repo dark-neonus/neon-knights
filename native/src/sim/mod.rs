@@ -47,7 +47,7 @@ pub const FLAG_RADIUS: f32 = 12.0;
 const CAPTURE_TIME: f32 = 8.0;
 /// Points per second for each flag held.
 const FLAG_POINTS: f32 = 0.4;
-const GATE_HP: f32 = 1500.0;
+const GATE_HP: f32 = 3000.0;
 
 /// The gates inside a castle are weaker, for no ram comes to them.
 fn gate_hp(w: &crate::land::castle::Works, g: &crate::land::castle::Gate) -> f32 {
@@ -495,6 +495,8 @@ pub struct Match {
     pub score: [f32; 2],
     pub limit: f32,
     pub pool: [i32; 2],
+    /// Fresh men that camps may still send to each side.
+    gifts: [i32; 2],
     pub winner: i8, // -1 while fighting
     /// Soldiers of the larger side at the beginning.
     pub start: i32,

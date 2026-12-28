@@ -1,5 +1,5 @@
 extends RefCounted
-## `-- skill <race> <folder> [first] [last]`: the hero uses every active skill in the middle of a battle; a picture of each, of the tree, the book and blood.
+## `-- skill <race> <folder> [first] [last]`: the hero uses every active skill in the middle of a battle; a picture of each, of the tree, the spell wheel and blood.
 static func run(main: Node, race: String, folder: String) -> void:
 	var args := OS.get_cmdline_user_args(); var first := int(args[3]) if args.size() > 3 else 0; var last := int(args[4]) if args.size() > 4 else 99
 	DirAccess.make_dir_recursive_absolute(folder); Settings.load(); Skills.path = "user://hero_test.cfg"; Skills.load(); Skills.ranks.fill(1); Skills.xp = 99999
@@ -35,10 +35,10 @@ static func run(main: Node, race: String, folder: String) -> void:
 			shoot.call("%02d_wings_up" % n); p.pitch = -.35; p.press(true); await wait.call(.28); shoot.call("%02d_wings_dash" % n); await wait.call(.6)
 			b.sim.cast(n + 1); await wait.call(.5); bad += int(b.sim.magic_state()[4] > 0)
 		await wait.call(1.4 if i == 3 else .6)
-	if last >= 18: # the book, held open and used
+	if last >= 18: # the spell wheel, held open and used
 		b.sim.cheat(false); var key := InputEventKey.new(); key.physical_keycode = KEY_Q; key.pressed = true; b.hud.book.input(key)
-		var move := InputEventMouseMotion.new(); move.relative = Vector2(60, -14); b.hud.book.input(move); await wait.call(.4); shoot.call("book"); bad += int(b.hud.book.pick < 0)
-		var had: float = b.sim.magic_state()[0]; var i: int = b.hud.book.skill_at(b.hud.book.pick); key = key.duplicate(); key.pressed = false; b.hud.book.input(key); await wait.call(.15)
+		var move := InputEventMouseMotion.new(); move.relative = Vector2(60, -14); b.hud.book.input(move); await main.get_tree().create_timer(.6, true, false, true).timeout; bad += int(Engine.time_scale > .2); shoot.call("book"); bad += int(b.hud.book.pick < 0)
+		var had: float = b.sim.magic_state()[0]; var i: int = b.hud.book.skill_at(b.hud.book.pick); key = key.duplicate(); key.pressed = false; b.hud.book.input(key); bad += int(Engine.time_scale != 1.); await wait.call(.15)
 		var cost: int = Skills.ACTIVE[i][1]; print("BOOK ", Skills.ALL[i][1], ", mana ", had, " to ", b.sim.magic_state()[0]); bad += int(b.sim.magic_state()[0] > had - cost + 13)
 		await wait.call(3.); var plain := PackedByteArray(); plain.resize(Skills.ranks.size()); b.sim.learn(plain); b.player.yaw += PI # plain steel and clean ground, so that the blood is seen
 		b.sim.cheat(true)

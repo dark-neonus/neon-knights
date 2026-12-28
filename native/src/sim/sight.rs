@@ -7,6 +7,8 @@ const CLEAR_AIR: f32 = 150.0;
 const LEAVE: f32 = 2.2;
 /// What is behind him a man notices only from this share of the distance.
 const BEHIND: f32 = 0.35;
+/// Below this share of clear sight it is dark or thick, and men are made out only from close by.
+const DIM: f32 = 0.62;
 /// Seconds of rain until the ground is all mud.
 const SOAK: f32 = 180.0;
 /// Share of his speed that a rider, a great beast and a man on foot lose in it.
@@ -46,6 +48,22 @@ impl Sim {
         })
     }
 
+    /// Metres at which a man who stands still is made out in the dark; endless in good light.
+    pub(super) fn murk(&self) -> f32 {
+        if self.sight >= DIM { f32::INFINITY } else { 10.0 + 50.0 * self.sight }
+    }
+
+    /// The same for this man: he who runs, fights, shoots or burns gives himself away, and a giant is large.
+    pub(super) fn shows(&self, t: &Unit) -> f32 {
+        let loud = if t.burn > 0.0 { 3.0f32 } else if t.strike >= 0.0 || t.cooldown > 0.0 { 1.5 } else if t.vel[0].hypot(t.vel[1]) > 2.5 { 1.4 } else { 1.0 };
+        self.murk() * loud * (DEFS[t.kind as usize % KINDS].tall / 2.0).max(1.0)
+    }
+
+    /// How much wider shots go at what is hard to make out.
+    pub(super) fn blur(&self) -> f32 {
+        1.0 + (DIM - self.sight).max(0.0) * 2.5
+    }
+
     /// Farthest target of a shot in this weather.
     pub(super) fn aim_range(&self, reach: f32) -> f32 {
         if self.sight >= 1.0 { reach } else { reach.min(CLEAR_AIR * self.sight) }
@@ -74,6 +92,9 @@ impl Sim {
 
     /// `clear`, and for shots nothing built in between: walls, floors, roofs, closed gates.
     pub(super) fn sees(&self, terrain: &Terrain, u: &Unit, t: &Unit, def: &UnitDef, kind: u8) -> bool {
+        if dist2(&u.pos, &t.pos) > self.shows(t).powi(2) {
+            return false;
+        }
         let real = def.ranged && !self.solid.is_empty();
         if !clear(terrain, &u.pos, &t.pos, def, kind, &self.shut[u.team as usize], real) {
             return false;

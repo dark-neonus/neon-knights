@@ -48,6 +48,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (UV2.y > 0.0 && dot(VERTEX, VERTEX) < 0.8) discard; // a neighbour's glowing arrow or eyes right at the player's eye would smear a streak across the view
 	// Team colour covers cloth: UV2.x marks whole parts, atlas alpha marks patterns (1 - 0.8 * tint).
 	bool borrowed = UV.x > 1.5;
 	vec2 uv = borrowed ? UV - vec2(2.0, 0.0) : UV;

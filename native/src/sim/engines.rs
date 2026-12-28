@@ -312,9 +312,9 @@ impl Sim {
                 if before < make.delay && e.fired >= make.delay {
                     let head = [e.pos[0] + sin * make.mouth[1], e.pos[1], e.pos[2] + cos * make.mouth[1]];
                     if let Some(g) = gate.filter(|g| (terrain.works.gates[*g].pos[0] - head[0]).hypot(terrain.works.gates[*g].pos[2] - head[2]) < 4.0) {
-                        self.hurt_gate(g, make.damage);
+                        self.hurt_gate(g, make.damage * 2.0);
                     } else if let Some(w) = self.wall_near(e.team, &head, 4.0) {
-                        self.hurt_wall(w, make.damage);
+                        self.hurt_wall(w, make.damage * 2.0);
                     }
                     self.burst(head, make.radius, 60.0, e.team, e.by, None);
                 }
@@ -405,6 +405,15 @@ impl Sim {
                     self.burst(if s.pos[1] - low[1] > 3.0 { s.pos } else { low }, m.radius, m.damage, s.team, s.by, None);
                     // Stone against stone: the wall feels all of it.
                     self.blast_walls(s.team, &s.pos, m.radius, m.damage * (1.0 - siege::WALL_HARM));
+                    // Engines are made for this: once more against the wall and the gates, not the houses.
+                    if let Some(w) = self.wall_near(s.team, &s.pos, m.radius * 0.5 + 2.0) {
+                        self.hurt_wall(w, m.damage);
+                    }
+                    for g in 0..self.gates.len() {
+                        if self.gates[g].team != s.team && self.gates[g].hp > 0.0 && dist2(&s.pos, &self.terrain.works.gates[g].pos) < (m.radius + 2.0).powi(2) {
+                            self.hurt_gate(g, m.damage);
+                        }
+                    }
                     self.hurt_engines(s.pos, m.radius, m.damage, s.team);
                     return false;
                 }

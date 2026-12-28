@@ -12,8 +12,7 @@ impl Sim {
         let mut near = vec![];
         let units = &self.units;
         self.bodies(at[0], at[2], radius, |j| {
-            let o = &units[j];
-            let def = &DEFS[o.kind as usize];
+            let (o, def) = (&units[j], &self.shape(j));
             let l = gap(o, def, at[0], at[2]);
             if o.alive && o.team != team && l < radius && at[1] > o.pos[1] - 3.0 && at[1] < o.pos[1] + 1.2 + def.tall {
                 near.push((j, damage * (1.15 - 0.6 * l / radius) * if fire.is_some() { siege::FIRE_MEN } else { 1.0 }));
@@ -259,7 +258,7 @@ impl Sim {
         let speed = missile(u.kind);
         let time = dist / speed;
         let skill = self.skill(u.team);
-        let spread = 0.02 * dist * skill.scatter;
+        let spread = 0.02 * dist * skill.scatter * self.blur();
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
         let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
@@ -306,8 +305,7 @@ impl Sim {
                 // A hand's breadth beside him is still a hit of the player's arrow.
                 let near = if a.by == self.player.id && !a.fire { 0.70 } else { 0.45 };
                 self.bodies(a.pos[0], a.pos[2], near + 0.05, |j| {
-                    let o = &units[j];
-                    let def = &DEFS[o.kind as usize];
+                    let (o, def) = (&units[j], &self.shape(j));
                     let y = a.pos[1] - o.pos[1];
                     if o.team != a.team && a.through != j as u32 + 1 && y > 0.45 - near && y < 1.08 * def.tall + near - 0.45 && gap(o, def, a.pos[0], a.pos[2]) < near {
                         hit = j as u32;

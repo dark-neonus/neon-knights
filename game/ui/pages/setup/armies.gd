@@ -130,7 +130,7 @@ func _row(side: int, kind: int) -> Control:
 	portrait.draw.connect(func() -> void:
 		var r := Rect2(Vector2.ZERO, portrait.size)
 		portrait.draw_rect(r, Color(.035, .03, .032))
-		if face: portrait.draw_texture_rect_region(face, r.grow(-2), Rect2(0, 0, face.get_width(), face.get_width() * 1.13))
+		if face: portrait.draw_texture_rect_region(face, r.grow(-2), preload("res://ui/kit/plaque.gd").cover(face, r.grow(-2).size))
 		else: Kit.icon(portrait, Kit.ICONS.helmet, r.get_center(), 36, Color(.55, .52, .48), false)
 		portrait.draw_rect(r, Color(ink, .8), false, 2))
 	_add(portrait, Vector2(48, 4), row)

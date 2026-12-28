@@ -39,15 +39,12 @@ func _build() -> void:
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var group := ButtonGroup.new()
 	# Two rows of large pictures, under the headings of their groups.
-	var places := UnitGroups.lay(UnitGroups.of(units.keys()), 1640., 24., 190.)
-	for h: Array in places.heads:
-		var title: Label = sheet.write(h[0], Vector2(60. + h[1], 96. + h[2] * 300.), 28, Kit.title)
-		title.size.x = h[3]
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var places := UnitGroups.lay(UnitGroups.of(units.keys()), 1640., 26., 180., 2, 8., 4.)
+	for h: Array in places.heads: _panel(Rect2(60. + h[1], 116. + h[2] * 294., h[3], 282.), h[0], 28, sheet)
 	for i in places.kinds.size():
 		var u: Dictionary = units[places.kinds[i]]
 		var at: Vector2 = places.at[i]
-		var b := _button("portrait", u.name + (", 8 men" if u.id == "U11" else ""), Rect2(60. + at.x + 4, 138. + at.y * 300., places.wide - 8, 252.), func() -> void: unit = u.id, 24, sheet, Kit.pic(race, "unit_" + u.id))
+		var b := _button("portrait", u.name + (", 8 men" if u.id == "U11" else ""), Rect2(60. + at.x, 138. + at.y * 294., places.wide, 252.), func() -> void: unit = u.id, 24, sheet, Kit.pic(race, "unit_" + u.id))
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = u.id == unit
