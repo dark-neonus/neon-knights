@@ -806,6 +806,28 @@ pub struct Sim {
     pub tally: Option<Box<Tally>>,
 }
 
+const GIANT_CELL: f32 = 32.0;
+
+struct Giants {
+    n: usize,
+    cells: Vec<Vec<u32>>,
+}
+
+impl Giants {
+    fn at(&self, v: f32) -> usize {
+        ((v / GIANT_CELL).max(0.0) as usize).min(self.n - 1)
+    }
+
+    fn near(&self, x: f32, z: f32) -> &[u32] {
+        self.cells.get(self.at(z) * self.n + self.at(x)).map_or(&[], |c| c.as_slice())
+    }
+}
+
+fn within(o: &Unit, x: f32, z: f32, r: f32) -> bool {
+    let (dx, dz) = (o.pos[0] - x, o.pos[2] - z);
+    dx * dx + dz * dz < r * r
+}
+
 impl Sim {
     pub fn new(terrain: Terrain, base: [(f32, f32); 2]) -> Self {
         let (flow_tx, flow_rx) = channel();
@@ -1151,10 +1173,28 @@ impl Sim {
         self.fine.each_body(x, z, r + 0.8, |b| if b.kind != BEAST { f(b.id as usize) });
         for &j in &self.beasts {
             let o = &self.units[j as usize];
-            if o.alive && (o.pos[0] - x).hypot(o.pos[2] - z) < r + 12.0 * GREAT {
+            if o.alive && within(o, x, z, r + 12.0 * GREAT) {
                 f(j as usize);
             }
         }
+    }
+
+    /// The giants that a shot may meet this tick, by wide cells: asking all of them for every arrow is slow.
+    fn giants_by_place(&self) -> Giants {
+        let n = (self.terrain.size / GIANT_CELL) as usize + 1;
+        let mut g = Giants { n, cells: vec![vec![]; if self.beasts.is_empty() { 0 } else { n * n }] };
+        let reach = 12.0 * GREAT + 12.0;
+        for &j in &self.beasts {
+            let o = &self.units[j as usize];
+            if o.alive {
+                for z in g.at(o.pos[2] - reach)..=g.at(o.pos[2] + reach) {
+                    for x in g.at(o.pos[0] - reach)..=g.at(o.pos[0] + reach) {
+                        g.cells[z * n + x].push(j);
+                    }
+                }
+            }
+        }
+        g
     }
 
     /// Living soldiers of each team near a point.

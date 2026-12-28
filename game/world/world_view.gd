@@ -77,7 +77,8 @@ const LANDS := {
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
 	_sim = sim; _opts = opts; day_cycle = opts.get("day_cycle", false); hour = opts.get("hour", -1.0)
-	if hour < 0: hour = 9.0 if day_cycle else WeatherPresets.default_hour(opts.get("weather", "W01")); _size = sim.map_size()
+	if hour < 0: hour = 9.0 if day_cycle else WeatherPresets.default_hour(opts.get("weather", "W01"))
+	_size = sim.map_size()
 	var places: Dictionary = sim.places()
 	_mask_n = 2048 if _size > 2500 else 1024 if _size > 700 else int(_size) * 2
 	_mask.resize(_mask_n * _mask_n * 4)

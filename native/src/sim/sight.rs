@@ -129,7 +129,7 @@ impl Sim {
         let l = &self.light;
         let mut sky = 1.0 - l.dark * (1.0 - MOONLIGHT);
         if !l.clouds.is_empty() {
-            let at = |v: f32| ((v / l.metres).rem_euclid(1.0) * l.side as f32) as usize % l.side;
+            let at = |v: f32| { let v = v / l.metres; ((v - v.floor()) * l.side as f32) as usize % l.side };
             sky *= 1.0 - CLOUD_DIM * l.strength * l.clouds[at(z - l.offset.1) * l.side + at(x - l.offset.0)] as f32 / 255.0;
         }
         if l.dark <= 0.0 || l.n == 0 {

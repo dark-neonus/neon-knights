@@ -1,6 +1,23 @@
 //! Trees and bushes in the way of arrows: trunks as upright rounds, crowns as ellipsoids, sorted by cells of the ground.
 use super::CELL;
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// Every shot asks for its cell several times a tick, the usual hash is too slow for that.
+#[derive(Default)]
+struct Quick(u64);
+
+impl Hasher for Quick {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|b| self.write_i32(*b as i32));
+    }
+    fn write_i32(&mut self, v: i32) {
+        self.0 = (self.0.rotate_left(5) ^ v as u32 as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Shape {
@@ -13,7 +30,7 @@ struct Shape {
 
 #[derive(Clone, Default)]
 pub struct Woods {
-    cells: HashMap<(i32, i32), Vec<Shape>>,
+    cells: HashMap<(i32, i32), Vec<Shape>, BuildHasherDefault<Quick>>,
 }
 
 fn cell(x: f32, z: f32) -> (i32, i32) {

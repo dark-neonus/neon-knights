@@ -314,6 +314,7 @@ impl Sim {
     pub(super) fn step_arrows(&mut self, terrain: &Terrain) {
         self.shot = true;
         let mut arrows = std::mem::take(&mut self.arrows);
+        let giants = if arrows.is_empty() { Giants { n: 1, cells: vec![] } } else { self.giants_by_place() };
         arrows.retain_mut(|a| {
             a.prev = a.pos;
             a.vel[1] -= GRAVITY * DT * if a.fire { FLOAT } else { 1.0 };
@@ -349,13 +350,19 @@ impl Sim {
                 let units = &self.units;
                 // A hand's breadth beside him is still a hit of the player's arrow.
                 let near = if a.by == self.player.id && !a.fire { 0.70 } else { 0.45 };
-                self.bodies(a.pos[0], a.pos[2], near + 0.05, |j| {
+                let mut meet = |j: usize| {
                     let (o, def) = (&units[j], &self.shape(j));
                     let y = a.pos[1] - o.pos[1];
                     if o.team != a.team && a.through != j as u32 + 1 && y > 0.45 - near && y < 1.08 * def.tall + near - 0.45 && gap(o, def, a.pos[0], a.pos[2]) < near {
                         hit = j as u32;
                     }
-                });
+                };
+                self.fine.each_body(a.pos[0], a.pos[2], near + 0.85, |b| if b.kind != BEAST { meet(b.id as usize) });
+                for &j in giants.near(a.pos[0], a.pos[2]) {
+                    if units[j as usize].alive && within(&units[j as usize], a.pos[0], a.pos[2], near + 0.05 + 12.0 * GREAT) {
+                        meet(j as usize);
+                    }
+                }
                 if a.fire && (hit != NONE || wall.is_some() || a.pos[1] <= if real { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }) {
                     a.pos[1] = a.pos[1].max(terrain.height(a.pos[0], a.pos[2]));
                     let mage = a.blast < BLAST;
