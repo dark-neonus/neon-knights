@@ -45,6 +45,7 @@ const LOOKS: usize = KINDS + 5;
 
 const NIGHT: u32 = 2; // the necropolis
 const KING_GROWS: f32 = 1.35; // the winged vampire king is larger while he dashes
+const SPIN: f32 = 11.0; // of thrown things, radians a second
 
 #[derive(Default)]
 pub struct Crowd {
@@ -53,6 +54,8 @@ pub struct Crowd {
     pub far_beasts: bool,
     meshes: Vec<Option<Gd<MultiMesh>>>,
     arrows: Option<Gd<MultiMesh>>,
+    /// What summoners and their throwers send: stone, hammer, bone, bolt (`Arrow::look` 1 to 4).
+    missiles: [Option<Gd<MultiMesh>>; 4],
 }
 
 fn slot(team: usize, kind: usize, lod: usize) -> usize {
@@ -110,6 +113,12 @@ impl Crowd {
         self.arrows = Some(mm);
     }
 
+    pub fn set_missile(&mut self, look: usize, mm: Gd<MultiMesh>) {
+        if let Some(m) = self.missiles.get_mut(look.wrapping_sub(1)) {
+            *m = Some(mm);
+        }
+    }
+
     pub fn draw(&mut self, s: &Sim, eye: &Eye) {
         if self.meshes.is_empty() {
             return;
@@ -142,12 +151,17 @@ impl Crowd {
                 send(&rows, STRIDE, mm);
             }
         }
-        if let Some(mm) = &mut self.arrows {
+        for (look, mm) in std::iter::once(&mut self.arrows).chain(self.missiles.iter_mut()).enumerate() {
+            let Some(mm) = mm else { continue };
             let mut rows = vec![];
-            for a in s.arrows.iter().filter(|a| !a.fire) {
+            for a in s.arrows.iter().filter(|a| !a.fire && a.look as usize == look) {
                 let l = |i: usize| a.prev[i] + (a.pos[i] - a.prev[i]) * eye.f;
-                let z = Vector3::new(a.vel[0], a.vel[1], a.vel[2]).normalized();
+                let mut z = Vector3::new(a.vel[0], a.vel[1], a.vel[2]).normalized();
                 let x = Vector3::UP.cross(z).try_normalized().unwrap_or(Vector3::RIGHT);
+                if (1..4).contains(&look) {
+                    // Thrown things turn over in the air.
+                    z = z.rotated(x, (s.tick as f32 + eye.f) * DT * SPIN);
+                }
                 let y = z.cross(x);
                 rows.extend_from_slice(&[x.x, y.x, z.x, l(0), x.y, y.y, z.y, l(1), x.z, y.z, z.z, l(2)]);
             }

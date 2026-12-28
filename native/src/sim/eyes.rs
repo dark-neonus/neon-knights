@@ -121,7 +121,7 @@ impl Sim {
         let mut own: std::collections::BTreeMap<usize, [f32; 3]> = Default::default();
         // Of the enemies of a plot: their number, sums of place and way, and how far the best lit of them shows.
         let mut foes: std::collections::BTreeMap<usize, (f32, [f32; 4], f32)> = Default::default();
-        for u in self.units.iter().filter(|u| u.alive && !civil(u)) {
+        for u in self.units.iter().filter(|u| u.alive && soldier(u)) {
             if u.team as usize == team {
                 let e = own.entry(plot(&u.pos)).or_insert(u.pos);
                 if u.pos[1] > e[1] {
@@ -165,7 +165,7 @@ impl Sim {
             eyes.met = now;
         }
         // Of the last few men of a beaten army the country people tell after a minute, or the search would never end.
-        let left: Vec<&Unit> = self.units.iter().filter(|u| u.alive && u.team as usize != team && !civil(u)).collect();
+        let left: Vec<&Unit> = self.units.iter().filter(|u| u.alive && u.team as usize != team && soldier(u)).collect();
         let me = self.units.get(self.player.id as usize); // of him nobody tells
         if now > eyes.met + 60 * 30 && left.len() < 25 && spent {
             eyes.sights = left.iter().filter(|u| !me.is_some_and(|m| std::ptr::eq(m, **u))).map(|u| Sight { plot: plot(&u.pos) as u32, n: 1.0, at: (u.pos[0], u.pos[2]), go: (0.0, 0.0), seen: now }).collect();

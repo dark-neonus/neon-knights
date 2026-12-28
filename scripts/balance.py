@@ -95,7 +95,7 @@ def score_of(r, side):
 
 
 def worths(results):
-    men, kills = np.zeros((3, 18)), np.zeros((3, 18))
+    men, kills = np.zeros((3, 21)), np.zeros((3, 21))
     for r in results:
         for side, race in enumerate(r["job"]["races"]):
             men[race] += r["men"][side]
@@ -162,7 +162,7 @@ def measure(cfg, a):
         share = np.mean([score_of(r, attack(r) if kind == "siege" else 0) for r in rs])
         print(f"{names:34}{len(rs):>3}{share:>16.2f}{np.mean([r['minutes'] for r in rs]):>9.1f}{np.mean([r['walls'] for r in rs]):>7.1f}")
     men, kills = worths(res)
-    print("worth of a unit (kills per man fielded):", ", ".join(f"U{k + 1:02} {kills[k] / men[k]:.2f}" for k in range(18) if men[k]))
+    print("worth of a unit (kills per man fielded):", ", ".join(f"U{k + 1:02} {kills[k] / men[k]:.2f}" for k in range(21) if men[k]))
     loss, parts, seen = judge(cfg, res, values, [])
     print(f"loss {loss:.3f}", {k: round(v, 3) for k, v in parts.items()}, {k: round(v, 2) for k, v in seen.items()})
 

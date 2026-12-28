@@ -122,7 +122,7 @@ func _row(side: int, kind: int) -> Control:
 	use.toggled.connect(func(on: bool) -> void:
 		muster.set_on(side, kind, on)
 		_refresh())
-	var file := "res://ui/art/skins/%s/unit_%s.jpg" % [people, UnitGroups.id(kind)]
+	var file := UnitGroups.face(people, kind)
 	var face: Texture2D = load(file) if ResourceLoader.exists(file) else null
 	var portrait := Control.new()
 	portrait.size = Vector2(60, 68)

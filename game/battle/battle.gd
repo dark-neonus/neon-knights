@@ -4,13 +4,13 @@ signal over(result: Dictionary)
 signal left
 signal load_file(file: String)
 const TICK := 1.0 / 30.0
-const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15, "U17": 17} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
+const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15, "U17": 17, "U19": 18} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
 const BEAST := 10
-const MIX := [.28, .11, .16, .08, .10, .05, .03, .07, .025, .02, .002, 0., 0., 0., 0., 0., 0., .07] # shares of the kinds if the setup page gives no numbers
+const MIX := [.28, .11, .16, .08, .10, .05, .03, .07, .025, .02, .002, 0., 0., 0., 0., 0., 0., .07, .015, 0., 0.] # shares of the kinds if the setup page gives no numbers
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
-enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE, CHAMPION, PARRY } # order of `What` in sim/mod.rs
+enum { SWING, STEEL, FLESH, BLOCK, SHOOT, ARROW_HIT, ARROW_MISS, DEATH, FALL, HURT, CRY, PLAYER_HIT, PLAYER_HURT, PLAYER_DIED, FLAG, KILL, GATE, WAVE, BLAST, CAST, HEAD, CHILL, SWEEP, WALL, LADDER, ENGINE, CRASH, SKILL, BOLT, ORDER, PLACE, CHAMPION, PARRY, SUMMON } # order of `What` in sim/mod.rs
 var _horn := 0 # no other horn of a battle line before this time
 var options := {"map": "L01", "weather": "W01", "army": 400, "balance": .5, "limit": 500, "unit": "U01", "seed": 7, "race": "human", "enemy_race": "human", "heroes": [true, false], "day_cycle": false, "hour": -1.0}
 var sim := BattleSim.new()
@@ -117,7 +117,7 @@ func _ready() -> void:
 static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 	var all: Array[PackedInt32Array] = []; var total := 0
 	for team in 2:
-		var n := PackedInt32Array(); n.resize(18)
+		var n := PackedInt32Array(); n.resize(21)
 		if o.has("counts"):
 			for k in mini(o.counts[team].size(), n.size()): n[k] = maxi(o.counts[team][k], 0)
 		else:
@@ -330,7 +330,7 @@ func _hud() -> void:
 	if _match.is_empty(): return
 	var s := player.state; var alive: bool = s.get("alive", false)
 	var flags: Array = _match.flags
-	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike"][s.kind], "ammo": -1, "active": true, "key": ""}]
+	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike", "Staff"][s.kind], "ammo": -1, "active": true, "key": ""}]
 	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
 		item.clear()
@@ -344,6 +344,7 @@ func _hud() -> void:
 		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": Skills.WING_KEY[0] if up else "Space"})
 	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.kind == Player.HERO: item.insert(1, {"name": "Wings", "pic": Skills.pic(Skills.WINGS), "ammo": -1, "active": false, "on": sim.magic_state()[4] > 0, "wait": sim.skill_waits()[Skills.order(Skills.WINGS)], "key": Skills.WING_KEY[0]})
+	if alive and s.summon >= 0.0: item.push_front({"name": "Summon %d/20" % s.summons, "ammo": -1, "active": s.summon <= 0.0, "wait": s.summon, "key": ""})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
@@ -407,6 +408,10 @@ func _events(e: PackedFloat32Array) -> void:
 			WAVE: sounds.at(pos, "wave", 3.0); effects.wave(pos, a); if far < 30: player._shake += .5
 			BLAST: sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 32: player._shake += .7 * (1 - far / 32)
 			CAST: sounds.at(pos, "cast", 0.0)
+			SUMMON:
+				var c: Color = Fireball.HUES[sounds.races[int(b)]][3]
+				effects.puffs(pos + Vector3(0, .5, 0), 5, .5, c, .6, .9); effects.sparks(pos + Vector3(0, .6, 0), 10, 2.5, c)
+				if int(a) == 0: sounds.at(pos, "cast", -2.0)
 			CHILL:
 				if far < 90: effects.chill(pos, a, sounds.races[int(b)])
 				sounds.at(pos, "cast", 0.0, .6 if sounds.races[int(b)] == "necropolis" else 1.5)

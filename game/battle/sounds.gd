@@ -3,7 +3,7 @@ class_name Sounds extends Node3D
 const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hit", "block": "Shield hit", "bow": "Bow shot", "arrow": "Arrow hit", "step": "Step grass",
 	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured",
 	"hoof": "Hoof", "neigh": "Ghost horse", "wave": "Shockwave", "blast": "Fire burst", "cast": "Fire throw", "bone": "Bone hit", "bark": "Bark hit", "horn_elf": "Elven horn", "horn_necropolis": "Horn of the dead"}
-const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U01", "H-U01", "H-U05", "H-U05"]
+const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U01", "H-U01", "H-U05", "H-U05", "H-U09", "H-U01", "H-U01"]
 const FADE := 4.0 # between moods and pieces
 const HOLD := 20.0 # a mood lasts at least this long
 const CALM := 6.0 # and a new one must have been wanted this long, except a fight
@@ -135,7 +135,7 @@ func own(set_name: String, db := 0.0, pitch := 1.0) -> void:
 
 ## `kind` is the unit kind, plus 100 for the enemy.
 func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
-	var u: String = FOLDER[races[kind / 100]] + UNIT[clampi(kind % 100, 0, 17)].substr(1)
+	var u: String = FOLDER[races[kind / 100]] + UNIT[clampi(kind % 100, 0, 20)].substr(1)
 	# One soldier in four is a woman; everyone keeps his own pitch.
 	var list: Array = _voices.get("%s/%s/%s" % [u, "woman" if who % 4 == 0 else "man", mood], _voices.get("%s/man/%s" % [u, mood], []))
 	if list.is_empty() and not u.begins_with("H"): list = _voices.get("H%s/man/%s" % [u.substr(1), mood], []) # not recorded yet

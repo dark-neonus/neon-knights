@@ -79,7 +79,7 @@ impl Sim {
             }
             let mut next = 0;
             for (kind, count) in counts[team as usize].iter().enumerate().take(KINDS) {
-                let count = if kind == HERO as usize { (*count).min(1) } else { *count } as usize;
+                let count = match kind as u8 { HERO => (*count).min(1), MINION | THROWER => 0, _ => *count } as usize; // summons are only called
                 let led = if kind == groups::CAPTAIN as usize { count } else { led[kind].min(count) };
                 if kind == HERO as usize && team == 1 {
                     // He belongs to no squad, see champion.rs.
@@ -163,7 +163,7 @@ impl Sim {
                 let (units, mut n) = (&self.units, [0u32; 2]);
                 self.coarse.each(f.pos.0, f.pos.1, FLAG_RADIUS, |j| {
                     let u = &units[j];
-                    if u.alive && !civil(u) && (u.pos[0] - f.pos.0).hypot(u.pos[2] - f.pos.1) < FLAG_RADIUS {
+                    if u.alive && soldier(u) && (u.pos[0] - f.pos.0).hypot(u.pos[2] - f.pos.1) < FLAG_RADIUS {
                         n[u.team as usize] += 1;
                     }
                 });
@@ -204,7 +204,7 @@ impl Sim {
                 self.judge(&mut m);
             }
             let mut left = [0u32; 2];
-            self.units.iter().filter(|u| u.alive && !civil(u)).for_each(|u| left[u.team as usize] += 1);
+            self.units.iter().filter(|u| u.alive && soldier(u)).for_each(|u| left[u.team as usize] += 1);
             let fallen = self.kills[0] + self.kills[1];
             if fallen != m.blood.0 {
                 m.blood = (fallen, self.tick);

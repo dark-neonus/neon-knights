@@ -119,6 +119,7 @@ func _ready() -> void:
 
 func equip(k: int) -> void:
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
+	if k == 18: k = 9 # the summoner takes the hands and staff of the frost mage
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
 	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k in Player.FOLK else k].duplicate()

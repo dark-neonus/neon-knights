@@ -104,7 +104,7 @@ static func pic(race: String, piece: String) -> Texture2D:
 	var key := race + "/" + piece
 	if not _pics.has(key):
 		_pics[key] = null
-		for file: String in [key + ".png", key + ".jpg", "human/" + piece + ".png", "human/" + piece + ".jpg"]:
+		for file: String in [key + ".png", key + ".jpg", "human/" + piece + ".png", "human/" + piece + ".jpg"] + ([race + "/unit_U15.jpg"] if piece == "unit_U19" else []):
 			if ResourceLoader.exists("res://ui/art/skins/" + file):
 				_pics[key] = load("res://ui/art/skins/" + file)
 				break

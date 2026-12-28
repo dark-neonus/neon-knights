@@ -7,7 +7,7 @@ const GROUPS := [
 	["People", [15, 14]],
 	["Foot", [0, 1, PIKEMAN, 4, 12, 5]],
 	["Bows and crossbows", [2, 3]],
-	["Mages", [9, 8]],
+	["Mages", [9, 8, 18]],
 	["Riders and flyers", [7, 13]],
 	["Giants", [6, 10]],
 	["Hero", [11]],
@@ -16,6 +16,11 @@ const GROUPS := [
 ## The model and picture number of a kind, and back.
 static func id(kind: int) -> String: return "U17" if kind == PIKEMAN else "U%02d" % (kind + 1)
 static func kind_of(unit: String) -> int: return PIKEMAN if unit == "U17" else int(unit.right(2)) - 1
+
+## Picture of a kind in a panel; who has none yet shows the peasant.
+static func face(people: String, kind: int) -> String:
+	var file := "res://ui/art/skins/%s/unit_%s.jpg" % [people, id(kind)]
+	return file if ResourceLoader.exists(file) or kind < 18 else "res://ui/art/skins/%s/unit_U15.jpg" % people
 
 ## The groups with only the kinds in `kinds`; empty groups are left out.
 static func of(kinds: Array) -> Array:

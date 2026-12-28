@@ -23,6 +23,8 @@ pub(super) enum Act {
     /// A captain's arrow (1) or fireball (2).
     Loose(u32, u8),
     Chill,
+    /// A summon falls to dust.
+    Crumble,
     Quake,
     Gate(usize, f32),
     /// Dies of the flames.
@@ -159,6 +161,7 @@ impl Sim {
                     }
                     Act::Loose(to, arm) => self.loose(i, to, arm),
                     Act::Chill => self.chill(&u, i, &def),
+                    Act::Crumble => self.crumble(i as usize),
                     Act::Quake => {
                         // The great hammer shakes the ground.
                         let at = [u.pos[0] + u.yaw.sin() * 2.2, u.pos[1], u.pos[2] + u.yaw.cos() * 2.2];
@@ -226,6 +229,12 @@ impl Sim {
         }
         if u.kind == FLYER {
             return self.flutter(i, u, terrain, out);
+        }
+        if summoned(&u) {
+            let mut acts = vec![];
+            self.minion(i, &mut u, terrain, &mut acts);
+            out.acts.extend(acts.into_iter().map(|a| (i as u32, a)));
+            return u;
         }
         if civil(&u) {
             if let Some(u) = self.folk(i, &u, terrain) {
@@ -659,6 +668,9 @@ impl Sim {
             want = [0.0; 2];
         } else {
             want = self.to_banner(&u, self.bidden(i, &u, want));
+            if u.kind == SUMMONER {
+                want = self.shy(&u, want);
+            }
         }
         // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.
         let room = if u.kind == PIKEMAN && u.guard > 0.0 && u.target == NONE { (groups::PIKE_GAP[self.races[u.team as usize] as usize % 3] - 0.51).max(0.1) } else { def.wide * 1.1 };
@@ -715,7 +727,7 @@ impl Sim {
     }
 
     /// `touch`: only men he could walk up to without changing between ground and wall.
-    fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: &[[f32; 3]]) -> u32 {
+    pub(super) fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: &[[f32; 3]]) -> u32 {
         // Men on the wings go for the bows.
         self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], range, if wing { 0.4 } else { 1.0 }, |o, d| {
             // Who stands in high grass is seen only from close by.
