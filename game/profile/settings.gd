@@ -2,7 +2,7 @@ class_name Settings
 ## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
 
 const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
-const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks", "cheats", "blood", "fps", "frames", "shake", "run_toggle"]
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks", "cheats", "blood", "fps", "frames", "shake", "run_toggle", "updates"]
 const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
 	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5], "map": [0, 2], "frames": [0, 2], "shake": [0., 1.]}
 
@@ -24,6 +24,7 @@ static var blood := true
 static var frames := 0         # most pictures a second in battle: 0 as many as the screen shows, 1 sixty, 2 no limit
 static var fps := false        # frames per second in the corner, F3
 static var map := 1            # 0 off, 1 small, 2 large
+static var updates := true    # look for a newer version at the start
 static var old_weather := false # the weather look before the redesign
 
 
@@ -33,7 +34,7 @@ static func load() -> void:
 		for key: String in KEYS:
 			if not file.has_section_key("settings", key): continue
 			var value: Variant = file.get_value("settings", key)
-			if key in ["fullscreen", "old_weather", "marks", "cheats", "blood", "fps", "run_toggle"]: write(key, value == true)
+			if key in ["fullscreen", "old_weather", "marks", "cheats", "blood", "fps", "run_toggle", "updates"]: write(key, value == true)
 			elif value is float or value is int: write(key, value)
 	apply()
 
@@ -81,6 +82,7 @@ static func read(key: String) -> Variant:
 		"blood": return blood
 		"fps": return fps
 		"frames": return frames
+		"updates": return updates
 	return null
 
 
@@ -105,3 +107,4 @@ static func write(key: String, value: Variant) -> void:
 		"blood": blood = value
 		"fps": fps = value
 		"frames": frames = int(value)
+		"updates": updates = value

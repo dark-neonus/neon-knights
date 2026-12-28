@@ -8,6 +8,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]
 
+Updater="*res://profile/updater.gd"
 FpsMeter="*res://ui/hud/fps.gd"
 Pace="*res://profile/pace.gd"
 

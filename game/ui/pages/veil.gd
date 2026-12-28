@@ -203,6 +203,13 @@ func _settings(at: Vector2, back: Callable) -> void:
 	run.pressed.connect(func() -> void:
 		Cfg.write("run_toggle", not Cfg.run_toggle)
 		run.caption = "Switch" if Cfg.run_toggle else "Hold")
+	sheet.write("Look for updates", Vector2(505, y + 10), 27, Kit.bold)
+	var news := _button("token", "On" if Cfg.updates else "Off", Rect2(715, y, 110, 54), Callable(), 25, sheet)
+	news.toggle_mode = true
+	news.button_pressed = Cfg.updates
+	news.toggled.connect(func(on: bool) -> void:
+		news.caption = "On" if on else "Off"
+		Cfg.write("updates", on))
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)
