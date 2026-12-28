@@ -1834,6 +1834,231 @@
    "start": 16691,
    "frames": 31,
    "loop": true
+  },
+  "u19_staff_idle": {
+   "start": 16722,
+   "frames": 75,
+   "loop": true
+  },
+  "u19_staff_run": {
+   "start": 16797,
+   "frames": 22,
+   "loop": true
+  },
+  "u19_cast_throw": {
+   "start": 16819,
+   "frames": 42,
+   "loop": false
+  },
+  "u19_cast_sweep": {
+   "start": 16861,
+   "frames": 42,
+   "loop": false
+  },
+  "u19_cast_raise": {
+   "start": 16903,
+   "frames": 44,
+   "loop": false
+  },
+  "u19_cast_slam": {
+   "start": 16947,
+   "frames": 44,
+   "loop": false
+  },
+  "u19_hit_front": {
+   "start": 16991,
+   "frames": 24,
+   "loop": false
+  },
+  "u19_hit_head": {
+   "start": 17015,
+   "frames": 24,
+   "loop": false
+  },
+  "u19_hit_left": {
+   "start": 17039,
+   "frames": 24,
+   "loop": false
+  },
+  "u19_hit_right": {
+   "start": 17063,
+   "frames": 24,
+   "loop": false
+  },
+  "u19_hit_back": {
+   "start": 17087,
+   "frames": 24,
+   "loop": false
+  },
+  "u19_knockdown": {
+   "start": 17111,
+   "frames": 72,
+   "loop": false
+  },
+  "u19_death_forward": {
+   "start": 17183,
+   "frames": 73,
+   "loop": false
+  },
+  "u19_death_twist": {
+   "start": 17256,
+   "frames": 73,
+   "loop": false
+  },
+  "u19_death_thrown": {
+   "start": 17329,
+   "frames": 33,
+   "loop": false
+  },
+  "u19_death_crumple": {
+   "start": 17362,
+   "frames": 30,
+   "loop": false
+  },
+  "u20_sword_idle": {
+   "start": 17392,
+   "frames": 100,
+   "loop": true
+  },
+  "u20_run": {
+   "start": 17492,
+   "frames": 26,
+   "loop": true
+  },
+  "u20_attack_slash": {
+   "start": 17518,
+   "frames": 33,
+   "loop": false
+  },
+  "u20_attack_backhand": {
+   "start": 17551,
+   "frames": 33,
+   "loop": false
+  },
+  "u20_attack_overhead": {
+   "start": 17584,
+   "frames": 38,
+   "loop": false
+  },
+  "u20_attack_lunge": {
+   "start": 17622,
+   "frames": 36,
+   "loop": false
+  },
+  "u20_hit_front": {
+   "start": 17658,
+   "frames": 24,
+   "loop": false
+  },
+  "u20_hit_head": {
+   "start": 17682,
+   "frames": 24,
+   "loop": false
+  },
+  "u20_hit_left": {
+   "start": 17706,
+   "frames": 24,
+   "loop": false
+  },
+  "u20_hit_right": {
+   "start": 17730,
+   "frames": 24,
+   "loop": false
+  },
+  "u20_hit_back": {
+   "start": 17754,
+   "frames": 24,
+   "loop": false
+  },
+  "u20_knockdown": {
+   "start": 17778,
+   "frames": 72,
+   "loop": false
+  },
+  "u20_death_forward": {
+   "start": 17850,
+   "frames": 73,
+   "loop": false
+  },
+  "u20_death_twist": {
+   "start": 17923,
+   "frames": 73,
+   "loop": false
+  },
+  "u20_death_thrown": {
+   "start": 17996,
+   "frames": 33,
+   "loop": false
+  },
+  "u20_death_crumple": {
+   "start": 18029,
+   "frames": 30,
+   "loop": false
+  },
+  "u21_fist_idle": {
+   "start": 18059,
+   "frames": 60,
+   "loop": true
+  },
+  "u21_fist_run": {
+   "start": 18119,
+   "frames": 22,
+   "loop": true
+  },
+  "u21_cast_throw": {
+   "start": 18141,
+   "frames": 42,
+   "loop": false
+  },
+  "u21_hit_front": {
+   "start": 18183,
+   "frames": 24,
+   "loop": false
+  },
+  "u21_hit_head": {
+   "start": 18207,
+   "frames": 24,
+   "loop": false
+  },
+  "u21_hit_left": {
+   "start": 18231,
+   "frames": 24,
+   "loop": false
+  },
+  "u21_hit_right": {
+   "start": 18255,
+   "frames": 24,
+   "loop": false
+  },
+  "u21_hit_back": {
+   "start": 18279,
+   "frames": 24,
+   "loop": false
+  },
+  "u21_knockdown": {
+   "start": 18303,
+   "frames": 72,
+   "loop": false
+  },
+  "u21_death_forward": {
+   "start": 18375,
+   "frames": 73,
+   "loop": false
+  },
+  "u21_death_twist": {
+   "start": 18448,
+   "frames": 73,
+   "loop": false
+  },
+  "u21_death_thrown": {
+   "start": 18521,
+   "frames": 33,
+   "loop": false
+  },
+  "u21_death_crumple": {
+   "start": 18554,
+   "frames": 30,
+   "loop": false
   }
  },
  "units": {
@@ -2880,6 +3105,144 @@
     "u17_death_crumple"
    ],
    "source": "Quaternius (CC0) body and animations; clothes and armour generated (assets_src/units/kit), picture from two sheets made with Gemini",
+   "kit": true
+  },
+  "H-U19": {
+   "name": "Priest",
+   "race": "Human",
+   "tris": [
+    6734,
+    1878,
+    444
+   ],
+   "clips": [
+    "u19_staff_idle",
+    "u19_staff_run",
+    "u19_cast_throw",
+    "u19_cast_sweep",
+    "u19_cast_raise",
+    "u19_cast_slam",
+    "u19_hit_front",
+    "u19_hit_head",
+    "u19_hit_left",
+    "u19_hit_right",
+    "u19_hit_back",
+    "u19_knockdown",
+    "u19_death_forward",
+    "u19_death_twist",
+    "u19_death_thrown",
+    "u19_death_crumple"
+   ],
+   "states": [
+    "u19_staff_idle",
+    "u19_staff_run",
+    "u19_cast_throw",
+    "u19_cast_sweep",
+    "u19_cast_raise",
+    "u19_cast_slam",
+    "u19_hit_front",
+    "u19_hit_head",
+    "u19_hit_left",
+    "u19_hit_right",
+    "u19_hit_back",
+    "u19_knockdown",
+    "u19_death_forward",
+    "u19_death_twist",
+    "u19_death_thrown",
+    "u19_death_crumple"
+   ],
+   "source": "Generated (assets_src/units/summons.py); body and movements of the men Quaternius (CC0), adapted",
+   "kit": true
+  },
+  "H-U20": {
+   "name": "Believer",
+   "race": "Human",
+   "tris": [
+    2475,
+    1076,
+    393
+   ],
+   "clips": [
+    "u20_sword_idle",
+    "u20_run",
+    "u20_attack_slash",
+    "u20_attack_backhand",
+    "u20_attack_overhead",
+    "u20_attack_lunge",
+    "u20_hit_front",
+    "u20_hit_head",
+    "u20_hit_left",
+    "u20_hit_right",
+    "u20_hit_back",
+    "u20_knockdown",
+    "u20_death_forward",
+    "u20_death_twist",
+    "u20_death_thrown",
+    "u20_death_crumple"
+   ],
+   "states": [
+    "u20_sword_idle",
+    "u20_run",
+    "u20_attack_slash",
+    "u20_attack_backhand",
+    "u20_attack_overhead",
+    "u20_attack_lunge",
+    "u20_hit_front",
+    "u20_hit_head",
+    "u20_hit_left",
+    "u20_hit_right",
+    "u20_hit_back",
+    "u20_knockdown",
+    "u20_death_forward",
+    "u20_death_twist",
+    "u20_death_thrown",
+    "u20_death_crumple"
+   ],
+   "source": "Generated (assets_src/units/summons.py); body and movements of the men Quaternius (CC0), adapted",
+   "kit": true
+  },
+  "H-U21": {
+   "name": "Stone Thrower",
+   "race": "Human",
+   "tris": [
+    2477,
+    1072,
+    386
+   ],
+   "clips": [
+    "u21_fist_idle",
+    "u21_fist_run",
+    "u21_cast_throw",
+    "u21_hit_front",
+    "u21_hit_head",
+    "u21_hit_left",
+    "u21_hit_right",
+    "u21_hit_back",
+    "u21_knockdown",
+    "u21_death_forward",
+    "u21_death_twist",
+    "u21_death_thrown",
+    "u21_death_crumple"
+   ],
+   "states": [
+    "u21_fist_idle",
+    "u21_fist_run",
+    "u21_cast_throw",
+    "u21_cast_throw",
+    "u21_cast_throw",
+    "u21_cast_throw",
+    "u21_hit_front",
+    "u21_hit_head",
+    "u21_hit_left",
+    "u21_hit_right",
+    "u21_hit_back",
+    "u21_knockdown",
+    "u21_death_forward",
+    "u21_death_twist",
+    "u21_death_thrown",
+    "u21_death_crumple"
+   ],
+   "source": "Generated (assets_src/units/summons.py); body and movements of the men Quaternius (CC0), adapted",
    "kit": true
   }
  },
