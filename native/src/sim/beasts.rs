@@ -193,7 +193,7 @@ mod tests {
         (men[0], men[6], men[RIDER as usize], men[BEAST as usize]) = (20, 10, 14, 5);
         s.start_counts(&flag, [men, vec![0; 16]], [0, 0], 9000.0);
         let foe = s.spawn(1, 0, 500.0, 500.0, 1.0) as usize; // or the battle is over
-        for _ in 0..90 * 30 {
+        for _ in 0..130 * 30 { // until they have arrived: on the march two that meet may pass through each other
             (s.units[foe].hp, s.units[foe].stun) = (100.0, 1.0);
             s.step();
         }
