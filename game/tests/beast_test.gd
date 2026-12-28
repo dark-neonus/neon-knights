@@ -18,8 +18,8 @@ func run(args: Array) -> void:
 		p = b.sim.beast_at(0); from = Vector2(p.x, p.z) + (side * k + way * .6) * 26
 		b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x - from.x, p.z - from.y); b.player.pitch = .3; await _wait(.2); await _shot(out, race + ("_whole" if k == 1 else "_whole2"))
 	if args.size() > 2: # a dark weather: one picture of the lamps on the giant
-		p = b.sim.beast_at(0); from = Vector2(p.x, p.z) + (side + way * .6) * 24
-		b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x - from.x, p.z - from.y); b.player.pitch = .3; await _wait(.6); await _shot(out, "night_" + race)
+		p = b.sim.beast_at(0); from = Vector2(p.x, p.z) + (side + way * .6) * 46
+		b.sim.put_player(from.x, 999, from.y); b.player.yaw = atan2(p.x - from.x, p.z - from.y); b.player.pitch = .36; await _wait(.6); await _shot(out, "night_" + race)
 		print("BEAST %s lamps at %.2f" % [race, WorldView.firelight]); get_tree().quit(); return
 	p = b.sim.beast_at(0); b.sim.put_player(p.x + side.x * 4.5, p.y, p.z + side.y * 4.5); await _wait(.1); await _shot(out, race + "_near")
 	await _press(16, .6); var s: Dictionary = b.sim.player_state(1); var high: float = s.pos.y - b.sim.height(s.pos.x, s.pos.z)

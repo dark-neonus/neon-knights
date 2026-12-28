@@ -103,7 +103,7 @@ impl Sim {
             self.place_ladder(u.team, &u.pos.clone(), 9.0);
         }
         if u.mount != 0 {
-            self.tower_key(&mut u, input.jump, input.crouch);
+            self.tower_key(&mut u, input.jump, input.jump || input.crouch);
         }
         let used = input.horse && !self.player.horse && u.kind != RIDER && self.handle(&mut u);
         // With the reins in his hands he neither shoots nor walks about.

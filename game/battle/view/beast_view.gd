@@ -11,9 +11,10 @@ const LAMPS := {
 	"N": {colour = Color(.36, 1, .42), at = [["belly", Vector3(.49, 1.51, -.34), true], ["belly", Vector3(-.49, 1.51, -.83), true], ["belly", Vector3(0, 1.58, -.82), false]]},
 }
 const LAMP_LAYER := 1 << 10 # a render layer that only the giants have: their lamps light them, not the ground, grass or men
-const LAMP_RANGE := 8.0
+const LAMP_RANGE := 11.0
 const LAMP_NEAR := 100.0 # further off the glow of windows and lanterns is enough
 const LAMPS_MOST := 12
+const LAMPS_POWER := 9.0 # in a dark night; the hides are nearly black
 const TEAMS := [Color(.064, .116, .250), Color(.250, .050, .042)]
 var _all := {} # number of the unit -> Beast
 var _spare: Array[Beast] = [null, null] # one of each team, made before the battle: loading a model stops the picture
@@ -76,7 +77,7 @@ class Beast:
 			lamps[i].visible = k > .01
 			if k <= .01: continue
 			lamps[i].global_position = root.global_transform * _moves.carried(_at[i][0], _at[i][1])
-			lamps[i].light_energy = k * 2.5 * (1.0 + (.14 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .05 * sin(t * 23.0 + i) if _at[i][2] else 0.0))
+			lamps[i].light_energy = k * LAMPS_POWER * (1.0 + (.14 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .05 * sin(t * 23.0 + i) if _at[i][2] else 0.0))
 
 	## Seen from close by: skin in full size, folds and fur, shine.
 	static func look(lib: UnitLibrary) -> ShaderMaterial:
