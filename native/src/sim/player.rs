@@ -175,7 +175,7 @@ impl Sim {
                 let (sy, cy, sp, cp) = (u.yaw.sin(), u.yaw.cos(), input.pitch.sin(), input.pitch.cos());
                 let from = [u.pos[0] + sy * 0.5, u.pos[1] + 0.86 * def.tall + if riding { SADDLE } else { 0.0 }, u.pos[2] + cy * 0.5];
                 let (mult, grade) = (self.player.mult, if self.player.mult > 1.0 { 2 } else if p < 0.4 { 0 } else { 1 });
-                self.arrows.push(Arrow { pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, grade, damage: mult * def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, from: from[1], blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt, through: 0 });
+                self.arrows.push(Arrow { flame: false, pos: from, prev: from, vel: [sy * cp * v, sp * v, cy * cp * v], team: u.team, grade, damage: mult * def.damage * if fire { 0.6 + 0.6 * p } else { PLAYER_ARROW * if bolt { 1.0 } else { 0.5 + 1.3 * p } }, life: 6.0, by: i as u32, fire, from: from[1], blast: if u.kind == FIRE_MAGE { MAGE_FIRE[0] } else { BLAST * self.ember() }, pierce: bolt, through: 0 });
                 self.tell(if fire { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
             } else {
                 u.strike = 0.16;

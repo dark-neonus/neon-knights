@@ -48,6 +48,12 @@ impl Woods {
         }
     }
 
+    /// Middle and radius of a crown of a tree (not a low bush) within `near` of the place.
+    pub fn crown_near(&self, x: f32, z: f32, near: f32) -> Option<([f32; 3], f32)> {
+        let c = cell(x, z);
+        self.cells.get(&c)?.iter().find(|s| s.crown && s.h > 1.2 && (s.at[0] - x).hypot(s.at[2] - z) < s.r + near).map(|s| (s.at, s.r))
+    }
+
     /// On the way from `a` to `b`: where the first trunk stands, from 0 to 1, and how many crowns are entered before it.
     pub fn meets(&self, a: [f32; 3], b: [f32; 3]) -> (Option<f32>, u32) {
         let mut leaves = 0;

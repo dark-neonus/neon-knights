@@ -45,7 +45,7 @@ const FLARE: f32 = 1.4;
 /// Light on the field. Set by the game at every start, so none of it is saved.
 #[derive(Default)]
 pub struct Light {
-    dark: f32,
+    pub(super) dark: f32,
     /// Grey picture `side` x `side`, repeated every `metres`, 255 is full shadow; moved by `offset`.
     clouds: Vec<u8>,
     side: usize,
@@ -183,6 +183,14 @@ impl Sim {
         for a in self.arrows.iter().filter(|a| a.fire) {
             stamp(&mut l.glow, l.n, a.pos[0], a.pos[2], FIREBALL);
         }
+        let fires: Vec<_> = self.fire_light().collect();
+        for (p, r) in fires {
+            stamp(&mut self.light.glow, self.light.n, p[0], p[2], r);
+        }
+        for a in self.arrows.iter().filter(|a| a.flame) {
+            stamp(&mut self.light.glow, self.light.n, a.pos[0], a.pos[2], 5.0);
+        }
+        let l = &mut self.light;
         for z in self.magic.zones.iter().filter(|z| z.skill as usize == magic::RAIN) {
             stamp(&mut l.glow, l.n, z.at[0], z.at[2], z.size + 6.0);
         }

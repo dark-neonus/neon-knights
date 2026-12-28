@@ -153,7 +153,9 @@ impl Sim {
                     Act::Trample(to, dir) => self.trample(i, to, dir),
                     Act::Shoot(to) => {
                         let t = self.units[to as usize];
-                        self.shoot(&u, &t, &def, i);
+                        if self.shoot(&u, &t, &def, i) {
+                            self.units[i as usize].cooldown *= fire::RELOAD;
+                        }
                         self.warn(to, &u);
                         self.tell(if u.kind == FIRE_MAGE { What::Cast } else { What::Shoot }, u.pos, u.kind as f32, u.team as f32);
                     }

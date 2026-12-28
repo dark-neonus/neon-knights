@@ -281,7 +281,7 @@ impl Sim {
         }
     }
 
-    pub(super) fn shoot(&mut self, u: &Unit, t: &Unit, def: &UnitDef, by: u32) {
+    pub(super) fn shoot(&mut self, u: &Unit, t: &Unit, def: &UnitDef, by: u32) -> bool {
         let from = self.bow(u, t, def);
         let high = if u.deck != NONE || t.kind == BEAST { self.opening(u, t, def, u.kind) } else { None };
         let (dx, dz) = (t.pos[0] - from[0], t.pos[2] - from[2]);
@@ -294,7 +294,9 @@ impl Sim {
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
         let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
+        let flame = self.lights_arrow(u);
         self.arrows.push(Arrow {
+            flame,
             pos: from,
             prev: from,
             from: from[1],
@@ -309,6 +311,7 @@ impl Sim {
             through: 0,
             grade: 1,
         });
+        flame
     }
 
     pub(super) fn step_arrows(&mut self, terrain: &Terrain) {
@@ -337,6 +340,9 @@ impl Sim {
                 // Trunks stop every shot; every crown of leaves lets one in four through. Fire bursts at trunks only.
                 let (stem, leaves) = terrain.woods.meets(old, a.pos);
                 if !a.fire && (0..leaves).any(|_| self.rand() >= CROWN_PASS) {
+                    if a.flame && self.rand() < 0.15 {
+                        self.catch_tree(a.pos[0], a.pos[2], 1.5);
+                    }
                     return false;
                 }
                 let wall = match stem {
@@ -368,6 +374,8 @@ impl Sim {
                     let mage = a.blast < BLAST;
                     self.tell(What::Blast, a.pos, a.blast, a.team as f32);
                     self.burst(a.pos, a.blast, a.damage, a.team, a.by, Some(if mage { [MAGE_FIRE[1], MAGE_FIRE[2]] } else { [BURN, BURN_HARM] }));
+                    self.ignite(a.pos, 3);
+                    self.catch_tree(a.pos[0], a.pos[2], a.blast.min(3.0));
                     return false;
                 }
                 // Battlements stop every second arrow.
@@ -388,6 +396,9 @@ impl Sim {
                     if a.by == self.player.id {
                         self.player.grade = if head { 4 } else { a.grade };
                     }
+                    if a.flame {
+                        self.singe(hit as usize, a.by);
+                    }
                     self.hurt(hit as usize, a.damage * through * height * if head { HEADSHOT } else { 1.0 }, Some(a.prev), a.by);
                     if own_shot(a, &self.player) && self.gifted(places::PIERCE) {
                         (a.through, a.damage) = (hit + 1, a.damage * 0.8);
@@ -396,10 +407,26 @@ impl Sim {
                     return false;
                 }
                 if wall.is_some() {
+                    if a.flame {
+                        self.land_flame(a.pos);
+                    }
                     return false;
                 }
             }
-            a.life > 0.0 && a.pos[1] > if !self.solid.is_empty() { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) }
+            let ground = if !self.solid.is_empty() { terrain.height(a.pos[0], a.pos[2]) } else { terrain.cover(a.pos[0], a.pos[2]) };
+            if a.life > 0.0 && a.pos[1] > ground {
+                return true;
+            }
+            if a.life > 0.0 && !a.fire {
+                let at = [a.pos[0], terrain.height(a.pos[0], a.pos[2]), a.pos[2]];
+                if self.stuck.len() < 256 {
+                    self.stuck.push([at[0], at[1], at[2], a.vel[0], a.vel[1], a.vel[2]]);
+                }
+                if a.flame {
+                    self.land_flame(at);
+                }
+            }
+            false
         });
         self.arrows = arrows;
         self.shot = false;
