@@ -14,6 +14,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Shift switches running on and off; the settings offer holding it as before.
 - Flying is a plain control of the hero (Y), no longer a skill.
 - Battle setup: first the kind of battle, then only the maps that fit it. Units stand in framed groups.
+- Two new spells known to every hero: Healing Light gives back 45% of your health and 25% to comrades around you; Swiftness doubles your pace for six seconds.
+- Lanterns and windows of the giants light them in the dark.
 - Pikemen form a shield wall whenever enemies are near, and stand beside a player who blocks as a pikeman.
 - Sword and other blades hit the man at the crosshair first.
 - A click a little before you are ready is kept. Quick blows in rhythm chain, the third is much stronger and sweeps; hurried clicking does less.
@@ -39,6 +41,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Castle Defence ends: camps no longer send besiegers new men without end, and in other battles their gifts are limited.
 - Darkness hides men from soldiers and heroes led by the computer as it does from you.
 - Walls stand four times as much, gates twice; engines and beasts do double harm to them, so fireballs no longer open a castle quickly.
+- Soldiers go round deep water by bridges and fords when the way is not much longer.
+- The marks that show where a blow came from are red for every people; for the necropolis they were green and hard to understand.
 - Flyers can no longer pass through the roof of a cave into the mountain.
 - Bowmen on walls look all round, lean out, shoot at giants and move to the side that is attacked.
 - The spider takes half as many steps at the same pace, and all giants turn more slowly.

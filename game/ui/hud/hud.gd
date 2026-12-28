@@ -68,6 +68,7 @@ var head_left := 0.
 var top_key := 0
 var edge_amount := 0.
 var trail := 1.        # health bar part that was just lost
+const HARM := Color("8c0a05")
 var hurt_flash := 0.
 var hit_left := 0.
 var glint_left := 0.          # the charge is full
@@ -140,9 +141,9 @@ func set_race(new_race: String) -> void:
 	chart.race = race
 	for team in 2: _dye(fills["score%d" % team], [Kit.DYE[team].darkened(.6), Kit.DYE[team].lightened(.25)], 3)
 	fills.score0.material.set_shader_parameter("flip", 1.)
-	aim.material.set_shader_parameter("blood", skin.blood)
+	aim.material.set_shader_parameter("blood", HARM) # red for every people: green marks said nothing
 	aim.material.set_shader_parameter("full", skin.accent)
-	edge.material.set_shader_parameter("color", Color(skin.blood).darkened(.45))
+	edge.material.set_shader_parameter("color", HARM.darkened(.45))
 	for m in marks:
 		if m.has("flag"): m.node.texture = Kit.pic(race, "flag")
 	_place()
@@ -385,7 +386,7 @@ func _process(delta: float) -> void:
 	mat.set_shader_parameter("glint", glint_left / .25)
 	mat.set_shader_parameter("kill", 1. if kill_left > 1. else 0.)
 	mat.set_shader_parameter("hurt_angles", hurt_angles)
-	mat.set_shader_parameter("hurt_alphas", (hurt_left / .7).min(Vector4.ONE))
+	mat.set_shader_parameter("hurt_alphas", (hurt_left / .7).min(Vector4.ONE) * (1. - book.open))
 	if order_left > 0.:
 		order_left -= delta
 		order_line.modulate.a = clampf(minf(order_left / .5, (ORDER_TIME - order_left) / .2), 0., 1.)
