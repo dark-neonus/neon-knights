@@ -6,6 +6,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform vec3 team_a : source_color = vec3(0.030, 0.140, 0.38);
 uniform vec3 team_b : source_color = vec3(0.38, 0.024, 0.020);
 uniform vec3 chill : source_color = vec3(0.45, 0.72, 1.0);
+instance uniform float shine = 1.0; // see soldier.gdshader
 uniform vec3 pale : source_color = vec3(0.62, 0.90, 0.84);
 varying flat vec3 team;
 varying flat vec3 state; // hit, dead, frozen
@@ -39,7 +40,7 @@ void fragment() {
 	vec3 c = pale * (0.16 + 0.62 * light * COLOR.r);
 	c = mix(c, team * (0.5 + 1.6 * light) + pale * 0.06, dye * 0.85);
 	c = mix(c, chill * 0.8, state.z * 0.7);
-	c += pale * (0.95 * rim + 0.10 * mist) + t.rgb * UV2.y * (UV2.y > 0.9 ? 1.6 : 0.0);
+	c += pale * (0.95 * rim + 0.10 * mist) * mix(0.6, 1.0, shine) + t.rgb * UV2.y * (UV2.y > 0.45 ? 1.6 : 0.0) * shine;
 	float black = (1.0 - smoothstep(0.008, 0.03, light)) * (1.0 - dye); // mourning cloth stays black, only its outline shines
 	c = mix(c, t.rgb + pale * (0.30 * rim + 0.012), black);
 	float solid = 1.0 - step(0.02, abs(UV2.y - 0.1)); // faces: their own planes of light and shade, hardly see-through
@@ -47,7 +48,7 @@ void fragment() {
 	ALBEDO = mix(c, vec3(1.0, 0.35, 0.3), state.x * 0.5);
 	float hem = smoothstep(0.02, 0.95, at.x);
 	float dark = 1.0 - smoothstep(0.02, 0.10, light); // eyes and mouth stay deep
-	ALPHA = clamp((0.30 + 0.16 * mist * hem + 0.60 * rim + 0.45 * dark + 0.12 * dye) * hem + step(0.9, UV2.y) * 0.5 * hem + 0.35 * black * hem, 0.0, 0.94) * (1.0 - 0.55 * state.y);
+	ALPHA = clamp((0.30 + 0.16 * mist * hem + 0.60 * rim + 0.45 * dark + 0.12 * dye) * hem + step(0.45, UV2.y) * 0.5 * hem + 0.35 * black * hem, 0.0, 0.94) * (1.0 - 0.55 * state.y);
 	ALPHA *= 1.0 - 0.38 * black * thin; // the mourner's skirt and sleeves let more through
 	ALPHA = mix(ALPHA, 0.95 * (1.0 - 0.55 * state.y), solid);
 	ALPHA *= smoothstep(0.6, 1.0, length(VERTEX)); // a ghost that walks through the player does not veil his view

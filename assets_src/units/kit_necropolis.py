@@ -699,6 +699,15 @@ def banner(mat="banner_sk", x=.17, top=2.55):
     return [P.free(keep(p), .45) for p in ps]
 
 
+def grave_lamp(at, r=.06):
+    """A green lantern on a leader's banner; at every level."""
+    at = np.asarray(at, float)
+    ps = [lit(K.revolve([(.001, -r), (r * .75, -r * .4), (r * .75, r * .4), (.001, r)], at, "glow", K.n(6, 5, 4), w="spine_03"), .85),
+          K.revolve([(.001, r * 1.9), (r, r * .85)], at, "iron", K.n(6, 5, 4), w="spine_03", caps=(True, False)),
+          K.revolve([(r * .8, -r * .85), (.001, -r * 1.4)], at, "iron", K.n(6, 5, 4), w="spine_03", caps=(False, True))]
+    return [P.free(keep(p), .45) for p in ps]
+
+
 def iron_crown(r=.118, y=.125, h=.13, n=9, mat="iron", w="Head", front=0.0):
     """front: how much shorter the spikes over the brow are."""
     ps = [P.ring(mat, r, y, .012, w=w)]
@@ -740,7 +749,7 @@ def u13():
         small = [{**p, "v": (p["v"] - (0, 1.75, 0)) * .42 + (0, 1.0, .185)} for p in P.skull(eyes=False, k=1.0)]
         ps += [{**p, "w": np.tile(np.eye(len(BONES))[IDX["pelvis"]], (len(p["v"]), 1))} for p in small]
         ps.append(K.tube([(x, 1.04 - .05 * (1 - (x / .16) ** 2), .165) for x in np.linspace(-.16, .16, 7)], .012, "iron", 4, w="pelvis"))
-    ps += banner(x=.22, top=2.62)
+    ps += banner(x=.22, top=2.62) + grave_lamp((.19, 2.86, -.34))
     ps.append(P.free(keep(P.kitted(S.place(bone_bow(max(K.lod, 1)), ON_BACK, "spine_03"))), .4))
     sword = P.blade(.96, .066, .34, .24, "silver", .14, 13)
     return ps + [P.weapon(sword), P.weapon(S.box((.028, .46, .012), "glow", (0, .46, 0)))]
@@ -751,7 +760,7 @@ def u13_rider():
     ps = P.plate_legs(heavy=.004) + P.plate_arms(heavy=.004) + P.cuirass(th=.036) + P.tassets(n=2)
     ps += P.pauldron("l", 1.3, 3, 3, long=.08) + P.pauldron("r", 1.3, 3, 3, long=.08)
     ps += tabard(.60, seed=83, back=False) + P.cloak("cloth_t", "cloth_t", .72, top=.23, wide=.36, z0=-.23, z1=-.42, tear=.16, seed=84)
-    ps += P.part(P.skull(k=1.16)) + iron_crown(.118, .155, .22, 9, "silver") + organ_pipes() + banner(x=.22, top=2.62)
+    ps += P.part(P.skull(k=1.16)) + iron_crown(.118, .155, .22, 9, "silver") + organ_pipes() + banner(x=.22, top=2.62) + grave_lamp((.19, 2.86, -.34))
     sword = P.blade(.96, .066, .34, .24, "silver", .14, 13)
     return ps + [P.weapon(sword), P.weapon(S.box((.028, .46, .012), "glow", (0, .46, 0)))]
 
@@ -1384,6 +1393,8 @@ def vampire_man():
             for y in (1.06, 1.15, 1.24):
                 ps.append(K.ball((q * .045, y, P_front(.045, y) + .056), .011, .011, .008, "bronze", 6, 3, w="spine_02"))
     ps += gauntlets("pale", True)
+    for q in (-1, 1):  # his eyes burn red
+        ps.append(P.free(lit(K.ball(HEAD + (q * .034, .024, .074), .014, .010, .012, "blood", K.n(6, 5, 4), 3, w="Head"), 1.0), .9))
     ps += M.belt(.99, .034, "leather", .05, "bronze")
     ps += [P.panel(a0, a1, 1.02, .36, (.165, .15), (.27, .25), "velvet", .07, 141 + i, most=.6, folds=.022) for i, (a0, a1) in enumerate(((.6, 1.75), (1.75, 3.14), (3.14, 4.53), (4.53, 5.68)))]
     for s, q in SIDES:  # turned-up collar points
@@ -1393,7 +1404,7 @@ def vampire_man():
         for i, (y0, y1, w_) in enumerate(((1.30, 1.49, .045), (1.39, 1.52, .058))):
             rows = [[(x * w_ * (.5 + .5 * t), y0 + (y1 - y0) * t - .035 * (1 - abs(x)) * (1 - t), P_front(x * w_, y0 + (y1 - y0) * t) + .060 + i * .008) for x in np.linspace(-1, 1, K.n(7, 4))] for t in (1, .5, 0)]
             ps.append(K.cloth(rows, "wax", out=(0, 0, 1), w="spine_03", gap=.004))
-        ps.append(K.ball((0, 1.475, P_front(0, 1.475) + .085), .017, .022, .012, "blood", 8, 5, w="spine_03"))
+        ps.append(lit(K.ball((0, 1.475, P_front(0, 1.475) + .085), .022, .028, .015, "blood", 8, 5, w="spine_03"), .8))
     return ps
 
 

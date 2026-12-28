@@ -946,9 +946,9 @@
    "name": "Vampire",
    "race": "Necropolis",
    "tris": [
-    7435,
-    2289,
-    666
+    7457,
+    2313,
+    652
    ],
    "clips": [
     "fly_idle",

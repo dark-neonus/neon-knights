@@ -23,6 +23,7 @@ var sounds := Sounds.new()
 var effects := Effects.new()
 var flames := Flames.new() # on men who burn
 var engines := EnginesView.new()
+var lamps := Lamps.new() # light of the glowing kinds by night
 var sites := SitesView.new()
 var _sites: Array = [] # places.rs, ten times a second
 var bot: Object # plays by itself in tests
@@ -74,7 +75,7 @@ func _ready() -> void:
 		sim.set_tower(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("tower", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); sites.build(sim); add_child(sites); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); sites.build(sim); add_child(sites); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -212,7 +213,7 @@ func _process(dt: float) -> void:
 	t.append(Time.get_ticks_usec())
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look()
-	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK)
+	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)

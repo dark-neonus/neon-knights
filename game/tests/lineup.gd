@@ -16,9 +16,11 @@ func _ready() -> void:
 			var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.mesh = lib.mesh(id, int(OS.get_environment("LOD"))) if p.size() < 4 else lib.with_bow(int(OS.get_environment("LOD"))) if p[3] == "bow" else lib.with_tool(id, p[3], int(OS.get_environment("LOD"))); m.instance_count = 1; m.custom_aabb = AABB(Vector3.ONE * -20, Vector3.ONE * 40)
 			var at := Vector3((i - (ids.size() - 1) / 2.0) * step, 0, -r * step * 1.1)
 			m.set_instance_transform(0, Transform3D(Basis(Vector3.UP, deg_to_rad(float(p[2]) if p.size() > 2 else 25.0)), at)); m.set_instance_custom_data(0, Color(c.start + mini(int(float(p[1]) * 30) if p.size() > 1 else 5, c.frames - 1), 0, 0, 0))
-			var n := MultiMeshInstance3D.new(); n.multimesh = m; n.material_override = lib.look(id)
+			var n := MultiMeshInstance3D.new(); n.multimesh = m; n.material_override = lib.look(id); n.set_instance_shader_parameter("shine", Army.glow_of(id))
 			if args.size() > 3 and i % 2 == 0: var old: ShaderMaterial = lib.look(id).duplicate(); old.shader = Shader.new(); old.shader.code = FileAccess.get_file_as_string(args[3]); n.material_override = old
 			add_child(n)
+	if OS.get_environment("NIGHT"): # moonlight
+		e.background_color = Color(.02, .03, .06); e.ambient_light_energy = .10; sun.light_energy = .12; sun.light_color = Color(.55, .65, 1.0)
 	var ground := MeshInstance3D.new(); var plane := PlaneMesh.new(); plane.size = Vector2.ONE * 400; ground.mesh = plane; var g := StandardMaterial3D.new(); g.albedo_color = Color(.24, .27, .17); g.roughness = 1; ground.material_override = g; add_child(ground)
 	var cam := Camera3D.new(); cam.fov = 24; cam.far = 2000; add_child(cam)
 	var size := get_viewport().get_visible_rect().size; var deep := rows.size() - 1; var far := maxf(wide * step / (size.x / size.y), (rows.size() * .62 + .45) * step) / 2 / tan(deg_to_rad(12.0)) * 1.04

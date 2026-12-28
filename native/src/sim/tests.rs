@@ -1203,3 +1203,14 @@ fn a_horse_gathers_speed_turns_wide_and_stops_dead_at_a_tree() {
     let walk = u.vel;
     assert!(horse::bumped(&mut u, from, walk, 1.0) && east(&u) == 0.0 && u.gait == 0.0);
 }
+
+#[test]
+fn only_lamp_bearers_and_burning_men_give_light() {
+    let mut s = battle(0);
+    s.units.clear();
+    for (kind, x) in [(0u8, 1.0), (5, 2.0), (8, 3.0), (0, 4.0)] { s.spawn(0, kind, 100.0 + x, 100.0, 0.0); }
+    s.units[3].burn = 3.0;
+    let at = [100.0, s.units[0].pos[1], 100.0];
+    let lit: Vec<f32> = s.glowers(at, 30.0, 8, 1.0).iter().map(|p| p[3]).collect();
+    assert_eq!(lit, vec![0.0, 0.0, 2.0]);
+}
