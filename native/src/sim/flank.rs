@@ -9,8 +9,8 @@ const RUNNING: f32 = 0.75;
 /// Riders: how far they look for prey, how wide they swing, how long one hunt lasts and the rest after it (seconds).
 const PREY_FAR: f32 = 160.0;
 const SWING: f32 = 35.0;
-const HUNT_TIME: u32 = 24 * 30;
-const HUNT_REST: u32 = 18 * 30;
+const HUNT_TIME: u32 = 14 * 30;
+const HUNT_REST: u32 = 25 * 30;
 /// Bowmen are open with fewer than one blade or pike within this far (m) for every two of them.
 const GUARDED: f32 = 14.0;
 /// Pikemen notice riders this near their bowmen, come from this far, and stand this far before them.
