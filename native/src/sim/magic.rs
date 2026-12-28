@@ -402,9 +402,8 @@ impl Sim {
         if self.magic.heroes[h].healing > 0.0 {
             self.magic.heroes[h].healing -= DT;
             let share = DT / HEALING[0];
-            for (j, hp) in self.comrades(id) {
-                self.heal(j, hp * share);
-            }
+            let hp = self.comrades(id)[0].1;
+            self.heal(id, hp * share);
         }
         if std::mem::take(&mut self.magic.heroes[h].flames) {
             self.tell(What::Skill, u.pos, PHOENIX as f32, 0.0);
@@ -573,8 +572,12 @@ impl Sim {
             }
             HEAL => {
                 self.magic.heroes[h].healing = HEALING[0];
-                for (j, _) in self.comrades(id).into_iter().skip(1).take(12) {
-                    self.tell(What::Skill, self.units[j as usize].pos, HEAL as f32, 1.0);
+                // Comrades are healed at once: they would walk out of its reach.
+                for (n, (j, hp)) in self.comrades(id).into_iter().skip(1).enumerate() {
+                    self.heal(j, hp);
+                    if n < 12 {
+                        self.tell(What::Skill, self.units[j as usize].pos, HEAL as f32, 1.0);
+                    }
                 }
             }
             HASTE => self.magic.heroes[h].haste = HASTY,
