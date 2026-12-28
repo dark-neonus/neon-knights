@@ -52,8 +52,8 @@ pub(super) const VOLLEY: u8 = 4;
 const HEARD: f32 = 60.0;
 const BID: [u32; 4] = [60, 60, 15, 15];
 
-/// Metres between pikemen in a closed wall.
-const PIKE_GAP: f32 = 0.9;
+/// Metres between pikemen in a closed wall: the drawn width of their shields (people, elves, dead), so that the edges touch.
+pub(super) const PIKE_GAP: [f32; 3] = [0.85, 0.62, 0.7];
 
 /// Men side by side in a battle line.
 fn abreast(all: u32) -> u32 {
@@ -231,7 +231,7 @@ impl Sim {
             // The last line stands in the middle too.
             let full = wide.min(all - line * wide);
             // A line that begins with pikemen closes its shields.
-            let close = if s.form == WALL && line * wide < tally[k].2[0] { PIKE_GAP } else { gap[0] };
+            let close = if s.form == WALL && line * wide < tally[k].2[0] { PIKE_GAP[self.races[s.team as usize] as usize % 3] } else { gap[0] };
             let mut across = (at as f32 - (full - 1) as f32 * 0.5) * close;
             let ranks = matches!(s.form, WALL | LINE);
             if line == 2 && ranks {
@@ -441,10 +441,13 @@ impl Sim {
         let (f, side) = (s.face, (s.face.1, -s.face.0));
         // A little ahead of where the captain is now, or the line trails behind him.
         let at = (c.pos[0] + c.vel[0] * 0.4 + f.0 * u.place[1] + side.0 * u.place[0], c.pos[2] + c.vel[1] * 0.4 + f.1 * u.place[1] + side.1 * u.place[0]);
-        if (at.0 - u.pos[0]).hypot(at.1 - u.pos[2]) < 0.35 {
+        // A pikeman in the wall takes his place to the hand's breadth, slowing down as he comes to it.
+        let closing = u.kind == PIKEMAN && s.form == WALL;
+        let off = (at.0 - u.pos[0]).hypot(at.1 - u.pos[2]);
+        if off < if closing { 0.06 } else { 0.35 } {
             return Some([0.0; 2]);
         }
-        self.straight(u, at, f32::MAX)
+        self.straight(u, at, f32::MAX).map(|v| if closing { v.map(|v| v * (off * 2.0).min(1.0)) } else { v })
     }
 
     /// The captain's own way: he waits for stragglers, and leads the line at the nearest enemy.
