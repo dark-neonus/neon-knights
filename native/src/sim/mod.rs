@@ -24,6 +24,7 @@ pub mod champion;
 mod flyers;
 pub mod probe;
 mod combat;
+mod flank;
 pub mod groups;
 mod grid;
 mod horse;
@@ -131,6 +132,9 @@ const REINS: f32 = 2.0;
 const THROW: f32 = 11.0;
 /// Fire of a mage: radius, seconds, harm per second.
 const MAGE_FIRE: [f32; 3] = [4.0, 4.0, 4.5];
+/// In a crowd: men nearest a mage's fireball who take all of it, and what the others take.
+const MAGE_FULL: usize = 3;
+const MAGE_REST: f32 = 0.55;
 /// Breath of ice, vines or fear: freezes up to the first distance, slows up to the second; seconds of both.
 const CHILL: [f32; 4] = [12.0, 20.0, 3.0, 5.0];
 /// The widest blast of a common soldier.
@@ -488,6 +492,10 @@ struct Squad {
     ride: (f32, f32),
     ride_end: u32,
     rest: u32,
+    /// Riders hunting open bowmen, see flank.rs: 0 no, 1 swinging round, 2 at them. Pikemen: where they cover their own and which way the line runs.
+    stalk: u8,
+    cover: (f32, f32),
+    across: (f32, f32),
     /// The hero's order, see groups.rs, until this tick, and where he looked as he gave it.
     bid: u8,
     until: u32,
@@ -776,6 +784,8 @@ pub struct Sim {
     yards: Vec<Vec<(f32, f32)>>,
     /// The side without a castle, and the places around the enemy's one where its men wait.
     camps: Option<(u8, Vec<(f32, f32)>)>,
+    /// Where the player's side begins when it starts before its base; used in the first second only.
+    muster: Option<(f32, f32)>,
     /// Ways ordered by the commanders.
     ways: Vec<eyes::Way>,
     /// A gate has fallen, the ways must be weighed again.
@@ -882,6 +892,7 @@ impl Sim {
             holes: vec![],
             yards: vec![],
             camps: None,
+            muster: None,
             ways: vec![],
             turned: false,
             magic: Default::default(),

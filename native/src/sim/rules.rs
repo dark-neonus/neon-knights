@@ -64,9 +64,12 @@ impl Sim {
         self.bring_engines(&flags);
         let mut squads = vec![];
         self.squad_kind.clear();
+        let head = self.head_start(counts.iter().map(|c| c.iter().sum::<u32>()).max().unwrap_or(0));
+        let ahead = |s: &Sim, p: (f32, f32), t: usize| if head[t] == (0.0, 0.0) { p } else { s.footing((p.0 + head[t].0, p.1 + head[t].1)).unwrap_or(p) };
+        self.muster = (head[0] != (0.0, 0.0)).then(|| ahead(self, self.base[0], 0));
         for team in 0..2u8 {
             // They wait in many places, squad by squad.
-            let homes = self.homes(team);
+            let homes: Vec<(f32, f32)> = self.homes(team).into_iter().map(|p| ahead(self, p, team as usize)).collect();
             // Around and inside a castle one squad after the other takes the next place.
             let step = if !self.owners.is_empty() { 1 } else if homes.len() % 7 == 0 { 5 } else { 7 };
             let home = |k: usize| homes[k * step % homes.len()];
@@ -85,6 +88,7 @@ impl Sim {
                     // He belongs to no squad, see champion.rs.
                     if count > 0 {
                         let p = self.camps.as_ref().filter(|c| c.0 == team).map_or(base[1], |c| c.1[0]);
+                        let p = ahead(self, p, 1);
                         let id = self.spawn(team, HERO, p.0, p.1, 12.0);
                         self.crown(id);
                     }
@@ -156,6 +160,9 @@ impl Sim {
         if self.tick % 15 == 0 {
             self.lead(&mut m);
             self.plan(&mut m);
+        }
+        if self.tick % 30 == 7 {
+            self.flank(&mut m);
         }
         self.step_places(&mut m);
         if self.tick % 6 == 0 {

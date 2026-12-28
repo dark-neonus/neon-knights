@@ -21,12 +21,19 @@ impl Sim {
             let (o, def) = (&units[j], &self.shape(j));
             let l = gap(o, def, at[0], at[2]);
             if o.alive && o.team != team && l < radius && at[1] > o.pos[1] - 3.0 && at[1] < o.pos[1] + 1.2 + def.tall {
-                near.push((j, damage * (1.15 - 0.6 * l / radius) * if fire.is_some() { siege::FIRE_MEN } else { 1.0 }));
+                near.push((j, damage * (1.15 - 0.6 * l / radius) * if fire.is_some() { siege::FIRE_MEN } else { 1.0 }, 1.0));
             }
         });
-        for (j, dmg) in near {
+        // A mage of the army burns the first few men as ever, the rest of a crowd less. Not the player's fire, nor a hero's.
+        if fire.is_some() && by != self.player.id && self.units.get(by as usize).is_some_and(|u| u.kind == FIRE_MAGE) {
+            near.sort_by(|a, b| b.1.total_cmp(&a.1));
+            for e in near.iter_mut().skip(MAGE_FULL) {
+                (e.1, e.2) = (e.1 * MAGE_REST, MAGE_REST);
+            }
+        }
+        for (j, dmg, share) in near {
             if let Some([time, harm]) = fire {
-                let harm = harm * self.shelter(j, by);
+                let harm = harm * share * self.shelter(j, by);
                 let u = &mut self.units[j];
                 (u.burn, u.burnt_by, u.burn_harm) = (time, by, harm);
             }
@@ -113,7 +120,7 @@ impl Sim {
         let damage = if self.units.get(by as usize).is_some_and(|u| u.team == 1 && u.kind == HERO && self.units[i].team == 0) { damage * self.might } else { damage };
         // Shots are worse for one on wings; from the wings, less reaches those below.
         let damage = damage * if self.shot && self.aloft(i) { AIR_SHOT } else if from.is_some() && (by as usize) < self.units.len() && self.aloft(by as usize) && !self.aloft(i) { AIR_DOWN } else { 1.0 };
-        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i, by) * self.rally(i, by);
+        let damage = self.sharpen(i, damage, by, from.is_some()) * self.blessing(i, by) * self.shelter(i, by) * self.rally(i, by) * self.braced(i, by, from);
         let (roll, pick) = (self.rand(), self.rand());
         let shield = self.units.get(i).map_or(1.0, |u| self.skill(u.team).guard);
         let tick = self.tick;
