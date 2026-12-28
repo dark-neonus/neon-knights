@@ -708,7 +708,10 @@ def u07():
                 shell(leg[s], "y", legc, [(y, .056), (y + .022, .050)], "bronze", n=10, round_=.3, w=own)
         shell(leg[s], "y", legc, [(.13, .038), (.20, .050), (.34, .042), (.41, .050)], "bronze", n=B.n(11, 9, 5), round_=.3, w=own)
     ps += [kept(p) for p in armour]
-    return ps + [weapon(iron_log())]
+    amber = lambda at, rx, ry, rz, w: lit(K.ball(at, rx, ry, rz, "glow", 5, 3, w=w), .8)
+    ps.append(free(kept(amber((0, 1.37, .285), .036, .045, .022, "spine_03"))))  # an amber on the breast, runes on the club
+    runes = [weapon(amber((0, y, s * r), .022, .048, .014, "hand_r")) for y, r in ((.66, .110), (1.00, .124)) for s in (-1, 1)]
+    return ps + [weapon(iron_log())] + runes
 
 
 def iron_log():
@@ -779,6 +782,7 @@ def banner():
     if K.lod < 2:
         ps.append(leaf(K, (0, 2.86, -.30), (0, 1, 0), (0, 0, 1), .20, .075, "gold", "spine_03"))
         ps += [leaf(K, (q * .235, 2.74, -.30), (q * .2, -1, 0), (0, 0, 1), .11, .045, "leaf_au", "spine_03") for q in (-1, 1)]
+    ps.append(lit(K.ball((0, 2.93, -.29), .055, .072, .055, "glow", K.n(8, 6, 4), K.n(6, 4, 3), w="spine_03"), .85))  # the banner's lamp
     return [free(keep(p)) for p in ps]
 
 
@@ -821,7 +825,7 @@ def butterfly():
                           ([(.02, -.02), (.16, -.06), (.36, -.14), (.34, -.34), (.20, -.38), (.08, -.22)], "leaf_au", -.205)):
             pts = [(q * x, y) for x, y in o][::q]
             wing = move(K.plate(pts, mat, .008, .012, curve=.5, rim="gold", back="gold", w="spine_03"), at=(0, 1.33, z))
-            ps.append(free(keep(wing), .5))
+            ps.append(free(keep(lit(wing, .22) if mat == "leaf_au" else wing), .5))  # the inner wings shine faintly
             if K.lod == 0:
                 c = V(q * .03, 1.33, z - .02)
                 ps += [free(K.tube([c, c + V(q * x * .55, y * .55, -.02), c + V(q * x * .92, y * .92, -.01)], [.007, .005, .001], "gold", 4, w="spine_03"), .5) for x, y in o[2:4]]
@@ -1357,6 +1361,8 @@ def u10():
             for path in ([(q * .052, 1.652, .001), (q * .056, 1.628, .001), (q * .044, 1.604, .001)], [(q * .046, 1.640, .001), (q * .036, 1.620, .001)],
                          ):
                 ps.append(face_line(front, path, .0009, "wood"))
+    for at, r, w in (((0, 1.385, .150), .030, "spine_03"), ((-.078, 1.765, .045), .024, "Head"), ((.070, 1.785, .030), .020, "Head"), ((.090, 1.715, -.020), .018, "Head")):
+        ps.append(free(kept(lit(K.ball(at, r, r, r * .8, "glow", 5, 3, w=w), .8))))  # lights of the wood on her breast and in her hair
     ps.append(kept(K.ball((0, 1.748, .004), .080, .052, .084, "moss", K.n(12, 9, 6), K.n(8, 6, 4), w="Head")))
     for i, a in enumerate(np.linspace(-2.0, 2.0, K.n(17, 11, 5))):  # moss, leaves and blossom lie over the hairline
         at = V(np.sin(a) * .072, 1.658 + .072 * np.cos(a), .012 + .050 * np.cos(a))
@@ -1473,6 +1479,9 @@ def u14(lod):
             for y in (.56, .66):
                 p = K.tube([(q * .25 + .065 * np.sin(a), y, -.13 + (y - .60) * .9 + .065 * np.cos(a)) for a in np.linspace(0, 2 * np.pi, K.n(10, 7))], .018, "gold", 4, w="spine_03", caps=(False, False))
                 ps.append(on(p, b.w("leg_" + s)))
+    for q in (-1, 1):  # two lanterns on the girth
+        ps.append(on(lit(K.ball((q * .45, 1.26, .26), .050, .068, .050, "glow", K.n(8, 6, 4), K.n(6, 4, 3), w="spine_03"), .85)))
+        ps.append(on(K.tube([(q * .43, 1.40, .26), (q * .45, 1.32, .26)], .008, "leather", 3, w="spine_03")))
     return ps
 
 

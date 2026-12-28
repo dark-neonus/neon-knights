@@ -9,6 +9,7 @@ pub mod siege;
 pub mod engines;
 use engines::{Engine, Stone};
 pub mod eyes;
+mod lamps;
 pub mod mind;
 pub mod magic;
 use mind::{Hole, Scheme};

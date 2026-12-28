@@ -22,6 +22,7 @@ varying flat float flash;
 varying flat float cold;
 varying flat float who;
 uniform vec3 chill : source_color = vec3(0.45, 0.72, 1.0);
+instance uniform float shine = 1.0; // how strongly the glowing parts of this kind of unit shine (army.gd)
 
 mat4 bone(int b, int row) {
 	vec4 x = texelFetch(bones, ivec2(b * 3, row), 0);
@@ -115,5 +116,5 @@ void fragment() {
 	RIM = 0.35 * open; RIM_TINT = 0.6; // light catches the outline and lifts men off the ground behind
 	float fire = UV2.y > 0.0 && COLOR.g < 0.99 ? COLOR.b : 0.0;
 	float beat = fire > 0.0 ? 0.75 + 0.45 * sin(TIME * 13.0 + who - fire * 9.0) * sin(TIME * 7.1 + who * 2.0 - fire * 5.0) : 1.0;
-	EMISSION = mix(t.rgb, t.rgb * t.rgb * 1.3, fire * 0.7) * UV2.y * 1.6 * beat * (1.0 + 0.5 * (1.0 - fire) * step(0.001, fire)); // flames, ice, eyes of the undead
+	EMISSION = mix(t.rgb, t.rgb * t.rgb * 1.3, fire * 0.7) * UV2.y * 1.6 * beat * (1.0 + 0.5 * (1.0 - fire) * step(0.001, fire)) * shine; // flames, ice, eyes of the undead
 }

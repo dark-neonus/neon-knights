@@ -2,6 +2,13 @@ class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
 const KINDS := 18 # of the simulation, see sim/mod.rs
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
+## Glow of each kind, by the number in its id: the same kinds in all three peoples have lamps to be seen by at night
+## (lamps.gd gives them real light too); on all others eyes, arrows and candles only rest faintly. Giants have their own.
+const GLOW := {"U06": 1.0, "U07": 1.0, "U08": 1.0, "U09": 1.0, "U10": 1.0, "U11": 1.0, "U13": 1.0, "U14": 1.0}
+const REST := .12
+## Corrections for one unit, so that no people is much easier to see than another.
+const GLOW_OF := {}
+static func glow_of(id: String) -> float: return GLOW_OF.get(id, GLOW.get(id.substr(2, 3), REST))
 const CHILL := {"human": Color(.45, .72, 1), "elf": Color(.12, .42, .08), "necropolis": Color(.42, .30, .62)} # what ice, vines and fear do to a man's colour
 const FLAG := """
 shader_type spatial;
@@ -36,7 +43,7 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 				var fine := lod if lod < 4 else lod - 3
 				mm.mesh = lib.mesh(id, fine) if kind < KINDS else lib.with_bow(fine) if kind == KINDS else lib.with_tool(id, tool, fine)
-				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.look(id), lod > 3, size)
+				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.look(id), lod > 3, size, glow_of(id))
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
 	var scene: Node = (load("res://assets/shared/units/X-W01.glb") as PackedScene).instantiate()
 	var src: ArrayMesh = scene.find_children("*", "MeshInstance3D", true, false)[0].mesh
@@ -48,8 +55,8 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	_show(_arrows, m, false, size)
 	for p: Vector3 in sim.places().flags: _flag(p)
 
-func _show(mm: MultiMesh, mat: Material, shadow: bool, size: float) -> void:
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat
+func _show(mm: MultiMesh, mat: Material, shadow: bool, size: float, glow := 1.0) -> void:
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.set_instance_shader_parameter("shine", glow)
 	mm.custom_aabb = AABB(Vector3(0, -40, 0), Vector3(size, 800, size)) # else it is measured anew in every frame
 	n.custom_aabb = mm.custom_aabb
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
