@@ -9,6 +9,8 @@ const LEAVE: f32 = 2.2;
 const BEHIND: f32 = 0.35;
 /// Below this share of clear sight it is dark or thick, and men are made out only from close by.
 const DIM: f32 = 0.62;
+/// In the thickest fog or storm everybody still makes out a man this far, metres.
+const THICKEST: f32 = 28.0;
 /// Seconds of rain until the ground is all mud.
 const SOAK: f32 = 180.0;
 /// Share of his speed that a rider, a great beast and a man on foot lose in it.
@@ -182,7 +184,7 @@ impl Sim {
 
     /// Metres at which a man who stands still is made out in the dark; endless in good light.
     pub(super) fn murk(&self) -> f32 {
-        if self.sight >= DIM { f32::INFINITY } else { 10.0 + 50.0 * self.sight }
+        if self.sight >= DIM { f32::INFINITY } else { (10.0 + 50.0 * self.sight).max(THICKEST) }
     }
 
     /// The same for this man: he who runs, fights, shoots or burns gives himself away, and a giant is large.
@@ -203,7 +205,7 @@ impl Sim {
 
     /// Farthest target of a shot in this weather.
     pub(super) fn aim_range(&self, reach: f32) -> f32 {
-        if self.sight >= 1.0 { reach } else { reach.min(CLEAR_AIR * self.sight) }
+        if self.sight >= 1.0 { reach } else { reach.min((CLEAR_AIR * self.sight).max(THICKEST)) }
     }
 
     /// How far a man notices enemies: he hears them too.
@@ -321,6 +323,15 @@ fn light_decides_who_is_seen() {
     s.set_lamps(&[]);
     s.units[t].kind = 12;
     assert!(far(&s) > dark, "glowing parts");
+    s.units[t].kind = 0;
+    s.set_clouds(&[255; 4], 2, 100.0, (0.0, 0.0), 1.0);
+    assert!((12.0..20.0).contains(&far(&s)), "moonless and clouded: {}", far(&s));
+    s.set_dark(0.0);
+    s.set_clouds(&[], 0, 0.0, (0.0, 0.0), 0.0);
+    for sight in [0.12, 0.2] {
+        s.set_sight(sight);
+        assert!((25.0..35.0).contains(&far(&s)) && s.aim_range(100.0) >= 25.0, "fog {sight}: {}", far(&s));
+    }
 }
 
 #[cfg(test)]

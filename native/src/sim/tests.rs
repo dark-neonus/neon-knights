@@ -83,6 +83,28 @@ fn conquest_is_won_by_empty_pool() {
     assert!(m.winner >= 0 && !m.by_score, "alive {} pool {:?}", s.alive(), m.pool);
 }
 
+/// Armies find each other in the darkest night too, and fight to an end in a comparable time.
+#[test]
+fn a_night_battle_ends() {
+    let time = |dark: f32, sight: f32| {
+        let mut s = conquest(60, 20, 1e9);
+        s.set_dark(dark);
+        s.set_sight(sight);
+        for _ in 0..30 * 60 * 30 {
+            s.step();
+            s.events.clear();
+            if s.game.as_ref().unwrap().winner >= 0 {
+                break;
+            }
+        }
+        assert!(s.game.as_ref().unwrap().winner >= 0, "no end at dark {dark}");
+        s.tick / 30
+    };
+    let (day, night) = (time(0.0, 1.0), time(1.0, 0.12)); // black night in the thickest fog
+    println!("day {day} s, night {night} s");
+    assert!(night < day * 2, "day {day} s, night {night} s");
+}
+
 /// Many small fights to the last man on every open map: none may end in a stand-off.
 #[test]
 fn no_stand_offs() {
