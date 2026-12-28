@@ -10,7 +10,13 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 
 uniform float rise = 1.0; // light of the sun or moon on the sides of the clouds
 
+#ifndef WIND_SEEN
+#define WIND_SEEN
+global uniform vec4 world_clouds; // the wind: the same that moves the shadows
+#endif
+
 float cloud_mass(vec2 p, bool fine) {
+	p -= world_clouds.xy / 150.0; // the sky is drawn as if the clouds were that high
 	float m = textureLod(noise_map, p * 0.085, 0.0).r * 0.56 + textureLod(noise_map, p * 0.27 + 0.3, 0.0).r * 0.25;
 	if (fine) m += textureLod(noise_map, p * 0.71, 0.0).r * 0.16 + textureLod(noise_map, p * 1.9 + 0.7, 0.0).g * 0.08;
 	else m += 0.12;

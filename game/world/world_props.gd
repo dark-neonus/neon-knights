@@ -48,7 +48,7 @@ func levels(id: String) -> Array[ArrayMesh]:
 		if leaf:
 			var c: Array = LEAVES[id]
 			var v := c.slice(0, 3).map(func(x: Color) -> Vector3: return Vector3(x.r, x.g, x.b))
-			mat = material("foliage", {tex = src.albedo_texture, dark = v[0], light = v[1], other = v[2], base = c[3], top = c[4], sway = 1.0 if c[4] > 3 else 2.5})
+			mat = material("foliage", {tex = src.albedo_texture, dark = v[0], pale = v[1], other = v[2], base = c[3], top = c[4], sway = 1.0 if c[4] > 3 else 2.5})
 			leaves = a
 		elif id in ["X-P07", "X-P08"]:
 			mat = _textured(src.albedo_texture, .75, Vector3(1.55, 1.42, 1.25), .35)

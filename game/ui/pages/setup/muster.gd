@@ -19,7 +19,8 @@ var counts: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()] #
 var on: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
 var equal := true
 var heroes: Array[bool] = [true, true]
-var day_cycle := false
+var day_cycle := false ## time passes
+var hour := -1.0 ## the battle begins at; -1: the hour of the weather
 
 
 func _init() -> void:
@@ -146,6 +147,7 @@ func put_into(options: Dictionary) -> void:
 	options.equal = equal
 	options.heroes = [heroes[0], heroes[1]]
 	options.day_cycle = day_cycle
+	options.hour = hour
 
 
 func save(choice: Dictionary) -> void:
@@ -157,6 +159,7 @@ func save(choice: Dictionary) -> void:
 	file.set_value("army", "equal", equal)
 	file.set_value("army", "heroes", heroes)
 	file.set_value("army", "day_cycle", day_cycle)
+	file.set_value("army", "hour", hour)
 	var err := file.save(path)
 	if err != OK: push_warning("Setup not saved: " + error_string(err))
 
@@ -185,3 +188,5 @@ func load(choice: Dictionary, allowed: Dictionary) -> void:
 	var h: Variant = file.get_value("army", "heroes", 0)
 	if h is Array and h.size() == 2: heroes.assign([h[0] == true, h[1] == true])
 	day_cycle = file.get_value("army", "day_cycle", false) == true
+	var at: Variant = file.get_value("army", "hour", -1.0)
+	if at is float and at < 24.0: hour = at

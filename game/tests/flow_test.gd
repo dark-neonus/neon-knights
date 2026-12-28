@@ -27,7 +27,7 @@ func run(main: Node, folder: String) -> void:
 	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
 	await _shot("setup")
 	await _armies()
-	await _click("Day and night"); await _wait(.2)
+	await _click("Time passes"); await _wait(.2)
 	await _click("To battle"); await _wait(4.0)
 	var b: Battle = _main._scene as Battle
 	_check("battle runs", b != null)

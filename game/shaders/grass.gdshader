@@ -12,6 +12,7 @@ uniform float tall = 0.0; // 1: only the high grass a man can hide in
 varying vec3 tone;
 varying vec3 up;
 
+#include "res://shaders/cloud.gdshaderinc"
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	vec3 local = VERTEX - o;
@@ -59,7 +60,8 @@ void vertex() {
 	petal = mix(petal, r.w < 0.4 ? vec3(0.62, 0.85, 1.0) : (r.w < 0.75 ? vec3(1.0, 0.78, 0.25) : vec3(0.72, 0.45, 1.0)), elf);
 	tone = mix(tone, petal, flower * step(0.9, UV.y));
 	tone = mix(tone, vec3(0.80, 0.84, 0.90), snow * (0.35 + 0.45 * UV.y));
-	tone *= shade_of_clouds(p, TIME) * (1.0 - 0.50 * mask.a) * mix(0.40, 1.0, pow(ground_facts(p).r, 1.5));
+	tone *= (1.0 - 0.50 * mask.a) * mix(0.40, 1.0, pow(ground_facts(p).r, 1.5));
+	cloud = cloud_over(vec3(p.x, 0.0, p.y));
 }
 
 void fragment() {
@@ -67,4 +69,5 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	// Lit like the ground it stands on, so it melts into the meadow.
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+	LIT(0.0, 0.0, vec3(0.0));
 }

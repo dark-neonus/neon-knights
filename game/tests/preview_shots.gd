@@ -26,7 +26,7 @@ func _map(dir: String, map: String, race: String, weathers: PackedStringArray) -
 		at = mid + (Vector3(s * .10, s * .12, s * .46) if map == "L01" else Vector3(s * .16, s * .13, s * .56)); to = mid + Vector3(0, 8, -s * (.05 if map == "L01" else .02))
 	cam.position = at; cam.look_at(to)
 	for w in weathers:
-		view.set_weather(w)
+		view.hour = WeatherPresets.default_hour(w); view.set_weather(w)
 		for i in 50: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img := screen.get_texture().get_image()

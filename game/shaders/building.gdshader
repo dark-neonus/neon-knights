@@ -8,6 +8,11 @@ uniform float wet = 0.0;
 uniform float snow = 0.0;
 instance uniform vec3 team : source_color = vec3(0.15, 0.35, 0.82);
 
+#include "res://shaders/cloud.gdshaderinc"
+void vertex() {
+	cloud = cloud_over((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
+
 void fragment() {
 	vec4 t = texture(atlas, UV);
 	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
@@ -20,4 +25,5 @@ void fragment() {
 	EMISSION = texture(glow, UV).rgb * glow_strength + t.rgb * vec3(1.0, 0.45, 0.18) * (1.0 - COLOR.a) * 5.0; // firelight in towers is baked in the alpha
 	ROUGHNESS = 0.9 - 0.35 * wet;
 	SPECULAR = 0.25;
+	LIT(SPECULAR, 0.0, vec3(0.0));
 }
