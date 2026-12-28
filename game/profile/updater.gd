@@ -141,6 +141,9 @@ func check() -> void:
 	var p: Dictionary = about.get("platforms", {}).get(platform().key, {})
 	_files = p.get("files", [])
 	if newer(str(about.get("minimum", "0.0.0")), mine): _files = [] # too old to be updated in place
+	for f: Variant in _files: # parts that did not change stay with the release they came with
+		if f is Dictionary and local == "" and not _urls.has(str(f.get("asset"))) and not parse(str(f.get("from"))).is_empty() and safe_name(str(f.get("asset"))):
+			_urls[str(f.asset)] = FILES_FROM + str(f.from) + "/" + str(f.asset)
 	for f: Variant in _files:
 		if not (f is Dictionary and safe_name(str(f.get("name"))) and _urls.has(str(f.get("asset"))) and int(f.get("size", 0)) > 0 and str(f.get("sha256")).length() == 64):
 			_files = []

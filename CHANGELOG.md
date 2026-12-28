@@ -2,7 +2,7 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
-## Unreleased (0.9.0)
+## 0.9.0 (2026-12-28)
 
 ### Added
 - Time of day is chosen apart from the weather, in 24-hour form, and may stand still or pass. Dawn and dusk are long and different for each weather. A small clock on the screen shows the time.
@@ -20,12 +20,14 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - By night the same seven kinds in every army carry glowing parts and light those beside them.
 - Finer surfaces on all soldiers: woven cloth, hammered metal, leather, bark and bone, with shade in the folds.
 - `scripts/balance.py`: battles without pictures search the numbers of the game for a fair balance by themselves (docs/BALANCE.md).
+- The game updates itself: when a newer version is out, the title page offers it. A version that does not start is undone. "Look for updates" in the settings switches it off.
 - New war machines. Undead: Grave Hurler, Bell Tower, Chapel Hearse. Elves: Antler Catapult, Dead Oak, Stag Ram.
 
 ### Changed
 - Shots hurt whoever flies twice as much, and flyers hurt men on the ground half as much.
 - Commanders no longer fight over the middle of the field for ever in a war of two castles: they march round it to storm the enemy's castle.
 - First-person arms of seven units match their new look.
+- Battles of ten thousand run about a third faster.
 
 ## 0.8.0 (2026-12-28)
 
