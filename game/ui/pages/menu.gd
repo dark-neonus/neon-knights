@@ -9,6 +9,7 @@ const Muster := preload("res://ui/pages/setup/muster.gd")
 const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
+const UpdateSheet := preload("res://ui/pages/update.gd")
 # Everything that is built; all else is shown locked.
 const AVAILABLE := ["human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
@@ -142,6 +143,13 @@ func _title_page() -> void:
 	version.size = Vector2(400, 30)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_put(version, Vector2(1490, 1034))
+	var offer := func() -> void:
+		if page != "title" or Updater.state == "quiet" or stage.has_node("Offer"): return
+		_button("sign", "Version %s is ready" % Updater.version, Rect2(1390, 900, 500, 120), UpdateSheet.open.bind(self), 30).name = "Offer"
+	if _offer and Updater.changed.is_connected(_offer): Updater.changed.disconnect(_offer) # one for each page
+	_offer = offer
+	Updater.changed.connect(offer)
+	offer.call()
 
 
 ## A row of choices of which one is taken.
@@ -176,6 +184,7 @@ func _slider(key: String, caption: String, y: float, low: float, high: float, st
 
 
 var refresh: Array[Callable] = []
+var _offer: Callable # shows the newer version on the title page
 
 
 ## The hour the battle begins, in half hours, and whether it goes on; beside the word "Weather".
