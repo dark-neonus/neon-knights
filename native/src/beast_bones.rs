@@ -165,6 +165,16 @@ impl BeastBones {
         self.root = Some(root);
     }
 
+    /// Where a point of the model, given as it lies at rest, is now that it rides on this bone. For the lamps.
+    #[func]
+    fn carried(&mut self, bone: i32, p: Vector3) -> Vector3 {
+        let Some(i) = usize::try_from(bone).ok().filter(|i| *i < self.bones.len()) else {
+            return p;
+        };
+        let (q, place) = self.now(i);
+        place + q * (p - self.bones[i].home)
+    }
+
     /// Moves the beast to its place at this moment and bends all its bones.
     #[func]
     fn live(&mut self, sim: Gd<BattleSim>, at: Vector3, yaw: f32, state: i32, t: f32, vel: Vector3, dt: f32) {
