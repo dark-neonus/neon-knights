@@ -801,6 +801,9 @@ pub struct Sim {
     /// Raised shields stop nothing, to compare.
     #[cfg(test)]
     bare: bool,
+    /// Specials in squads of their own kind, to compare.
+    #[cfg(test)]
+    clumped: bool,
     /// The harm now being dealt comes from afar: arrows, bolts, fireballs, engines.
     shot: bool,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
@@ -909,6 +912,8 @@ impl Sim {
             turned: false,
             magic: Default::default(),
             squad_kind: vec![],
+            #[cfg(test)]
+            clumped: false,
             #[cfg(test)]
             bare: false,
             shot: false,
