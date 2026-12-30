@@ -81,6 +81,14 @@ pub fn bears(kind: u8) -> bool {
     matches!(kind, 1 | 4 | PIKEMAN)
 }
 
+/// Great soldiers, mages and priests: they have no squads of their own, one or two go with each ordinary one.
+pub(super) fn special(kind: u8) -> bool {
+    matches!(kind, 5 | 6 | FIRE_MAGE | ICE_MAGE | SUMMONER)
+}
+
+/// Metres kept between two of the same special kind.
+const APART: f32 = 6.0;
+
 /// His place from front to back.
 fn row_of(kind: u8) -> usize {
     match kind { PIKEMAN => 0, 4 => 1, 1 => 2, k if DEFS[k as usize].ranged => 4, _ => 3 }
@@ -105,7 +113,7 @@ impl Sim {
             }
         }
         // All near him, those with him, those at grips with the enemy; the slowest; how many stand in each part of the line.
-        let mut tally = vec![([0u32; 3], f32::MAX, [0u32; 5]); m.squads.len()];
+        let mut tally = vec![([0u32; 3], f32::MAX, [0u32; 7]); m.squads.len()];
         for (i, u) in self.units.iter().enumerate() {
             if !u.alive || u.squad == NONE || leads[u.squad as usize] == 0 || leads[u.squad as usize] == i as u32 + 1 {
                 continue;
@@ -119,7 +127,7 @@ impl Sim {
             t.0[1] += (far < WITH * WITH) as u32;
             t.0[2] += (u.target != NONE && dist2(&u.pos, &self.units[u.target as usize].pos) < BREAK * BREAK) as u32;
             t.1 = t.1.min(self.defs[u.team as usize][u.kind as usize].speed);
-            t.2[row_of(u.kind)] += 1;
+            t.2[if self.spread(u.kind) { 5 + DEFS[u.kind as usize].ranged as usize } else { row_of(u.kind) }] += 1;
         }
         let (mut saddle, mut calls) = (vec![], vec![]);
         let mut seen = vec![(f32::MAX, (0.0f32, 0.0f32)); m.squads.len()];
@@ -204,7 +212,7 @@ impl Sim {
             (u.anim, u.anim_t, u.arm, u.bow) = (ANIM_IDLE, 0.0, 0, 0.0);
         }
         // Everybody's place in the line.
-        let mut taken = vec![[0u32; 5]; m.squads.len()];
+        let mut taken = vec![[0u32; 7]; m.squads.len()];
         for i in 0..self.units.len() {
             let u = &self.units[i];
             if !u.alive || u.squad == NONE || leads[u.squad as usize] == 0 || leads[u.squad as usize] == i as u32 + 1 || u.post != NONE || u.mount != 0 || u.crew != 0 {
@@ -214,7 +222,7 @@ impl Sim {
             if dist2(&u.pos, &self.units[leads[k] as usize - 1].pos) > LOST * LOST {
                 continue;
             }
-            let all = tally[k].0[0];
+            let all = tally[k].2[..5].iter().sum::<u32>().max(1);
             let (s, whim) = (&m.squads[k], luck(k as u32 + 500));
             // Men abreast, metres between them to the side and in depth, and how uneven it is.
             let block = ((all as f32 * 2.5).sqrt().ceil() as u32).clamp(3, 12);
@@ -225,6 +233,21 @@ impl Sim {
                 OPEN => (block + 2, [1.7 + 0.8 * whim, 2.2], 0.7),
                 _ => (3 + (whim * 5.0) as u32, [2.2 + 1.6 * luck(k as u32 + 900), 2.4 + whim], 1.6),
             };
+            if self.spread(u.kind) {
+                // Paladins at the front, mages and priests behind the last line, far from each other.
+                let back = DEFS[u.kind as usize].ranged;
+                let (slot, ranks) = (5 + back as usize, matches!(s.form, WALL | LINE));
+                let front = if ranks { 2.6 } else { (all.div_ceil(wide) - 1) as f32 * 0.5 * gap[1] };
+                let mut across = (taken[k][slot] as f32 - (tally[k].2[slot] - 1) as f32 * 0.5) * (APART + 1.0);
+                taken[k][slot] += 1;
+                let deep = if back { front - gap[1] * all.div_ceil(wide) as f32 - if s.form == OPEN { 4.0 } else { 1.5 } } else { front };
+                if s.split && !back {
+                    across += if across < 0.0 { -13.0 } else { 13.0 };
+                }
+                let old = u.place;
+                self.units[i].place = [old[0] + (across - old[0]) * 0.3, old[1] + (deep - old[1]) * 0.3];
+                continue;
+            }
             let n = tally[k].2[..row].iter().sum::<u32>() + taken[k][row];
             taken[k][row] += 1;
             let (line, at) = (n / wide, n % wide);
@@ -436,6 +459,35 @@ impl Sim {
         let s = self.game.as_ref()?.squads.get(u.squad as usize)?;
         let c = self.units.get((s.lead as usize).checked_sub(1)?)?;
         (s.shape && s.charge <= self.tick && c.alive && u.post == NONE && u.deck == NONE && u.crew == 0 && u.mount == 0 && dist2(&c.pos, &u.pos) < FOLLOW * FOLLOW).then_some(s)
+    }
+
+    /// Is he one of those who are spread over the squads?
+    pub(super) fn spread(&self, kind: u8) -> bool {
+        #[cfg(test)]
+        if self.clumped {
+            return false;
+        }
+        special(kind)
+    }
+
+    /// Away from his own kind, if another of them stands too near.
+    pub(super) fn keep_apart(&self, u: &Unit, want: [f32; 2]) -> [f32; 2] {
+        let mut push = [0.0f32; 2];
+        self.coarse.each(u.pos[0], u.pos[2], APART, |j| {
+            let o = &self.units[j];
+            let (dx, dz) = (u.pos[0] - o.pos[0], u.pos[2] - o.pos[2]);
+            let d = dx.hypot(dz);
+            if o.alive && o.team == u.team && o.kind == u.kind && o.seed != u.seed && d < APART {
+                let k = (1.0 - d / APART) / d.max(0.1);
+                push = [push[0] + dx * k, push[1] + dz * k];
+            }
+        });
+        if push == [0.0; 2] {
+            return want;
+        }
+        let v = [want[0] + push[0], want[1] + push[1]];
+        let l = v[0].hypot(v[1]).max(1.0);
+        [v[0] / l, v[1] / l]
     }
 
     /// Way to his place beside the captain. None: along the common way.

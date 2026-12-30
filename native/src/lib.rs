@@ -678,7 +678,8 @@ impl BattleSim {
     fn spawn(&mut self, team: u8, kind: u8, count: u32, center: Vector2, spread: f32) {
         let s = self.sim.as_mut().expect("setup first");
         for _ in 0..count {
-            s.spawn(team, kind, center.x, center.y, spread);
+            let id = s.spawn(team, kind, center.x, center.y, spread);
+            s.launch(id);
         }
     }
 

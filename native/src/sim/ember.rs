@@ -74,6 +74,9 @@ impl Sim {
         let id = self.spawn(team, kind, p.0, p.1, 2.6);
         let u = &mut self.units[id as usize];
         (u.yaw, u.prev_yaw) = (yaw, yaw);
+        if kind == FLYER {
+            u.vel = [yaw.sin() * 9.0, yaw.cos() * 9.0]; // he comes flying
+        }
         id
     }
 

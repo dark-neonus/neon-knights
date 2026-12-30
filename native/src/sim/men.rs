@@ -552,6 +552,11 @@ impl Sim {
             }
         }
 
+        // On the march and while waiting, those of one special kind keep apart. In a group their places do that.
+        if u.target == NONE && !stunned && u.post == NONE && u.deck == NONE && u.crew == 0 && group.is_none() && duty.is_none() && over.is_none() && gate.is_none() && self.spread(u.kind) {
+            want = self.keep_apart(&u, want);
+        }
+
         if let Some(s) = squad.filter(|_| u.target == NONE && !stunned) {
             if leads && group.is_some() {
                 want = want.map(|w| w * (s.pace / def.speed).min(1.0));

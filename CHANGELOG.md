@@ -2,6 +2,17 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
+## Unreleased
+
+### Changed
+- Mages, paladins and other special soldiers are spread over the ordinary squads and keep apart, instead of walking in one clump.
+- Flying soldiers take off forwards: they beat their wings, lean into the climb and rise in an arc, instead of sliding straight up.
+- Castles show their fine parts from farther away, and these fade in softly.
+- The stones of the gates are darker and older.
+
+### Fixed
+- Dracula's face: a third of it was lit from the wrong side and looked cracked.
+
 ## 0.10.0 (2026-12-30)
 
 ### Added

@@ -2,7 +2,7 @@ extends "res://tests/bot.gd"
 ## The film camera: plays one shot described in a JSON file. Use scripts/film.sh, which records it. Fields, all but "options" may be left out:
 ##   options  battle options as after `-- bot` (map, mode, race, enemy_race, weather, hour, army, unit, seed, skip, point, heroes, day_cycle ...)
 ##   lead     seconds before the shot begins (not in the film), length  seconds of the shot
-##   hud      true: interface and marks shown; hands  true: weapon in hand shown (only with "view": "eyes")
+##   hud      true: interface shown ("marks": true for the signs over the enemies as well); hands  true: weapon in hand shown (only with "view": "eyes")
 ##   view     "eyes": through the player; "free": along "path"
 ##   act      "bot": plays by itself (runs to flags and fights); "still": only what "do" says; "charge": runs at the nearest enemy and strikes
 ##   anchor   what the numbers in "path" are measured from, fixed when the shot begins: "flag0".., "base0", "base1", "fight" (thickest fight), "player", "hero0", "hero1", "beast0", "beast1", "castle0", or [x, z].
@@ -11,6 +11,7 @@ extends "res://tests/bot.gd"
 ##   do       [[second, name, ...], ...]: take n | press | release | cast skill(1..) | cast_at skill dx dz | horse | jump | dash bool | yaw degrees | turn degrees | pitch degrees | walk x y keys | put dx y dz (from the anchor) | aim (at the nearest enemy) |
 ##            aim_hero (keeps looking at the enemy's hero) | aim_off | spawn team kind count dx dz spread | clash flag share | ignite dx dz patches | hour h | slow factor | hit_wall piece damage | say text team | call name [args] (any function of BattleSim)
 ##   gates    [{...}]: stone gates of the story, see film_gate.gd
+##   lamps    [[x, y, z, to x, y, z, red, green, blue, strength (, anything: casts no shadow)], ...]: lamps of a photographer, from the anchor, turned like the path
 ##   stills   [second, ...]: pictures <out>.1.png ... (for posters and screenshots)
 ##   skills   true: the hero knows every skill; safe  true (default): the player cannot die
 var shot := {}
@@ -25,9 +26,10 @@ var _aim := ""
 var _turn := 0.0
 var _anchor := Vector3.ZERO
 var _still := 0
+var _blind := 0 # pictures drawn although the window was covered
 
 func _init(file: String, to: String) -> void:
-	super(1e9, to.get_base_dir()); out = to
+	super(1e9, to.get_base_dir()); out = to; Settings.quality = 2; Castles.detail = 6.0
 	shot = JSON.parse_string(FileAccess.get_file_as_string(file))
 	if shot.get("skills", false): Skills.path = "user://film_skills.cfg"; Skills.load(); Skills.ranks.fill(1)
 
@@ -117,14 +119,15 @@ func _play_still(b: Battle, dt: float) -> void:
 	p.order(dt, walk, keys, false)
 
 func play(b: Battle, dt: float) -> void:
-	var p := b.player; var lead: float = shot.get("lead", 1.5); _time += dt; var t := _time - lead
+	if not DisplayServer.window_can_draw(): _blind += 1; RenderingServer.force_draw(false) # behind another window nothing would be drawn
+	var p := b.player; var lead: float = shot.get("lead", 1.5); _time += dt / Engine.time_scale; var t := _time - lead
 	p.state = b.sim.player_state(b._acc / Battle.TICK)
 	var eyes: bool = shot.get("view", "free") == "eyes"
 	if _time <= dt * 1.5: _setup(b, eyes)
 	if not eyes: b._down = -1.0; b.respawn.visible = false
 	if not _begun and t >= 0:
 		_begun = true; _anchor = _find(b, shot.get("anchor", "player" if eyes else "fight"))
-		print("film: begins at frame %d" % Engine.get_frames_drawn()); print("film: anchor %s player %s" % [_anchor, p.state.pos])
+		print("film: begins at frame %d" % Engine.get_process_frames()); print("film: anchor %s player %s" % [_anchor, p.state.pos])
 	if _begun:
 		for i in shot.get("do", []).size():
 			if not _done.has(i) and t >= shot.do[i][0]: _done[i] = true; _act(b, shot.do[i])
@@ -134,15 +137,23 @@ func play(b: Battle, dt: float) -> void:
 	if not eyes: p.hands.position = Vector3(0, 0, 50); _process_camera(b, maxf(t, 0))
 	var stills: Array = shot.get("stills", [])
 	if _still < stills.size() and t >= stills[_still]: _still += 1; _picture(b, _still)
-	if t > float(shot.get("length", 5.0)) + .1: print("film: done"); b.get_tree().quit()
+	if t > float(shot.get("length", 5.0)) + .1: print("film: done, %d covered" % _blind); b.get_tree().quit()
 
 func _setup(b: Battle, eyes: bool) -> void:
 	Settings.fps = false; Settings.frames = 2
+	b.get_viewport().msaa_3d = Viewport.MSAA_4X; RenderingServer.directional_shadow_atlas_set_size(4096, false) # nobody waits for these pictures
+	b.world._env.ssao_enabled = true; RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, false, .5, 2, 50, 300); b.world.sun.directional_shadow_max_distance = 260
+	for t: Array in b.world._trees: t[0].visibility_range_begin *= 3.; t[0].visibility_range_end *= 3.
 	if shot.get("safe", true): b.sim.cheat(true)
+	Settings.marks = shot.get("marks", false)
 	if not shot.get("hud", false): b.hud.visible = false; b.hud.get_parent().visible = false; Settings.marks = false
 	if eyes and not shot.get("hands", true): b.player.hands.position = Vector3(0, 0, 50)
 	for g: Dictionary in shot.get("gates", []): var gate: Node3D = load("res://tests/film_gate.gd").new(); b.add_child(gate); gate.build(b, _find(b, shot.get("anchor", "fight")), g) # a stone gate: its own fields stand in film_gate.gd
 	if not eyes: var a := _find(b, shot.get("anchor", "fight")); _anchor = a
+	for l: Array in shot.get("lamps", []):
+		var spot := SpotLight3D.new(); var turn := Basis(Vector3.UP, deg_to_rad(shot.get("turn", 0.))); b.add_child(spot)
+		spot.light_color = Color(l[6], l[7], l[8]); spot.light_energy = l[9]; spot.spot_range = 14; spot.spot_angle = 17; spot.spot_attenuation = .6; spot.shadow_enabled = l.size() < 11
+		spot.look_at_from_position(_anchor + turn * Vector3(l[0], l[1], l[2]), _anchor + turn * Vector3(l[3], l[4], l[5]))
 
 func _picture(b: Battle, n: int) -> void:
 	await RenderingServer.frame_post_draw

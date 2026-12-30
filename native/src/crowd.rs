@@ -88,10 +88,12 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     let c = if (sits || u.guard > 0.0 && u.anim <= ANIM_RUN && u.kind != HERO) && raised.frames > 0.0 { raised } else { &clips[team][kind][u.anim as usize] };
     let t = (u.anim_t + eye.f * DT).max(0.0) * c.fps * if u.anim == ANIM_RUN { if u.kind == BEAST { 0.42 } else { RUN_PACE } } else { 1.0 };
     let frame = if c.looped { t % c.frames.max(1.0) } else { t.min(c.frames - 1.0) };
+    // Flyers lean back as they climb and forward as they dive.
+    let (sa, ca) = if u.kind == FLYER && u.alive { (0.75 * u.fly.atan2(u.vel[0].hypot(u.vel[1]).max(4.0))).clamp(-0.8, 0.6).sin_cos() } else { (0.0, 1.0) };
     let row = [
-        cy, 0.0, sy, p[0], //
-        0.0, k, 0.0, p[1], //
-        -sy, 0.0, cy, p[2], //
+        cy, -sa * sy, ca * sy, p[0], //
+        0.0, ca * k, sa * k, p[1], //
+        -sy, -sa * cy, ca * cy, p[2], //
         c.start + frame.floor(), u.team as f32, u.flash, dead,
     ];
     let size = if u.kind == BEAST { dist / 6.0 } else { dist }; // so much larger in the picture

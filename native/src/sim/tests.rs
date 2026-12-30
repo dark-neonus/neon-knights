@@ -1214,3 +1214,43 @@ fn only_lamp_bearers_and_burning_men_give_light() {
     let lit: Vec<f32> = s.glowers(at, 30.0, 8, 1.0).iter().map(|p| p[3]).collect();
     assert_eq!(lit, vec![0.0, 0.0, 2.0]);
 }
+
+/// Paladins, mages and priests are spread over the ordinary squads and do not walk in clumps.
+#[test]
+fn specials_are_spread_over_the_squads() {
+    let mix = [0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.0, 0.0, 0.025, 0.0, 0.0, 0.0, 0.0, 0.07, 0.015];
+    let near = [true, false].map(|clumped| {
+        let m = crate::land::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.clumped = clumped;
+        s.start(&m.flags, [300; 2], &mix, [100; 2], 1e9);
+        if !clumped {
+            let squads = &s.game.as_ref().unwrap().squads;
+            for team in 0..2u8 {
+                let hosts: Vec<u32> = (0..squads.len() as u32).filter(|k| squads[*k as usize].team == team && s.units.iter().any(|u| u.squad == *k && matches!(u.kind, 0..=4 | 12))).collect();
+                for kind in [5u8, 6, 8, 9, 18] {
+                    let of = |k: Option<u32>| s.units.iter().filter(|u| u.team == team && u.kind == kind && k.is_none_or(|k| u.squad == k)).count();
+                    let most = hosts.iter().map(|k| of(Some(*k))).max().unwrap();
+                    assert!(most <= of(None).div_ceil(hosts.len()).max(2), "{most} of kind {kind} in one squad");
+                    assert_eq!(hosts.iter().map(|k| of(Some(*k))).sum::<usize>(), of(None), "all of kind {kind} are with others");
+                }
+            }
+        }
+        // Specials with nobody to fight: how many of their own kind stand within 6 m.
+        let (mut same, mut all) = (0, 0);
+        for t in 1..=30 * 90 {
+            s.step();
+            s.events.clear();
+            if t % 60 != 0 {
+                continue;
+            }
+            for a in s.units.iter().filter(|a| a.alive && groups::special(a.kind) && a.target == NONE) {
+                same += s.units.iter().filter(|b| b.alive && b.team == a.team && b.kind == a.kind && b.seed != a.seed && dist2(&a.pos, &b.pos) < 36.0).count();
+                all += 1;
+            }
+        }
+        same as f32 / all as f32
+    });
+    println!("equal specials within 6 m: {:.2} in squads of their own, {:.2} spread", near[0], near[1]);
+    assert!(near[1] < 0.5 * near[0]);
+}

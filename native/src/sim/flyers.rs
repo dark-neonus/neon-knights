@@ -19,6 +19,19 @@ const DASH_TOUCH: f32 = 3.0;
 const WINGSPAN: f32 = 1.35;
 
 impl Sim {
+    /// Who has wings begins on his way to the enemy.
+    pub fn launch(&mut self, id: u32) {
+        let me = self.units[id as usize].clone();
+        if me.kind == FLYER {
+            let far = |o: &Unit| (o.pos[0] - me.pos[0]).hypot(o.pos[2] - me.pos[2]);
+            let foe = self.units.iter().filter(|o| o.alive && o.team != me.team && far(o) < 120.0).min_by(|a, b| far(a).total_cmp(&far(b)));
+            let to = foe.map_or(self.base[1 - me.team as usize], |o| (o.pos[0], o.pos[2]));
+            let u = &mut self.units[id as usize];
+            u.yaw = (to.0 - u.pos[0]).atan2(to.1 - u.pos[2]);
+            (u.prev_yaw, u.vel) = (u.yaw, [u.yaw.sin() * 9.0, u.yaw.cos() * 9.0]);
+        }
+    }
+
     /// Is he up on wings?
     pub(super) fn aloft(&self, i: usize) -> bool {
         match self.hero_of(i as u32) {
@@ -147,7 +160,11 @@ impl Sim {
             let top = floor.max(terrain.cover(here[0] + u.vel[0], here[2] + u.vel[1]));
             // Against one in the air he flies at its height.
             let level = mark.filter(|_| air).map_or(top + HIGH + 5.0 * luck, |m| (m[1] - 0.6 * DEFS[FLYER as usize].tall).max(top + 0.5));
-            want[1] = ((level - here[1]) * 1.2).clamp(-7.0, 10.0);
+            // He rises only as fast as he goes ahead, and low down he always goes ahead.
+            if level - here[1] > 3.0 && want[0].hypot(want[2]) < PACE * 0.8 {
+                (want[0], want[2]) = (u.yaw.sin() * PACE, u.yaw.cos() * PACE);
+            }
+            want[1] = ((level - here[1]) * 1.2).clamp(-7.0, 1.0 + 0.6 * u.vel[0].hypot(u.vel[1]));
         }
         if u.slow > 0.0 && u.pass <= 0.0 {
             want = want.map(|w| w * 0.5);
@@ -180,7 +197,7 @@ impl Sim {
             if speed > 1.0 {
                 u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 4.0 * DT);
             }
-            let a = if speed > 3.0 { ANIM_RUN } else { ANIM_IDLE };
+            let a = if speed > 3.0 || u.fly > 1.0 { ANIM_RUN } else { ANIM_IDLE };
             if a != u.anim {
                 (u.anim, u.anim_t) = (a, luck);
             }

@@ -73,7 +73,7 @@ impl Sim {
             // Around and inside a castle one squad after the other takes the next place.
             let step = if !self.owners.is_empty() { 1 } else if homes.len() % 7 == 0 { 5 } else { 7 };
             let home = |k: usize| homes[k * step % homes.len()];
-            // Every captain has a group of all kinds; the others stand in squads of one kind.
+            // Every captain has a group of all kinds; the others stand in squads of one kind, with a special or two among them.
             let led = groups::with_captains(&counts[team as usize]);
             let (first, caps) = (squads.len(), counts[team as usize].get(groups::CAPTAIN as usize).map_or(0, |n| *n as usize));
             for _ in 0..caps {
@@ -81,6 +81,12 @@ impl Sim {
                 self.squad_kind.push(groups::CAPTAIN);
             }
             let mut next = 0;
+            // Squads that specials may join, and in each: men of every special kind, then of all of them.
+            let mut hosts: Vec<(usize, [u32; KINDS], u32)> = (first..first + caps).map(|k| (k, [0; KINDS], 0)).collect();
+            let join = |hosts: &mut Vec<(usize, [u32; KINDS], u32)>, squad: usize, kind: usize| if let Some(h) = hosts.iter_mut().find(|h| h.0 == squad) {
+                h.1[kind] += 1;
+                h.2 += 1;
+            };
             for (kind, count) in counts[team as usize].iter().enumerate().take(KINDS) {
                 let count = match kind as u8 { HERO => (*count).min(1), MINION | THROWER => 0, _ => *count } as usize; // summons are only called
                 let led = if kind == groups::CAPTAIN as usize { count } else { led[kind].min(count) };
@@ -99,10 +105,24 @@ impl Sim {
                     let p = home(squad as usize);
                     let id = self.spawn(team, kind as u8, p.0, p.1, 13.0) as usize;
                     self.units[id].squad = squad;
+                    if self.spread(kind as u8) {
+                        join(&mut hosts, squad as usize, kind);
+                    }
                     next += (kind != groups::CAPTAIN as usize) as usize;
                 }
                 for i in 0..count - led {
+                    // A special goes where there are fewest of his kind, then fewest specials.
+                    if let Some(k) = hosts.iter().filter(|_| self.spread(kind as u8)).min_by_key(|h| (h.1[kind], h.2)).map(|h| h.0) {
+                        join(&mut hosts, k, kind);
+                        let p = home(k);
+                        let id = self.spawn(team, kind as u8, p.0, p.1, 10.0) as usize;
+                        self.units[id].squad = k as u32;
+                        continue;
+                    }
                     if i % SQUAD == 0 {
+                        if kind <= 4 {
+                            hosts.push((squads.len(), [0; KINDS], 0));
+                        }
                         squads.push(Squad { team, loose: caps > 0, ..Default::default() });
                         self.squad_kind.push(kind as u8);
                     }
