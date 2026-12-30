@@ -10,6 +10,9 @@ const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 const UpdateSheet := preload("res://ui/pages/update.gd")
+const Link := preload("res://ui/kit/link.gd")
+const AUTHOR_URL := "https://github.com/dark-neonus"
+const GAME_URL := "https://github.com/dark-neonus/neon-knights"
 # Everything that is built; all else is shown locked.
 const AVAILABLE := ["U19", "human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
@@ -138,6 +141,7 @@ func _title_page() -> void:
 		if not first: first = b
 		y += high + 4.
 	_focus(first)
+	_links()
 	var version := Kit.label("Version %s" % ProjectSettings.get_setting("application/config/version"), 22, Kit.skin(race).light, Kit.bold)
 	version.add_theme_constant_override("outline_size", 6)
 	version.add_theme_color_override("font_outline_color", Kit.INK)
@@ -151,6 +155,18 @@ func _title_page() -> void:
 	_offer = offer
 	Updater.changed.connect(offer)
 	offer.call()
+
+
+## The author's logo and the game's page, in the lower left corner, which nothing else takes.
+func _links() -> void:
+	_put(Link.make(race, AUTHOR_URL, true, Vector2(68, 68), "The author"), Vector2(24, 964)).name = "Author"
+	var name_of := Kit.label("dark-neonus", 19, Kit.skin(race).light, Kit.bold)
+	name_of.add_theme_constant_override("outline_size", 6)
+	name_of.add_theme_color_override("font_outline_color", Kit.INK)
+	name_of.size = Vector2(120, 26)
+	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_put(name_of, Vector2(-2, 1040))
+	_put(Link.make(race, GAME_URL, false, Vector2(134, 56), "The game on GitHub"), Vector2(108, 970)).name = "Source"
 
 
 ## A row of choices of which one is taken.

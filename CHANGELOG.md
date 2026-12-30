@@ -2,6 +2,11 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
+## Unreleased (0.9.1)
+
+### Added
+- The title page links to the author (the round logo) and to the game on GitHub, in the lower left corner.
+
 ## 0.9.0 (2026-12-28)
 
 ### Added
