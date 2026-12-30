@@ -28,7 +28,8 @@ uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // se
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 team : source_color;
 uniform float gore = 0.0; // blood on the steel
-uniform vec4 ember = vec4(0.0); // the Ember of a gate in steel and wood: colour and strength
+uniform vec4 ember = vec4(0.0); // the Ember of a gate in the weapon: colour and strength
+instance uniform float blade = 0.0; // 1: this is a weapon, not an arm
 uniform vec4 fire = vec4(0.0); // fire in this hand: place and strength
 uniform vec3 fire_light : source_color = vec3(1.0, 0.4, 0.1);
 varying vec3 at;
@@ -70,9 +71,10 @@ void fragment() {
 	ROUGHNESS = clamp(rough + 0.25 * (n - 0.5) - 0.10 * COLOR.g * float(metal), 0.2, 1.0);
 	METALLIC = metal ? 0.30 : 0.0; SPECULAR = metal ? 0.5 : 0.3;
 	EMISSION = t.rgb * UV2.y * 0.45;
-	if (ember.a > 0.0 && (metal || id == 3 || id == 9)) {
-		float run = noise(vec3(6.0) + vec3(0.0, 0.4 * sin(TIME * 0.7), 0.0));
-		EMISSION += ember.rgb * ember.a * (0.03 + 1.7 * smoothstep(0.50, 0.72, run + 0.06 * sin(TIME * 4.0)) + 0.5 * COLOR.g) * (metal ? 1.0 : 0.6);
+	if (ember.a * blade > 0.0) {
+		float run = noise(vec3(4.0, 4.0 + 0.3 * sin(TIME * 0.5), 4.0));
+		float vein = 1.0 - smoothstep(0.0, 0.07, abs(run - 0.5 - 0.05 * sin(TIME * 1.3)));
+		EMISSION += ember.rgb * ember.a * (0.13 + 0.04 * sin(TIME * 3.0) + 1.9 * vein + 0.4 * COLOR.g);
 	}
 	if (fire.w > 0.0) { // it lights the skin that looks at it, and shines through where the flesh is thin
 		vec3 d = fire.xyz - at; float l = length(d);
@@ -178,6 +180,7 @@ func _model(id: String) -> Node3D:
 	var of := "%s-%s" % [r[1], id.trim_suffix("-arms").trim_suffix("-palm")]
 	var mat: ShaderMaterial = _mats[r[0] + "/kit" if _kit.get(r[0], {}).get(of, {}).get("kit", false) else r[0]]
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		mi.set_instance_shader_parameter("blade", 0.0 if id.ends_with("-arms") or id.ends_with("-palm") else 1.0)
 		mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
@@ -257,7 +260,7 @@ func ember(c: Color, k: float) -> void:
 	if k == 0.0 and _ember == 0.0: return
 	_ember = k
 	if not _glow: _glow = OmniLight3D.new(); _glow.omni_range = 7.0; _glow.position = Vector3(.2, .1, -.9); add_child(_glow)
-	_glow.visible = k > 0.0; _glow.light_color = c; _glow.light_energy = .8 * k * (1.0 + .1 * sin(Time.get_ticks_msec() * .006))
+	_glow.visible = k > 0.0; _glow.light_color = c; _glow.light_energy = .5 * k * (1.0 + .1 * sin(Time.get_ticks_msec() * .006))
 	for m: ShaderMaterial in _mats.values(): m.set_shader_parameter("ember", Color(c, k))
 	if _palm: _palm.material_override.set_shader_parameter("ember", Color(c, k))
 
