@@ -14,22 +14,25 @@ Click a picture to get the film with sound.
 
 | Gameplay (55 s) | Story (60 s) |
 |:---:|:---:|
-| [![Gameplay trailer](docs/media/trailer_gameplay.webp)](https://github.com/dark-neonus/neon-knights/releases/download/v0.10.1/neon-knights-gameplay.mp4) | [![Story trailer](docs/media/trailer_story.jpg)](https://github.com/dark-neonus/neon-knights/releases/download/v0.10.1/neon-knights-story.mp4) |
+| [<img src="docs/media/trailer_gameplay.webp" alt="Gameplay trailer" width="400">](https://github.com/dark-neonus/neon-knights/releases/download/v0.10.1/neon-knights-gameplay.mp4) | [<img src="docs/media/trailer_story.jpg" alt="Story trailer" width="400">](https://github.com/dark-neonus/neon-knights/releases/download/v0.10.1/neon-knights-story.mp4) |
 
 ## The three peoples
 
 | Humans | Elves | Necropolis |
 |:---:|:---:|:---:|
-| ![We carried the fire out.](docs/media/poster_humans.jpg) | ![We brought the forest with us.](docs/media/poster_elves.jpg) | ![Our world died. We did not.](docs/media/poster_undead.jpg) |
+| <img src="docs/media/poster_humans.jpg" alt="We carried the fire out." width="270"> | <img src="docs/media/poster_elves.jpg" alt="We brought the forest with us." width="270"> | <img src="docs/media/poster_undead.jpg" alt="Our world died. We did not." width="270"> |
 | Knights, pikemen, paladins, fire mages, angel knights and war elephants | Blade dancers, rangers, dendroids, druids, eagle riders and gigantic bears | Skeletons, black knights, liches, vampires, abominations and giant spiders |
 
 ## In the battle
 
-| | |
-|:---:|:---:|
-| ![In the ranks, spiders ahead](docs/media/march.jpg) | ![Flying over the armies](docs/media/flight.jpg) |
-| ![War elephants beside their soldiers](docs/media/giants.jpg) | ![Over the town to the red castle](docs/media/castle.jpg) |
-| ![The dead come through their gate](docs/media/undead.jpg) | ![Night battle on a bridge](docs/media/night.jpg) |
+<p align="center">
+  <img src="docs/media/march.jpg" alt="In the ranks, spiders ahead" width="49%">
+  <img src="docs/media/flight.jpg" alt="Flying over the armies" width="49%">
+  <img src="docs/media/giants.jpg" alt="War elephants beside their soldiers" width="49%">
+  <img src="docs/media/castle.jpg" alt="Over the town to the red castle" width="49%">
+  <img src="docs/media/undead.jpg" alt="The dead come through their gate" width="49%">
+  <img src="docs/media/night.jpg" alt="Night battle on a bridge" width="49%">
+</p>
 
 - **Six kinds of battle:** conquest, annihilation, blitz, castle defence, castle assault and grand war between two castles.
 - **Nine lands**, from an open steppe to a mountain fortress, with walls that break, ladders and siege engines.
