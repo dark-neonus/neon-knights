@@ -119,7 +119,7 @@ func _play_still(b: Battle, dt: float) -> void:
 
 func play(b: Battle, dt: float) -> void:
 	if not DisplayServer.window_can_draw(): _blind += 1; RenderingServer.force_draw(false) # behind another window nothing would be drawn
-	var p := b.player; var lead: float = shot.get("lead", 1.5); _time += dt; var t := _time - lead
+	var p := b.player; var lead: float = shot.get("lead", 1.5); _time += dt / Engine.time_scale; var t := _time - lead
 	p.state = b.sim.player_state(b._acc / Battle.TICK)
 	var eyes: bool = shot.get("view", "free") == "eyes"
 	if _time <= dt * 1.5: _setup(b, eyes)
