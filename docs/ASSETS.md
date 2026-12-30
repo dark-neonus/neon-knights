@@ -18,6 +18,12 @@ All packs are by Quaternius, licence CC0 1.0 (checked in each pack's licence fil
 | Animals from OpenGameArt (all CC0; prepared by `assets_src/units/animals/prepare.py`) | https://opengameart.org/content/rigged-horse (Lyndon), https://opengameart.org/content/animated-animales-low-poly (Quaternius), https://opengameart.org/content/vampire-bat-animated | Horses and ghost horses, eagle, bats |
 | Ground and rock pictures from Poly Haven (CC0): leafy_grass, brown_mud_leaves_01, rocks_ground_02, cliff_side, rock_face_03, medieval_blocks_02, sparse_grass, forest_ground_04, brown_mud_rocks_01, rock_boulder_cracked, dry_mud_field_001, mud_cracked_dry_03, snow_02 | https://polyhaven.com/a/ and the name | X-P20 and the fine ground |
 
+## The author's own
+
+| File | Note |
+|---|---|
+| `game/ui/art/author.png` | author's logo, all rights by the author |
+
 ## Recordings
 
 All from OpenGameArt, CC0 (licence shown on each page). `scripts/fetch_sounds.py` downloads everything except the first one, whose files belong in `assets_src/packs/oga-male-grunts/x/`.
