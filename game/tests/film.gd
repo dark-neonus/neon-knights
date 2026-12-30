@@ -11,6 +11,7 @@ extends "res://tests/bot.gd"
 ##   do       [[second, name, ...], ...]: take n | press | release | cast skill(1..) | cast_at skill dx dz | horse | jump | dash bool | yaw degrees | turn degrees | pitch degrees | walk x y keys | put dx y dz (from the anchor) | aim (at the nearest enemy) |
 ##            aim_hero (keeps looking at the enemy's hero) | aim_off | spawn team kind count dx dz spread | clash flag share | ignite dx dz patches | hour h | slow factor | hit_wall piece damage | say text team | call name [args] (any function of BattleSim)
 ##   gates    [{...}]: stone gates of the story, see film_gate.gd
+##   lamps    [[x, y, z, to x, y, z, red, green, blue, strength (, anything: casts no shadow)], ...]: lamps of a photographer, from the anchor, turned like the path
 ##   stills   [second, ...]: pictures <out>.1.png ... (for posters and screenshots)
 ##   skills   true: the hero knows every skill; safe  true (default): the player cannot die
 var shot := {}
@@ -149,6 +150,10 @@ func _setup(b: Battle, eyes: bool) -> void:
 	if eyes and not shot.get("hands", true): b.player.hands.position = Vector3(0, 0, 50)
 	for g: Dictionary in shot.get("gates", []): var gate: Node3D = load("res://tests/film_gate.gd").new(); b.add_child(gate); gate.build(b, _find(b, shot.get("anchor", "fight")), g) # a stone gate: its own fields stand in film_gate.gd
 	if not eyes: var a := _find(b, shot.get("anchor", "fight")); _anchor = a
+	for l: Array in shot.get("lamps", []):
+		var spot := SpotLight3D.new(); var turn := Basis(Vector3.UP, deg_to_rad(shot.get("turn", 0.))); b.add_child(spot)
+		spot.light_color = Color(l[6], l[7], l[8]); spot.light_energy = l[9]; spot.spot_range = 14; spot.spot_angle = 17; spot.spot_attenuation = .6; spot.shadow_enabled = l.size() < 11
+		spot.look_at_from_position(_anchor + turn * Vector3(l[0], l[1], l[2]), _anchor + turn * Vector3(l[3], l[4], l[5]))
 
 func _picture(b: Battle, n: int) -> void:
 	await RenderingServer.frame_post_draw
