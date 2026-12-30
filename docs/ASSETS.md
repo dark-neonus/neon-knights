@@ -71,3 +71,4 @@ Fonts: Cinzel and Alegreya Sans, SIL Open Font License 1.1 (licence texts in `ga
 | H-T01, H-T08, E-T01, N-T01, X-F20 to X-F22 | `assets_src/audio/build_audio.py` | Synthesised music, horn, flag, click. All music is at -16 LUFS |
 | X-F01 to X-F19, X-F23 to X-F72 | `assets_src/audio/build_effects.py` | Combat effects: layers of the CC0 recordings below, 5 variants each, equal loudness |
 | H-V<unit><1 man, 2 woman><nn> | `scripts/voices.sh` | Lines 01-19 (and women's deaths and war cries) by Qwen3-TTS VoiceDesign (Apache-2.0) from written descriptions in `assets_src/audio/cast.py`; no real person is imitated. Other shouts are cut from the CC0 recordings below. Qwen takes are picked with Whisper and the Chatterbox voice encoder (both MIT) |
+| Pictures in `docs/media`, trailers and posters of the releases | `scripts/film.sh` | Filmed in the game itself; own music; the narrator is made with Qwen3-TTS VoiceDesign (Apache-2.0) from a written description, no real person |
