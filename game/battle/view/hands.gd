@@ -28,6 +28,7 @@ uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // se
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec3 team : source_color;
 uniform float gore = 0.0; // blood on the steel
+uniform vec4 ember = vec4(0.0); // the Ember of a gate in steel and wood: colour and strength
 uniform vec4 fire = vec4(0.0); // fire in this hand: place and strength
 uniform vec3 fire_light : source_color = vec3(1.0, 0.4, 0.1);
 varying vec3 at;
@@ -69,6 +70,10 @@ void fragment() {
 	ROUGHNESS = clamp(rough + 0.25 * (n - 0.5) - 0.10 * COLOR.g * float(metal), 0.2, 1.0);
 	METALLIC = metal ? 0.30 : 0.0; SPECULAR = metal ? 0.5 : 0.3;
 	EMISSION = t.rgb * UV2.y * 0.45;
+	if (ember.a > 0.0 && (metal || id == 3 || id == 9)) {
+		float run = noise(vec3(6.0) + vec3(0.0, 0.4 * sin(TIME * 0.7), 0.0));
+		EMISSION += ember.rgb * ember.a * (0.03 + 1.7 * smoothstep(0.50, 0.72, run + 0.06 * sin(TIME * 4.0)) + 0.5 * COLOR.g) * (metal ? 1.0 : 0.6);
+	}
 	if (fire.w > 0.0) { // it lights the skin that looks at it, and shines through where the flesh is thin
 		vec3 d = fire.xyz - at; float l = length(d);
 		float lit = max(dot(normalize(facing), d / l), 0.0) + 0.10;
@@ -244,6 +249,17 @@ func _burn(dt: float) -> void:
 	if _palm:
 		_palm.set_blend_shape_value(0, 1 - absf(_open * 2 - 1)); _palm.set_blend_shape_value(1, maxf(_open * 2 - 1, 0))
 		_palm.material_override.set_shader_parameter("fire", Vector4(_flame.position.x, _flame.position.y, _flame.position.z, (.55 + 1.1 * charge) * flicker if _flame.visible else 0.0))
+
+## The Ember of a gate: veins of light in the weapon, and a glow about it.
+var _glow: OmniLight3D
+var _ember := -1.0
+func ember(c: Color, k: float) -> void:
+	if k == 0.0 and _ember == 0.0: return
+	_ember = k
+	if not _glow: _glow = OmniLight3D.new(); _glow.omni_range = 7.0; _glow.position = Vector3(.2, .1, -.9); add_child(_glow)
+	_glow.visible = k > 0.0; _glow.light_color = c; _glow.light_energy = .8 * k * (1.0 + .1 * sin(Time.get_ticks_msec() * .006))
+	for m: ShaderMaterial in _mats.values(): m.set_shader_parameter("ember", Color(c, k))
+	if _palm: _palm.material_override.set_shader_parameter("ember", Color(c, k))
 
 ## Bare hands: a blow with the right one, then with the left.
 func _box(dt: float, rest: Array, guard: bool) -> void:

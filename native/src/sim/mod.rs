@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 pub mod dials;
 use dials::dial;
 pub mod siege;
+pub mod ember;
 pub mod engines;
 use engines::{Engine, Stone};
 pub mod eyes;
@@ -618,6 +619,8 @@ pub struct Player {
     pub wait: [f32; 4],
     /// Seconds without walking, fighting or wounds.
     pub calm: f32,
+    /// Seconds the Ember of a gate still burns in his arms, see ember.rs.
+    pub ember: f32,
 }
 
 /// Speed in water that is too deep to run.
@@ -819,6 +822,8 @@ pub struct Sim {
     pub events: Vec<Event>,
     pub game: Option<Match>,
     pub places: Vec<places::Place>,
+    /// The stone gates, see ember.rs.
+    pub rings: Vec<ember::Gate>,
     /// Torches by night (torches.rs) and the last stands of both sides (last_stand.rs).
     pub torches: torches::Torches,
     pub stands: [last_stand::Stand; 2],
@@ -920,6 +925,7 @@ impl Sim {
             events: vec![],
             game: None,
             places: vec![],
+            rings: vec![],
             torches: Default::default(),
             stands: Default::default(),
             sight: 1.0,
@@ -1323,6 +1329,7 @@ impl Sim {
         self.probe.lap(probe::SIEGE);
         self.step_beasts(&terrain);
         self.probe.lap(probe::BEASTS);
+        self.step_ember();
         let acts = self.think_all(&terrain);
         self.probe.lap(probe::MEN);
         let id = self.player.id as usize;

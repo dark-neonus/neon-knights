@@ -203,7 +203,8 @@ impl Sim {
             m.pool[team as usize] -= 1;
             let goal = m.flags[m.squads[squad as usize].goal].pos;
             let p = self.arrive(&m, team, goal);
-            let id = self.spawn(team, kind, p.0, p.1, 12.0) as usize;
+            let door = self.threshold_of(&m, team, p);
+            let id = self.step_out(team, kind, p, door) as usize;
             self.units[id].squad = squad;
         }
         if m.winner < 0 && self.tick % 10 == 0 {
@@ -275,7 +276,7 @@ impl Sim {
     /// Where reinforcements for a goal appear: the base, or a safe flag that is closer.
     pub(super) fn gather(&self, m: &Match, team: u8, goal: (f32, f32)) -> (f32, f32) {
         let far = |p: (f32, f32)| (p.0 - goal.0).hypot(p.1 - goal.1);
-        let safe = m.flags.iter().filter(|f| f.owner == team as i8 && f.count[1 - team as usize] == 0 && far(f.pos) > 1.0).map(|f| f.pos);
+        let safe = m.flags.iter().filter(|f| f.owner == team as i8 && f.count[1 - team as usize] == 0 && far(f.pos) > 1.0 && self.lets_in(f.pos, m)).map(|f| f.pos);
         safe.chain([self.base[team as usize]]).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap()
     }
 }

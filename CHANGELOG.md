@@ -2,10 +2,17 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
-## Unreleased (0.9.1)
+## 0.10.0 (2026-12-30)
 
 ### Added
-- The title page links to the author (the round logo) and to the game on GitHub, in the lower left corner.
+- Stone gates stand on every field without a castle. The one by the middle flag burns in the colour of the people that hold it: orange for humans, moonlight green for elves, cold green for the undead.
+- Fresh soldiers no longer appear out of nothing: they step out of the gate at their base, or out of the middle one while their side holds it. So do you when you come back.
+- Walk through the middle gate while your side holds it, and its Ember glows in your weapon for 30 seconds: human blows set enemies on fire, elves heal slowly, the undead gain health with every kill.
+- A gate burns behind the title page, in the colour of your people.
+- The author's logo and a link to the game's page on GitHub in the corner of the title page.
+
+### Changed
+- On fields with gates soldiers come back at a gate only, no longer at every flag of their side. You may still choose any of your flags.
 
 ## 0.9.0 (2026-12-28)
 

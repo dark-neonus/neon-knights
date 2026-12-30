@@ -126,7 +126,22 @@ func _picture(piece: String, r: Rect2) -> void:
 	t.size = r.size
 
 
+## The gate behind the name of the game burns in the colour of the chosen people.
+func _gate(r: Rect2) -> void:
+	var view := SubViewport.new(); view.own_world_3d = true; view.transparent_bg = true; view.size = Vector2i(r.size * 2.0); view.msaa_3d = Viewport.MSAA_4X
+	var gate := StoneGate.new(); view.add_child(gate); gate.raise(Callable(), 14.0, StoneGate.EMBER[race]); gate.want = .85; gate.rotation.y = -.42
+	var cam := Camera3D.new(); cam.fov = 30; view.add_child(cam); cam.position = Vector3(0, 3.0, 34); cam.rotation.x = .07
+	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-.7, .9, 0); sun.light_energy = .8; sun.light_color = MIST[race].lightened(.3); view.add_child(sun)
+	var air := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = MIST[race]; e.ambient_light_energy = .5; air.environment = e; view.add_child(air)
+	var t := TextureRect.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; t.add_child(view); t.texture = view.get_texture()
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var fade := ShaderMaterial.new(); fade.shader = Shader.new() # it stands in the grass, in the mist of the distance
+	fade.shader.code = "shader_type canvas_item; void fragment() { COLOR.a *= .9 * (1.0 - smoothstep(.74, .83, UV.y)); }"; t.material = fade
+	_put(t, r.position); t.size = r.size
+
+
 func _title_page() -> void:
+	_gate(Rect2(722, 482, 322, 294))
 	_picture("title", Rect2(60, 60, 860, 251))
 	var y := 330.
 	var first: Button

@@ -47,6 +47,7 @@ impl BattleSim {
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);
         s.lay_places(&m.flags);
+        s.raise_gates(&m.flags);
         self.owners = m.owners;
         self.sim = Hold::new(s);
         self.flags = m.flags;
@@ -55,6 +56,13 @@ impl BattleSim {
     #[func]
     fn map_size(&self) -> f32 {
         self.sim.as_ref().map_or(0.0, |s| s.terrain.size)
+    }
+
+    /// The stone gates (sim/ember.rs): `pos`, `yaw`, `flag` (-1: none), `team` whose base it stands at (2: none).
+    #[func]
+    fn rings(&self) -> Array<VarDictionary> {
+        let s = self.sim.as_ref().expect("setup first");
+        s.rings.iter().map(|g| vdict! { "pos" => Vector3::from_array(g.pos), "yaw" => g.yaw, "flag" => g.flag as i32, "team" => g.team as i32 }).collect()
     }
 
     #[func]
@@ -565,7 +573,7 @@ impl BattleSim {
         // Share of the waiting time left for each of the hero's arms.
         let waits: PackedFloat32Array = (0..4u8).map(|k| (if k == s.player.item { u.cooldown } else { s.player.wait[k as usize] } / if matches!(u.kind, sim::PEASANT | sim::WOMAN) { sim::folk_arms(*def, k) } else { sim::hero_arms(*def, k) }.interval).clamp(0.0, 1.0)).collect();
         vdict! {
-            "waits" => &waits, "summon" => if u.kind == sim::SUMMONER { (u.spell / sim::CALL_WAIT).clamp(0.0, 1.0) } else { -1.0 }, "summons" => if u.kind == sim::SUMMONER { s.summons_of(s.player.id as usize) as i32 } else { 0 }, "blows" => s.player.blows, "chain" => s.player.chain as i32, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
+            "ember" => s.player.ember, "waits" => &waits, "summon" => if u.kind == sim::SUMMONER { (u.spell / sim::CALL_WAIT).clamp(0.0, 1.0) } else { -1.0 }, "summons" => if u.kind == sim::SUMMONER { s.summons_of(s.player.id as usize) as i32 } else { 0 }, "blows" => s.player.blows, "chain" => s.player.chain as i32, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
             "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,

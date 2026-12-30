@@ -27,6 +27,8 @@ var engines := EnginesView.new()
 var lamps := Lamps.new() # light of the glowing kinds by night
 var sites := SitesView.new()
 var torches := preload("res://battle/view/torches.gd").new() # torches by night, banners of last stands
+var gates := preload("res://battle/view/gates_view.gd").new()
+var _ember := 0.0 # seconds the Ember still burns in his arms
 var _sites: Array = [] # places.rs, ten times a second
 var bot: Object # plays by itself in tests
 var hud: Node
@@ -81,7 +83,7 @@ func _ready() -> void:
 		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
@@ -217,6 +219,9 @@ func _process(dt: float) -> void:
 	if _spikes: _spikes.events(heard)
 	_events(heard)
 	t.append(Time.get_ticks_usec())
+	var ember: float = player.state.get("ember", 0.0) if player.state.get("alive", false) else 0.0
+	if ember > _ember + 1.0: hud.announce({"human": "The Ember burns in your blade", "elf": "The Ember mends you", "necropolis": "The Ember feeds on the slain"}[options.race], 0); sounds.own("cast", -9.0)
+	_ember = ember; player.hands.ember(gates.colour(0), clampf(ember / 5.0, 0, 1))
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look(); _stands()
 	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); blaze.draw(sim, effects, player.cam.position, _acc / TICK, dt); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
@@ -254,7 +259,7 @@ func _won() -> float:
 ## Ten times a second is enough for what the interface and the music need to know.
 func _look() -> void:
 	_match = sim.match_state()
-	army.show_flags(_match.flags)
+	army.show_flags(_match.flags); gates.update(_match)
 	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces(), "painted": world._maps.get("path_map") if world is WorldView else null})
 	hud.survey(sim.soldiers(0), sim.soldiers(1))
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()

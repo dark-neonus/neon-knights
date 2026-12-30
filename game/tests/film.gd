@@ -47,7 +47,7 @@ func _find(b: Battle, name: Variant) -> Vector3:
 			"player": return b.player.state.pos
 			"hero": var h := s.hero_at(n); return Vector3(h.x, h.y, h.z)
 			"beast": return s.beast_at(n)
-			"castle": v = s.castles()[n].get("pos", s.castles()[n].get("at", Vector2.ZERO))
+			"castle": v = s.castles()[n].centre
 			"fight": var f: Vector3 = _flat(s.places().flags[mini(2, s.places().flags.size() - 1)]); var e := s.thick(f.x, f.z); return Vector3(e.x, e.y, e.z)
 		var p := _flat(v); at = Vector2(p.x, p.z)
 	return Vector3(at.x, s.height(at.x, at.y), at.y)

@@ -7,6 +7,14 @@ case "$1" in *godot) [ "$SOUND" ] || { game=$1; shift; set -- "$game" --audio-dr
 here=$(dirname "$0")
 locks=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")/tools
 case "$*" in
+	*" -- film "*) # films count their own time, so two may run side by side: one in the common turn, one beside it
+		while :; do
+			for lane in .film.lock .turn.lock; do
+				exec 9> "$locks/$lane"
+				flock -n 9 && exec nice -n 10 timeout 170 "$@"
+			done
+			sleep .5
+		done;;
 	*kit_units.sh*|*blender*assets_src/units/kit*) ;;
 	*) exec flock "$locks/.turn.lock" nice -n 10 timeout 170 "$@";;
 esac

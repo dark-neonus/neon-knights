@@ -228,6 +228,7 @@ impl Sim {
             self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: if stopped { 3.0 } else { grade as f32 } });
             self.player.kills += (dead && !matches!(kind, MINION | THROWER)) as u32;
         }
+        self.ember_blow(i, by, from.is_some() && !blocked);
         if dead {
             if !matches!(kind, MINION | THROWER) {
                 self.feast(by);
@@ -275,6 +276,7 @@ impl Sim {
                 }
             }
             self.corpses.push_back(i as u32);
+            self.ember_blow(i, by, false);
             if self.reinforce && !matches!(kind, MINION | THROWER) {
                 let b = self.base[team as usize];
                 self.spawn(team, kind, b.0, b.1, 25.0);

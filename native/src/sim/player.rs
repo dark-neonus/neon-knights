@@ -46,9 +46,13 @@ impl Sim {
                 p = m.flags[point - 1].pos;
             }
         }
-        let id = self.spawn(0, kind, p.0, p.1, 6.0);
+        let door = if self.tick < 30 { None } else { self.game.as_ref().and_then(|m| self.threshold_of(m, 0, p)) };
+        let id = match door {
+            Some(d) => self.step_out(0, kind, p, Some(d)),
+            None => self.spawn(0, kind, p.0, p.1, 6.0),
+        };
         let mid = self.terrain.size / 2.0;
-        let yaw = (mid - p.0).atan2(mid - p.1);
+        let yaw = door.map_or((mid - p.0).atan2(mid - p.1), |d| d.1);
         (self.units[id as usize].yaw, self.units[id as usize].prev_yaw) = (yaw, yaw);
         self.fresh();
         self.player = Player { id, input: Input { yaw, ..Default::default() }, air: 0.0, fall: 0.0, power: 0.0, combo: 0, kills: self.player.kills, deaths: self.player.deaths, ..Default::default() };
