@@ -59,7 +59,7 @@ func raise(ground: Callable, size: float, colour: Color, marks := 41) -> void:
 		var w: Vector3 = transform * Vector3(sx, 0, sz)
 		var y: float = float(ground.call(w.x, w.z)) - position.y if ground.is_valid() else 0.0
 		stones.append_from(_rock(Vector3(big * 1.5, big * .7, big), rng), 0, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-.3, .3), rng.randf() * TAU, rng.randf_range(-.3, .3))), Vector3(sx, y + big * .12, sz)))
-	var stone := StandardMaterial3D.new(); stone.vertex_color_use_as_albedo = true; stone.roughness = 1.0; stone.metallic_specular = .1
+	var stone := StandardMaterial3D.new(); stone.vertex_color_use_as_albedo = true; stone.vertex_color_is_srgb = true; stone.roughness = 1.0; stone.metallic_specular = .1
 	_rune = StandardMaterial3D.new(); _rune.albedo_color = Color(.07, .07, .08); _rune.emission_enabled = true
 	for part: Array in [[stones, stone], [runes, _rune]]:
 		var node := MeshInstance3D.new(); node.mesh = (part[0] as SurfaceTool).commit(); node.material_override = part[1]; add_child(node)
@@ -85,7 +85,7 @@ func _rock(dim: Vector3, rng: RandomNumberGenerator) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	var key: int = rng.randi()
-	var grey: float = rng.randf_range(.17, .26)
+	var grey: float = rng.randf_range(.27, .37)
 	var n := 3
 	for axis: int in 3:
 		for sign: int in [-1, 1]:
