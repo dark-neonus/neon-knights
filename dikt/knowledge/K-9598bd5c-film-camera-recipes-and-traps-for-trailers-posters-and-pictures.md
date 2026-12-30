@@ -8,7 +8,7 @@ tags:
 - rendering
 - tooling
 created: "2026-12-30T03:15:57.558929+02:00"
-updated: "2026-12-30T03:15:57.558929+02:00"
+updated: "2026-12-30T14:35:31.862909+02:00"
 links:
   jira: []
   mr: []
@@ -26,3 +26,4 @@ scripts/film.sh <shot.json> <out> films a scripted real battle; fields are liste
 
 ## Log
 - 2026-12-30T03:15:57.602416+02:00 [created] Film camera: recipes and traps for trailers, posters and pictures
+- 2026-12-30T14:35:31.862987+02:00 [note] Second round, 2026-12-30: heroes and units face the camera only when they are spawned FIRST, a host of enemies follows behind the camera (95 m) and time runs slowly ([0,'slow',.04]). Good first-person shots come from L09 at flag0 with 'clash' .7 and 'put' -14,1,16; the forest map L01 is too crowded. The flying player is unit U14, not the hero U12. 'lamps' of a shot light a face. A QR code needs 12 points a square on a 2400x3200 poster to survive Telegram (960x1280). A shell loop waiting with pgrep -f for its own words never ends.
