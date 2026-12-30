@@ -11,19 +11,19 @@ case "$*" in
 		while :; do
 			for lane in .film.lock .turn.lock; do
 				exec 9> "$locks/$lane"
-				flock -n 9 && exec nice -n 10 timeout 170 "$@"
+				flock -n 9 && exec nice -n 10 timeout ${LIMIT:-170} "$@"
 			done
 			sleep .5
 		done;;
 	*kit_units.sh*|*blender*assets_src/units/kit*) ;;
-	*) exec flock "$locks/.turn.lock" nice -n 10 timeout 170 "$@";;
+	*) exec flock "$locks/.turn.lock" nice -n 10 timeout ${LIMIT:-170} "$@";;
 esac
 exec 8> "$locks/.build.$(git -C "$here" rev-parse --show-toplevel | tr / _).lock"
 flock 8
 while :; do
 	for lane in 1 2 3; do
 		exec 9> "$locks/.build.$lane.lock"
-		flock -n 9 && exec nice -n 10 timeout 170 "$@"
+		flock -n 9 && exec nice -n 10 timeout ${LIMIT:-170} "$@"
 	done
 	sleep 1
 done

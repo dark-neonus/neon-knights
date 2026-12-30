@@ -4,7 +4,9 @@ const LETTER := {"human": "H", "elf": "E", "necropolis": "N"}
 const COLOURS := [Color(.10, .33, .85), Color(.78, .10, .10)]
 const PART := 80.0
 const QUARTER := 220.0
-const NEAR := 110.0 # metres to the middle of a part, up to which every detail is drawn
+const NEAR := 150.0 # metres to the middle of a part, up to which every detail is drawn
+const SOFT := 30.0 # metres over which one version melts into the next
+static var detail := 1.0 # the film camera asks for more
 const FAR := 265.0 # from here to the middle of a quarter its plainest version is enough
 const SMALL := ["D05", "D08", "D09", "D10", "D11", "D17", "D18", "D20", "D21", "D22"] # not drawn at all far away
 ## Pieces that have no model of their own yet.
@@ -53,7 +55,7 @@ func build(sim: BattleSim, races: Array) -> void:
 		var far: MultiMeshInstance3D = null
 		if not id.right(3) in SMALL:
 			far = _draw(id, key[1], all, Vector3((key[2].x + .5) * QUARTER, all[0][1].pos.y, (key[2].y + .5) * QUARTER), "lod2")
-			far.visibility_range_begin = FAR; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			far.visibility_range_begin = FAR * detail; far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var parts := {}
 		for q: Array in all:
 			var at := Vector2i(floori(q[1].pos.x / PART), floori(q[1].pos.z / PART))
@@ -64,10 +66,10 @@ func build(sim: BattleSim, races: Array) -> void:
 			var plain := _mesh(id, "lod1") != _mesh(id)
 			for lod in (["intact", "lod1"] if plain else ["intact"]):
 				var n := _draw(id, key[1], parts[at], middle, lod)
-				if lod == "lod1": n.visibility_range_begin = NEAR
-				elif plain: n.visibility_range_end = NEAR
+				if lod == "lod1": n.visibility_range_begin = NEAR * detail
+				elif plain: n.visibility_range_end = NEAR * detail + SOFT; n.visibility_range_end_margin = SOFT; n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				if far: n.visibility_parent = n.get_path_to(far)
-				elif not (plain and lod == "intact"): n.visibility_range_end = FAR
+				elif not (plain and lod == "intact"): n.visibility_range_end = FAR * detail
 	sim.close_shapes()
 
 ## Many equal pieces around a middle, drawn at once.
