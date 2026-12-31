@@ -13,6 +13,7 @@ layout(set = 0, binding = 3, std140) uniform P {
 	vec4 sun; vec4 sun_fog; // direction; colour and sharpness. sun, cool and warm carry the colour of the sky above the fog in their last number
 	vec4 grade; // saturation, contrast, vignette, grain
 	vec4 cool; vec4 warm; // colour of shadows and highlights
+	vec4 focus; // see view/focus.gd: place on screen, metres, strength (below 0: far enemies)
 };
 FOG
 vec3 curve(vec3 x) {
@@ -60,6 +61,14 @@ void main() {
 	float l = dot(c, vec3(0.30, 0.55, 0.15));
 	c = mix(vec3(l), c, sat);
 	c *= mix(mix(cool.rgb, vec3(1.0), smoothstep(0.0, 0.5, l)), warm.rgb, smoothstep(0.45, 1.0, l));
+	if (focus.w != 0.0) {
+		vec2 q = (uv - focus.xy) * vec2(size.x / size.y, 1.0);
+		float spot = (1.0 - smoothstep(0.12, 0.55, length(q))) * (1.0 - smoothstep(2.0, 4.0 + focus.z * 0.2, abs(d - focus.z)));
+		c = clamp(mix(vec3(0.3), c, 1.0 + spot * (focus.w > 0.0 ? 0.11 * focus.w : -0.08 * focus.w)), 0.0, 1.0);
+		// Only about the near ones: the rest of the picture steps back. Not what he holds.
+		float back = max(focus.w, 0.0) * smoothstep(0.15, 0.75, length(q)) * smoothstep(0.9, 1.5, d);
+		c = mix(c, vec3(dot(c, vec3(0.30, 0.55, 0.15))), 0.12 * back) * (1.0 - 0.10 * back);
+	}
 	vec2 e = (uv - 0.5) * vec2(1.25, 1.1);
 	c *= 1.0 - grade.z * smoothstep(0.10, 0.62, dot(e, e) * 1.25);
 	c += (fract(sin(dot(vec2(at) + fract(size.z) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * grade.w;
@@ -71,6 +80,7 @@ void main() {
 var values := PackedFloat32Array() # air to warm, 32 numbers
 var leaves := 0.0 # autumn
 var noise: Texture2D
+var focus := Vector4.ZERO
 var _rd: RenderingDevice
 var _shader: RID
 var _pipe: RID
@@ -95,7 +105,7 @@ func _prepare() -> void:
 	var s := RDSamplerState.new(); s.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR; s.mag_filter = s.min_filter
 	s.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_REPEAT; s.repeat_v = s.repeat_u
 	_wrap = _rd.sampler_create(s)
-	_box = _rd.uniform_buffer_create(56 * 4)
+	_box = _rd.uniform_buffer_create(60 * 4)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
@@ -112,6 +122,7 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var all := PackedFloat32Array([b.x.x, b.x.y, b.x.z, 0, b.y.x, b.y.y, b.y.z, 0, b.z.x, b.z.y, b.z.z, 0, o.x, o.y, o.z, 1,
 		1.0 / absf(p.x.x), 1.0 / absf(p.y.y), p.z.z, p.w.z, n.x, n.y, fmod(Time.get_ticks_msec() * .001, 4000.0), leaves])
 	all.append_array(values)
+	all.append_array([focus.x, focus.y, focus.z, focus.w])
 	_rd.buffer_update(_box, 0, all.size() * 4, all.to_byte_array())
 	for view in buf.get_view_count():
 		var u: Array[RDUniform] = []

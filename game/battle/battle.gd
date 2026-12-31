@@ -40,6 +40,7 @@ var _slow := 0.0
 var _near := Vector2i.ZERO
 var _near_far := Vector2i.ZERO
 var _keep_told := false
+var focus := FocusView.new()
 var _match := {}
 var _down := -1.0 # seconds since the player died
 var _ended := false
@@ -234,6 +235,7 @@ func _process(dt: float) -> void:
 	if world is WorldView and world.day_cycle:
 		world.hour = WeatherPresets.hour_of(_match.get("time", 0.0), _hour0)
 	sounds.update(dt, _near.x, _near.y, _near_far.y, v.length() > 1.0, player.state.get("hp", 100.0) / player.state.get("hp_max", 100.0) if player.state.get("alive", false) else 1.0, _won()); sounds.words(dt, p, _near.x, _near.y)
+	if world is WorldView: focus.draw(dt, player.cam, world._pass); sounds.hush = maxf(focus.strength, 0.0)
 	_hud()
 	t.append(Time.get_ticks_usec())
 	for i in 5: spent[i] = t[i + 1] - t[i]
@@ -269,6 +271,9 @@ func _look() -> void:
 	hud.survey(sim.soldiers(0), sim.soldiers(1))
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
 	hud.chart.sites = _sites
+	var lives: bool = player.state.get("alive", false)
+	focus.look(sim, player.cam, lives)
+	if lives: player.impact.giants(.1, sim.beasts(1.0), player.cam)
 	var p := player.cam.position
 	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
 	if _match.winner >= 0 and not _ended:
@@ -384,11 +389,17 @@ func _order(kind: int, flag: int, team: int) -> void:
 
 ## What the player's hit looks, sounds and feels like. grade: 0 weak, 1 good, 2 perfect or third, 3 stopped, 4 head.
 const HITS := [["flesh", -14.0, 1.25], ["flesh", -9.0, 1.0], ["flesh", -5.0, .8], ["block", -8.0, 1.15], ["flesh", -6.0, 1.35]]
-func _struck(grade: int, kill: bool) -> void:
-	hud.hit(kill, grade); player.struck(grade, kill)
-	player.hands.hit(.1 if kill or grade == 2 or grade == 4 else .03 if grade == 0 else .06)
+func _struck(grade: int, kill: bool, pos: Vector3) -> void:
+	var near := pos.distance_to(player.cam.position) < 6.0
+	hud.hit(kill, grade)
 	sounds.own(HITS[grade][0], HITS[grade][1], HITS[grade][2])
 	if kill or grade == 2: sounds.own("steel", -9.0 if kill else -13.0, 1.0 if kill else .8)
+	if player.struck(kill, near): _deep(HITS[grade], pos + Vector3(0, .9, 0))
+
+## Under a strong blow: the same sound far lower, a thump, and some dust.
+func _deep(hit: Array, at: Vector3) -> void:
+	sounds.own(hit[0], hit[1] - 4.0, hit[2] * .55); sounds.own("fall", -11.0, .65)
+	effects.burst("dust", at)
 
 var _pieces: Array[Dictionary] = []
 func _strike_camps(at: Vector3, radius: float) -> void:
@@ -406,9 +417,10 @@ func _events(e: PackedFloat32Array) -> void:
 		var pos := Vector3(e[i + 1], e[i + 2], e[i + 3]); var a := e[i + 4]; var b := e[i + 5]
 		var far := pos.distance_to(ear); var what := int(e[i])
 		match what:
-			PLAYER_HIT: _struck(int(b), a > 0); player.bloodied(effects, pos); continue
+			PLAYER_HIT: _struck(int(b), a > 0, pos); player.bloodied(effects, pos); continue
 			PARRY:
-				hud.parry(); player.struck(2, false); player.hands.hit(.1); sounds.own("block", -4.0, 1.5); sounds.own("steel", -8.0, 1.35); effects.burst("spark", pos + Vector3(0, 1.3, 0))
+				hud.parry(); sounds.own("block", -4.0, 1.5); sounds.own("steel", -8.0, 1.35); effects.burst("spark", pos + Vector3(0, 1.3, 0))
+				if player.struck(false, true, true): _deep(HITS[3], pos + Vector3(0, .9, 0))
 				continue
 			HEAD: hud.head(); continue
 			PLAYER_HURT: hud.hurt(a); player.hurt(a, b); continue
@@ -423,8 +435,8 @@ func _events(e: PackedFloat32Array) -> void:
 					hud.announce("Our gate is broken" if ours else "The gate is broken", 1 if ours else 0); sounds.at(pos, "fall", 4.0)
 				elif far < 60: sounds.at(pos + Vector3(0, 1.4, 0), "block", 0.0); if far < 50: effects.burst("wood", pos + Vector3(0, 1.4, 0))
 				continue
-			WAVE: _strike_camps(pos, a); sounds.at(pos, "wave", 3.0); effects.wave(pos, a); if far < 30: player._shake += .5
-			BLAST: _strike_camps(pos, a); sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 32: player._shake += .7 * (1 - far / 32)
+			WAVE: _strike_camps(pos, a); sounds.at(pos, "wave", 3.0); effects.wave(pos, a); player.impact.near(pos, player.cam, .6, 30)
+			BLAST: _strike_camps(pos, a); sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); player.impact.near(pos, player.cam, .7, 32)
 			CAST: sounds.at(pos, "cast", 0.0)
 			SUMMON:
 				var c: Color = Fireball.HUES[sounds.races[int(b)]][3]
@@ -435,7 +447,7 @@ func _events(e: PackedFloat32Array) -> void:
 				sounds.at(pos, "cast", 0.0, .6 if sounds.races[int(b)] == "necropolis" else 1.5)
 			SWEEP: _strike_camps(pos, 6.0); sounds.at(pos + Vector3(0, 6, 0), "wave", 5.0, .55)
 			WALL:
-				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); _fallen(int(a)); player._shake += .8 * clampf(1 - far / 60, 0, 1)
+				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); _fallen(int(a)); player.impact.near(pos, player.cam, .8, 60)
 				else: sounds.at(pos + Vector3(0, 3, 0), "block", 2.0, .6); if far < 80: effects.burst("dust", pos + Vector3(0, 3, 0))
 				continue
 			ENGINE:
@@ -453,7 +465,7 @@ func _events(e: PackedFloat32Array) -> void:
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
 				_strike_camps(pos, a)
-				sounds.at(pos, "blast", 6.0, .7); effects.crash(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
+				sounds.at(pos, "blast", 6.0, .7); effects.crash(pos, a); player.impact.near(pos, player.cam, .7, 45)
 				for k in 5: effects.burst("dust", pos + Vector3(randf_range(-2, 2), randf_range(.2, 1.5), randf_range(-2, 2)))
 				continue
 			LADDER: sounds.at(pos, "block" if a > 0 else "fall", 0.0, .8); continue
