@@ -55,7 +55,15 @@ void fragment() {
 	vec2 qx = dFdx(q);
 	vec2 qy = dFdy(q);
 
-	vec3 col = meadow(a, b, c, mask.g) * (0.62 + 0.76 * turf.b);
+	vec3 kinds = texture(noise_map, turned(p) / 93.0).rgb;
+	// The same turf again, larger and turned: where the two change places nothing repeats.
+	turf = mix(turf, texture(ground_tex, vec3(turned(p) / 8.3, 0.0)), smoothstep(0.42, 0.58, b * 0.6 + d * 0.4));
+	vec3 col = meadow(a, b, c, mask.g, kinds) * (0.62 + 0.76 * turf.b);
+	// Thin places where soil and small stones show through, and dark moss in the lush ones.
+	float bald = smoothstep(0.53, 0.60, c * 0.45 + d * 0.25 + kinds.b * 0.30) * (1.0 - 0.6 * mask.g);
+	col = mix(col, mix(earth_low, earth_high, d) * (0.45 + 1.1 * soil.b), bald * 0.55);
+	float mossy = smoothstep(0.54, 0.62, c * 0.35 + e * 0.15 + kinds.r * 0.50) * (1.0 - bald);
+	col = mix(col, grass_low * vec3(0.62, 0.88, 0.60) * (0.7 + 0.6 * d), mossy * 0.45);
 
 	float dead = deadness(p, (b - 0.5) * 0.45 + (c - 0.5) * 0.15);
 	if (dead > 0.0) {
@@ -80,7 +88,11 @@ void fragment() {
 	earth = mix(earth, vec3(0.072, 0.064, 0.070) * (0.7 + 0.6 * c), dead * 0.93);
 	float path = smoothstep(0.34, 0.5, worn + (0.5 - turf.a) * 0.22) * used;
 	if (close > 0.0) {
-		if (path < 1.0) near_ground(tint, fine, q, qx, qy, 0.0, 1.0);
+		if (path < 1.0) {
+			near_ground(tint, fine, q, qx, qy, 0.0, 1.0);
+			near_ground(tint, fine, turned(q) * 0.62, turned(qx) * 0.62, turned(qy) * 0.62, 0.0, smoothstep(0.40, 0.60, b * 0.5 + c * 0.5));
+			if (bald > 0.02) near_ground(tint, fine, turned(q) * 0.9, turned(qx) * 0.9, turned(qy) * 0.9, kinds.g > 0.5 ? 2.0 : 1.0, bald * 0.85);
+		}
 		if (dead > 0.02) near_ground(tint, fine, q * 0.7, qx * 0.7, qy * 0.7, 5.0, dead);
 		if (path > 0.0) {
 			near_ground(tint, fine, q, qx, qy, 1.0, path);

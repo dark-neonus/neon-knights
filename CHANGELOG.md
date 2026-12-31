@@ -15,6 +15,10 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Catapults and ballistas stand on open battlefields too.
 - Fire on grass and trees lights up its surroundings.
 - The game runs on Windows 10 and 11 (64 bit): unpack the zip and run neon-knights.bat.
+- By night you can stick a torch into the ground (Tab), a new one every 30 seconds.
+- Torches burn in the colour of their people: orange for humans, blue for elves, green for the undead.
+- The bear of the elves carries baskets at its sides.
+- One text file for each unit, and scripts that set up new units, objects and peoples (docs/NEW_CONTENT.md).
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
@@ -30,6 +34,11 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Mountains have flat faces, sharp crests and snow on top.
 - Lamps and torches light three times as far; the enemy sees no better in the dark than you do.
 - Softer light: a gentle glow around fires, light thrown back from the ground, glittering snow, lower sun as the usual hour.
+- Battlements of the castles are lower: bowmen see over them, and are seen.
+- The Narrows: the thin blade of rock between the gorge and the ledge is gone, from the ledge one shoots down into the gorge.
+- Leaves are shaded one by one, and the ground has meadows of several kinds, bald places and moss.
+- Overcast nights are a little lighter. A moonless night stays black, but torches light more within their circle.
+- Giants led by the enemy break a gap wide enough to walk through, and the men follow them.
 - Paladins are half as large again.
 - A soldier who is hit darkens towards red for a moment, instead of turning pink all over.
 - Changing shape is ready again sooner.

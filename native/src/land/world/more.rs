@@ -107,8 +107,10 @@ impl Map {
             let ends = step(182.0, 192.0, u.abs()) * (1.0 - step(125.0, 150.0, v.abs() + 8.0 * rough));
             let gorge = 1.0 - step(22.0, 30.0, v.abs());
             let mut y = mix(rock, 5.0 + 1.2 * rough, ends.max(gorge));
-            if u.abs() < 200.0 && v < -30.0 && v > -62.0 {
-                y = 5.0 + 17.0 * ((192.0 - u.abs()) / 70.0).clamp(0.0, 1.0);
+            // The ledge ends in a cliff straight over the bottom: no rock between them, whoever stands there looks and shoots down.
+            if u.abs() < 200.0 && v < -22.0 && v > -62.0 {
+                let ledge = 5.0 + 17.0 * ((192.0 - u.abs()) / 70.0).clamp(0.0, 1.0);
+                y = mix(5.0 + 1.2 * rough, ledge, step(22.0, 29.0 + 1.5 * rough, -v));
             }
             mix(y, 70.0, step(0.92, 1.0, rim(u, v, 320.0)))
         })

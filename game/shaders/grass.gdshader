@@ -51,7 +51,7 @@ void vertex() {
 		VERTEX = vec3(p.x, y - 0.03, p.y) + local * vec3(1.0, 1.0 - 0.75 * charred(p).r, 1.0); // burnt short
 	}
 	up = n;
-	tone = meadow(a, b, c, mask.g) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
+	tone = meadow(a, b, c, mask.g, noise(turned(p) / 93.0).rgb) * (1.0 - 0.42 * wet) * mix(0.72, 1.42 + 0.3 * r.z, UV.y);
 	tone += tips * grass_dry * 0.55 * UV.y * UV.y * UV.y;
 	tone = mix(tone, mix(grass_dry, grass_high, 0.55 * r.z * (1.0 - UV.y * 0.6)) * vec3(0.95, 0.92, 1.0) * mix(0.14, 1.35, UV.y * UV.y * 0.5 + UV.y * 0.5) * (0.70 + 0.5 * r.y) * (1.0 - 0.42 * wet), tall * 0.75);
 	tone = mix(tone, vec3(0.110, 0.104, 0.098) * (0.5 + 0.9 * UV.y), dead * 0.9);

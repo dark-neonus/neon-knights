@@ -55,6 +55,14 @@ void fragment() {
 		if (length(VERTEX) < 5.0 * fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9, 78.2))) * 437.5) + 1.0) discard;
 	}
 	if (leaf.a < 0.45 + 0.45 * burnt) discard; // a burnt crown is thin
+	// The leaf pictures are flat: each leaf is rounded from its own outline, light on the upper edge and dark on the lower, darker at its middle.
+	float far = length(VERTEX);
+	if (far < 90.0) {
+		float body = textureLod(tex, UV, 3.0).a;
+		float above = textureLod(tex, UV + vec2(0.010, -0.028), 3.0).a;
+		float form = clamp((body - above) * 1.5, -0.45, 0.45) + 0.16 - 0.30 * body * body;
+		lit *= 1.0 + form * (1.0 - smoothstep(45.0, 90.0, far)) * (1.0 - big);
+	}
 	vec3 tone = paint * lit;
 	ALBEDO = mix(tone, vec3(0.80, 0.85, 0.92), white);
 	ROUGHNESS = 1.0;

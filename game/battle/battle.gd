@@ -86,7 +86,7 @@ func _ready() -> void:
 		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); torches.races = engines.races; add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
 	if world is WorldView:
 		for n: Node3D in sites.tents: world.strikable(n)
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
@@ -367,6 +367,7 @@ func _hud() -> void:
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand in [5, 9, 11] or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
 	if alive and s.reins: item.push_front({"name": "Stomp", "ammo": -1, "active": s.stomp <= 0.0, "wait": s.stomp, "key": "F"})
+	if alive and world.has_method("dark") and world.dark() > .5: item.push_front({"name": "Torch", "ammo": -1, "active": false, "wait": sim.torch_wait(), "key": "Tab"})
 	hud.crowd(sim, _acc / TICK, TICK)
 	if hud.help: # F1
 		hud.help = false; _view = get_viewport().get_texture().get_image()
