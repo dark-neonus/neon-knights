@@ -27,6 +27,7 @@ pub mod probe;
 mod combat;
 mod flank;
 pub mod fire;
+mod focus;
 pub mod groups;
 mod grid;
 mod horse;

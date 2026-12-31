@@ -14,9 +14,11 @@ var _held := false
 var _run := false # Shift switches running on and off, unless the settings say to hold it
 var _dash := false # dashes through the air as long as the button is held
 var _attack := 0.0
-var _shake := 0.0
+var impact := Impact.new()
+var _shake: float: # adding to it shakes; impact.gd limits and damps it
+	get: return impact.shake
+	set(v): if v > impact.shake: impact.add(v - impact.shake)
 var _roll := 0.0
-var _punch := Vector3.ZERO # the camera thrown by a blow: pitch, yaw, roll
 var _full := 0.0 # seconds the charge has been full
 var _blows := 0 # blows the simulation has let go
 var _hover := 0.0
@@ -32,6 +34,7 @@ var _raise := false # a ladder
 var _reins := false # of the beast he rides on
 var _riding := false
 const HERO := 11
+const HEAVY := [5, 6] # greatsword and great hammer
 const RAIL := 1.5 # metres he stands higher on a beast, to look over the rail of its deck
 const RIDER := 7
 const FLYER := 13
@@ -119,7 +122,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 			_full += dt
 	if hands.charge == 0.0: _full = 0.0
 	if state.blows != _blows:
-		_blows = state.blows; hands.release(state.chain == 3); _shake += .06
+		_blows = state.blows; hands.release(state.chain == 3); _shake += .03
 	# The simulation looks along +Z at yaw 0, the camera along -Z.
 	var ahead := Vector2(sin(yaw), cos(yaw)); var side := Vector2(-cos(yaw), sin(yaw))
 	sim.player_input(ahead * walk.y + side * walk.x, yaw, pitch, keys | int(guard) << 3, _attack); _attack = 0.0
@@ -134,11 +137,10 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	_hover = lerpf(_hover, (.25 if speed > .5 else .08) + sin(Time.get_ticks_msec() * .0017) * .05 if floats and high >= EYE * state.scale else 0.0, 1 - exp(-4 * dt))
 	hands.update(dt, 0.0 if floats else minf(speed / 1.5, 6.5), running and not riding, guard)
 	if speed > .5 and signf(before) != signf(sin(hands._bob)): stepped.emit()
-	_shake = move_toward(_shake * exp(-7 * dt), 0, dt * .05); _roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
-	_punch *= exp(-11 * dt)
-	var shake: float = Settings.shake / .7 # 1 at the usual setting
+	_roll = lerpf(_roll, -walk.x * .012, 1 - exp(-6 * dt)); _drop = lerpf(_drop, 0.0, 1 - exp(-9 * dt))
 	cam.position = state.pos + Vector3(0, _eye - _drop + _hover - (0.0 if floats else absf(cos(hands._bob)) * .03 * minf(speed / 3.0, 1.5)), 0)
-	cam.rotation = Vector3(pitch + (_punch.x + (randf() - .5) * _shake * .12) * shake, yaw + PI + (_punch.y + (randf() - .5) * _shake * .12) * shake, _roll + (_punch.z + (randf() - .5) * _shake * .1) * shake)
+	cam.rotation = Vector3(pitch, yaw + PI, _roll)
+	impact.apply(cam, state.ranged and (block or hands.charge > 0.0), dt) # never the aim: the sim is given yaw and pitch above
 	horse.ride(dt, riding, cam.position, state.heading + PI, speed)
 	if wings: wings.ride(self, dt)
 	var rush: bool = sim.magic_state()[5] > 0 and not (wings and wings.on)
@@ -154,18 +156,22 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 func bloodied(effects: Effects, at: Vector3) -> void:
 	if not state.get("ranged", true) and at.distance_to(cam.position) < 7: effects.blade = minf(1., effects.blade + .22)
 
-## His blow went home: a short throw of the view along the swing, stronger the better it was.
-func struck(grade: int, kill: bool) -> void:
-	var k: float = 3.5 if kill else [1.0, 2.0, 3.5, 2.0, 3.0][grade]
-	var side := hands.swing_side()
-	_punch = Vector3(-.004 if side != 0.0 else -.009, side * .009, side * -.006) * k
-	_shake += .03 * k
+## His blow went home, near by. A strong one (kill, heavy weapon, parry, in a dash) stops the hands a moment;
+## true if it did, so that the caller can give it its sound. Arrows and fire from afar leave the view alone.
+func struck(kill: bool, near := true, parried := false) -> bool:
+	if not near: return false
+	var strong: bool = kill or parried or hands.dashing or state.kind in HEAVY or state.kind == HERO and state.item == 2
+	var side := hands.swing_side(); var k := 1.0 if strong else .35
+	impact.thrust(Vector3(-side * .025, -.01 if side != 0.0 else -.025, -.045) * k, side * .012 * k) # along the swing
+	impact.add(.14 if strong else .05)
+	return strong and impact.stop(hands)
 
 ## Away from the blow. angle: 0 = from the front, positive = from the left.
 func hurt(angle: float, damage: float) -> void:
-	_shake += clampf(damage / 45.0, .15, .9); _roll += .10 * signf(angle) * minf(absf(angle), 1.0) * Settings.shake / .7; _drop += minf(damage * .004, .16)
-	_punch = Vector3(cos(angle), -sin(angle), 0) * clampf(damage / 500.0, .02, .08)
-	hands.kick(Vector3(signf(angle) * .05, -.05, .08))
+	var on := minf(Impact.level(), 1.0)
+	impact.thrust(Vector3(sin(angle), 0, cos(angle)) * clampf(damage / 500.0, .02, .08), .07 * signf(angle) * minf(absf(angle), 1.0))
+	impact.add(clampf(damage / 45.0, .15, .7)); _drop += minf(damage * .004, .16) * on
+	hands.kick(Vector3(signf(angle) * .05, -.05, .08) * on)
 
 ## The view of the fallen: it rises above the bodies, stays out of walls and ground, and looks down at the place.
 func _fall(dt: float) -> void:

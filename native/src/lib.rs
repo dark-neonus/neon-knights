@@ -643,6 +643,13 @@ impl BattleSim {
         Vector2i::new(n[0] as i32, n[1] as i32)
     }
 
+    /// What the player's eyes rest on, see sim/focus.rs: x is the kind, yzw the place.
+    #[func]
+    fn focus(&self, eye: Vector3, look: Vector3) -> Vector4 {
+        let f = self.sim.as_ref().map_or([0.0; 4], |s| s.focus([eye.x, eye.y, eye.z], [look.x, look.y, look.z]));
+        Vector4::new(f[0], f[1], f[2], f[3])
+    }
+
     /// Walking direction from a place to a flag.
     #[func]
     fn way(&self, x: f32, z: f32, flag: u32) -> Vector2 {

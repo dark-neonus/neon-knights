@@ -32,6 +32,7 @@ var _on := 0
 var _part := [0.0, 0.0] # share of each of the two players in the fade
 var _state := ""
 var _held := HOLD
+var hush := 0.0 # 0 to 1: his eyes are on a few enemies near, the noise further off is a little quieter
 var stand := false # a last stand is on: the tensest music
 var _wish := "" # the mood wanted now, and since when
 var _since := 0.0
@@ -143,6 +144,7 @@ func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
 
 func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> void:
 	if ear and pos.distance_to(ear.global_position) > 110: return
+	if ear and pos.distance_to(ear.global_position) > 14.0: db -= 3.0 * hush
 	for p in _free:
 		if not p.playing:
 			p.stream = _stream(id); p.position = pos; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; p.play(); return
