@@ -183,7 +183,7 @@ func _exit_tree() -> void: RenderingServer.global_shader_parameter_set("world_cl
 func set_weather(id: String) -> void:
 	_id = id
 	if classic: _classic_weather(id); return
-	var to := WeatherPresets.by_day(id)
+	var to := WeatherPresets.by_day(id, _opts.get("sky", ""))
 	_to = to; _cloud_picture(to)
 	if _now.is_empty() or not is_inside_tree() or blend_time <= 0: _now = to; _blend = 1.0; _look(_now)
 	else: _from = _now; _blend = 0.0
@@ -254,6 +254,7 @@ func _look(w: Dictionary, lights := false) -> void:
 	_share(air, mist, fog, above)
 	if _fall and _to.has("fall"): # flakes and drops have no light of their own
 		var c: Color = _to.fall.colour; var k := lerpf(1.0, .35, w.night * (1.0 - w.night_own))
+		if _to.get("own", {}).has("fall"): c = c.lerp(_to.own.fall.colour, w.night) # the night look's own flakes and drops
 		_fall.material_override.set_shader_parameter("colour", Color(c.r * k, c.g * k, c.b * k, c.a))
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)

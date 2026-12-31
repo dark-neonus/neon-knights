@@ -21,6 +21,7 @@ var equal := true
 var heroes: Array[bool] = [true, true]
 var day_cycle := false ## time passes
 var hour := -1.0 ## the battle begins at; -1: the hour of the weather
+var sky := "" ## a special night: "", "blood" or "aurora"
 
 
 func _init() -> void:
@@ -148,6 +149,7 @@ func put_into(options: Dictionary) -> void:
 	options.heroes = [heroes[0], heroes[1]]
 	options.day_cycle = day_cycle
 	options.hour = hour
+	options.sky = sky
 
 
 func save(choice: Dictionary) -> void:
@@ -160,6 +162,7 @@ func save(choice: Dictionary) -> void:
 	file.set_value("army", "heroes", heroes)
 	file.set_value("army", "day_cycle", day_cycle)
 	file.set_value("army", "hour", hour)
+	file.set_value("army", "sky", sky)
 	var err := file.save(path)
 	if err != OK: push_warning("Setup not saved: " + error_string(err))
 
@@ -190,3 +193,8 @@ func load(choice: Dictionary, allowed: Dictionary) -> void:
 	day_cycle = file.get_value("army", "day_cycle", false) == true
 	var at: Variant = file.get_value("army", "hour", -1.0)
 	if at is float and at < 24.0: hour = at
+	var night: Variant = file.get_value("army", "sky", "")
+	if night is String and WeatherPresets.SKIES.has(night): sky = night
+	var old := {weather = str(file.get_value("choice", "weather", "")), hour = hour, sky = sky}
+	if WeatherPresets.MERGED.has(old.weather): # a weather chosen before the hour was chosen apart
+		WeatherPresets.modern(old); choice.weather = old.weather; hour = old.hour; sky = old.sky

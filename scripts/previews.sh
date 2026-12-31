@@ -1,11 +1,15 @@
 #!/bin/sh
-# Renders the map pictures of the battle setup page (about a minute): scripts/previews.sh
+# Renders the map pictures of the battle setup page, one map and race at a time, two at once: scripts/previews.sh
+# MAPS="L01 L03" WEATHERS=W01,W09 limit it. About 10 minutes for all.
 cd "$(dirname "$0")/.." || exit 1
-out="$PWD/game/ui/art/previews"; mkdir -p "$out"
-all=${WEATHERS:-W01,W02,W03,W04,W05,W06,W07,W08,W09,W10,W11,W12,W13,W14,W15,W16,W17,W18,W19,W20,W21}
-one() { nice tools/godot/godot --audio-driver Dummy --path game --resolution 320x200 -- previews "$out" "$@" 2>&1 | grep -E "ERROR" ; }
-one L01,L02 $all & one L03,L03D $all human & one L03,L03D $all elf & one L03,L03D $all necropolis & wait
-one L04 $all human & one L04 $all elf & one L04 $all necropolis & wait
-one L07,L08,L09 $all & one L05,L05D,L06,L06D $all human & one L05,L05D,L06,L06D $all elf & one L05,L05D,L06,L06D $all necropolis & wait
+export out="$PWD/game/ui/art/previews"; mkdir -p "$out"
+export all=${WEATHERS:-W01,W02,W16,W03,W09,W18,W04,W05,W19,W07,W12,W20,W15}
+for m in ${MAPS:-L01 L02 L07 L08 L09 L03 L03D L04 L05 L05D L06 L06D}; do
+	case $m in L03*|L04|L05*|L06*) races="human elf necropolis" ;; *) races=human ;; esac
+	for r in $races; do echo "$m $r"; done
+done | xargs -P2 -n2 sh -c 'scripts/turn.sh tools/godot/godot --path game --resolution 320x200 -- previews "$out" "$0" "$all" "$1" 2>&1 | grep -E "ERROR" | head -3; echo "$0 $1 done"'
 tools/godot/godot --path game --headless --import >/dev/null 2>&1
-echo "$(ls "$out"/*.jpg | wc -l) pictures"
+# pictures are kept lossy in the game too: a tenth of the size
+sed -i 's#^compress/mode=0#compress/mode=1#' "$out"/*.webp.import
+tools/godot/godot --path game --headless --import >/dev/null 2>&1
+echo "$(ls "$out"/*.webp | wc -l) pictures, $(du -ch "$out"/*.webp | tail -1 | cut -f1)"
