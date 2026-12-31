@@ -14,7 +14,7 @@ const GIVEN := [HEAL, HASTE]
 ## What a spell does, for the wheel and the tree: name, colour, skills. In the order of the wheel.
 const TYPES := [["Attack", Color("ff5f46"), [4, 10, 11, 12, 13, 24]], ["Summon", Color("5fe0a0"), [6, 16, 19, 20, 25, 27]], ["Move", Color("62b4ff"), [30, 3, 23]], ["Protect", Color("ffd45c"), [29, 5, 17, 18, 26]]]
 ## The active ones in the order of ACTIVE in magic.rs: seconds until the same one is ready again, and mana.
-const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 29: [15, 35], 30: [12, 20], 28: [1.5, 0]}
+const ACTIVE := {3: [3, 15], 4: [4, 25], 5: [30, 45], 6: [20, 40], 10: [2, 20], 11: [6, 30], 12: [8, 50], 13: [6, 40], 16: [10, 35], 17: [5, 25], 18: [4, 20], 19: [8, 45], 20: [20, 60], 23: [1, 12], 24: [3, 25], 25: [12, 30], 26: [8, 25], 27: [8, 40], 29: [15, 35], 30: [12, 20], 28: [.5, 0]}
 const PLACES := 8 # in the book
 const KEYS := ["Z", "X", "V", "B", "G", "T", "H", "N"]
 const CODES := [KEY_Z, KEY_X, KEY_V, KEY_B, KEY_G, KEY_T, KEY_H, KEY_N]

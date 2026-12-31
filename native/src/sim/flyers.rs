@@ -114,7 +114,7 @@ impl Sim {
                 (!(d > 100.0 && terrain.hides(o.x, o.z)) && !self.veiled(&u, o.id as usize)).then_some(d * if DEFS[o.kind as usize].ranged { 0.5 } else { 1.0 })
             });
             // Nobody near and no flag to go to: after the last of them, however far.
-            if u.target == NONE && (self.tick + i as u32) % 30 == 0 && self.game.as_ref().is_none_or(|m| m.flags.is_empty() || u.squad == NONE) {
+            if u.target == NONE && (self.tick + i as u32) % 10 == 0 && self.game.as_ref().is_none_or(|m| m.flags.is_empty() || u.squad == NONE) {
                 u.target = self.coarse.nearest(1 - u.team as usize, here[0], here[2], terrain.size, 1.0, |_, d| Some(d));
             }
         }

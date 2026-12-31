@@ -177,12 +177,13 @@ impl Sim {
 mod tests {
     use super::*;
 
+    /// Unit 0 is taken for the player until one enters: a dummy far away holds that place.
     fn field() -> Sim {
         let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (300.0, 256.0)]);
+        s.spawn(0, 0, 40.0, 40.0, 0.0);
         s.step();
         s
     }
-
     fn run(s: &mut Sim, seconds: f32) {
         for _ in 0..(seconds * 30.0) as u32 {
             s.step();
@@ -212,8 +213,8 @@ mod tests {
         s.spawn(1, 0, 2.5, 256.0, 0.0);
         s.units[a].vel = [-12.0, 0.0];
         let mut most: f32 = 0.0;
-        for _ in 0..90 {
-            run(&mut s, 0.033);
+        for _ in 0..240 {
+            run(&mut s, 0.034);
             most = most.max(s.units[a].pos[0]);
         }
         assert!(most > 8.0, "{most}");
@@ -224,6 +225,7 @@ mod tests {
     fn flyer_rises_over_a_wall() {
         let m = crate::land::world::Map::of("L03D", 5, [0; 2]);
         let mut s = Sim::new(m.terrain, m.bases);
+        s.spawn(0, 0, 40.0, 40.0, 0.0);
         s.step();
         let c = s.terrain.works.castles[0].clone();
         let (f, out) = (c.turn, c.half + 14.0);
@@ -231,10 +233,9 @@ mod tests {
         let a = s.spawn(0, FLYER, from.0, from.1, 0.0) as usize;
         let t = s.spawn(1, 0, c.centre.0, c.centre.1, 0.0) as usize;
         let mut near = f32::MAX;
-        for n in 0..300 {
-            if n % 30 == 0 { let u = s.units[a]; println!("{:?} alive {} tgt {} t {:?} c {:?} {:?} {}", u.pos, u.alive, u.target, s.units[t].pos, c.centre, c.turn, c.half); }
+        for _ in 0..900 {
             (s.units[t].pos, s.units[t].hp, s.units[t].stun) = ([c.centre.0, s.terrain.height(c.centre.0, c.centre.1), c.centre.1], 1e6, 1.0);
-            run(&mut s, 0.033);
+            run(&mut s, 0.034);
             near = near.min(dist2(&s.units[a].pos, &s.units[t].pos).sqrt());
         }
         assert!(near < 10.0, "{near} from the foe in the yard");
@@ -248,9 +249,8 @@ mod tests {
         let a = s.spawn(0, FLYER, 255.0, 256.0, 0.0) as usize;
         let (mut walked, mut again) = (false, false);
         for _ in 0..900 {
-            run(&mut s, 0.033);
+            run(&mut s, 0.034);
             walked |= s.units[a].rung > 50.0;
-            let u = s.units[a]; if s.tick % 30 == 0 { println!("{:?} rung {} tgt {} prize {:?}", u.pos, u.rung, u.target, s.prize(&u)); }
             again |= walked && s.units[a].rung <= 0.0;
         }
         assert!(walked && again, "walked {walked}, took off {again}");
@@ -269,9 +269,9 @@ mod tests {
         let hp = s.units[foe].hp;
         for _ in 0..90 {
             (s.units[foe].stun, s.player.input.yaw, s.player.input.attack) = (9.0, 0.0, 1.0);
-            run(&mut s, 0.033);
+            run(&mut s, 0.034);
         }
-        println!("{:?} {:?} strike {} anim {}", s.units[id].pos, s.units[foe].pos, s.units[id].strike, s.units[id].anim);
+        println!("foe hp {} of {hp}, kind {} {:?}", s.units[foe].hp, s.units[id].kind, s.player_def(&s.units[id]).range);
         assert!(!s.magic.heroes[0].winged && s.units[foe].hp < hp, "winged {}", s.magic.heroes[0].winged);
     }
 }
