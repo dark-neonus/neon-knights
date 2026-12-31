@@ -4,11 +4,11 @@ rem The same rules as launcher.sh. A running exe or dll cannot be overwritten: a
 cd /d "%~dp0" || exit /b 1
 if exist unproven if exist tried call :back
 :loop
-set /p v=<current
+for /f "usebackq delims=" %%a in ("current") do set "v=%%a"
 if exist unproven type nul > tried
 "versions\%v%\neon-knights.exe" --main-pack "versions/%v%/game.pck" %*
 set code=%errorlevel%
-set /p now=<current
+for /f "usebackq delims=" %%a in ("current") do set "now=%%a"
 if not "%now%"=="%v%" goto loop
 if not exist unproven exit /b %code%
 call :back
@@ -18,6 +18,6 @@ exit /b %code%
 :back
 copy /y previous current > nul
 del unproven tried 2> nul
-set /p c=<current
+for /f "usebackq delims=" %%a in ("current") do set "c=%%a"
 echo The new version did not start, going back to %c%.
 goto :eof
