@@ -1012,34 +1012,33 @@ pub struct Hole {
 
 /// All gates and breaches of a land with their ways. Slow, so it is done before the battle or beside it.
 pub fn holes(t: &Terrain, broken: &[usize], base: [(f32, f32); 2]) -> Vec<Hole> {
-    let mut v = vec![];
-    let mut add = |castle: u8, p: [f32; 3], out: (f32, f32), gate: Option<usize>| {
-        // The first open ground inside.
-        for d in [9.0f32, 12.0, 15.0, 7.0] {
-            let at = (p[0] - out.0 * d, p[2] - out.1 * d);
-            if !t.is_blocked(at.0, at.1) && (t.height(at.0, at.1) - p[1]).abs() < 3.0 {
-                let c = &t.works.castles[castle as usize];
-                let pos = (p[0], p[2]);
-                let flow = t.flow_field(at, f32::MAX);
-                // Seen from the base of the other side.
-                let b = if off(base[0], c.centre) > off(base[1], c.centre) { base[0] } else { base[1] };
-                let from = [b.0, t.height(b.0, b.1), b.1];
-                let camp = along(t, &flow, from, |q| off((q[0], q[2]), pos) < CAMP + 8.0);
-                let field = along(t, &flow, from, |q| off((q[0], q[2]), pos) < 42.0);
-                v.push(Hole { castle, pos, at, out, gate, outer: off(pos, c.centre) > c.half * 0.75, camp, field, flow });
-                return;
-            }
-        }
-    };
-    for (k, g) in t.works.gates.iter().enumerate() {
-        add(g.castle, g.pos, g.out, Some(k));
-    }
-    for k in broken {
+    let gates = t.works.gates.iter().enumerate().map(|(k, g)| (g.castle, g.pos, g.out, Some(k)));
+    let gaps = broken.iter().map(|k| {
         let p = &t.works.pieces[*k];
         let (sin, cos) = p.yaw.to_radians().sin_cos();
-        add(p.castle, p.pos, (sin, cos), None);
-    }
-    v
+        (p.castle, p.pos, (sin, cos), None)
+    });
+    let all: Vec<(u8, [f32; 3], (f32, f32), Option<usize>)> = gates.chain(gaps).collect();
+    // The ways to each are searched side by side: a fallen wall must be known in time, see MEND.
+    std::thread::scope(|s| {
+        let hands: Vec<_> = all.iter().map(|a| s.spawn(move || hole(t, *a, base))).collect();
+        hands.into_iter().filter_map(|h| h.join().unwrap()).collect()
+    })
+}
+
+fn hole(t: &Terrain, (castle, p, out, gate): (u8, [f32; 3], (f32, f32), Option<usize>), base: [(f32, f32); 2]) -> Option<Hole> {
+    // The first open ground inside.
+    let at = [9.0f32, 12.0, 15.0, 7.0].map(|d| (p[0] - out.0 * d, p[2] - out.1 * d)).into_iter()
+        .find(|at| !t.is_blocked(at.0, at.1) && (t.height(at.0, at.1) - p[1]).abs() < 3.0)?;
+    let c = &t.works.castles[castle as usize];
+    let pos = (p[0], p[2]);
+    let flow = t.flow_field(at, f32::MAX);
+    // Seen from the base of the other side.
+    let b = if off(base[0], c.centre) > off(base[1], c.centre) { base[0] } else { base[1] };
+    let from = [b.0, t.height(b.0, b.1), b.1];
+    let camp = along(t, &flow, from, |q| off((q[0], q[2]), pos) < CAMP + 8.0);
+    let field = along(t, &flow, from, |q| off((q[0], q[2]), pos) < 42.0);
+    Some(Hole { castle, pos, at, out, gate, outer: off(pos, c.centre) > c.half * 0.75, camp, field, flow })
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 class_name Heap
 ## A low pile of broken stone (or wood), for what has no rubble model of its own.
-const TONE := {"H": Color(.34, .32, .29), "E": Color(.26, .19, .12), "N": Color(.11, .10, .11)}
+const TONE := {"H": Color(.55, .52, .47), "E": Color(.42, .32, .22), "N": Color(.24, .22, .24)}
 static var _rocks := {}
 
 static func rock(race: String) -> Mesh:

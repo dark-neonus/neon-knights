@@ -1304,8 +1304,12 @@ impl Sim {
     }
 
     /// A closed gate costs as much as a detour.
+    fn tolls(&self) -> Vec<u32> {
+        self.gates.iter().map(|g| if g.hp > 0.0 { 300 } else { 0 }).collect()
+    }
+
     fn weigh_gates(&mut self) {
-        let tolls = self.gates.iter().map(|g| if g.hp > 0.0 { 300 } else { 0 }).collect();
+        let tolls = self.tolls();
         Arc::make_mut(&mut self.terrain).works.tolls = tolls;
     }
 
@@ -1328,6 +1332,7 @@ impl Sim {
     }
 
     pub fn step(&mut self) {
+        let (spent, from) = (self.probe.spent, std::time::Instant::now());
         self.tick += 1;
         if self.events.len() > 4000 {
             self.events.clear(); // nobody listens
@@ -1356,9 +1361,8 @@ impl Sim {
         self.count_field();
         self.probe.lap(probe::GRID);
 
-        let terrain = self.terrain.clone();
         self.step_walls();
-        let terrain = if Arc::ptr_eq(&terrain, &self.terrain) { terrain } else { self.terrain.clone() };
+        let terrain = self.terrain.clone(); // only now: held any earlier, each change of the gates would copy the whole land
         self.probe.lap(probe::SIEGE);
         self.step_match();
         self.probe.lap(probe::MATCH);
@@ -1401,6 +1405,7 @@ impl Sim {
         }
         self.step_arrows(&terrain);
         self.probe.lap(probe::ARROWS);
+        self.tell_slow(spent, from);
     }
 }
 

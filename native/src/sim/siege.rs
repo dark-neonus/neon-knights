@@ -211,7 +211,6 @@ impl Sim {
             }
         } else if !self.falling.is_empty() || self.turned {
             self.turned = false;
-            self.weigh_gates();
             let (tx, rx) = channel();
             let fallen = std::mem::take(&mut self.falling);
             let work = self.breach_work(fallen);
@@ -225,10 +224,12 @@ impl Sim {
     fn breach_work(&self, pieces: Vec<usize>) -> impl FnOnce() -> Breach + Send + use<> {
         let (terrain, solid, base) = (self.terrain.clone(), self.solid.clone(), self.base);
         let part = [!self.kin[0].is_empty(), !self.kin[1].is_empty()];
+        let tolls = self.tolls();
         let broken: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0 && crate::land::castle::opens(self.terrain.works.pieces[*k].id)).collect();
         let flags: Vec<(f32, f32)> = self.game.iter().flat_map(|m| m.flags.iter().map(|f| f.pos)).collect();
         move || {
             let (mut t, mut s) = ((*terrain).clone(), (*solid).clone());
+            t.works.tolls = tolls; // here, not in the land of the battle: that would copy all of it within one step
             for k in pieces {
                 t.breach(k);
                 s.remove(k);
@@ -237,7 +238,8 @@ impl Sim {
                 let holes = c.spawn(|| mind::holes(&t, &broken, base));
                 let ways = c.spawn(|| [t.flow_field(base[1], f32::MAX), t.flow_field(base[0], f32::MAX)]);
                 let kin = c.spawn(|| kin_ways(&t, base, &flags, part));
-                let flags = flags.iter().map(|f| t.flow_field(*f, f32::MAX)).collect();
+                let hands: Vec<_> = flags.iter().map(|f| c.spawn(|| t.flow_field(*f, f32::MAX))).collect();
+                let flags = hands.into_iter().map(|h| h.join().unwrap()).collect();
                 (ways.join().unwrap(), kin.join().unwrap(), flags, holes.join().unwrap())
             });
             Breach { flags, ways, kin, holes, solid: s, terrain: t }
@@ -254,11 +256,11 @@ impl Sim {
                 f.flow = way;
             }
         }
-        self.renew_ways();
-        // A bridge that fell while the ways were worked out.
+        // A bridge that fell while the ways were worked out. Before `renew_ways`, whose threads share the land: then this would copy it.
         if Arc::make_mut(&mut self.terrain).drop_spans() {
             self.turned = true;
         }
+        self.renew_ways();
         // Nobody holds a place that is gone, and no ladder leans against it.
         let terrain = self.terrain.clone();
         let decks = &terrain.works.decks;

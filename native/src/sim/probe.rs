@@ -35,6 +35,18 @@ impl Probe {
 }
 
 impl Sim {
+    /// `NK_TICKS=20`: tells every step longer than so many milliseconds, and where its time went.
+    pub(super) fn tell_slow(&mut self, before: [f64; PARTS.len()], from: Instant) {
+        static MOST: std::sync::OnceLock<Option<f64>> = std::sync::OnceLock::new();
+        let Some(most) = *MOST.get_or_init(|| std::env::var("NK_TICKS").ok()?.parse().ok()) else { return };
+        self.probe.on = true;
+        let all = from.elapsed().as_secs_f64() * 1000.0;
+        if all > most {
+            let parts: Vec<_> = (0..PARTS.len()).map(|k| (PARTS[k], (self.probe.spent[k] - before[k]) * 1000.0)).filter(|p| p.1 > 1.0).map(|p| format!("{} {:.0}", p.0, p.1)).collect();
+            eprintln!("slow step {}: {all:.0} ms | {}", self.tick, parts.join(", "));
+        }
+    }
+
     /// For benchmarks: puts `share` of both armies face to face at a flag, so that no minutes of marching have to be waited for.
     pub fn clash(&mut self, flag: usize, share: f32) {
         let Some(at) = self.game.as_ref().and_then(|m| m.flags.get(flag)).map(|f| f.pos) else { return };

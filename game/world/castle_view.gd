@@ -60,6 +60,7 @@ func scar(i: int) -> void:
 func crumble(i: int, ground: float, live: bool) -> void:
 	var size: Array = meta()[pieces[i].id].size
 	var node: Node3D = pieces[i].node
+	if live: _topple(i, node.global_position + node.global_basis.z, ground)
 	node.visible = false; pieces[i].state = "rubble"
 	var at := node.global_position
 	var wide := Vector2(minf(size[0] * node.scale.x, 24.0), minf(size[2] * node.scale.z, 24.0))
@@ -75,21 +76,47 @@ func crumble(i: int, ground: float, live: bool) -> void:
 
 ## Turns a piece to rubble; its chunks fly away from `from`, bounce once or twice and sink.
 func shatter(i: int, from: Vector3, power := 7.0) -> void:
+	_topple(i, from, 0.0)
 	set_state(i, "rubble")
+	for m: MeshInstance3D in pieces[i].node.get_node("rubble").find_children("*", "MeshInstance3D", true, false) if pieces[i].node.has_node("rubble") else []: m.set_instance_shader_parameter("loose", .6)
 	var chunks: Node = pieces[i].node.get_node_or_null("chunks")
 	for c: MeshInstance3D in chunks.get_children() if chunks else []: # small pieces only fall to dust
 		var f: MeshInstance3D = c.duplicate()
 		add_child(f)
 		f.global_transform = c.global_transform
 		f.material_override = c.material_override
-		f.set_instance_shader_parameter("team", team)
+		f.set_instance_shader_parameter("team", team); f.set_instance_shader_parameter("loose", .85)
 		var d := f.global_position - from
 		var v := d.normalized() * power * randf_range(0.5, 1.2) / (1.0 + d.length() * 0.12)
 		v.y = absf(v.y) * 0.6 + randf_range(0.5, 3.5)
 		_flying.append({node = f, v = v, spin = Vector3(randf_range(-2, 2), randf_range(-1, 1), randf_range(-2, 2)), life = randf_range(3.0, 4.5), r = f.get_aabb().size.length() * 0.22})
 	_dust(pieces[i].node.global_position, meta()[pieces[i].id].size)
 
+## What stood there goes down with a roar: the whole body leans outwards and sinks into its own dust.
+const SINK := 2.1 # seconds for a tower; low things are quicker
+var _sinking: Array = [] # {node, t, long, high, lean, from}
+func _topple(i: int, from: Vector3, ground: float) -> void:
+	var node: Node3D = pieces[i].node; var size: Array = meta()[pieces[i].id].size; var high: float = size[1] * node.scale.y
+	var body := node.get_node_or_null("damaged") as Node3D
+	if not body: body = node.get_node_or_null("intact")
+	if not body or high < 5.0: return
+	var b: Node3D = body.duplicate(); add_child(b); b.global_transform = body.global_transform; b.visible = true
+	for m: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false): m.set_instance_shader_parameter("team", team)
+	var away := node.global_position - from; away.y = 0.0
+	_sinking.append({node = b, t = 0.0, long = SINK * clampf(sqrt(high / 25.0), .55, 1.3), high = high, lean = -Vector3.UP.cross(away.normalized()) if away.length() > .1 else Vector3.RIGHT, from = b.global_transform, wide = [size[0] * node.scale.x, high, size[2] * node.scale.z], puffs = 0})
+
+func _sink(dt: float) -> void:
+	for s in _sinking:
+		s.t += dt; var k: float = minf(s.t / s.long, 1.0); var q := k * k
+		var n: Node3D = s.node; var f: Transform3D = s.from
+		var shake := Vector3(sin(s.t * 47.0), 0, cos(s.t * 39.0)) * .10 * (1.0 - k)
+		n.global_transform = Transform3D(Basis(s.lean, .20 * q) * f.basis, f.origin + shake - Vector3(0, s.high * 1.05 * q, 0))
+		if s.puffs < 3 and k > .22 * (s.puffs + 1): s.puffs += 1; _dust(f.origin, s.wide)
+		if k >= 1.0: n.queue_free()
+	_sinking = _sinking.filter(func(s: Dictionary) -> bool: return s.t < s.long)
+
 func _process(dt: float) -> void:
+	if _sinking: _sink(dt)
 	for f in _flying:
 		var n: MeshInstance3D = f.node
 		f.life -= dt
@@ -133,10 +160,10 @@ func _dust(at: Vector3, size: Array) -> void:
 	var p := CPUParticles3D.new()
 	p.mesh = _puff()
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(size[0], size[1] * 0.5, size[2]) * 0.5
-	p.position = at + Vector3(0, size[1] * 0.25, 0)
-	p.amount = 36
-	p.lifetime = 3.0
+	p.emission_box_extents = Vector3(size[0] * .5 + 2.0, size[1] * .25, size[2] * .5 + 5.0) # out of the walls, not only inside them
+	var big := clampf(size[1] / 14.0, 1.0, 2.6) # a tower raises more than a hut
+	p.amount = int(34 * big)
+	p.lifetime = 2.6 + .7 * big
 	p.one_shot = true
 	p.explosiveness = 0.9
 	p.direction = Vector3.UP
@@ -146,12 +173,12 @@ func _dust(at: Vector3, size: Array) -> void:
 	p.initial_velocity_max = 4.0
 	p.damping_min = 1.0
 	p.damping_max = 2.0
-	p.scale_amount_min = 0.8
-	p.scale_amount_max = 2.0
+	p.scale_amount_min = 0.9 * big
+	p.scale_amount_max = 2.9 * big
 	var fade := Gradient.new()
 	fade.set_color(0, Color(0.72, 0.66, 0.58, 0.8))
 	fade.set_color(1, Color(0.72, 0.66, 0.58, 0.0))
 	p.color_ramp = fade
-	add_child(p)
+	add_child(p); p.global_position = at + Vector3(0, size[1] * 0.25, 0) # `at` is a place in the world, this node stands at the piece
 	p.finished.connect(p.queue_free)
 	p.emitting = true

@@ -108,6 +108,7 @@ func _act(b: Battle, d: Array) -> void:
 			for q: Dictionary in s.castle_pieces():
 				if q.id in d[2]: s.hit_wall(k, 1e9)
 				k += 1
+		"blast": b.effects.blast(Vector3(_anchor.x + d[2], s.height(_anchor.x + d[2], _anchor.z + d[4]) + d[3], _anchor.z + d[4]), d[5]) # only the look of a fireball's hit
 		"say": b.hud.announce(d[2], int(d[3]))
 		"call": s.callv(d[2], d[3] if d.size() > 3 else [])
 		_: push_error("film: unknown " + str(d[1]))
