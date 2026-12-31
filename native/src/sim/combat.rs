@@ -200,6 +200,9 @@ impl Sim {
         if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
             t.harm[1 - u.team as usize][k as usize] += dmg.min(u.hp.max(0.0));
         }
+        if summoned(u) && dmg > 0.0 {
+            dmg = dmg.max(u.hp); // a summon dies of anything
+        }
         u.hp -= dmg;
         if u.hp <= 0.0 && self.reborn(i) {
             self.units[i].hp = 0.5 * def.hp;
@@ -398,7 +401,7 @@ impl Sim {
                 }
                 if hit != NONE {
                     let o = self.units[hit as usize];
-                    let head = a.by == self.player.id && a.pos[1] - o.pos[1] > 0.83 * DEFS[o.kind as usize].tall;
+                    let head = a.by == self.player.id && a.pos[1] - o.pos[1] > 0.83 * self.defs[o.team as usize][o.kind as usize].tall;
                     if head {
                         self.tell(What::Head, a.pos, 0.0, 0.0);
                     }

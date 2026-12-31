@@ -166,7 +166,8 @@ impl Sim {
                     Act::Crumble => self.crumble(i as usize),
                     Act::Quake => {
                         // The great hammer shakes the ground.
-                        let at = [u.pos[0] + u.yaw.sin() * 2.2, u.pos[1], u.pos[2] + u.yaw.cos() * 2.2];
+                        let far = 2.2 * def.scale / DEFS[u.kind as usize].scale;
+                        let at = [u.pos[0] + u.yaw.sin() * far, u.pos[1], u.pos[2] + u.yaw.cos() * far];
                         self.tell(What::Wave, at, QUAKE, 0.5);
                         self.burst(at, QUAKE, def.damage, u.team, i, None);
                     }
@@ -253,6 +254,7 @@ impl Sim {
         u.guard -= DT;
         u.spell -= DT;
         u.bow -= DT;
+        u.duck -= DT;
         // A rider who runs onto a pike stops short.
         if matches!(u.kind, RIDER | MOUNTED) && u.stun <= 0.0 {
             if let Some(p) = self.piked(&u) {
@@ -401,7 +403,7 @@ impl Sim {
             let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
             let far = (dx * dx + dz * dz).sqrt().max(0.01);
             // Between the bodies, whatever their size.
-            let dist = if def.ranged { far } else { (gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) - (def.wide - 0.45)).max(0.01) };
+            let dist = if def.ranged { far } else { (gap(&t, &self.shape(u.target as usize), u.pos[0], u.pos[2]) - (def.wide - 0.45)).max(0.01) };
             in_range = dist <= if def.ranged { reach * (1.0 + ((u.pos[1] - t.pos[1]) * 0.015).clamp(0.0, HIGH - 1.0)) } else if u.kind == RIDER { reach + CONTACT * u.vel[0].hypot(u.vel[1]) } else { reach };
             if u.kind == RIDER {
                 want = [dx / far, dz / far]; // never stops among them
@@ -623,7 +625,7 @@ impl Sim {
                 let (mut best, units) = ((def.range + 0.9, NONE), &self.units);
                 self.bodies(u.pos[0], u.pos[2], def.range + 1.0, |j| {
                     let (o, l) = (&units[j], gap(&u, &def, units[j].pos[0], units[j].pos[2]));
-                    if o.alive && o.team != u.team && level(&u, o) && l - (DEFS[o.kind as usize].wide - 0.45) < best.0 {
+                    if o.alive && o.team != u.team && level(&u, o) && l - (self.defs[o.team as usize][o.kind as usize].wide - 0.45) < best.0 {
                         best = (l, j as u32);
                     }
                 });
@@ -642,7 +644,7 @@ impl Sim {
                     act(Act::Shoot(u.target));
                 } else if u.kind == 6 {
                     act(Act::Quake);
-                } else if gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (u.kind != PIKEMAN || ahead_of(&u, &t.pos) > 0.3) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
+                } else if gap(&t, &self.shape(u.target as usize), u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (u.kind != PIKEMAN || ahead_of(&u, &t.pos) > 0.3) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
                     let fast = u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 0.7 * def.speed;
                     act(Act::Hit(u.target, k * if fast && u.gait >= horse::CHARGE_RUN { horse::CHARGE_BLOW } else if fast { horse::FAST_BLOW } else { 1.0 }, u.pos));
                     if u.kind == RIDER {
@@ -684,6 +686,9 @@ impl Sim {
             want = self.to_banner(&u, self.bidden(i, &u, want));
             if u.kind == SUMMONER {
                 want = self.shy(&u, want);
+            }
+            if u.duck > 0.0 {
+                want = u.away; // out from under what is falling
             }
         }
         // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.

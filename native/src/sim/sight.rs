@@ -269,7 +269,7 @@ impl Sim {
     /// The same for this man: he who runs, fights, shoots or burns gives himself away, and a giant is large.
     pub(super) fn shows(&self, t: &Unit) -> f32 {
         let loud = if t.burn > 0.0 { 3.0f32 } else if t.strike >= 0.0 || t.cooldown > 0.0 { 1.5 } else if t.vel[0].hypot(t.vel[1]) > 2.5 { 1.4 } else { 1.0 };
-        self.murk().min(Self::dim_reach(self.brightness(t))) * loud * (DEFS[t.kind as usize % KINDS].tall / 2.0).max(1.0)
+        self.murk().min(Self::dim_reach(self.brightness(t))) * loud * (self.defs[t.team as usize][t.kind as usize % KINDS].tall / 2.0).max(1.0)
     }
 
     /// How much wider shots go at what is hard to make out.
@@ -305,7 +305,7 @@ impl Sim {
 
     /// Height of the place on a body that a shot is meant for. Behind a battlement only the head can be hit.
     pub(super) fn aim_height(t: &Unit) -> f32 {
-        t.pos[1] + if t.deck == NONE { 0.6 } else { 0.8 } * DEFS[t.kind as usize % KINDS].tall
+        t.pos[1] + if t.deck == NONE { 0.6 } else { 0.8 } * self.defs[t.team as usize][t.kind as usize % KINDS].tall
     }
 
     /// `clear`, and for shots nothing built in between: walls, floors, roofs, closed gates.
@@ -338,7 +338,7 @@ impl Sim {
 
     /// Height on the body with an open way for the shot. A great beast may be hit wherever it shows.
     pub(super) fn opening(&self, u: &Unit, t: &Unit, def: &UnitDef, kind: u8) -> Option<f32> {
-        let beast = [0.9, 0.3].map(|k| t.pos[1] + k * DEFS[t.kind as usize % KINDS].tall);
+        let beast = [0.9, 0.3].map(|k| t.pos[1] + k * self.defs[t.team as usize][t.kind as usize % KINDS].tall);
         std::iter::once(Self::aim_height(t)).chain(beast.into_iter().filter(|_| t.kind == BEAST)).find(|h| self.open_line(self.bow(u, t, def), [t.pos[0], *h, t.pos[2]], kind))
     }
 
