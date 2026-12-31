@@ -1,7 +1,8 @@
 extends Node3D
 ## The light of fire: a few lights without shadows for the nearest and strongest fires, and a glow on the ground under the fireballs that get none.
 ## Sources are told anew in every frame (`add`); bursts decay by themselves (`flash`). No light is switched on or off at once, so nothing pops.
-const MOST := 10 # lights at once
+const MOST := 10 # lights at once by night
+const BY_DAY := 3 # each costs the card .16 ms, and in the sun hardly anyone sees them
 const FADE_IN := 7. # share of full strength in a second
 const FADE_OUT := 4.
 const FAR := 130. # fire farther away gets no light
@@ -65,17 +66,19 @@ func update(dt: float, eye: Vector3) -> void:
 		var far: float = eye.distance_to(c[0]); c[4] = -1. if far > FAR else c[2] * c[3] / (100. + far * far) * (3. if c[6] else 1.)
 	want.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
 	# Lights keep their fire while it stays among the strongest; a little more than MOST are looked at, so that two do not change places all the time.
-	var taken := {}
+	var taken := {}; var most := roundi(lerpf(BY_DAY, MOST, clampf(dark * 1.5, 0., 1.)))
 	for s: Dictionary in _slots:
 		s.held = false
 		if s.level <= 0.: continue
+		if taken.size() >= most: continue
 		var best := -1; var near := SAME * SAME
-		for i in mini(want.size(), MOST + 3):
+		for i in mini(want.size(), most + 3):
 			var d: float = (want[i][0] as Vector3).distance_squared_to(s.at)
 			if d < near and not taken.has(i) and want[i][4] > 0.: best = i; near = d
 		if best >= 0: taken[best] = true; _hold(s, want[best])
-	for i in mini(want.size(), MOST):
+	for i in mini(want.size(), most):
 		if taken.has(i) or want[i][4] <= 0.: continue
+		if taken.size() >= most and not want[i][6]: break
 		var into: Variant = null
 		for s: Dictionary in _slots:
 			if not s.held and s.level <= 0.: into = s; break
@@ -84,7 +87,7 @@ func update(dt: float, eye: Vector3) -> void:
 				if into == null or s.energy * s.level < into.energy * into.level: into = s
 			if into.energy * into.level > want[i][2]: into = null
 		if into == null: continue
-		_hold(into, want[i]); into.level = 1. if want[i][6] else .001
+		taken[i] = true; _hold(into, want[i]); into.level = 1. if want[i][6] else .001
 	for i in MOST:
 		var s: Dictionary = _slots[i]; var l := _lights[i]
 		s.level = clampf(s.level + dt * (FADE_IN if s.held else -FADE_OUT), 0., 1.)

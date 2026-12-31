@@ -1,6 +1,6 @@
 extends Node
 ## What each part of a picture costs: a fight frozen at one moment, seen from one place at eye height; parts are switched off one at a time (A/B/A).
-## ALONE=1 scripts/speed_bench.sh [men] [folder] [key=value ...]; only=a,b picks parts, shot=1 just saves the picture, live=1 measures the running fight at the limit.
+## ALONE=1 scripts/speed_bench.sh [men] [folder] [key=value ...]; only=a,b picks parts, shot=1 just saves the picture, deep=1 takes effects and the world apart, live=1 measures the running fight at the limit.
 const SETTLE := 24 # frames thrown away after a switch
 const COUNT := 60  # frames averaged
 var _men := 4000
@@ -133,6 +133,20 @@ func _parts() -> Dictionary:
 		"everything else of the world": hide.call([w]),
 		"render scale 0.5": func(on: bool) -> void: view.scaling_3d_scale = 1.0 if on else 0.5,
 	}
+	if _more.has("deep"): # each kind of effect and of thing in the world by itself
+		parts.clear(); var kinds := {}
+		for n: Node in every:
+			if not n is GeometryInstance3D and not n is Light3D: continue
+			var inside: bool = w.is_ancestor_of(n); var fx: bool = b.effects.is_ancestor_of(n)
+			if not (inside or fx or n is GPUParticles3D or n is CPUParticles3D or b.is_ancestor_of(n) and not b.army.is_ancestor_of(n)): continue
+			var up := n.get_parent(); var from: String = up.get_script().resource_path.get_file() if up.get_script() else String(up.name).left(8)
+			var name := "%s %s of %s" % [n.get_class(), n.get_script().resource_path.get_file() if n.get_script() else "", from]
+			var mat: Material = null
+			if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh: mat = n.material_override if n.material_override else n.multimesh.mesh.surface_get_material(0)
+			elif n is MeshInstance3D and n.mesh: mat = n.material_override if n.material_override else n.mesh.surface_get_material(0)
+			if mat is ShaderMaterial and mat.shader: name += " " + mat.shader.resource_path.get_file()
+			if n.visible: kinds.get_or_add(name, []).append(n)
+		for k: String in kinds: parts[k + " x%d" % kinds[k].size()] = hide.call(kinds[k])
 	return parts
 
 func _run() -> void:

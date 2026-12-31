@@ -37,7 +37,19 @@ No, not with this renderer and this look. From 55 FPS it means 3.6 ms a frame.
 - At half render scale the card still needs about 7.2 ms.
 Reaching it would need another renderer or a much emptier picture; low quality settings were not measured.
 
+## What helped on 1 January 2027
+
+A frozen fight of 3000 at noon, 1920x1080 (`ALONE=1 scripts/speed_bench.sh 3000 out only=none`): 70 to 93 FPS, GPU 13.7 to 10.1 ms.
+- Soldiers: 350 men within 25 m had 8500 triangles each, at 55 dots of height. First mesh now up to 12 m, then 45 and 110 m
+  (was 25, 80, 150), scaled by picture height and zoom: 5.0 to 3.5 million triangles, -1.9 ms. No difference seen in the pictures.
+  8, 35 and 90 m would save .5 ms more, but the third row of the comparison showed small changes in the men.
+- Fire lights: ten without shadows cost 1.66 ms. By day three are enough; by night still ten.
+- Flames of men, grass and arrows are written in Rust (`native/src/fires.rs`), engines far away move every third or eighth picture:
+  drawing scripts 3.4 to 1.8 ms in a running battle.
+At midnight the same fight: 71 FPS, GPU 13.5 ms (not measured before the change).
+`deep=1` measures each kind of effect and scenery by itself. The largest left: sun shadows 1.3, ground 1.3, MSAA 1.3, grass .8, props .7 ms.
+
 ## Next
 
-Far detail by size on screen; particles and smoke overdraw; instance upload off the main thread;
+Particles and smoke overdraw; instance upload off the main thread;
 measure the live fight at the frame limit (`live=1 limit=60`), not done yet.
