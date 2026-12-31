@@ -17,12 +17,20 @@ var _stones: Array[Dictionary] = [] # {node, pos, on}
 var _clock := 0.0
 var _last := 0
 
+var _due := 0.0
+var _turn := 0
 func draw(f: float) -> void:
 	var now := Time.get_ticks_usec(); var dt := clampf((now - _last) / 1e6, 0, .1); _last = now; _clock += dt
 	var e := sim.engines()
 	while _views.size() * STEP < e.size(): _add(e, _views.size() * STEP)
-	for i in _views.size(): _place(i, e, i * STEP, dt)
+	var eye := get_viewport().get_camera_3d().global_position; _turn += 1
+	for i in _views.size(): # those far away move in fewer pictures
+		var far := _views[i].position.distance_squared_to(eye); var each := 1 if far < 6400.0 else 3 if far < 40000.0 else 8
+		if (_turn + i) % each == 0 or _turn < 9: _place(i, e, i * STEP, dt * each)
 	_fly(sim.stones(f), e, dt)
+	_due -= dt
+	if _due > 0.0: return
+	_due = .5
 	for r: String in _mats: # as wet and white as the castles
 		for k in ["wet", "snow"]: _mats[r].set_shader_parameter(k, CastleView.material("H").get_shader_parameter(k))
 

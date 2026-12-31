@@ -1,6 +1,7 @@
 //! Godot binding for the battle simulation.
 mod beast_bones;
 mod crowd;
+mod fires;
 mod hold;
 mod marks;
 pub mod land;
@@ -874,11 +875,18 @@ impl BattleSim {
         self.sim.as_mut().map_or_else(PackedFloat32Array::new, |s| std::mem::take(&mut s.stuck).concat().into())
     }
 
-    /// The same of the burning arrows in flight: x, y, z and flight.
+    /// Flames of burning men, see fires.rs.
     #[func]
-    fn flaming_arrows(&self, f: f32) -> PackedFloat32Array {
-        let Some(s) = self.sim.as_ref() else { return PackedFloat32Array::new() };
-        s.arrows.iter().filter(|a| a.flame).flat_map(|a| [0, 1, 2, 3, 4, 5].map(|k| if k < 3 { a.prev[k] + (a.pos[k] - a.prev[k]) * f } else { a.vel[k - 3] })).collect::<Vec<f32>>().into()
+    fn draw_burning(&self, mut mm: Gd<godot::classes::MultiMesh>, eye: Vector3, f: f32) {
+        if let Some(s) = self.sim.as_ref() {
+            fires::men(s, eye, f, &mut mm);
+        }
+    }
+
+    /// Flames of burning ground and arrows; gives their lights, the nearest first: x, y, z, strength, reach.
+    #[func]
+    fn draw_blazes(&self, mut mm: Gd<godot::classes::MultiMesh>, eye: Vector3, f: f32, time: f32) -> PackedFloat32Array {
+        self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| fires::field(s, eye, f, time, &mut mm).into())
     }
 
     #[func]
@@ -894,10 +902,10 @@ impl BattleSim {
 
     /// Shows all soldiers and arrows; `f` is the fraction between two ticks.
     #[func]
-    fn draw(&mut self, at: Vector3, forward: Vector3, half_angle: f32, f: f32) {
+    fn draw(&mut self, at: Vector3, forward: Vector3, half_angle: f32, detail: f32, f: f32) {
         self.eye = at;
         if let Some(s) = self.sim.as_ref() {
-            self.crowd.draw(s, &Eye { at, forward, half_angle, f });
+            self.crowd.draw(s, &Eye { detail: detail.max(0.1), at, forward, half_angle, f });
         }
     }
 }

@@ -5,8 +5,11 @@ use godot::classes::MultiMesh;
 use godot::prelude::*;
 use rayon::prelude::*;
 
-/// Up to these distances a man is drawn with the first, second and third mesh, beyond with the fourth.
-const LOD_DIST: [f32; 3] = [25.0, 80.0, 150.0];
+/// Up to these distances a man is drawn with the first, second and third mesh, beyond with the fourth: in a picture 1080 dots
+/// high with 80 degrees of view, else by his size in the picture (`Eye::detail`). At 12 m he is 105 dots tall, his first mesh has 8500 triangles.
+const LOD_DIST: [f32; 3] = [12.0, 45.0, 110.0];
+/// Up to here shadows are cast by the finer of the two shadow meshes.
+const FINE_SHADE: f32 = 25.0;
 /// The meshes that are seen, and two that only cast shadows: those of men close by and those further away, each one level coarser than the man.
 pub const LODS: usize = 6;
 const SHADE: usize = 4;
@@ -28,6 +31,8 @@ pub struct Clip {
 }
 
 pub struct Eye {
+    /// How much larger things are in this picture than in one 1080 dots high with 80 degrees of view.
+    pub detail: f32,
     pub at: Vector3,
     pub forward: Vector3,
     pub half_angle: f32,
@@ -96,12 +101,12 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
         -sy, -sa * cy, ca * cy, p[2], //
         c.start + frame.floor(), u.team as f32, u.flash, dead,
     ];
-    let size = if u.kind == BEAST { dist / 6.0 } else { dist }; // so much larger in the picture
+    let size = if u.kind == BEAST { dist / 6.0 } else { dist } / eye.detail; // so much larger in the picture
     if seen {
         out[slot(team, kind, LOD_DIST.iter().filter(|d| size > **d).count())].extend_from_slice(&row);
     }
     if shade {
-        out[slot(team, kind, SHADE + (dist > LOD_DIST[0]) as usize)].extend_from_slice(&row);
+        out[slot(team, kind, SHADE + (dist > FINE_SHADE) as usize)].extend_from_slice(&row);
     }
 }
 

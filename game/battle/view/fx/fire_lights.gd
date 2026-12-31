@@ -14,6 +14,7 @@ void fragment() { float k = max(0.0, 1.0 - length(UV * 2.0 - 1.0)); ALBEDO = COL
 """
 ## 0 bright day, 1 night: fire lights more in the dark.
 var dark := 1.
+var _eye := Vector3.ZERO # of the last frame
 var _lights: Array[OmniLight3D] = []
 var _slots: Array = [] # per light: {at, colour, energy, range, level, held}
 var _new: Array = [] # [at, colour, energy, range, score]
@@ -32,7 +33,8 @@ func _ready() -> void:
 	var n := MultiMeshInstance3D.new(); n.multimesh = _cards; n.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 9000); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
 
 ## A fire that burns in this frame.
-func add(at: Vector3, colour: Color, energy: float, wide: float, fall := 1.2) -> void: _new.append([at, colour, energy, wide, 0., fall])
+func add(at: Vector3, colour: Color, energy: float, wide: float, fall := 1.2) -> void:
+	if at.distance_squared_to(_eye) < (FAR + 9.) * (FAR + 9.): _new.append([at, colour, energy, wide, 0., fall])
 ## A burst of light that dies away.
 func flash(at: Vector3, colour: Color, energy: float, wide: float, time: float) -> void: _bursts.append([at, colour, energy, wide, 0., time])
 ## A glow on the ground for one frame, in place of a light.
@@ -52,7 +54,7 @@ func lit(at: Vector3) -> bool:
 
 ## Once a frame, after all sources are told and before the cards are laid.
 func update(dt: float, eye: Vector3) -> void:
-	var want: Array = []
+	var want: Array = []; _eye = eye
 	for i in range(_bursts.size() - 1, -1, -1):
 		var b: Array = _bursts[i]; b[4] += dt
 		if b[4] >= b[5]: _bursts.remove_at(i); continue

@@ -9,9 +9,4 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 8000)
 
-func draw(at: PackedVector3Array) -> void:
-	var n := mini(at.size(), MOST / 3); multimesh.visible_instance_count = n * 3
-	for i in n:
-		for k in 3:
-			var a := i * 1.3 + k * 2.1; var high: float = [.35, .9, 1.35][k]
-			multimesh.set_instance_transform(i * 3 + k, Transform3D(Basis.from_scale(Vector3([.75, .62, .5][k], [1.1, .95, .85][k], 1)), at[i] + Vector3(sin(a) * .16, high, cos(a) * .16)))
+func draw(sim: BattleSim, eye: Vector3, f: float) -> void: sim.draw_burning(multimesh, eye, f)

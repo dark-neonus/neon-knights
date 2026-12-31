@@ -2,10 +2,7 @@ extends Node3D
 ## Fire on the field (burning arrows, grass, trees; rules in sim/fire.rs) and what a battle leaves until its end: scorched
 ## ground, arrows stuck in it, broken shields and blades. Every kind is one MultiMesh of a fixed size, the oldest give way.
 const FLAMES := 420 # tongues of fire at once
-const SEEN := 160.0 # metres up to which flames are drawn
 const LIGHTS := 5 # clusters of fire that ask for a real light, nearest first
-const CLUSTER := 12.0 # metres: burning places within one such square share a light
-const FIRE_RANGE := 24.0 # metres that light reaches
 const ARROWS := 600
 const LITTER := 160 # shields, and as many blades
 const HIDE := 80.0 # traces farther away are not drawn
@@ -80,10 +77,6 @@ func _burn(at: Vector3, wide: float, tree: bool, strength: float) -> bool:
 			if now.r - was.r > .03 or now.g - was.g > .03: _char.set_pixel(x, y, now); changed = true
 	return changed
 
-func _tongue(n: int, at: Vector3, wide: float, high: float) -> int:
-	if n >= FLAMES: return n
-	_flames.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(wide, high, 1)), at)); return n + 1
-
 func draw(sim: BattleSim, effects: Effects, eye: Vector3, f: float, dt: float) -> void:
 	_time += dt; _wait -= dt
 	var stuck := sim.stuck_arrows()
@@ -92,43 +85,17 @@ func draw(sim: BattleSim, effects: Effects, eye: Vector3, f: float, dt: float) -
 		if way.length_squared() < .5: continue
 		var b := Basis.looking_at(way, Vector3.UP if absf(way.y) < .98 else Vector3.RIGHT)
 		_put(_stuck, 0, Transform3D(b, Vector3(stuck[i], stuck[i + 1], stuck[i + 2]) - way * .22))
-	var n := 0; var lights: Array = []; var cells := {} # square -> [sum of places by strength, strength]
-	var fires := sim.blazes(); var paint := _wait <= 0.0; var changed := false
-	for i in range(0, fires.size(), 5):
-		var at := Vector3(fires[i], fires[i + 1], fires[i + 2]); var k := fires[i + 3]; var kind := int(fires[i + 4])
-		if paint: changed = _burn(at, [1.9, 0.9, 3.5][kind], kind == 2, minf(1.0, k * 1.6)) or changed
-		var far := eye.distance_to(at)
-		if far > SEEN: continue
-		var seed := at.x * 7.3 + at.z * 3.1
-		var count: int = ([5, 1, 12] if far < 60.0 else [2, 1, 5])[kind]
-		for j in count:
-			var a := seed + j * 2.4; var r: float = [.85, .0, 1.9][kind] * sqrt(fmod(j * .618 + .2, 1.0))
-			var up: float = 0.0 if kind < 2 else sin(a * 1.7) * 1.3
-			var high: float = [.55, .4, 1.7][kind] * k * (.8 + .35 * sin(_time * 6.0 + a * 3.0))
-			n = _tongue(n, at + Vector3(sin(a) * r, up, cos(a) * r), [.5, .25, 1.3][kind] * (.6 + .4 * k), high)
-		var key := Vector2i(floori(at.x / CLUSTER), floori(at.z / CLUSTER)); var w: float = k * [1.0, .6, 2.0][kind]
-		var cell: Array = cells.get(key, [Vector3.ZERO, 0.0])
-		cells[key] = [cell[0] + (at + Vector3(0, [1.6, 1.0, 2.5][kind], 0)) * w, cell[1] + w]
-	var flying := sim.flaming_arrows(f)
-	for i in range(0, flying.size(), 6):
-		var at := Vector3(flying[i], flying[i + 1], flying[i + 2]); var far := eye.distance_to(at)
-		if far > SEEN * 2.0: continue
-		var way := Vector3(flying[i + 3], flying[i + 4], flying[i + 5]).normalized()
-		var tip := at + way * .45
-		n = _tongue(n, tip - Vector3(0, .12, 0), .28, .42)
-		for j in 3: # the trail of light behind it
-			n = _tongue(n, at - way * (j * .5) - Vector3(0, .05, 0), .18 - j * .04, .22 - j * .05)
-		if far < 90.0: lights.append([far * 1.5, tip, 1.2, 14.0])
-	_flames.visible_instance_count = n
-	for c: Array in cells.values():
-		if c[1] <= .01: continue
-		var at: Vector3 = c[0] / c[1]
-		lights.append([eye.distance_to(at), at, minf(2.4, .8 + .5 * c[1]), FIRE_RANGE])
-	lights.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for i in lights.size():
-		var l: Array = lights[i]; var at: Vector3 = l[1]; var flick := 1. + .10 * sin(_time * 11. + at.x) * sin(_time * 6.3 + at.z)
-		if i < LIGHTS: effects.fire.add(at, WARM, l[2] * flick, l[3], .8)
-		else: effects.fire.glow(Vector3(at.x, sim.floor(at.x, at.y, at.z) + .1, at.z), WARM * (.10 * l[2] * flick * effects.fire.dark), 8.)
+	var paint := _wait <= 0.0; var changed := false
+	if paint:
+		var fires := sim.blazes()
+		for i in range(0, fires.size(), 5):
+			var kind := int(fires[i + 4])
+			changed = _burn(Vector3(fires[i], fires[i + 1], fires[i + 2]), [1.9, 0.9, 3.5][kind], kind == 2, minf(1.0, fires[i + 3] * 1.6)) or changed
+	var lights := sim.draw_blazes(_flames, eye, f, _time)
+	for i in range(0, lights.size(), 5):
+		var at := Vector3(lights[i], lights[i + 1], lights[i + 2]); var flick := 1. + .10 * sin(_time * 11. + at.x) * sin(_time * 6.3 + at.z)
+		if i < LIGHTS * 5: effects.fire.add(at, WARM, lights[i + 3] * flick, lights[i + 4], .8)
+		else: effects.fire.glow(Vector3(at.x, sim.floor(at.x, at.y, at.z) + .1, at.z), WARM * (.10 * lights[i + 3] * flick * effects.fire.dark), 8.)
 	if paint:
 		_wait = .5
 		if changed: _tex.update(_char)

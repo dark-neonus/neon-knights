@@ -229,7 +229,7 @@ func _process(dt: float) -> void:
 	_ember = ember; player.hands.ember(gates.colour(0), clampf(ember / 5.0, 0, 1))
 	_slow -= dt
 	if _slow <= 0.0: _slow = .1; _look(); _stands()
-	army.draw(player.cam, _acc / TICK); flames.draw(sim.burning(_acc / TICK)); blaze.draw(sim, effects, player.cam.position, _acc / TICK, dt); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
+	army.draw(player.cam, _acc / TICK); flames.draw(sim, player.cam.position, _acc / TICK); blaze.draw(sim, effects, player.cam.position, _acc / TICK, dt); engines.draw(_acc / TICK); magic.draw(dt, _acc / TICK); lamps.draw(sim, world, player.cam.position, army.races, _acc / TICK)
 	t.append(Time.get_ticks_usec())
 	var p := player.cam.position
 	var v: Vector2 = player.state.get("vel", Vector2.ZERO)

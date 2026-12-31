@@ -116,7 +116,7 @@ func _ball() -> Fireball:
 	return b
 
 func draw(cam: Camera3D, f: float) -> void:
-	var t := Time.get_ticks_usec(); sim.draw(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), f)
+	var t := Time.get_ticks_usec(); sim.draw(cam.global_position, -cam.global_basis.z, deg_to_rad(cam.fov * .5 + 22.0), get_viewport().get_visible_rect().size.y * get_viewport().scaling_3d_scale / 1080.0 * tan(deg_to_rad(40.0)) / tan(deg_to_rad(cam.fov * .5)), f)
 	spent.x = Time.get_ticks_usec() - t; _beasts.draw(sim, _libs, cam, f); spent.y = Time.get_ticks_usec() - t - spent.x
 	var fire := sim.fireballs(f)
 	for i in mini(fire.size() - _fire.size(), 2): _ball()

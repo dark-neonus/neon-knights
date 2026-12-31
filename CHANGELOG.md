@@ -22,6 +22,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
+- Big battles run about a sixth faster: soldiers change to simpler models by their size on the screen, and flames are written at once.
 - A gatehouse, tower or wall that falls now leans and sinks into a cloud of dust, instead of vanishing at once.
 - Hordes: a fight has a front two to three times wider, three or four men go for one enemy, lines push, break and gather again, archers shoot in volleys.
 - Soldiers fight more boldly: some break through the lines, small groups go around for the flags further away.
