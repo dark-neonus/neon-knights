@@ -18,6 +18,8 @@ struct Saved {
     game: Option<Match>,
     player: Player,
     walls: Vec<f32>,
+    #[serde(default)]
+    spans: Vec<i32>,
     ladders: Vec<Ladder>,
     engines: Vec<Engine>,
     stones: Vec<Stone>,
@@ -47,7 +49,7 @@ impl Sim {
         let game = self.game.take();
         let mut saved = Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), blaze: self.blaze.clone(), torches: std::mem::take(&mut self.torches), stands: self.stands.clone(), ways: std::mem::take(&mut self.ways),
+            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), spans: self.terrain.span_hp(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), blaze: self.blaze.clone(), torches: std::mem::take(&mut self.torches), stands: self.stands.clone(), ways: std::mem::take(&mut self.ways),
         };
         let text = serde_json::to_string(&saved).unwrap_or_default();
         self.game = saved.game.take();
@@ -79,6 +81,7 @@ impl Sim {
                 self.blaze.damp = damp;
             }
             Arc::make_mut(&mut self.terrain).set_tower_hp(&s.towers);
+            Arc::make_mut(&mut self.terrain).set_span_hp(&s.spans);
         }
         self.kin = kin_ways(&self.terrain, self.base, flags, [Climber::Horse, Climber::Beast].map(|c| s.units.iter().any(|u| Climber::of(u.kind) == c || c == Climber::Horse && u.kind == groups::CAPTAIN)));
         for (f, pos) in game.flags.iter_mut().zip(flags) {

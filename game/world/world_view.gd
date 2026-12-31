@@ -779,7 +779,13 @@ func _watch_fires(f: Vector3) -> void:
 			var m := MeshInstance3D.new(); m.mesh = mesh; m.position = p; m.visibility_range_end = 420; add_child(m)
 		_sim.add_obstacle(p.x, p.z, .6); _lamp(p + Vector3(0, 1.5, 0))
 
+var camps: CampBreak
+## A tent or the like that a strong blow breaks.
+func strikable(node: Node3D, solid := 1.5) -> void:
+	if not camps: camps = CampBreak.new(_sim); add_child(camps)
+	camps.add(node, solid)
 func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
+	if not camps: camps = CampBreak.new(_sim); add_child(camps)
 	var back := Vector3(base.x - enemy.x, 0, base.z - enemy.z).normalized(); var side := Vector3(-back.z, 0, back.x)
 	var rng := RandomNumberGenerator.new(); rng.seed = 40 # both camps are the same
 	var put := func(mesh: Mesh, along: float, across: float, turn: float, solid := 0.0, scale := 1.0) -> void:
@@ -789,6 +795,7 @@ func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 		m.visibility_range_end = 420
 		add_child(m)
 		if solid > 0: _sim.add_obstacle(p.x, p.z, solid)
+		camps.add(m, solid)
 		if solid > .4: _stamp(Vector2(p.x, p.z), solid * 1.75 if solid > 1.5 else solid * 2.2, 3, .9)
 	# Tents stand in an arc at the back and face the middle; the front stays open.
 	var big := _kit.pavilion(team); var small := _kit.tent(team)

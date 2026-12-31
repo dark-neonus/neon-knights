@@ -7,6 +7,8 @@ mod elf;
 mod human;
 mod mason;
 mod undead;
+mod wreck;
+pub use wreck::{opens, span, structural};
 use mason::Strip;
 
 pub const NONE: u32 = u32::MAX;
@@ -392,65 +394,6 @@ impl Works {
 }
 
 impl Terrain {
-    /// A stretch of wall falls: its cells become open ground, and the ways along the top end there.
-    pub fn breach(&mut self, k: usize) {
-        let p = self.works.pieces[k].clone();
-        let a = p.yaw.to_radians();
-        let turn = (a.sin(), a.cos());
-        if !crate::sim::siege::soft(p.id) {
-            // A house: its ground is open again.
-            for i in -3..=3 {
-                for j in -3..=3 {
-                    let c = self.cell(p.pos[0] + i as f32 * CELL, p.pos[2] + j as f32 * CELL);
-                    let Some(s) = self.works.site(c).copied() else { continue };
-                    let own = s.block != NONE && {
-                        let at = self.works.blocks[s.block as usize].at;
-                        (at.0 - p.pos[0]).hypot(at.1 - p.pos[2]) < 0.8
-                    };
-                    if own && s.deck == NONE && s.ramp == NONE && s.gate == NONE {
-                        self.works.cell[c] = 0;
-                        self.built[c] = false;
-                    }
-                }
-            }
-            self.rebuild_blocked();
-            return;
-        }
-        let (long, deep) = (4.0 * p.scale[0] + 0.5, THICK + 3.0);
-        let mut gone = vec![];
-        for i in -10..=10 {
-            for j in -10..=10 {
-                let c = self.cell(p.pos[0] + i as f32, p.pos[2] + j as f32);
-                let mid = ((c % self.n) as f32 * CELL + 2.0, (c / self.n) as f32 * CELL + 2.0);
-                let (x, z) = local((p.pos[0], p.pos[2]), turn, mid.0, mid.1);
-                let Some(s) = self.works.site(c) else { continue };
-                if x.abs() <= long && z.abs() <= deep && s.deck != NONE && s.ramp == NONE && s.gate == NONE && !gone.contains(&c) {
-                    gone.push(c);
-                }
-            }
-        }
-        for c in &gone {
-            let s = *self.works.site(*c).unwrap();
-            let d = s.deck as usize;
-            if self.works.decks[d].cell as usize == *c {
-                self.works.decks[d].dead = true;
-                self.works.decks[d].links.clear();
-                self.works.decks[d].ground.clear();
-                self.works.decks.iter_mut().for_each(|o| o.links.retain(|l| *l != d as u32));
-            }
-            if s.block == NONE {
-                self.works.cell[*c] = 0;
-                self.built[*c] = false;
-            } else {
-                // A house stays where the wall stood.
-                let i = self.works.cell[*c] as usize;
-                self.works.sites[i].deck = NONE;
-            }
-        }
-        self.rebuild_blocked();
-        routes(&mut self.works, p.castle as usize);
-    }
-
     /// Ground, stairs or wall top under a man whose feet are at height `y`.
     pub fn floor(&self, x: f32, z: f32, y: f32) -> f32 {
         let h = self.ground_at(x, z, y);

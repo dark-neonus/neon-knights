@@ -12,7 +12,7 @@ var _next := 0.0
 func build(view: WorldView, sim: BattleSim) -> void:
 	_view = view; _sim = sim; facts = view.wild
 	var wall := _stone(MASONRY); var rock := _stone({})
-	for b: PackedFloat32Array in facts.bridges: _put(_bridge(b), wall, 900)
+	for b: PackedFloat32Array in facts.bridges: _spans(b, wall)
 	for v: PackedFloat32Array in facts.caves: _cave(v)
 	for t: PackedFloat32Array in facts.towers: _tower(t, wall, rock)
 	for f: PackedFloat32Array in facts.falls: _fall(f)
@@ -32,7 +32,52 @@ func _process(dt: float) -> void:
 	_next -= dt
 	if _next <= 0.0: _next = .4; _check(false)
 
+## One mesh for each span, so that they can crack and fall alone.
+var _decks: Array = [] # per bridge: [{node, b, x0, x1, left}]
+func _spans(b: PackedFloat32Array, wall: Material) -> void:
+	var state: PackedFloat32Array = _sim.bridge_spans()
+	var at := 0
+	for k in _decks.size(): at += 1 + int(state[at])
+	var n := int(state[at]) if at < state.size() else 1
+	var all := []
+	for i in n:
+		var x0 := lerpf(b[0], b[1], float(i) / n); var x1 := lerpf(b[0], b[1], float(i + 1) / n)
+		var node := _put(_bridge(b, x0, x1), wall, 900)
+		all.append({node = node, b = b, x0 = x0, x1 = x1, left = 1.0})
+	_decks.append(all)
+
+static var _soot: StandardMaterial3D
+func _check_bridges(first: bool) -> void:
+	var state: PackedFloat32Array = _sim.bridge_spans()
+	var at := 0
+	for all: Array in _decks:
+		at += 1
+		for d: Dictionary in all:
+			var now := state[at]; at += 1
+			if now == d.left: continue
+			d.left = now
+			if now <= 0.0: _fall_span(d, not first)
+			elif now < .65:
+				if not _soot:
+					_soot = StandardMaterial3D.new(); _soot.albedo_color = Color(0, 0, 0, .4); _soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _soot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				d.node.material_overlay = _soot
+
+func _fall_span(d: Dictionary, live: bool) -> void:
+	d.node.visible = false
+	var b: PackedFloat32Array = d.b
+	var mid := Vector3((d.x0 + d.x1) * .5, 0, (b[2] + b[3]) * .5); mid.y = _sim.height(mid.x, mid.z)
+	var heap := Heap.make(Vector2(d.x1 - d.x0, b[3] - b[2]) * .85, .9, "H"); heap.position = mid; add_child(heap)
+	for i in heap.multimesh.instance_count: # the stones follow the floor: a gap's bed, or the dam men wade over
+		var t := heap.multimesh.get_instance_transform(i); t.origin.y += _sim.height(mid.x + t.origin.x, mid.z + t.origin.z) - mid.y
+		heap.multimesh.set_instance_transform(i, t)
+	if not live: return
+	var p := CPUParticles3D.new(); p.mesh = CastleView._puff(); p.one_shot = true; p.explosiveness = .9; p.amount = 30; p.lifetime = 2.5
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3((d.x1 - d.x0) * .5, 2.0, (b[3] - b[2]) * .5)
+	p.position = mid + Vector3(0, 3, 0); p.direction = Vector3.UP; p.spread = 80; p.initial_velocity_max = 4.0; p.gravity = Vector3(0, -1, 0); p.color = Color(.6, .55, .48, .7)
+	add_child(p); p.finished.connect(p.queue_free); p.emitting = true
+
 func _check(first: bool) -> void:
+	_check_bridges(first)
 	if _towers.is_empty(): return
 	var now: PackedFloat32Array = _sim.wild(true).strength
 	for i in _towers.size():
@@ -82,7 +127,7 @@ func _begin() -> SurfaceTool:
 	return st
 
 ## Stone bridge on round arches. Same line as `Bridge::level` in wild.rs.
-func _bridge(b: PackedFloat32Array) -> ArrayMesh:
+func _bridge(b: PackedFloat32Array, lo: float, hi: float) -> ArrayMesh:
 	var st := _begin(); var l := b[1] - b[0]
 	var level := func(x: float) -> float: var t := clampf((x - b[0]) / l, 0, 1); return lerpf(b[4], b[5], t) + b[6] * 4 * t * (1 - t)
 	var spans := maxi(roundi((l - 6) / 9.0), 2); var pier := 1.7; var from := b[0] + 3.0; var each := (l - 6 + pier) / spans
@@ -93,9 +138,9 @@ func _bridge(b: PackedFloat32Array) -> ArrayMesh:
 		if s >= 1.0: return -2.6
 		var top: float = level.call(from + (floorf(u) + .5) * each) - .75
 		return minf(-1.4 + (top + 1.4) * sqrt(maxf(1.0 - pow(2 * s - 1, 2), 0)), level.call(x) - .5)
-	var n := int(l / .5); var out := .45 # parapets stand a little out
+	var n := int((hi - lo) / .5); var out := .45 # parapets stand a little out
 	for i in n:
-		var x0 := b[0] + l * i / n; var x1 := b[0] + l * (i + 1) / n
+		var x0 := lo + (hi - lo) * i / n; var x1 := lo + (hi - lo) * (i + 1) / n
 		var y0: float = level.call(x0); var y1: float = level.call(x1); var u0: float = under.call(x0 + .01); var u1: float = under.call(x1 - .01)
 		var dark := _tone(.42, .5); var lit := _tone(1.0)
 		_face(st, Vector3(x1, y1, b[2]), Vector3(x0, y0, b[2]), Vector3(x0, y0, b[3]), Vector3(x1, y1, b[3]), _tone(.8), _tone(.8))
@@ -112,6 +157,7 @@ func _bridge(b: PackedFloat32Array) -> ArrayMesh:
 			_face(st, Vector3(x0, u0, z), Vector3(x1, u1, z), Vector3(x1, u1, inner), Vector3(x0, u0, inner), dark, dark)
 	for i in range(1, spans): # wedge-shaped feet in the stream
 		var x := from + i * each - pier / 2
+		if x < lo or x >= hi: continue
 		for s in [-1, 1]:
 			var z := b[2] - out if s < 0 else b[3] + out
 			var t := Vector3(x, .9, z); var f := Vector3(x, -2.6, z + s * 1.8); var g := Vector3(x, .5, z + s * 1.8)

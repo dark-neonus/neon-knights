@@ -12,6 +12,7 @@ const STANDS := {
 	RELIC: [["X-P08", Vector2.ZERO, 0, .8]]}
 var sim: BattleSim
 var _all: Array[Dictionary] = [] # cloth, ring, light, gem
+var tents: Array[Node3D] = [] # the goods of the small camps, which blows can break
 
 func build(s: BattleSim) -> void:
 	sim = s
@@ -23,6 +24,7 @@ func _place(p: Dictionary) -> Dictionary:
 	for s: Array in STANDS[p.kind]:
 		var q := Vector3(at.x + s[1].x, 0, at.z + s[1].y); q.y = sim.height(q.x, q.z) - .05
 		var n := _model(s[0]); n.position = q; n.rotation_degrees.y = s[2]; n.scale = Vector3.ONE * s[3]; add_child(n)
+		if p.kind == CAMP: tents.append(n)
 	if p.kind != RELIC:
 		var cloth := ShaderMaterial.new(); cloth.shader = Shader.new(); cloth.shader.code = Army.FLAG
 		cloth.set_shader_parameter("atlas", load("res://assets/human/units/atlas.png"))
