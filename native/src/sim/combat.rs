@@ -41,7 +41,8 @@ impl Sim {
             self.scatter(self.units[j].squad);
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
-        self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { dial(dials::WALL_HARM) });
+        // The player's own blows break his own castle too.
+        self.blast_walls(if by == self.player.id { u8::MAX } else { team }, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { dial(dials::WALL_HARM) });
         let gates: Vec<usize> = (0..self.terrain.works.gates.len()).filter(|k| self.gates[*k].team != team && self.gates[*k].hp > 0.0 && dist2(&at, &self.terrain.works.gates[*k].pos) < (radius + 2.0).powi(2)).collect();
         for k in gates {
             self.hurt_gate(k, damage * if fire.is_some() { siege::FIRE_GATE } else { 1.0 });

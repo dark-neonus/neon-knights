@@ -1,6 +1,7 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
+mod spans;
 mod more;
 pub mod woods;
 use wild::{Climber, Fin, Wild};

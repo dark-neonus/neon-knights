@@ -41,6 +41,7 @@ mod rules;
 mod save;
 mod sight;
 mod summon;
+mod wreck;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
 #[cfg(test)]
 mod tests;

@@ -110,6 +110,21 @@ impl BattleSim {
 
     /// Strength left of every piece of the castles, from 0 to 1.
     #[func]
+    fn bridge_spans(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.terrain.span_state()).collect()
+    }
+
+    /// A camp thing has been broken: nothing round stands there any more.
+    #[func]
+    fn remove_obstacle(&mut self, x: f32, z: f32) {
+        if let Some(s) = self.sim.as_mut() {
+            let t = std::sync::Arc::make_mut(&mut s.terrain);
+            let c = t.cell(x, z);
+            t.trunks[c].retain(|q| (q[0] - x).hypot(q[1] - z) > 0.5);
+        }
+    }
+
+    #[func]
     fn walls(&self) -> PackedFloat32Array {
         self.sim.iter().flat_map(|s| s.wall_state()).collect()
     }

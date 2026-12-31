@@ -11,7 +11,7 @@ pub const FIRE_HARM: f32 = 3.2;
 pub const FIRE_GATE: f32 = 1.6;
 /// Share of a fire that living beings feel.
 pub const FIRE_MEN: f32 = 0.6;
-const HOUSE: f32 = 700.0;
+pub(super) const HOUSE: f32 = 700.0;
 const RAM: f32 = 4000.0;
 /// Metres a second on a ladder, and seconds to raise one.
 const CLIMB: f32 = 2.2;
@@ -70,17 +70,6 @@ impl Sim {
     /// Strength left of every piece of the castles, 1 for what cannot break.
     pub fn wall_state(&self) -> Vec<f32> {
         self.terrain.works.pieces.iter().enumerate().map(|(k, p)| self.strength(p).map_or(1.0, |hp| (self.walls.get(k).copied().unwrap_or(hp) / hp).max(0.0))).collect()
-    }
-
-    /// What a piece of a castle withstands. None: it stands for ever.
-    fn strength(&self, p: &crate::land::castle::Piece) -> Option<f32> {
-        let race = self.terrain.works.castles[p.castle as usize].race % 3;
-        match p.id {
-            "B01" | "B02" => Some(dial(dials::WALL_HP + race as usize)),
-            "B11" | "B12" => Some(HOUSE),
-            "B13" | "B14" if race < 2 => Some(HOUSE),
-            _ => None,
-        }
     }
 
     /// Called once the castles have their owners.
@@ -166,13 +155,12 @@ impl Sim {
     }
 
     // --- walls -----------------------------------------------------------------------------------------------------
-    /// The nearest stretch of enemy wall that can break, not further than `r`.
+    /// The nearest stretch of enemy wall (tower, gatehouse, stair, bridge) that can break, not further than `r`.
     pub(super) fn wall_near(&self, team: u8, at: &[f32; 3], r: f32) -> Option<usize> {
         if self.owners.is_empty() {
             return None;
         }
-        self.terrain.works.pieces.iter().enumerate().filter(|(k, p)| soft(p.id) && self.walls[*k] > 0.0 && self.owners[p.castle as usize] != team)
-            .map(|(k, p)| (dist2(at, &p.pos), k)).filter(|(d, _)| *d < r * r).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1)
+        self.wall_piece(team, at, r)
     }
 
     pub(super) fn ram(&mut self, team: u8, at: [f32; 3], r: f32) {
@@ -181,20 +169,20 @@ impl Sim {
         }
     }
 
-    /// A blast harms the nearest stretch of wall and every house it reaches.
+    /// A blast harms the nearest stretch of wall, every house and thing it reaches, and the bridges.
     pub(super) fn blast_walls(&mut self, team: u8, at: &[f32; 3], radius: f32, damage: f32) {
         // Lone watchtowers stand on every map; nobody breaks one with friends inside.
         if self.terrain.strike_tower(at, radius, damage, |t| self.units.iter().any(|u| u.alive && u.team == team && t.holds(u.pos[0], u.pos[2]))) {
             Arc::make_mut(&mut self.terrain).fell();
         }
+        self.blast_spans(at, radius, damage);
         if self.owners.is_empty() {
             return;
         }
         if let Some(k) = self.wall_near(team, at, radius * 0.5 + 2.0) {
             self.hurt_wall(k, damage);
         }
-        let near: Vec<usize> = self.terrain.works.pieces.iter().enumerate().filter(|(k, p)| !soft(p.id) && self.walls[*k] > 0.0 && self.walls[*k] < f32::MAX && dist2(at, &p.pos) < (radius * 0.6 + 4.0).powi(2)).map(|q| q.0).collect();
-        for k in near {
+        for k in self.things_near(at, radius) {
             self.hurt_wall(k, damage);
         }
     }
@@ -207,12 +195,7 @@ impl Sim {
         self.tell(What::Wall, p.pos, k as f32, left);
         if left <= 0.0 {
             self.falling.push(k);
-            for i in 0..self.units.len() {
-                let u = &self.units[i];
-                if u.alive && u.pos[1] > p.pos[1] + 3.5 && u.pos[1] < p.pos[1] + 24.0 && dist2(&u.pos, &p.pos) < 16.0 {
-                    self.hurt(i, 45.0, None, NONE);
-                }
-            }
+            self.tumble(&p);
         }
     }
 
@@ -241,7 +224,7 @@ impl Sim {
     fn breach_work(&self, pieces: Vec<usize>) -> impl FnOnce() -> Breach + Send + use<> {
         let (terrain, solid, base) = (self.terrain.clone(), self.solid.clone(), self.base);
         let part = [!self.kin[0].is_empty(), !self.kin[1].is_empty()];
-        let broken: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0 && soft(self.terrain.works.pieces[*k].id)).collect();
+        let broken: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0 && crate::land::castle::opens(self.terrain.works.pieces[*k].id)).collect();
         let flags: Vec<(f32, f32)> = self.game.iter().flat_map(|m| m.flags.iter().map(|f| f.pos)).collect();
         move || {
             let (mut t, mut s) = ((*terrain).clone(), (*solid).clone());
@@ -271,6 +254,10 @@ impl Sim {
             }
         }
         self.renew_ways();
+        // A bridge that fell while the ways were worked out.
+        if Arc::make_mut(&mut self.terrain).drop_spans() {
+            self.turned = true;
+        }
         // Nobody holds a place that is gone, and no ladder leans against it.
         let terrain = self.terrain.clone();
         let decks = &terrain.works.decks;
@@ -292,6 +279,11 @@ impl Sim {
             return;
         }
         self.walls = walls;
+        for (k, p) in self.terrain.clone().works.pieces.iter().enumerate() {
+            if let Some(hp) = self.strength(p) {
+                self.walls[k] = self.walls[k].min(hp);
+            }
+        }
         let gone: Vec<usize> = (0..self.walls.len()).filter(|k| self.walls[*k] <= 0.0).collect();
         if !gone.is_empty() || self.gates.iter().any(|g| g.hp <= 0.0) {
             self.weigh_gates();
