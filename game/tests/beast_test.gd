@@ -39,7 +39,7 @@ func run(args: Array) -> void:
 		var hand: int = b.sim.player_state(1).at_hand
 		if hand == 5 or hand == 10: break
 		if not hand in [9, 11]: bad += 1; print("BEAST no way down, at hand %d" % hand); break
-		await _press(4, .1); b.bot.keys = 0; await _wait(1.4)
+		await _press(16, .1); b.bot.keys = 0; await _wait(1.4)
 	s = b.sim.player_state(1); if s.perch > 0.0 or not s.reins: bad += 1; print("BEAST not down")
 	await _press(64, .2); b.bot.keys = 0
 	var bk: Array = lib.meta.units["%s-U11" % lib.letter].get("basket", []).map(func(v): return v * 15.0 / 7.0)
