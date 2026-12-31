@@ -42,7 +42,7 @@ var _lamps: Array[OmniLight3D] = []
 const LAMP_WIDE := 36.0 # metres a camp fire lights
 const LAMP_FALL := .75 # soft: readable far out, no burnt middle
 const LAMP_POWER := 2.4
-const SOFT_SUN := .7 # angular size of the sun in degrees at the best quality: soft edges of shadows
+const SOFT_SUN := 0.0 # angular size of the sun in degrees at quality 2; 0 = off: cost not measured, .7 gives soft edges
 const BOUNCE := .55 # share of sunlight that the ground throws back into the shadows, times its colour
 var _snow := 0.0
 var _shapes := {} # per plant id, see `_shape_of`
