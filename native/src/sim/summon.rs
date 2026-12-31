@@ -118,7 +118,7 @@ impl Sim {
         let home = lord.map_or(u.pos, |l| l.pos);
         let near = |t: &Unit| t.alive && t.team != u.team && dist2(&t.pos, &home) < GUARDS * GUARDS;
         if (self.tick as usize + i) % 15 == 0 {
-            u.target = self.find_target(u, GUARDS, true, false, true, &[]);
+            u.target = self.find_target(i, u, GUARDS, true, false, true, &[]);
         }
         if self.units.get(u.target as usize).is_some_and(|t| !near(t)) {
             u.target = NONE;

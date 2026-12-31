@@ -13,7 +13,7 @@ pub(super) const BREAK: f32 = 12.0;
 /// Pace of a shield wall under fire, m/s, and seconds a group falters without its captain and waits for stragglers.
 const WALK: f32 = 2.4;
 const WAVER: u32 = 5 * 30;
-const WAIT: u32 = 10 * 30;
+const WAIT: u32 = 6 * 30;
 /// The captain's arrow and fireball: harm, and seconds between two fireballs.
 const ARROW: f32 = 28.0;
 const FIREBALL: f32 = 45.0;
@@ -36,7 +36,7 @@ const LOOSED: f32 = 24.0;
 const FEW: u32 = 10;
 /// The most groups of one line, and seconds until it goes on without the late ones.
 const HOST: usize = 8;
-const DRESS: u32 = 12 * 30;
+const DRESS: u32 = 7 * 30;
 /// How long ranks with enough shields hold in the clash, how fast they push, and how far a man in them steps out to strike.
 const PRESS: u32 = 14 * 30;
 const PUSH: f32 = 1.6;
@@ -393,7 +393,8 @@ impl Sim {
             let side = (f.1, -f.0);
             let along = |p: (f32, f32), v: (f32, f32)| (p.0 - mid.0) * v.0 + (p.1 - mid.1) * v.1;
             host.sort_by(|a, b| along(at(&m.squads[*a]), side).total_cmp(&along(at(&m.squads[*b]), side)));
-            let wide: Vec<f32> = host.iter().map(|k| abreast(men[*k]) as f32 * 1.3 + 2.0).collect();
+            let wider = if self.plain() { 1.0 } else { front::WIDER };
+            let wide: Vec<f32> = host.iter().map(|k| (abreast(men[*k]) as f32 * 1.3 + 2.0) * wider).collect();
             let all: f32 = wide.iter().sum();
             let away = host.iter().map(|k| seen[*k].0).fold(f32::MAX, f32::min);
             lines.push((team, mid, f, all * 0.5, away));
@@ -451,7 +452,7 @@ impl Sim {
         if s.bid == VOLLEY {
             return self.tick % 90 < 9; // all at once, whatever they shoot with
         }
-        !matches!(u.kind, 2 | 3) || (self.tick + u.squad * 37) % ((every * 30.0) as u32 + 7) < 9 || s.magic > self.tick
+        !(matches!(u.kind, 2 | 3) || u.kind == THROWER && !self.plain()) || (self.tick + u.squad * 37) % ((every * 30.0) as u32 + 7) < 9 || s.magic > self.tick
     }
 
     /// The group a man keeps order in, if there is room and time for order.

@@ -26,6 +26,7 @@ mod flyers;
 pub mod probe;
 mod combat;
 mod flank;
+mod front;
 pub mod fire;
 pub mod groups;
 mod grid;
@@ -504,6 +505,8 @@ struct Squad {
     bid: u8,
     until: u32,
     mark: (f32, f32),
+    /// Its part in the battle, see front.rs.
+    war: front::War,
 }
 
 /// How the squads of one side go about one flag: they march, form up out of reach and storm it together.
@@ -804,6 +807,11 @@ pub struct Sim {
     /// Specials in squads of their own kind, to compare.
     #[cfg(test)]
     clumped: bool,
+    /// Who has men at him and how full the ground is, see front.rs.
+    field: front::Field,
+    /// The old way of fighting, to measure against.
+    #[cfg(test)]
+    plain: bool,
     /// The harm now being dealt comes from afar: arrows, bolts, fireballs, engines.
     shot: bool,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
@@ -914,6 +922,9 @@ impl Sim {
             squad_kind: vec![],
             #[cfg(test)]
             clumped: false,
+            field: Default::default(),
+            #[cfg(test)]
+            plain: false,
             #[cfg(test)]
             bare: false,
             shot: false,
@@ -1307,6 +1318,7 @@ impl Sim {
         if self.tick % sight::RELIGHT == 1 {
             self.relight();
         }
+        self.count_field();
         self.probe.lap(probe::GRID);
 
         let terrain = self.terrain.clone();

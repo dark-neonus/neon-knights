@@ -314,7 +314,7 @@ impl Sim {
             from: from[1],
             vel: [aim[0] / time, aim[1] / time + 0.5 * GRAVITY * if fire { FLOAT } else { 1.0 } * (time + DT), aim[2] / time],
             team: u.team,
-            damage: def.damage,
+            damage: def.damage * self.mage_wait(u.kind),
             life: 6.0,
             by,
             fire,
