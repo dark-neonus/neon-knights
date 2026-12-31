@@ -34,7 +34,10 @@ def main(race, named):
     cache.mkdir(parents=True, exist_ok=True)
     keys = {u: key(race, u, list(fns), fns) for u in fns}
     stamp = lambda u: cache / f"{u}.key"
-    todo = named or [u for u in fns if not stamp(u).exists() or stamp(u).read_text() != keys[u]]
+    for f in (UNITS / "stubs").glob(f"{race[0].upper()}-*.py"):  # made by scripts/new_unit.sh
+        text = f.read_text()
+        keys[f.stem] = text + keys[re.search(r'BASE = "([^"]+)"', text)[1]]
+    todo = named or [u for u in keys if not stamp(u).exists() or stamp(u).read_text() != keys[u]]
     if not todo:
         print("nothing changed")
         return

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 pub mod dials;
+pub mod unit_table;
 use dials::dial;
 pub mod siege;
 pub mod ember;
@@ -164,7 +165,7 @@ const QUAKE: f32 = 3.0;
 
 /// Speed of what he shoots.
 fn missile(kind: u8) -> f32 {
-    match kind { 3 => 66.0, THROWER => 18.0, SUMMONER => 30.0, FIRE_MAGE => 44.0, _ => 44.0 }
+    match LIKE[kind as usize % KINDS] { 3 => 66.0, THROWER => 18.0, SUMMONER => 30.0, FIRE_MAGE => 44.0, _ => 44.0 }
 }
 
 /// The hero (U12): the player, or one bot of the enemy.
@@ -197,40 +198,14 @@ pub fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
     UnitDef { damage, interval, range, ..def }
 }
 
-/// Number of kinds. After the hero: general, flyer, peasant man and woman, the general while he rides, and the pikeman (model U17).
-pub const KINDS: usize = 21;
+/// The kinds and their numbers (SPEC section 5) are in data/units/*.toml, see scripts/units.py.
+pub use unit_table::{DEFS, KINDS, LIKE};
 pub const MOUNTED: u8 = 16;
 pub const PIKEMAN: u8 = 17;
 /// A pike stops a rider this far off, so fast, and then: seconds he is dazed, harm against a blow of the pike.
 const PIKE: [f32; 4] = [3.4, 5.0, 1.3, 2.5];
 /// A pikeman alone with an enemy within this reach, no shield beside him, does only this share of harm.
 const CLOSE: [f32; 2] = [1.6, 0.55];
-/// SPEC section 5, U01..U17.
-pub const DEFS: [UnitDef; KINDS] = [
-    d(100.0, 0.15, 6.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
-    d(110.0, 0.25, 5.1, 28.0, 1.3, 3.2, false, 0.25, 1.0),
-    d(70.0, 0.05, 6.0, 22.0, 1.8, 80.0, true, 0.0, 1.0),
-    d(80.0, 0.10, 5.1, 45.0, 3.5, 110.0, true, 0.0, 1.0),
-    d(180.0, 0.40, 4.8, 40.0, 1.3, 2.2, false, 0.25, 1.2),
-    d(260.0, 0.50, 4.2, 65.0, 1.8, 2.6, false, 0.1, 1.5),
-    d(380.0, 0.60, 3.6, 90.0, 2.6, 2.8, false, 0.1, 2.5),
-    body(d(200.0, 0.25, 13.5, 35.0, 1.1, 2.5, false, 0.1, 1.0), 2.7, 0.6, 0.9),
-    d(45.0, 0.0, 5.8, 100.0, 2.3, 72.0, true, 0.0, 1.5),
-    d(45.0, 0.0, 5.8, 26.0, 3.4, 20.0, true, 0.0, 1.5),
-    body(d(15000.0, 0.30, 3.5, 110.0, 5.0, 4.0 * GREAT, false, 0.0, GREAT), 12.6 * GREAT, 2.8 * GREAT, 4.2 * GREAT),
-    d(220.0, 0.30, 6.6, 50.0, 0.9, 2.5, false, 0.0, 1.5),
-    d(200.0, 0.35, 6.3, 45.0, 1.0, 2.4, false, 0.2, 1.3),
-    d(140.0, 0.15, 6.9, 35.0, 1.2, 2.4, false, 0.0, 1.2),
-    d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
-    d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
-    body(d(200.0, 0.35, 9.0, 45.0, 1.0, 2.8, false, 0.1, 1.0), 2.7, 0.6, 0.9),
-    d(135.0, 0.30, 4.2, 34.0, 1.9, 4.0, false, 0.25, 1.0),
-    // U19 summoner, then his summoned fighter and thrower: weak and fast.
-    d(70.0, 0.05, 5.6, 14.0, 2.8, 26.0, true, 0.0, 1.0),
-    body(d(35.0, 0.0, 8.1, 8.0, 0.7, 1.6, false, 0.0, 1.0), 1.3, 0.35, 0.0),
-    body(d(35.0, 0.0, 8.1, 7.0, 2.6, 22.0, true, 0.0, 1.0), 1.3, 0.35, 0.0),
-];
-
 /// What a level of difficulty changes about the enemy.
 pub struct Skill {
     /// Scatter of his arrows.
