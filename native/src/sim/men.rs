@@ -763,7 +763,7 @@ impl Sim {
             if d > 100.0 && self.terrain.hides(o.x, o.z) {
                 return None;
             }
-            if d > 256.0 && d > self.shows(&self.units[o.id as usize]).powi(2) {
+            if d > 64.0 && d > self.shows(&self.units[o.id as usize]).powi(2) {
                 return None;
             }
             if !wary && self.overlooks(u, o.x, o.z, d, range) || but.iter().any(|p| (o.x - p[0]).hypot(o.z - p[2]) < 11.0) {

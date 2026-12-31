@@ -8,7 +8,7 @@ const DARK: f32 = 0.5;
 /// One man in so many of the plain foot (swordsmen, legionaries) carries one.
 const ONE_IN: u32 = 12;
 /// Metres a torch lights for the rules, and how bright it is there, 0 to 1.
-pub(super) const REACH: f32 = 6.0;
+pub(super) const REACH: f32 = 18.0;
 pub(super) const GLARE: f32 = 0.7;
 /// Seconds a placed torch burns, and in rain, snow or storm; over the last `FADE` it dies away.
 const LIFE: f32 = 180.0;

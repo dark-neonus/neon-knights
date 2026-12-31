@@ -75,7 +75,7 @@ impl Sim {
         }
         let told = self.told(1);
         let near = self.eyesight();
-        self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| ((d < near.min(self.shows(&self.units[o.id as usize]) * 1.4).powi(2) || told.as_ref().is_none_or(|t| t.contains(&self.plot(o.x, o.z)))) && o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
+        self.coarse.nearest(0, u.pos[0], u.pos[2], 1500.0, 1.0, |o, d| ((d < near.min(self.shows(&self.units[o.id as usize]) * (1.4 - 0.4 * self.light.dark)).powi(2) || told.as_ref().is_none_or(|t| t.contains(&self.plot(o.x, o.z)))) && o.kind != FLYER && !(d > 400.0 && self.terrain.hides(o.x, o.z))).then_some(d))
     }
 
     /// Does he see him, or does somebody of his side just now? He knows no more than that.

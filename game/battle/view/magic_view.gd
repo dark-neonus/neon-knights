@@ -149,7 +149,7 @@ func _fires(dt: float, part: float) -> void:
 		_burning = PackedVector3Array()
 		for c: Vector4 in cells.values(): _burning.append(Vector3(c.x, c.y, c.z) / c.w + Vector3(0, minf(c.w, 3.) * .25, 0))
 	for i in _burning.size():
-		fire.add(_burning[i] + Vector3(0, 1.5, 0), Color(1, .45, .12), 1.8 + .35 * sin(t * 13. + i * 2.1) * sin(t * 7.3 + i), 9.)
+		fire.add(_burning[i] + Vector3(0, 1.5, 0), Color(1, .45, .12), 1.8 + .35 * sin(t * 13. + i * 2.1) * sin(t * 7.3 + i), 22., .8)
 	for q: Dictionary in _zones.values():
 		if q.skill == RAIN: fire.add((q.node as Node3D).position + Vector3(0, 2.5, 0), FIRE, 2.6 + .5 * sin(t * 11.) * sin(t * 5.7), 20.)
 	var men: PackedFloat32Array = battle.sim.casters(part); var cam := battle.player.cam

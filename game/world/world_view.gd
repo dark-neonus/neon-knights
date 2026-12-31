@@ -39,6 +39,12 @@ var _mists := [] # red ones, over graves
 var _floor := 0.0 # height where ground mist lies
 var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
+const LAMP_WIDE := 36.0 # metres a camp fire lights
+const LAMP_FALL := .75 # soft: readable far out, no burnt middle
+const LAMP_POWER := 2.4
+const SOFT_SUN := 0.0 # angular size of the sun in degrees at quality 2; 0 = off: cost not measured, .7 gives soft edges
+const BOUNCE := .55 # share of sunlight that the ground throws back into the shadows, times its colour
+var _snow := 0.0
 var _shapes := {} # per plant id, see `_shape_of`
 var _castles := Castles.new()
 var _keeps: Array = [] # places of the castles
@@ -169,6 +175,10 @@ func set_quality(q: int) -> void:
 	for n in _shadows: n.visibility_range_end = [70., 120., 170.][quality]
 	for g in _grass: g.multimesh.visible_instance_count = int(g.multimesh.instance_count * [.3, .65, 1.][quality])
 	_env.ssao_enabled = quality == 2 and classic
+	_pass.level = quality
+	sun.light_angular_distance = SOFT_SUN if quality == 2 else 0.0
+	for m in _ground: m.set_shader_parameter("glints", 1.0 if quality > 0 else 0.0)
+	_bounce()
 	_env.glow_enabled = quality > 0 and classic
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][quality]
 	sun.directional_shadow_max_distance = [60., 110., 170.][quality]
@@ -236,7 +246,8 @@ func _look(w: Dictionary, lights := false) -> void:
 	var glow: Vector3 = three.call(w.sun_fog)
 	var above: Vector3 = three.call(w.horizon.lerp(w.zenith, .45)).lerp(three.call(w.cloud_dark.lerp(w.cloud_light, .35)), .75 * w.cover)
 	_pass.leaves = w.autumn
-	_castles.weather(w.wet, w.snow)
+	_castles.weather(w.wet, w.snow); _castles.night(w.lamps)
+	_snow = w.snow; _bounce()
 	_pass.values = PackedFloat32Array([air.x, air.y, air.z, air.w, mist.x, mist.y, mist.z, mist.w, fog.x, fog.y, fog.z, w.mist_noise,
 		to_sun.x, to_sun.y, to_sun.z, above.x, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
 		w.cool.r, w.cool.g, w.cool.b, above.y, w.warm.r, w.warm.g, w.warm.b, above.z])
@@ -258,7 +269,12 @@ func _look(w: Dictionary, lights := false) -> void:
 		_fall.material_override.set_shader_parameter("colour", Color(c.r * k, c.g * k, c.b * k, c.a))
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
-	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5
+	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = LAMP_WIDE; l.omni_attenuation = LAMP_FALL; l.light_specular = .3
+
+## The colour of the ground lights the shadows from below; on snow they turn bluish (cloud.gdshaderinc).
+func _bounce() -> void:
+	var c := Vector3(.20, .19, .09).lerp(Vector3(.22, .36, .72), clampf(_snow, 0.0, 1.0)) * (BOUNCE if quality > 0 else 0.0)
+	RenderingServer.global_shader_parameter_set("ground_bounce", c)
 
 ## Fires that belong to the battle undo the fog by these.
 func _share(air: Vector4, mist: Vector4, fog: Vector3, above: Vector3) -> void:
@@ -284,7 +300,7 @@ func _process(dt: float) -> void:
 			if _tick <= 0.0 and _blend >= 1.0: _tick = .1; _look(_now, true)
 			elif _blend >= 1.0: _lit = WeatherPresets.at_hour(_now, hour); _shine(_lit) # shadows and light move with every frame
 		var t := Time.get_ticks_msec() * .001
-		for i in _lamps.size(): _lamps[i].light_energy = _lit.lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
+		for i in _lamps.size(): _lamps[i].light_energy = _lit.lamps * (LAMP_POWER + .18 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .06 * sin(t * 23.0 + i))
 	if not (WeatherClassic.of(_id).has("storm") if classic else _to.get("storm", false)):
 		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
 		return
@@ -779,7 +795,7 @@ func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
 # --- Camps ---
 
 func _lamp(p: Vector3) -> void:
-	var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .58, .24); l.omni_range = 17; l.omni_attenuation = 1.3
+	var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .58, .24); l.omni_range = LAMP_WIDE; l.omni_attenuation = LAMP_FALL
 	l.distance_fade_enabled = true; l.distance_fade_begin = 130; l.distance_fade_length = 40
 	add_child(l); _lamps.append(l)
 	_card(p - Vector3(0, .75, 0), 6.0, 6.0, _halo); _card(p + Vector3(0, 2.6, 0), 2.6, 6.5, _smoke)

@@ -31,7 +31,7 @@ const NIGHT_BLUR: f32 = 1.2;
 const LAMP_CELL: f32 = 8.0;
 pub(super) const RELIGHT: u32 = 8;
 /// Reach of the light of a burning man, a flying fireball, and the lamps of a giant, metres.
-const BURNING: f32 = 9.0;
+const BURNING: f32 = 24.0;
 const FIREBALL: f32 = 14.0;
 const GIANT_LAMPS: f32 = 14.0;
 /// Light of a spell about to leave the hand and of a fireball only held there: its reach, and how bright it makes those in it.

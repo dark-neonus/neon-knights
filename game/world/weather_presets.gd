@@ -164,8 +164,9 @@ static func sun_at(hour: float) -> float:
 	return (c - SET) / (1.0 - SET if c > SET else 1.0 + SET)
 ## How much night it is: a long twilight from a little before sunset to well after.
 static func night_at(hour: float) -> float: return smoothstep(.10, -.32, sun_at(hour))
+const NIGHT_LIFT := 1.3 # the darkest nights a little lighter: outlines near by can be seen
 ## The hour a weather is chosen with.
-const HOURS := {"W01": 10.0, "W02": 11.0, "W03": 13.0, "W04": 12.0, "W05": 13.0, "W06": 19.0, "W07": 16.0, "W08": 23.0, "W09": 22.0, "W10": 0.0, "W11": 1.0, "W12": 15.0, "W13": 0.0, "W14": 19.0, "W15": 13.0, "W16": 11.0, "W17": 17.0, "W18": 7.0, "W19": 0.0, "W20": 13.0, "W21": 0.0}
+const HOURS := {"W01": 7.5, "W02": 8.0, "W03": 16.5, "W04": 8.0, "W05": 16.5, "W06": 19.0, "W07": 16.5, "W08": 23.0, "W09": 22.0, "W10": 0.0, "W11": 1.0, "W12": 16.5, "W13": 0.0, "W14": 19.0, "W15": 17.0, "W16": 17.0, "W17": 17.0, "W18": 7.0, "W19": 0.0, "W20": 17.0, "W21": 0.0} # low sun, morning or evening, is the usual hour by day
 static func default_hour(id: String) -> float: return HOURS.get(id, 10.0)
 ## Weathers that are nights or evenings by themselves lend the light of these by day.
 const BY_DAY := {"W06": "W02", "W08": "W04", "W09": "W03", "W10": "W01", "W11": "W02", "W13": "W04", "W14": "W02", "W19": "W01", "W21": "W02"}
@@ -221,7 +222,7 @@ static func at_hour(w: Dictionary, hour: float) -> Dictionary:
 	out.moon = own.get("moon", 1.0) if w.night_own > 0 else 1.0
 	if s >= 0.0: out.moon = 1.0
 	out.stars = maxf(own.get("stars", 0.0), 1.0 - veil) * smoothstep(0.0, -.38, s); out.aurora = w.aurora * night
-	out.ambient = lerpf(w.ambient * lerpf(1.0, .85, low), own.ambient if w.night_own > 0 else 1.05, night)
+	out.ambient = lerpf(w.ambient * lerpf(1.0, .85, low), (own.ambient if w.night_own > 0 else 1.05) * NIGHT_LIFT, night)
 	out.tips = w.tips * (1.0 - night); out.sparkle = w.sparkle * (1.0 - night * (1.0 - w.night_own))
 	if w.night_own > 0:
 		for k in ["saturation", "vignette", "contrast", "grain", "cool", "warm", "air", "mist", "most", "fog_sky"]: out[k] = lerp(w[k], own[k], night)
