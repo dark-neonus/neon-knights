@@ -1,0 +1,33 @@
+# Crossbowman. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 3
+id = "U04"
+arms = "U03" # first-person arms if it has none
+stand_in = "U03" # model used while it has none
+sound = "H-U03" # voice and weapon sounds of this unit
+mix = 0.08 # share in a quick battle
+army_mix = 0.07 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Bows and crossbows"
+place = 2 # order inside the group
+about = "Flat bolts that pierce armour. Slow to load."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 80.0
+armour = 0.10
+speed = 5.1
+damage = 45.0
+interval = 3.5
+range = 110.0
+ranged = true
+block = 0.0
+scale = 1.0
+
+[human]
+name = "Crossbowman"
+
+[elf]
+name = "Ranger"
+
+[necropolis]
+name = "Bone Crossbowman"

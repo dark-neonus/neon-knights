@@ -4,9 +4,9 @@ signal over(result: Dictionary)
 signal left
 signal load_file(file: String)
 const TICK := 1.0 / 30.0
-const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15, "U17": 17, "U19": 18} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
+const KINDS := UnitData.PLAYABLE # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
 const BEAST := 10
-const MIX := [.28, .11, .16, .08, .10, .05, .03, .07, .025, .02, .002, 0., 0., 0., 0., 0., 0., .07, .015, 0., 0.] # shares of the kinds if the setup page gives no numbers
+const MIX := UnitData.MIX # shares of the kinds if the setup page gives no numbers
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
@@ -126,7 +126,7 @@ func _ready() -> void:
 static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 	var all: Array[PackedInt32Array] = []; var total := 0
 	for team in 2:
-		var n := PackedInt32Array(); n.resize(21)
+		var n := PackedInt32Array(); n.resize(UnitData.COUNT)
 		if o.has("counts"):
 			for k in mini(o.counts[team].size(), n.size()): n[k] = maxi(o.counts[team][k], 0)
 		else:

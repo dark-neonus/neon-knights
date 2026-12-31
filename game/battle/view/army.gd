@@ -1,6 +1,6 @@
 class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
-const KINDS := 21 # of the simulation, see sim/mod.rs
+const KINDS := UnitData.COUNT # of the simulation, see sim/mod.rs
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
 ## Glow of each kind, by the number in its id: the same kinds in all three peoples have lamps to be seen by at night
 ## (lamps.gd gives them real light too); on all others eyes, arrows and candles only rest faintly. Giants have their own.

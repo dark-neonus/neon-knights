@@ -1,13 +1,8 @@
 class_name UnitLibrary
 ## Loads unit meshes and baked clips built by assets_src/build_units.py for the crowd renderer.
 ## Race -> [folder, first letter of its IDs]. The order is the race number in sim/mod.rs.
-const RACES := {"human": ["human", "H"], "elf": ["elf", "E"], "necropolis": ["necropolis", "N"]}
-## Stand-ins for kinds whose own model (U01 to U17) is missing.
-const SLOTS := ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U12", "U01", "U01", "U01", "U13", "U02", "U15", "U15", "U15"]
+const RACES := UnitData.RACES
 const WORK := ["hoe", "hammer", "talk", "sit", "sit_talk", "mend", "arms_folded"] # by kind of place, see ANIM_WORK in the simulation
-const NAMES := {"H": ["Captain", "Angel Knight", "Peasant", "Peasant Woman"], "E": ["Warden", "Eagle Rider", "Elf", "Elf Woman"], "N": ["Captain of the Dead", "Vampire", "Skeleton", "Ghost"]} # U13 to U16, until their models bring their own
-## The summoner of each people and what he calls (kinds 18 to 20).
-const SUMMON_NAMES := {"H": ["Priest", "Believer", "Stone Thrower"], "E": ["Beast Druid", "Wolf", "Gnome"], "N": ["Necromancer", "Small Spider", "Bone Thrower"]}
 const BONES := 23
 const FPS := 30.0
 ## Clips per simulation state, in the order of native/src/sim/mod.rs:
@@ -70,10 +65,8 @@ func look(id: String) -> ShaderMaterial:
 
 func id_of(kind: int) -> String:
 	var own := "%s-U13r" % letter if kind == 16 else "%s-%s" % [letter, UnitGroups.id(kind)]
-	return own if meta.units.has(own) else "%s-%s" % [letter, SLOTS[kind]]
-func name_of(kind: int) -> String:
-	if kind >= 18: return SUMMON_NAMES[letter][kind - 18]
-	return NAMES[letter][kind - 12] if kind > 11 and kind < 16 and not meta.units.has("%s-U%02d" % [letter, kind + 1]) else meta.units[id_of(kind)].name
+	return own if meta.units.has(own) else "%s-%s" % [letter, UnitData.STAND_IN[kind]]
+func name_of(kind: int) -> String: return UnitData.NAMES[letter][kind]
 
 func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	var names: Array = meta.units[id].get("states", STATES.get(id, []))
@@ -87,9 +80,9 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for k in WORK.size() if work else 0: # what the people do at their places
 		var c: Dictionary = meta.clips[work.get(WORK[k], work.sit)]
 		sim.set_clip(team, kind, 18 + k, c.start, c.frames, FPS, c.loop)
-	if SHIELDS.has(kind):
+	if SHIELDS.has(UnitData.LIKE[kind]):
 		for k in 4:
-			var c: Dictionary = meta.clips.get("u17_block", meta.clips.block) if kind == 17 and k == 2 else meta.clips[SHIELDS[kind][k]]
+			var c: Dictionary = meta.clips.get("u17_block", meta.clips.block) if kind == 17 and k == 2 else meta.clips[SHIELDS[UnitData.LIKE[kind]][k]]
 			sim.set_clip(team, kind, [0, 1, 16, 17][k], c.start, c.frames, FPS, c.loop)
 
 ## COLOR: r = baked shade (1 open, 0 hidden), g = worn edges, b = height in a flame. See assets_src/base/forms.py.

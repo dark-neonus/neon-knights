@@ -15,6 +15,7 @@ from giants import man_segs
 from body import body_of
 from giant_bodies import Abomination
 from kit import build
+from kit import stubs
 from folk import ON_BACK, WORK
 from flyers import FLYER, Vampire
 from common import B, skin
@@ -1601,4 +1602,4 @@ if __name__ == "__main__":
             u |= dict(beast=necropolis2.HORSE, make=make, arms=arms, states=necropolis2.HORSE_STATES)
             return u | ({"budget": BUDGETS[uid]} if uid in BUDGETS else {})
         return u | dict(make=maker(fn), states=states, budget=BUDGETS.get(uid, (9000, 2000, 500)))
-    build.run("Necropolis", necropolis2.RIG, [i for i, *_ in UNITS_ if i != "N-U11"], entry)  # the spider has no cell on kit_shade.png
+    build.run("Necropolis", necropolis2.RIG, *stubs.add("N", [i for i, *_ in UNITS_ if i != "N-U11"], entry, maker, UNITS_))  # the spider has no cell on kit_shade.png

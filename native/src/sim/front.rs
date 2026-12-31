@@ -366,7 +366,11 @@ mod tests {
     use crate::land::world::Map;
 
     /// battle.gd's usual army.
-    const MIX: [f32; 21] = [0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07, 0.015, 0.0, 0.0];
+    const MIX: [f32; KINDS] = {
+        let (a, mut m, mut k) = ([0.28, 0.11, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.002, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.07, 0.015, 0.0, 0.0], [0.0; KINDS], 0);
+        while k < 21 { m[k] = a[k]; k += 1; }
+        m
+    };
 
     fn field(map: &str, n: u32, races: [u32; 2], plain: bool) -> Sim {
         let m = Map::of(map, 7, races);

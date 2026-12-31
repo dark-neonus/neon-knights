@@ -34,13 +34,7 @@ const UNITS := {
 	"elf": ["Blade Dancer", "Thorn Guard", "Elven Archer", "Ranger", "Bark Knight", "Dendroid", "Great Bear", "Unicorn Knight", "Sun Druid", "Dryad", "Gigantic Bear", "Elf Queen", "Warden", "Eagle Rider", "Elf", "Elf Woman", "", "Glaive Guard", "Beast Druid"],
 	"necropolis": ["Skeleton", "Bone Spearman", "Skeleton Archer", "Bone Crossbowman", "Grave Knight", "Dread Guard", "Abomination", "Black Knight", "Lich", "Ghost", "Black Widow", "Dracula", "Captain of the Dead", "Vampire", "Poor Skeleton", "Ghost of the Town", "", "Bone Pikeman", "Necromancer"],
 }
-const ABOUT := {"U01": "Quick and even in all things. Strikes once a second.", "U02": "Long reach and a shield. Keeps riders away.",
-	"U03": "Hold to draw. Arrows fall in an arc up to 80 m.", "U04": "Flat bolts that pierce armour. Slow to load.", "U05": "Heavy armour, hard blows, slow feet.",
-	"U06": "A great blade that cuts through three men.", "U07": "Huge. The hammer shakes the ground.", "U08": "Gathers speed slowly and turns wide. At full gallop rides men down. Good in the open, poor among trees.",
-	"U09": "Balls of fire that burst and burn.", "U10": "Holds enemies fast, and slows those further off.", "U11": "You ride a beast of your own. C takes the reins. Costs eight men of the reserve.", "U12": "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball.",
-	"U14": "Jump to fly. A blow in the air is a dash that throws them back; aimed down, it strikes the ground. Shots hurt twice as much aloft, and your blows from there half.", "U15": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.", "U16": "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet.",
-	"U19": "Calls weak, fast fighters and throwers to fight for him. Keeps behind the line.",
-	"U17": "A long pike and a shield as tall as a man. Stops riders from the front. Slow, and weak from the side."}
+const ABOUT := UnitData.ABOUT
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
@@ -57,7 +51,7 @@ func _start() -> void:
 	Skills.load()
 	muster = Muster.new()
 	muster.load(options, {"race": RACES.map(_first), "enemy_race": RACES.map(_first), "map": MAPS.map(_first), "weather": WEATHERS.map(_first),
-		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "lives": range(100, 5001, 100), "might": range(50, 301, 10), "unit": AVAILABLE.filter(func(id: String) -> bool: return id[0] == "U")})
+		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "lives": range(100, 5001, 100), "might": range(50, 301, 10), "unit": UnitData.PLAYABLE.keys()})
 	_fit_map()
 	add_child(tune)
 	_open("title")
@@ -195,7 +189,7 @@ func _choice(key: String, list: Array, place: Callable, style: String, font_size
 			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
 		b.toggle_mode = true
 		b.button_group = group
-		b.locked = not id in AVAILABLE
+		b.locked = not (id in AVAILABLE or UnitData.PLAYABLE.has(id))
 		b.button_pressed = options[key] == id
 		if keep == key and options[key] == id: _focus(b)
 
@@ -297,7 +291,7 @@ func _setup_page() -> void:
 	for h: Array in places.heads:
 		_panel(Rect2(1070 + h[1], 298 + h[2] * 160, h[3], 150), h[0], 22)
 	var units: Array = places.kinds.map(func(k: int) -> Array: return [UnitGroups.id(k), UNITS[race][k]])
-	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1070 + places.at[i].x, 312 + places.at[i].y * 160, places.wide - 4, 134), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE else null, true)
+	_choice("unit", units, func(i: int) -> Rect2: return Rect2(1070 + places.at[i].x, 312 + places.at[i].y * 160, places.wide - 4, 134), "portrait", 17, null, func(id: String) -> Texture2D: return Kit.pic(race, "unit_" + id) if id in AVAILABLE or UnitData.PLAYABLE.has(id) else null, true)
 	if not muster.heroes[0]:
 		for b: Node in stage.get_children():
 			if b is Plaque and b.style == "portrait" and b.caption == UNITS[race][11]:

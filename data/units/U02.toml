@@ -1,0 +1,33 @@
+# Legionary. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 1
+id = "U02"
+arms = "U02" # first-person arms if it has none
+stand_in = "U02" # model used while it has none
+sound = "H-U02" # voice and weapon sounds of this unit
+mix = 0.11 # share in a quick battle
+army_mix = 0.095 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Foot"
+place = 2 # order inside the group
+about = "Long reach and a shield. Keeps riders away."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 110.0
+armour = 0.25
+speed = 5.1
+damage = 28.0
+interval = 1.3
+range = 3.2
+ranged = false
+block = 0.25
+scale = 1.0
+
+[human]
+name = "Legionary"
+
+[elf]
+name = "Thorn Guard"
+
+[necropolis]
+name = "Bone Spearman"

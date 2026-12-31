@@ -1,0 +1,31 @@
+# Stone Thrower. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 20
+id = "U21"
+arms = "U01"
+stand_in = "U15" # model used while it has none
+sound = "H-U01" # voice and weapon sounds of this unit
+mix = 0.0 # share in a quick battle
+army_mix = 0.0 # share on the army page
+playable = false # the player can be one
+in_army = false # listed on the army page
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 35.0
+armour = 0.0
+speed = 8.1
+damage = 7.0
+interval = 2.6
+range = 22.0
+ranged = true
+block = 0.0
+scale = 1.0
+body = [1.3, 0.35, 0.0] # tall, half width, reach fore and aft
+
+[human]
+name = "Stone Thrower"
+
+[elf]
+name = "Gnome"
+
+[necropolis]
+name = "Bone Thrower"

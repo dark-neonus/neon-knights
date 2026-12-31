@@ -35,7 +35,7 @@ const NEAR: f32 = 16.0;
 const NEAR_PACE: f32 = 0.35;
 
 pub(super) fn mounted(kind: u8) -> bool {
-    matches!(kind, RIDER | MOUNTED)
+    matches!(LIKE[kind as usize % KINDS], RIDER | MOUNTED)
 }
 
 /// Pace of a horse that nears its goal.

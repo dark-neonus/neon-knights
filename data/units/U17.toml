@@ -1,0 +1,33 @@
+# Pikeman. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 17
+id = "U17"
+arms = "U01"
+stand_in = "U02" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.07 # share in a quick battle
+army_mix = 0.065 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Foot"
+place = 3 # order inside the group
+about = "A long pike and a shield as tall as a man. Stops riders from the front. Slow, and weak from the side."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 135.0
+armour = 0.30
+speed = 4.2
+damage = 34.0
+interval = 1.9
+range = 4.0
+ranged = false
+block = 0.25
+scale = 1.0
+
+[human]
+name = "Pikeman"
+
+[elf]
+name = "Glaive Guard"
+
+[necropolis]
+name = "Bone Pikeman"

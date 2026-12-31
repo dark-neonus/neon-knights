@@ -1,0 +1,33 @@
+# Paladin. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 6
+id = "U07"
+arms = "U05" # first-person arms if it has none
+stand_in = "U05" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.03 # share in a quick battle
+army_mix = 0.03 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Giants"
+place = 1 # order inside the group
+about = "Huge. The hammer shakes the ground."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 380.0
+armour = 0.60
+speed = 3.6
+damage = 90.0
+interval = 2.6
+range = 2.8
+ranged = false
+block = 0.1
+scale = 2.5
+
+[human]
+name = "Paladin"
+
+[elf]
+name = "Great Bear"
+
+[necropolis]
+name = "Abomination"
