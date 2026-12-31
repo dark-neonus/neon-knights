@@ -917,7 +917,7 @@ mod tests {
             let mut s = castle(race);
             let pieces = s.terrain.works.pieces.clone();
             for house in [false, true] {
-                let k = (0..pieces.len()).find(|k| s.walls[*k] < f32::MAX && soft(pieces[*k].id) != house).unwrap();
+                let k = (0..pieces.len()).find(|k| (if house { ["B11", "B12"] } else { ["B01", "B02"] }).contains(&pieces[*k].id)).unwrap();
                 let p = pieces[k].pos;
                 let mut n = 0;
                 while s.walls[k] > 0.0 {

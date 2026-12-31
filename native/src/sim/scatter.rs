@@ -6,11 +6,12 @@ use super::*;
 const SEEN: u32 = 42;
 const LATE: u32 = 30;
 /// Metres beyond the blast from which they still start.
-const MARGIN: f32 = 1.0;
-/// Share of them who look up in time, how fast they are off (of their running speed), and radians they stray.
-const HEED: f32 = 0.7;
-const HASTE: f32 = 0.85;
-const STRAY: f32 = 0.9;
+const MARGIN: f32 = 4.0;
+/// Share of them who look up in time: under a stone, under a small fireball (a few steps save them), and those only near it,
+/// for whom it is mere fright. Then how fast they are off (of their running speed), and radians they stray.
+const HEED: [f32; 3] = [0.30, 0.055, 0.9];
+const HASTE: f32 = 0.7;
+const STRAY: f32 = 2.2;
 
 impl Sim {
     /// Once for every missile, when it is about `SEEN` ticks from the ground. Call before the arrows move.
@@ -57,7 +58,9 @@ impl Sim {
                 continue;
             }
             let (dx, dz) = (u.pos[0] - at[0], u.pos[2] - at[2]);
-            if dx.hypot(dz) > radius + MARGIN || (u.pos[1] - at[1]).abs() > 3.0 || self.rand() > HEED {
+            let l = dx.hypot(dz);
+            let heed = HEED[if l > radius { 2 } else { (radius < 5.0) as usize }];
+            if l > radius + MARGIN || (u.pos[1] - at[1]).abs() > 3.0 || self.rand() > heed {
                 continue;
             }
             let a = dx.atan2(dz) + (self.rand() - 0.5) * 2.0 * STRAY;
@@ -76,9 +79,9 @@ mod tests {
     /// Harm done to crowds of swordsmen by many throws of one kind, with and without their scattering.
     fn harm(stone: bool, calm: bool) -> f32 {
         let m = crate::land::world::Map::of("L01", 5, [0; 2]);
-        let mut s = Sim::new(m.terrain, m.bases);
+        let c = (m.terrain.size * 0.5, m.terrain.size * 0.5);
+        let mut s = Sim::new(m.terrain, [c; 2]); // they are where they want to be, and stay
         s.calm = calm;
-        let c = (s.terrain.size * 0.5, s.terrain.size * 0.5);
         let mut lost = 0.0;
         for _ in 0..25 {
             let ids: Vec<usize> = (0..40).map(|_| {

@@ -309,6 +309,8 @@ impl Map {
         castle::finish(&mut terrain);
         terrain.crags(seed ^ 53);
         terrain.rebuild_blocked();
+        terrain.drain(home); // the new ridges leave no hole to fall into
+        terrain.rebuild_blocked();
         // A base or flag named after a castle lies in its inner court.
         let at = |p: (f32, f32)| courts.iter().find(|k| k.0 == p).map_or((p.0 + c, p.1 + c), |k| k.1);
         let keep: Vec<_> = flats.iter().map(|f| (f.0, f.1, if f.2 > 100.0 { 330.0 } else { f.2 + 8.0 })).collect();
@@ -391,10 +393,9 @@ impl Map {
         let castle = (650.0, 0.0);
         let side = 560.0 + 80.0 * r(3);
         let shift = |s: Vec<(f32, f32, f32)>| s.into_iter().map(|q| (q.0 - 240.0, q.1, q.2)).collect();
-        let spans = [river.spans(), river.high(215.0).into()].concat();
         let nature = Nature {
             fins: vec![fin((60.0, 0.0), (0.0, -side), 0.48, 62.0, 105.0, 74.0), fin((60.0, 0.0), (0.0, side), 0.48, 62.0, 105.0, 74.0), fin((-480.0, 0.0), (-240.0, -330.0), 0.5, 34.0, 70.0, 42.0)],
-            spans: shift(spans),
+            spans: shift(river.spans()), // no high bridge here: the rims lead nowhere, men stood there for ever
             lanes: 5,
             towers: vec![(-500.0, 330.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
             falls: [-500.0, -165.0, 165.0, 500.0].iter().enumerate().map(|(k, v)| { let s = if k % 2 == 0 { 1.0 } else { -1.0 }; ((river.side(*v) - 240.0 + 95.0 * s, *v), (-s, 0.0)) }).collect(),

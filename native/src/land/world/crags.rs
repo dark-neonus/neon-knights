@@ -69,7 +69,7 @@ mod tests {
     /// The new bridges stand mirrored, span a gap and can be walked over from bank to bank.
     #[test]
     fn new_bridges_are_crossed() {
-        for (id, more) in [("L03", 2), ("L04", 4), ("L08", 2)] {
+        for (id, more) in [("L04", 4), ("L08", 2)] {
             for seed in [3, 7] {
                 let t = Map::load(id, seed).terrain;
                 let all = &t.wild.bridges;

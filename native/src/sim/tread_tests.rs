@@ -46,6 +46,10 @@ fn a_stomp_kills_under_the_feet_and_spares_friends() {
     let under = s.spawn(1, 4, 203.0, 256.0 + long, 0.1) as usize;
     let by = s.spawn(1, 4, 209.0, 256.0 + long, 0.1) as usize;
     let friend = s.spawn(0, 4, 197.0, 256.0 + long, 0.1) as usize;
+    let (g, wide) = (s.units[b].pos, DEFS[BEAST as usize].wide);
+    for (j, x) in [(under, wide * 0.5), (by, wide * 0.5 + 6.0), (friend, -wide * 0.5)] {
+        s.units[j].pos = [g[0] + x, g[1], g[2] + long];
+    }
     s.coarse.rebuild(&s.units);
     let mut u = s.units[b];
     s.raise(b, &u, true, false);

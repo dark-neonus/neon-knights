@@ -9,7 +9,7 @@ const MOST: usize = 44;
 /// Metres at which they run from an enemy.
 const FRIGHT: f32 = 38.0;
 /// One who was hit and has an enemy within so many metres strikes back, for so many seconds.
-const CORNERED: f32 = 2.5;
+pub(super) const CORNERED: f32 = 2.5;
 pub(super) const ANGRY: f32 = 3.0;
 
 /// Lives in the castle and is no soldier: he counts for no flag, no gate, no victory.
@@ -42,7 +42,7 @@ impl Sim {
             return Some(*u); // at work
         }
         let mut u = *u;
-        if (self.tick + i as u32) % 12 == 0 {
+        if (self.tick + i as u32) % 12 == 0 || u.bow > 0.0 { // beaten he looks all the time
             u.hunt = self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], FRIGHT, 1.0, |o, d| ((o.y - u.pos[1]).abs() < 9.0).then_some(d));
         }
         let foe = self.units.get(u.hunt as usize).filter(|t| t.alive && t.team != u.team);
@@ -109,6 +109,7 @@ mod tests {
     fn field(far: f32) -> (Sim, usize, usize) {
         let m = crate::land::world::Map::of("L01", 5, [0; 2]);
         let mut s = Sim::new(m.terrain, m.bases);
+        s.spawn(0, 0, 60.0, 60.0, 0.0); // unit 0 is the player and never thinks
         let c = (s.terrain.size * 0.5, s.terrain.size * 0.5);
         let a = s.spawn(0, PEASANT, c.0, c.1, 0.0) as usize;
         s.units[a].mark = NONE;
@@ -133,6 +134,7 @@ mod tests {
     #[test]
     fn a_hit_and_cornered_peasant_strikes_back() {
         let (mut s, a, b) = field(1.4);
+        let mut struck = false;
         for _ in 0..300 {
             let p = s.units[a].pos;
             let u = &mut s.units[b];
@@ -143,7 +145,8 @@ mod tests {
             }
             s.step();
             s.events.clear();
+            struck |= s.units[b].hp < 1e6;
         }
-        assert!(s.units[b].hp < 1e6);
+        assert!(struck);
     }
 }

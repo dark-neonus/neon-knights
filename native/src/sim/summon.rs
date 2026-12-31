@@ -381,8 +381,13 @@ mod tests {
 
     #[test]
     fn summons_come_round_a_lone_man_from_several_sides() {
-        let (mut s, _, b) = field(30.0);
-        hold(&mut s, b, 20.0);
+        let (mut s, a, b) = field(30.0);
+        let home = s.units[a].pos;
+        std::sync::Arc::make_mut(&mut s.terrain).wild.grass.clear(); // nobody hides
+        for _ in 0..20 {
+            hold(&mut s, b, 1.0);
+            s.units[a].pos = home; // alone he would march on, and they with him
+        }
         let t = s.units[b].pos;
         let mut sides = [false; 4];
         for u in s.units.iter().filter(|u| u.alive && u.kind == MINION && dist2(&u.pos, &t) < 16.0) {

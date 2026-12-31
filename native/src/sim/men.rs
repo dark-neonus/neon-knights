@@ -245,6 +245,9 @@ impl Sim {
             if let Some(u) = self.folk(i, &u, terrain) {
                 return u;
             }
+            if u.target == NONE {
+                u.target = self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], people::CORNERED, 1.0, |_, d| Some(d));
+            }
         }
         let mut dice = Dice::new(self.rng, self.tick, i);
         let mut acts = vec![];
