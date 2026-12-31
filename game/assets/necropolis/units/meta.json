@@ -1159,9 +1159,9 @@
    "name": "Necromancer",
    "race": "Necropolis",
    "tris": [
-    6775,
-    1884,
-    440
+    6254,
+    1899,
+    452
    ],
    "clips": [
     "u19_staff_idle",
@@ -1206,9 +1206,9 @@
    "name": "Small Spider",
    "race": "Necropolis",
    "tris": [
-    1480,
-    944,
-    494
+    1372,
+    1004,
+    470
    ],
    "clips": [
     "u20_idle",
@@ -1243,9 +1243,9 @@
    "name": "Bone Thrower",
    "race": "Necropolis",
    "tris": [
-    2480,
-    1075,
-    412
+    2490,
+    1098,
+    404
    ],
    "clips": [
     "u21_fist_idle",

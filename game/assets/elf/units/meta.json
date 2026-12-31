@@ -1040,9 +1040,9 @@
    "name": "Beast Druid",
    "race": "Elf",
    "tris": [
-    6972,
-    1854,
-    422
+    6741,
+    1871,
+    447
    ],
    "clips": [
     "u19_staff_idle",
@@ -1087,9 +1087,9 @@
    "name": "Wolf",
    "race": "Elf",
    "tris": [
-    1430,
-    1006,
-    392
+    1522,
+    1086,
+    460
    ],
    "clips": [
     "u20_idle",
@@ -1124,9 +1124,9 @@
    "name": "Gnome",
    "race": "Elf",
    "tris": [
-    2476,
-    1066,
-    391
+    2477,
+    1070,
+    398
    ],
    "clips": [
     "u21_fist_idle",
