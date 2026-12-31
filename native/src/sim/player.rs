@@ -215,7 +215,7 @@ impl Sim {
                     let o = &units[j];
                     let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
                     let far = dx.hypot(dz).max(0.01);
-                    let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / far;
+                    let facing = if far < 0.3 { 1.0 } else { (dx * u.yaw.sin() + dz * u.yaw.cos()) / far }; // in one spot with him
                     let (it, l) = (self.shape(j), gap(o, &self.shape(j), u.pos[0], u.pos[2]));
                     if o.alive && o.team != u.team && level(&u, o) && l < reach && (facing > 0.72 || l < 0.9 && facing > 0.2) {
                         // How far the view passes by his body, sideways and up or down, over the distance.

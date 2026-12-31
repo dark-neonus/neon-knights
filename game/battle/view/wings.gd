@@ -86,7 +86,7 @@ func _bat() -> ArrayMesh:
 
 ## After the player has moved his eyes: they follow the winged body from behind.
 func ride(p: Node3D, dt: float) -> void:
-	_far = move_toward(_far, 1. if on else 0., dt * (2.6 if on else 5.)); visible = on or _far > .3
+	_far = move_toward(_far, 1. if on else 0., dt * (7.5 if on else 14.)); visible = on or _far > .3
 	if _far <= 0.: return
 	p.hands.visible = false; var s: Dictionary = p.state; var at: Vector3 = s.pos; var v: Vector2 = s.vel; var speed := v.length(); _t += dt
 	var ahead := Vector3(sin(p.yaw), 0, cos(p.yaw)); var go := Vector3(v.x, 0, v.y); var soft := 1 - exp(-6 * dt)

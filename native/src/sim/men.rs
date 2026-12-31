@@ -691,6 +691,9 @@ impl Sim {
         let push = self.crowd(i, &u, room);
         let horse = horse::mounted(u.kind) && u.mount == 0;
         let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
+        if !stunned && !in_range {
+            self.rescue(i, &mut u, want, terrain);
+        }
         let walk = if horse {
             // His body goes where it gallops: it does not turn on the spot.
             u.yaw = head;

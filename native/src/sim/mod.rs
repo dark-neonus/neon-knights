@@ -22,6 +22,7 @@ use siege::{Breach, Ladder, Spot};
 
 mod beasts;
 pub mod champion;
+mod airborne;
 mod flyers;
 pub mod probe;
 mod combat;
@@ -347,6 +348,8 @@ pub struct Unit {
     /// Seconds since that one fell.
     gone: f32,
     fade: f32,
+    /// Where he was at the last look whether he is stuck.
+    anchor: [f32; 2],
 }
 pub const WITH_WINGS: u8 = 1;
 pub const ON_HORSE: u8 = 2;
@@ -1358,6 +1361,7 @@ fn against(kind: u8, victim: u8) -> f32 {
 /// How straight ahead of `u` a place lies, -1 behind to 1 in front.
 fn ahead_of(u: &Unit, p: &[f32; 3]) -> f32 {
     let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
+    if dx.hypot(dz) < 0.3 { return 1.0 } // in one spot with him
     (dx * u.yaw.sin() + dz * u.yaw.cos()) / dx.hypot(dz).max(0.01)
 }
 
