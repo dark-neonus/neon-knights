@@ -597,7 +597,7 @@ impl BattleSim {
         vdict! {
             "ember" => s.player.ember, "waits" => &waits, "summon" => if u.kind == sim::SUMMONER { (u.spell / sim::CALL_WAIT).clamp(0.0, 1.0) } else { -1.0 }, "summons" => if u.kind == sim::SUMMONER { s.summons_of(s.player.id as usize) as i32 } else { 0 }, "blows" => s.player.blows, "chain" => s.player.chain as i32, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
+            "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "stomp" => s.stomp_wait(), "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }
@@ -885,9 +885,10 @@ impl BattleSim {
 
 impl BattleSim {
     fn beast_rows(&self, f: f32, most: f32) -> PackedFloat32Array {
-        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST && Vector3::from_array(u.pos).distance_to(self.eye) <= most)).flat_map(|(i, u)| {
+        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST && Vector3::from_array(u.pos).distance_to(self.eye) <= most).map(move |(i, u)| (s, i, u))).flat_map(|(s, i, u)| {
             let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
-            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, u.anim as f32, u.anim_t, u.vel[0], u.vel[1]]
+            let (state, t) = s.tread_pose(i).unwrap_or((u.anim as f32, u.anim_t));
+            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, state, t, u.vel[0], u.vel[1]]
         }).collect()
     }
 

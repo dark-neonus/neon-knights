@@ -411,12 +411,13 @@ impl Sim {
         if spent {
             self.fold(h);
         }
-        let seated = mine && self.player.engine != 0 || u.mount != 0 || u.ladder != 0;
+        let seated = mine && self.player.engine != 0 || u.ladder != 0;
         if let Some((k, (skill, wait, mana))) = cast.checked_sub(1).and_then(|c| Some((c, *ACTIVE.get(c)?))) {
             let hero = &self.magic.heroes[h];
             let paid = hero.mana >= mana || skill == WINGS && hero.winged;
             // With wings he only changes back.
-            let free = !seated && u.chill <= 0.0 && (skill == WINGS || skill == HASTE || !hero.winged);
+            // On a giant he casts too, all but what would take him off its back or make him larger.
+            let free = !seated && !(u.mount != 0 && matches!(skill, WINGS | LEAP | BLINK | CHARGE | GIANT)) && u.chill <= 0.0 && (skill == WINGS || skill == HASTE || !hero.winged);
             if free && paid && hero.ranks[skill] > 0 && hero.wait[k] <= 0.0 && self.conjure(h, skill) {
                 self.flare(h);
                 let hero = &mut self.magic.heroes[h];

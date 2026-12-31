@@ -163,6 +163,7 @@ impl Sim {
         self.wall_piece(team, at, r)
     }
 
+    #[allow(dead_code)] // giants rush at walls now, see tread.rs
     pub(super) fn ram(&mut self, team: u8, at: [f32; 3], r: f32) {
         if let Some(k) = self.wall_near(team, &at, r) {
             self.hurt_wall(k, RAM);
@@ -467,10 +468,12 @@ impl Sim {
         u.ladder != 0
     }
 
-    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it; and whether F raises a ladder.
+    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it, 9 into a giant's basket, 10 up to its lookout, 11 to its reins; and whether F raises a ladder.
     pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
         if u.mount != 0 {
-            return (self.at_tower(u), false);
+            let team = self.units[u.mount as usize - 1].team as usize;
+            let basket = self.baskets[team][2] > 0.0;
+            return (if let Some(s) = self.rein_key(u) { s } else if basket && u.rung == 0.0 && u.seat[0].abs() > self.decks[team][0] - EDGE { 9 } else { self.at_tower(u) }, false);
         }
         if u.ladder != 0 {
             return (6, false);
@@ -488,7 +491,7 @@ impl Sim {
             }
         }
         let place = !self.owners.is_empty() && self.can_place(u.team, &u.pos, 9.0).is_some();
-        (if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else { 0 }, place)
+        (if self.basket_near(u).is_some() { 9 } else if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else { 0 }, place)
     }
 
     /// The player's keys at ladders and beasts. True if they had a meaning here.
@@ -499,6 +502,12 @@ impl Sim {
         }).unwrap_or(0);
         match self.at_hand(u).0 {
             1 | 3 if u.mount != 0 => self.tower_key(u, true, true),
+            k @ (9 | 10 | 11) if u.mount != 0 => self.go_to(u, k),
+            9 => {
+                let (b, side) = self.basket_near(u).unwrap_or((0, 1.0));
+                let basket = self.baskets[u.team as usize];
+                (u.mount, u.rung, u.seat) = (b, side * 3.0, [side * basket[0], basket[1]]);
+            }
             1 => {
                 let k = near(self, false);
                 if self.ladders[k].up >= 1.0 { (u.ladder, u.rung) = (k as u32 + 1, 0.0) } else { self.ladders[k].raise = true }
@@ -510,8 +519,11 @@ impl Sim {
                 (u.ladder, u.rung) = (k as u32 + 1, s.rim[1] - s.foot[1] + OVER * 0.9);
             }
             4 => {
+                // Straight to the reins; it walks on if it was walking.
                 (u.mount, u.rung) = (self.mount_near(u).unwrap_or(0), 0.0);
-                u.seat = [0.0, self.decks[u.team as usize][3]];
+                let v = self.units.get((u.mount as usize).wrapping_sub(1)).map_or([0.0; 2], |b| b.vel);
+                (self.player.pace, self.player.pace_key) = ((v[0].hypot(v[1]) > 0.5) as i8, 0);
+                self.go_to(u, 11);
             }
             5 if u.rung.abs() == 3.0 => self.drop_off(u),
             5 => {
@@ -535,7 +547,7 @@ impl Sim {
     /// The beast the player steers.
     pub(super) fn driven(&self) -> Option<usize> {
         let u = self.units.get(self.player.id as usize)?;
-        (self.player.reins && u.alive && u.mount != 0).then(|| u.mount as usize - 1)
+        (u.alive && u.mount != 0 && (self.player.reins || self.player.command == u.mount)).then(|| u.mount as usize - 1)
     }
 
     /// The player comes back as a bowman on a beast of his own, with the reins in his hands. It costs as much as `BEAST_PRICE` men; without them he takes a beast that still lives.
@@ -564,7 +576,7 @@ impl Sim {
             u.seat = [0.0, self.decks[0][3] + self.decks[0][2] * 0.8];
             u.pos = [b.pos[0], b.pos[1] + self.decks[0][1], b.pos[2]];
             u.prev = u.pos;
-            self.player.reins = true;
+            (self.player.reins, self.player.command) = (true, beast as u32 + 1);
         }
         true
     }
@@ -654,7 +666,7 @@ impl Sim {
             }
             return;
         }
-        if up && u.rung == 0.0 && self.baskets[team][2] > 0.0 && u.seat[0].abs() > self.decks[team][0] - 0.7 && self.at_tower(u) == 5 {
+        if up && u.rung == 0.0 && self.baskets[team][2] > 0.0 && u.seat[0].abs() > self.decks[team][0] - EDGE && matches!(self.at_tower(u), 1 | 5) {
             u.rung = u.seat[0].signum() * (2.0 + DT);
             return;
         }
@@ -673,7 +685,23 @@ impl Sim {
 
     /// The beast of his side that a man can step onto.
     pub(super) fn mount_near(&self, u: &Unit) -> Option<u32> {
-        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < 5.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < MOUNT).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+    }
+
+    /// A basket that a man on the ground can step into: the beast from 1, and the side.
+    pub(super) fn basket_near(&self, u: &Unit) -> Option<(u32, f32)> {
+        let basket = self.baskets[u.team as usize];
+        if basket[2] <= 0.0 {
+            return None;
+        }
+        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team).find_map(|b| {
+            let o = &self.units[b as usize];
+            let (s, c) = o.yaw.sin_cos();
+            [1.0f32, -1.0].into_iter().find(|side| {
+                let (x, z) = (o.pos[0] + basket[0] * side * c + basket[1] * s, o.pos[2] - basket[0] * side * s + basket[1] * c);
+                (u.pos[0] - x).hypot(u.pos[2] - z) < 4.5 && (u.pos[1] - o.pos[1]).abs() < 3.0
+            }).map(|side| (b + 1, side))
+        })
     }
 
     /// One of the bowmen riding keeps watch from the lookout, and leaves it to the player.
@@ -742,6 +770,9 @@ impl Sim {
     }
 }
 
+/// Metres from the middle of a deck's side edge where E and jump go down into a basket, and from a body where one can step on.
+const EDGE: f32 = 1.5;
+const MOUNT: f32 = 8.0;
 /// Seconds up or down the ladder of a beast's lookout.
 const CLIMB_TOWER: f32 = 0.9;
 
@@ -860,14 +891,16 @@ mod tests {
         s.decks = [[2.0, 10.5, 2.0, -1.0]; 2];
         assert!(s.enter(BEAST, 0) && s.player.reins);
         let b = s.driven().unwrap();
+        s.units[b].yaw = 0.0;
         let from = s.units[b].pos;
         for _ in 0..240 {
-            s.player.input.walk = [0.0, 1.0];
+            (s.player.input.walk, s.player.input.yaw) = ([0.0, 1.0], 0.0);
             s.step();
         }
         let to = s.units[b].pos;
         assert!(to[2] - from[2] > 8.0 && (to[0] - from[0]).abs() < 8.0, "{from:?} {to:?}");
         assert!((s.units[s.player.id as usize].pos[1] - to[1] - 10.5).abs() < 0.5);
+        (s.player.pace, s.units[b].vel) = (0, [0.0; 2]);
         let foe = s.spawn(1, 0, to[0], to[2] + 7.0, 0.1) as usize;
         s.units[foe].stun = 9.0;
         s.player.input = Input { attack: 1.0, ..Default::default() };

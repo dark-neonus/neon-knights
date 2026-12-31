@@ -106,7 +106,12 @@ impl Sim {
         self.player.input.ladder = false;
         self.player.input.reins = false;
         self.player.reins = u.mount != 0 && self.player.reins != input.reins;
+        if input.reins && !self.player.reins {
+            self.player.command = 0; // he lets go of it
+        }
         if self.player.reins {
+            self.player.command = u.mount;
+            self.set_pace(input);
             self.player.strike |= input.attack > 0.0;
         }
         if self.player.engine != 0 {
