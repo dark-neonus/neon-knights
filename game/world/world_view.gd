@@ -417,6 +417,8 @@ func _grid(side: float, cell: float, skirt_deep := 1.0) -> ArrayMesh:
 
 func _terrain() -> void:
 	var mat := _ground_material("terrain"); _holes = _ground_material("terrain")
+	if String(_opts.get("map", "L01")).left(3) in ["L02", "L03"]:
+		for m in [mat, _holes]: m.set_shader_parameter("snow_line", 9999.0) # warm lands
 	if wild.caves.size() > 0: # only pieces with a cave pay for the hole
 		var cut := Shader.new(); cut.code = (_holes.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define CAVES").replace("#include \"", "#include \"res://shaders/"); _holes.shader = cut
 		var a: Array[Vector4] = []; var b: Array[Vector4] = []
@@ -638,13 +640,20 @@ func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
 			var y := _sim.height(p.x, p.y)
 			if y < 3: continue
 			# Same sum as ground_height() in world.gdshaderinc.
-			y += smoothstep(.5, 30, y) * smoothstep(0, 160, d) * (15 + .05 * d + 120 * (at.call(p, 900.0) - .35) + 60 * (at.call(p, 310.0) - .5))
+			y += smoothstep(.5, 30, y) * _beyond(noise, p, d)
+			if y > 120: continue # bare rock and snow above the woods
 			var id: String = "X-P03" if rng.randf() < .6 else "X-P02"
 			var s := rng.randf_range(1.3, 2.3)
 			if _is_dead(p, 1.15 + rng.randf() * .55): id = DEAD; y += .7
 			if not put.has(id): put[id] = []
 			put[id].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, y - .8, p.y)))
 	for id in put: _scatter(id, put[id], true)
+
+## Same sum as mountains() in mountains.gdshaderinc.
+func _beyond(noise: Image, p: Vector2, d: float) -> float:
+	var at := func(scale: float, k: int) -> float: return 1.0 - absf(noise.get_pixel(posmod(int(p.x / scale * 256), 256), posmod(int(p.y / scale * 256), 256))[k] * 2.0 - 1.0)
+	var a: float = at.call(1500.0, 0); var b: float = at.call(620.0, 1); var c: float = at.call(230.0, 2)
+	return smoothstep(0, 160, d) * (10 + .04 * d) + smoothstep(30, 320, d) * lerpf(150, 250, smoothstep(600, 3000, _size)) * (a * a * (.45 + .75 * b * b) + .16 * c * a + .10 * b * c)
 
 ## Puts one kind of plant in chunks, each with its detail levels.
 func _scatter(id: String, all: Array, far := false, crown := false) -> void:

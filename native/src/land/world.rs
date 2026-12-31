@@ -1,6 +1,7 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
+mod crags;
 mod more;
 pub mod woods;
 use wild::{Climber, Fin, Wild};
@@ -295,6 +296,8 @@ impl Map {
         terrain.drain(home);
         terrain.rebuild_blocked();
         castle::finish(&mut terrain);
+        terrain.crags(seed ^ 53);
+        terrain.rebuild_blocked();
         // A base or flag named after a castle lies in its inner court.
         let at = |p: (f32, f32)| courts.iter().find(|k| k.0 == p).map_or((p.0 + c, p.1 + c), |k| k.1);
         let keep: Vec<_> = flats.iter().map(|f| (f.0, f.1, if f.2 > 100.0 { 330.0 } else { f.2 + 8.0 })).collect();
