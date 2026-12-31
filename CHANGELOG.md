@@ -14,6 +14,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Kings, liches and other heroes cast spells while flying and while riding a giant.
 - Catapults and ballistas stand on open battlefields too.
 - Fire on grass and trees lights up its surroundings.
+- The game runs on Windows 10 and 11 (64 bit): unpack the zip and run neon-knights.bat.
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
