@@ -165,7 +165,9 @@ impl Sim {
         // The end: the weaker side makes its last stand, the stronger one goes for it. Never do both wait.
         let few = |t: usize| left[t] < 25;
         let hunting = few(1 - team) && (!few(team) || (left[team], 1 - team) > (left[1 - team], team));
-        let end = if hunting { HUNT } else if few(team) { STAND } else { 0 };
+        // With a keep taken its takers hunt, and the others come out and stand together.
+        let hunting = m.taken.map_or(hunting, |t| t.0 as usize == team);
+        let end = if hunting { HUNT } else if few(team) || m.taken.is_some() { STAND } else { 0 };
         // Where nothing but the castle counts its garrison stays in and around it; the siege calls the orders then.
         let shut_in = home.filter(|_| end == 0 && matches!(m.mode, 4 | 5));
 

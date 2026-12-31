@@ -598,6 +598,7 @@ impl BattleSim {
         vdict! {
             "score" => Vector2::new(m.score[0], m.score[1]), "limit" => m.limit, "pool" => Vector2i::new(m.pool[0], m.pool[1]), "alive" => alive,
             "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "mode" => m.mode as i32, "length" => m.length, "flags" => &flags,
+            "taken" => m.taken.map_or(-1, |t| t.0 as i32), "taken_at" => m.taken.map_or(0.0, |t| t.1 as f32 * sim::DT),
         }
     }
 

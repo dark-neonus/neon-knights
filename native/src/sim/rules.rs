@@ -140,7 +140,7 @@ impl Sim {
             Some(_) => 0,
             None => pool[t] / 4,
         });
-        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, taken: None, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
         // Who shoots from the walls is there from the beginning.
@@ -161,16 +161,18 @@ impl Sim {
         let over = m.length > 0.0 && time >= m.length;
         let keep = |team: usize| self.terrain.works.castles.iter().zip(&self.owners).find(|(_, t)| **t as usize == team).and_then(|(c, _)| m.flags.iter().find(|f| f.pos == c.flag)).map(|f| f.owner);
         let won = match m.mode {
-            3 | 6 if over => Some(if self.kills[0] == self.kills[1] { 2 } else { (self.kills[1] > self.kills[0]) as i8 }),
-            4 if keep(0) == Some(1) => Some(1),
-            5 if keep(1) == Some(0) => Some(0),
-            6 if keep(1) == Some(0) => Some(0),
-            6 if keep(0) == Some(1) => Some(1),
+            3 | 6 if over && m.taken.is_none() => Some(if self.kills[0] == self.kills[1] { 2 } else { (self.kills[1] > self.kills[0]) as i8 }),
             _ => None,
         };
         if let Some(w) = won {
             (m.winner, m.by_score) = (w, true);
         }
+        // A keep lost is not the end yet: see sim/mop.rs.
+        let taker = match m.mode { 4 if keep(0) == Some(1) => Some(1), 5 | 6 if keep(1) == Some(0) => Some(0), 6 if keep(0) == Some(1) => Some(1), _ => None };
+        if let Some(w) = taker.filter(|_| m.taken.is_none()) {
+            self.keep_taken(m, w);
+        }
+        self.mop_up(m);
         m.score = [self.kills[0] as f32, self.kills[1] as f32];
     }
 
@@ -253,7 +255,7 @@ impl Sim {
                 } else if m.mode < 2 && m.score[t] >= m.limit {
                     (m.winner, m.by_score) = (t as i8, true);
                 } else if left[1 - t] == 0 && m.pool[1 - t] <= 0 {
-                    m.winner = t as i8;
+                    (m.winner, m.by_score) = (t as i8, m.taken.is_some_and(|k| k.0 as usize == t));
                 }
             }
         }

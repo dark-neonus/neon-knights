@@ -39,6 +39,7 @@ var _hour0 := 9.0 # the hour at which the battle began
 var _slow := 0.0
 var _near := Vector2i.ZERO
 var _near_far := Vector2i.ZERO
+var _keep_told := false
 var _match := {}
 var _down := -1.0 # seconds since the player died
 var _ended := false
@@ -260,6 +261,8 @@ func _won() -> float:
 func _look() -> void:
 	_match = sim.match_state()
 	army.show_flags(_match.flags); gates.update(_match)
+	if _match.taken >= 0 and not _keep_told: # the keep is taken, the battle is not over: see sim/mop.rs
+		_keep_told = true; hud.announce("The keep is ours! Kill the last defenders" if _match.taken == 0 else "Our keep is lost! Fight to the last", _match.taken)
 	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces(), "painted": world._maps.get("path_map") if world is WorldView else null})
 	hud.survey(sim.soldiers(0), sim.soldiers(1))
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
@@ -360,9 +363,9 @@ func _hud() -> void:
 		hud.help = false; _view = get_viewport().get_texture().get_image()
 		pause.open(options.race); pause.open_controls(); _capture(false); get_tree().paused = true
 	var pos := player.cam.position
-	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 else -1.0
+	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 and _match.taken < 0 else -1.0 # the clock stops with the keep
 	var now := {"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
-		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
+		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time if _match.taken < 0 else _match.taken_at, "taken": _match.taken, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
 	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0, "cannot": s.frozen or s.engine > 0 or s.beast > 0.0})
 	hud.update(now)

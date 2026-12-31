@@ -5,9 +5,13 @@ use super::*;
 fn a_freed_enemy_is_forgotten_and_never_read() {
     let m = crate::land::world::Map::load("L01", 3);
     let mut s = Sim::new(m.terrain, m.bases);
-    let mut pikes = vec![0u32; PIKEMAN as usize + 1];
-    pikes[PIKEMAN as usize] = 40;
+    let mut pikes = vec![0u32; KINDS];
+    (pikes[PIKEMAN as usize], pikes[groups::CAPTAIN as usize]) = (60, 2);
     s.start_counts(&m.flags, [pikes, vec![40]], [0; 2], 1e9);
+    for _ in 0..31 {
+        s.step(); // the captains take their men
+    }
+    assert!((0..s.units.len()).any(|i| s.units[i].kind == PIKEMAN && s.group(&s.units[i]).is_some()), "no pikeman with a captain");
     let foe = (0..s.units.len()).find(|i| s.units[*i].team == 1 && s.units[*i].alive).unwrap();
     // As the free loop of `step` leaves him, between two looks of the captains.
     for q in &mut s.game.as_mut().unwrap().squads {
@@ -15,9 +19,8 @@ fn a_freed_enemy_is_forgotten_and_never_read() {
     }
     (s.units[foe].alive, s.units[foe].kind) = (false, u8::MAX);
     s.tick = 1;
-    for _ in 0..45 {
-        s.step();
-    }
+    s.step();
+    s.step();
     // And the slot freed by the step itself is taken off every squad.
     let gone = (0..s.units.len()).find(|i| s.units[*i].team == 1 && s.units[*i].alive).unwrap() as u32;
     s.crumble(gone as usize);

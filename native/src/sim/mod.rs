@@ -42,6 +42,7 @@ mod save;
 mod sight;
 mod summon;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
+mod mop;
 #[cfg(test)]
 mod crash_test;
 #[cfg(test)]
@@ -555,6 +556,8 @@ pub struct Match {
     pub mode: u8,
     /// Seconds the match may last, 0 for no end.
     pub length: f32,
+    /// Who has taken the other side's keep, and at which tick; see sim/mop.rs.
+    pub taken: Option<(u8, u32)>,
     queue: std::collections::VecDeque<(u32, u8, u8, u32)>, // tick, team, kind, squad
 }
 
