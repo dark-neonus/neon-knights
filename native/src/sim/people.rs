@@ -47,7 +47,7 @@ impl Sim {
         }
         let foe = self.units.get(u.hunt as usize).filter(|t| t.alive && t.team != u.team);
         // `bow` here: seconds he is still ready to defend himself.
-        if u.bow > 0.0 && u.fear <= 0.0 && foe.is_some_and(|t| dist2(&t.pos, &u.pos) < CORNERED * CORNERED) {
+        if (u.bow > 0.0 || u.strike >= 0.0) && u.fear <= 0.0 && foe.is_some_and(|t| dist2(&t.pos, &u.pos) < CORNERED * CORNERED) {
             return None;
         }
         (u.target, u.strike) = (NONE, -1.0);
