@@ -38,5 +38,6 @@ and add a line to the log at the end when you find something new, also when it d
 | 2026-12-28 | Battle tests (`rust_tests.sh`) beside running builds | **No.** Load 38 of 12, everything slows down. Run them when no build is running |
 | 2026-12-28 | Unit cards of finished units made while the last units were still being built | Good: they use the graphics card, builds use the processor |
 | 2026-12-27 | Closing Chrome | Not needed: 7 % of one thread |
+| 2026-12-31 | 14 agents at once, started without looking at the token limit | **No.** 6 to 50 % of a session in 24 minutes, three agents paused half done. Read the usage first, start 5 to 6, keep 15 % for merging (dikt: "Mistake of round 15") |
 
 Not tried yet: baking shade on the graphics card; loading horse and giants only for units that need them; keeping finished movements on disk for all builds.
