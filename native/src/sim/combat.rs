@@ -204,6 +204,9 @@ impl Sim {
             dmg = dmg.max(u.hp); // a summon dies of anything
         }
         u.hp -= dmg;
+        if matches!(u.kind, PEASANT | WOMAN) {
+            u.bow = people::ANGRY; // hit, he may strike back if he cannot get away
+        }
         if u.hp <= 0.0 && self.reborn(i) {
             self.units[i].hp = 0.5 * def.hp;
         }
@@ -308,7 +311,7 @@ impl Sim {
         let spread = 0.02 * dist * skill.scatter * self.blur_at(t) * dial(dials::SHOT_SCATTER);
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
-        let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
+        let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| self.aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
         let flame = self.lights_arrow(u);
         self.arrows.push(Arrow {
             flame,

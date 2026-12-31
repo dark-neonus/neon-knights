@@ -89,7 +89,7 @@ mod tests {
             }).collect();
             s.step();
             let y = s.terrain.height(c.0, c.1);
-            let (vy, secs) = (14.0, 2.0);
+            let (vy, secs) = (4.0, 2.0);
             let from = [c.0 - 20.0 * secs, y - vy * secs + 0.5 * GRAVITY * if stone { 1.0 } else { FLOAT } * (secs + DT) * secs, c.1];
             let vel = [20.0, vy, 0.0];
             if stone {

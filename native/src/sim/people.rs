@@ -10,7 +10,7 @@ const MOST: usize = 44;
 const FRIGHT: f32 = 38.0;
 /// One who was hit and has an enemy within so many metres strikes back, for so many seconds.
 const CORNERED: f32 = 2.5;
-const ANGRY: f32 = 3.0;
+pub(super) const ANGRY: f32 = 3.0;
 
 /// Lives in the castle and is no soldier: he counts for no flag, no gate, no victory.
 pub fn civil(u: &Unit) -> bool {
@@ -47,11 +47,11 @@ impl Sim {
         }
         let foe = self.units.get(u.hunt as usize).filter(|t| t.alive && t.team != u.team);
         // `bow` here: seconds he is still ready to defend himself.
-        u.bow = if u.flash > 0.5 { ANGRY } else { u.bow - DT };
         if u.bow > 0.0 && u.fear <= 0.0 && foe.is_some_and(|t| dist2(&t.pos, &u.pos) < CORNERED * CORNERED) {
             return None;
         }
         (u.target, u.strike) = (NONE, -1.0);
+        u.bow -= DT;
         u.stun -= DT;
         let p = terrain.works.places.get(u.mark as usize);
         let mut want = [0.0f32; 2];

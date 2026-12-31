@@ -304,7 +304,7 @@ impl Sim {
     }
 
     /// Height of the place on a body that a shot is meant for. Behind a battlement only the head can be hit.
-    pub(super) fn aim_height(t: &Unit) -> f32 {
+    pub(super) fn aim_height(&self, t: &Unit) -> f32 {
         t.pos[1] + if t.deck == NONE { 0.6 } else { 0.8 } * self.defs[t.team as usize][t.kind as usize % KINDS].tall
     }
 
@@ -326,7 +326,7 @@ impl Sim {
 
     /// No trunk or crown on the straight line of a shot.
     pub(super) fn wood_free(&self, u: &Unit, t: &Unit, def: &UnitDef) -> bool {
-        self.terrain.woods.free(self.bow(u, t, def), [t.pos[0], Self::aim_height(t), t.pos[2]])
+        self.terrain.woods.free(self.bow(u, t, def), [t.pos[0], self.aim_height(t), t.pos[2]])
     }
 
     /// Where an arrow leaves the bow. Who shoots down from a wall leans out over the battlement.
@@ -339,7 +339,7 @@ impl Sim {
     /// Height on the body with an open way for the shot. A great beast may be hit wherever it shows.
     pub(super) fn opening(&self, u: &Unit, t: &Unit, def: &UnitDef, kind: u8) -> Option<f32> {
         let beast = [0.9, 0.3].map(|k| t.pos[1] + k * self.defs[t.team as usize][t.kind as usize % KINDS].tall);
-        std::iter::once(Self::aim_height(t)).chain(beast.into_iter().filter(|_| t.kind == BEAST)).find(|h| self.open_line(self.bow(u, t, def), [t.pos[0], *h, t.pos[2]], kind))
+        std::iter::once(self.aim_height(t)).chain(beast.into_iter().filter(|_| t.kind == BEAST)).find(|h| self.open_line(self.bow(u, t, def), [t.pos[0], *h, t.pos[2]], kind))
     }
 
     fn open_line(&self, from: [f32; 3], to: [f32; 3], kind: u8) -> bool {
