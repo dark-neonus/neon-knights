@@ -212,7 +212,7 @@ func _enter(unit: String, point: int) -> void:
 	options.unit = unit; respawn.visible = false; _down = -1.0; player.spawned(); _capture(true); sounds.own("draw", -10.0)
 
 func _process(dt: float) -> void:
-	_acc = minf(_acc + dt, TICK * 4)
+	_acc = minf(_acc + dt, TICK * 2) # after a hitch at most two ticks are made up, more would be the next hitch
 	if _spikes: _spikes.frame(Time.get_ticks_msec() / 1000.0)
 	var t := [Time.get_ticks_usec()]
 	if bot: bot.play(self, dt)

@@ -1,0 +1,43 @@
+# Frame rate with 4000 men
+
+GTX 1070, 6 cores / 12 threads, 1920x1080, map L01, a frozen fight seen from eye height.
+Tool: `ALONE=1 scripts/speed_bench.sh 4000 <folder> [only=...]`. Each part is switched off and on again in one run.
+Single runs differ (other giants in view, card clocks): compare inside one run only. Costs are good to about 1 ms.
+
+## Changes (2026-12-31)
+
+| Change | Before | After | Conditions |
+|---|---|---|---|
+| Shadows cast by meshes one level coarser | 7.38 Mtris, GPU 10.99 ms | 5.73 Mtris, GPU 10.26 ms | one run A/B/A, load 22; a second run gave 7.34 to 5.72 Mtris, 0.66 ms. The close-up look was not compared |
+| After a hitch at most 2 ticks are made up (was 4) | up to 4 ticks in one frame | up to 2 | by the code; effect on the worst frame not measured |
+
+## Where a frame goes
+
+GPU, ms (idle computer, before the shadow change, whole picture 10.97): soldiers 4.3, rest of the world 4.2,
+particles and effects 1.9, sun shadows 1.8, MSAA 2x 1.2, grass 1.0, soldiers' shadows 0.8, look pass 0.6, ground 0.6.
+Half render scale saves 3.7. The parts overlap, so they do not add up.
+
+Processor: render CPU 7.1 ms and scripts that draw 5.3 ms (soldiers 1.8) on an idle computer.
+Main thread at load 22: scripts 10.1 + drawing 7.2 + waiting 1.9 = frame 19.2 ms.
+A later run at lower load: scripts 4.4 + drawing 6.2 + waiting 0.4, frame 10.9 ms (91 FPS, frozen fight, GPU 10.6):
+so the 26.5 ms frame measured before is not fixed by the code, it varies with the computer's state.
+The simulation step runs beside the drawing on other threads (`native/src/hold.rs`).
+
+## Stutter
+
+Frames of 65 to 160 ms were seen with `NK_SPIKES=35 scripts/army_bench.sh 4000` at processor load 60 to 70.
+In them the main thread waited up to 80 ms for ticks, several of them made up at once, and waited for a free core.
+The rise of the worst frame from 26 to 60 ms after the merges was not traced: the computer was never idle.
+
+## Is 5 times the frame rate possible?
+
+No, not with this renderer and this look. From 55 FPS it means 3.6 ms a frame.
+- The card alone: without any soldier it still needs about 6.7 ms (10.97 - 4.3).
+- The processor alone: render CPU is 7.1 ms on the main thread.
+- At half render scale the card still needs about 7.2 ms.
+Reaching it would need another renderer or a much emptier picture; low quality settings were not measured.
+
+## Next
+
+Far detail by size on screen; particles and smoke overdraw; instance upload off the main thread;
+measure the live fight at the frame limit (`live=1 limit=60`), not done yet.
