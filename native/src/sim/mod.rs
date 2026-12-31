@@ -16,6 +16,7 @@ mod lamps;
 mod last_stand;
 mod torches;
 pub mod mind;
+pub mod brain;
 pub mod magic;
 use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
@@ -580,6 +581,8 @@ pub struct Match {
     pub by_score: bool,
     squads: Vec<Squad>,
     schemes: Vec<Scheme>,
+    #[serde(default)]
+    brains: Vec<brain::Brain>,
     eyes: Vec<eyes::Eyes>,
     /// By team, then flag.
     fronts: Vec<Front>,
@@ -897,6 +900,8 @@ pub struct Sim {
     rain: bool,
     /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
     might: f32,
+    /// Sides with the old commander; false gives a side `brain.rs`, which has not yet beaten it in duels.
+    pub old_mind: [bool; 2],
     /// 0 Human, 1 Elf, 2 Necropolis.
     pub(crate) races: [u32; 2],
     pub player: Player,
@@ -998,6 +1003,7 @@ impl Sim {
             blaze: Default::default(),
             stuck: vec![],
             might: 1.0,
+            old_mind: [true; 2],
             races: [0; 2],
             #[cfg(test)]
             calm: false,

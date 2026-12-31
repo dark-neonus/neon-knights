@@ -25,11 +25,12 @@ pub(super) const GARRISON: u8 = 4; // our castle, see `garrison`
 pub(super) const SCOUT: u8 = 5;
 pub(super) const FETCH: u8 = 6; // a place of places.rs
 pub(super) const RESERVE: u8 = 7;
+pub(super) const GRAB: u8 = 8; // a small party takes an unguarded flag, see brain.rs
 #[cfg(test)]
-pub(super) const TASKS: [&str; 8] = ["free", "attack", "meet", "guard", "garrison", "scout", "fetch", "reserve"];
+pub(super) const TASKS: [&str; 9] = ["free", "attack", "meet", "guard", "garrison", "scout", "fetch", "reserve", "grab"];
 
 /// Seconds a plan lasts at most: one to hold, any other.
-const LONG: [u32; 2] = [45, 300];
+pub(super) const LONG: [u32; 2] = [45, 300];
 /// Metres outside the wall where besiegers wait, and seconds until they lose patience.
 const CAMP: f32 = 66.0;
 const PATIENCE: u32 = 110;
@@ -38,7 +39,7 @@ const PARTY: u32 = 30;
 /// Minutes without a storm on the enemy's castle after which it is wanted however the open field stands.
 const IMPATIENT: f32 = 2.0;
 /// Seconds for the march to the enemy's castle and the storm, share of the men who may be sent against hordes meanwhile, and how close such a horde must be to a squad on its way.
-const TO_CASTLE: (u32, f32, f32) = (600, 0.25, 55.0);
+pub(super) const TO_CASTLE: (u32, f32, f32) = (600, 0.25, 55.0);
 /// Metres a second of a marching group.
 const PACE: f32 = 4.0;
 
@@ -47,14 +48,14 @@ const PACE: f32 = 4.0;
 pub struct Scheme {
     pub kind: u8,
     pub goal: usize,
-    other: usize,
-    since: u32,
+    pub(super) other: usize,
+    pub(super) since: u32,
     /// Men alive when it was made.
-    men: u32,
+    pub(super) men: u32,
     /// When the side last went for the enemy's castle.
-    stormed: u32,
+    pub(super) stormed: u32,
     /// The last orders that were called out: for the field, and for a siege.
-    told: [u32; 2],
+    pub(super) told: [u32; 2],
 }
 
 /// A squad as the commander counts it: where, how many, what they are.
@@ -79,7 +80,7 @@ fn pick(free: &mut Vec<usize>, m: &Match, bands: &[Band], p: (f32, f32), want: f
 }
 
 /// A new task; the same one again changes nothing.
-fn task(s: &mut Squad, now: u32, job: u8, goal: usize, to: u32, what: u32) {
+pub(super) fn task(s: &mut Squad, now: u32, job: u8, goal: usize, to: u32, what: u32) {
     if (s.job, s.goal, s.what) != (job, goal, what) {
         (s.since, s.bold) = (now, false);
         if job != ATTACK && job != GARRISON {
@@ -182,7 +183,12 @@ impl Sim {
             s.stormed = now;
         }
         let bleeding = s.men > 20 && men * 10.0 < s.men as f32 * 6.0;
-        if s.kind == 0 || age > long * 30 || done || bleeding && s.kind != HOLD || end != if s.kind >= STAND { s.kind } else { 0 } || end == HUNT && age > 10 * 30 {
+        let brood = !self.old_mind[team] && end == 0 && shut_in.is_none();
+        if brood {
+            let waited = (now - s.stormed) as f32 / 1800.0 / IMPATIENT;
+            let ready = held * 2 >= flags - 1 || matches!(m.mode, 4 | 5) || waited > 1.0 && strength > 0.7;
+            s = self.brood(m, team, eyes, mid, alive[team], s, ready);
+        } else if s.kind == 0 || age > long * 30 || done || bleeding && s.kind != HOLD || end != if s.kind >= STAND { s.kind } else { 0 } || end == HUNT && age > 10 * 30 {
             let old = s;
             // The enemy's castle comes once half of the open field is ours, or at once if it is all that counts.
             // Fights over the open field must not go on for ever while nobody goes for the castle.
@@ -269,6 +275,7 @@ impl Sim {
                 SCOUT if s.kind == HUNT && !eyes.hordes.is_empty() || age > 150 * 30 || to.is_none_or(|t| off(t, b.at) < 45.0) => next = FREE,
                 FETCH if age > 200 * 30 || self.places.get(q.what as usize).is_none_or(|p| p.owner == team as i8) => next = FREE,
                 RESERVE => next = FREE,
+                GRAB if ours(&m.flags[q.goal]) && near[q.goal] == 0 || age > 150 * 30 || s.kind >= STAND => next = FREE,
                 _ => {}
             }
             if next == MEET {
@@ -356,7 +363,9 @@ impl Sim {
                 continue;
             }
             let p = self.meeting(&m.flags[goal], h, mid);
-            let mut got = pick(&mut free, m, bands, p, want, |_| true);
+            let brain = m.brains.get(team).filter(|_| !self.old_mind[team] && end == 0).cloned().unwrap_or_default();
+            let size = self.terrain.size;
+            let mut got = pick(&mut free, m, bands, p, want, |k| !brain.bad(size, bands[k].kind, h.at));
             let short = want - got.iter().map(|k| bands[*k].n).sum::<f32>();
             if short > 0.3 * want && h.n >= 15.0 && !march {
                 let mut back = mine.iter().copied().filter(|k| loose(m, *k) && off(bands[*k].at, p) < 600.0).collect();
@@ -385,7 +394,11 @@ impl Sim {
         // --- small parties: places to take, eyes ahead
         let small = |m: &Match, k: usize| !m.squads[k].mixed && bands[k].n < 22.0 && bands[k].kind != BEAST;
         if end == 0 && shut_in.is_none() && men >= 50.0 {
-            let parties = (men / 60.0).ceil().min([1.0, 1.0, 2.0, 3.0, 3.0][wits - 1]) as usize;
+            if !self.old_mind[team] {
+                let plain: Vec<_> = bands.iter().map(|b| (b.at.0, b.at.1, b.n, b.kind)).collect();
+                self.parties(m, team, eyes, &plain, &mine, &mut free, s.goal);
+            }
+            let parties = if !self.old_mind[team] { 0 } else { (men / 60.0).ceil().min([1.0, 1.0, 2.0, 3.0, 3.0][wits - 1]) as usize };
             let mut sent: Vec<usize> = mine.iter().filter(|k| m.squads[**k].job == FETCH).map(|k| m.squads[*k].what as usize).collect();
             while sent.len() < parties {
                 let far = |p: usize| off((self.places[p].pos[0], self.places[p].pos[2]), mid);
@@ -441,7 +454,8 @@ impl Sim {
                 task(&mut m.squads[k], now, GUARD, goal, 0, 0);
             }
         } else {
-            if wits >= 3 && end == 0 && men >= 80.0 {
+            let brain = m.brains.get(team).filter(|_| !self.old_mind[team] && end == 0).cloned().unwrap_or_default();
+            if wits >= 3 && end == 0 && men >= 80.0 && !brain.push {
                 // A reserve behind the attack, where it can still go anywhere.
                 let g = m.flags[s.goal].pos;
                 let p = (mid.0 + (g.0 - mid.0) * 0.25, mid.1 + (g.1 - mid.1) * 0.25);
@@ -455,6 +469,8 @@ impl Sim {
             let share = if end != 0 || wits == 1 { [1.0, 0.0, 0.0, 0.0] } else {
                 match s.kind { MASS => [0.6, 0.18, 0.18, 0.04], PINCER => [0.4, 0.27, 0.27, 0.06], FEINT => [0.5, 0.12, 0.12, 0.26], _ => [0.5, 0.2, 0.2, 0.1] }
             };
+            // More men round the weaker flank.
+            let share = match brain.lean { 1 if end == 0 => [share[0], share[1] * 1.45, share[2] * 0.55, share[3]], 2 if end == 0 => [share[0], share[1] * 0.55, share[2] * 1.45, share[3]], _ => share };
             let mut have = [0.0f32; 4];
             for k in mine.iter().filter(|k| m.squads[**k].job == ATTACK) {
                 let q = &m.squads[*k];
@@ -463,6 +479,17 @@ impl Sim {
             let mut via = [None; 3];
             for k in free {
                 let rider = bands[k].kind == RIDER;
+                // Who would only die there goes for the second goal, or waits.
+                let size = self.terrain.size;
+                if end == 0 && brain.bad(size, bands[k].kind, m.flags[s.goal].pos) {
+                    if s.other != s.goal && Some(s.other) != theirs && !brain.bad(size, bands[k].kind, m.flags[s.other].pos) {
+                        task(&mut m.squads[k], now, ATTACK, s.other, 0, 2);
+                    } else {
+                        let to = self.way_to(mid, 0.0);
+                        task(&mut m.squads[k], now, RESERVE, s.goal, to, 0);
+                    }
+                    continue;
+                }
                 let part = (0..4).filter(|p| share[*p] > 0.0 && (*p != 3 || s.other != s.goal && Some(s.other) != theirs)).min_by(|a, b| {
                     let v = |p: usize| have[p] / share[p] * if rider && p > 0 { 0.5 } else { 1.0 };
                     v(*a).total_cmp(&v(*b))

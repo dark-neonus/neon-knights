@@ -379,7 +379,7 @@ func _hud() -> void:
 	hud.update(now)
 
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.
-const ORDERS := ["", "All to flag %s!", "Take flag %s from three sides!", "Feint! The others to flag %s!", "Hold flag %s!", "Riders behind their lines, all others to flag %s!", "Form up at the engines, they break the wall!", "Storm the castle!", "Back to the engines, wait for fresh men!", "Riders out, burn their engines!", "Back to the keep!", "Stand together at flag %s!", "They are beaten, hunt them down at flag %s!"]
+const ORDERS := ["", "All to flag %s!", "Take flag %s from three sides!", "Feint! The others to flag %s!", "Hold flag %s!", "Riders behind their lines, all others to flag %s!", "Form up at the engines, they break the wall!", "Storm the castle!", "Back to the engines, wait for fresh men!", "Riders out, burn their engines!", "Back to the keep!", "Stand together at flag %s!", "They are beaten, hunt them down at flag %s!", "Fall back, we try flag %s!", "They give way, push on to flag %s!", "Small bands, secure the ground toward flag %s!"]
 const NEWS := {4: "The enemy digs in", 6: "The enemy brings up his engines", 7: "The enemy storms our castle!", 8: "The enemy falls back to his engines", 9: "The enemy rides out against our engines!", 10: "The enemy falls back to his keep", 11: "The last enemies stand together", 12: "The enemy hunts our last men"}
 func _order(kind: int, flag: int, team: int) -> void:
 	var text: String = ORDERS[kind] if team == 0 else NEWS.get(kind, "")

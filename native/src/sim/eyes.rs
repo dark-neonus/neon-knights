@@ -44,6 +44,11 @@ pub struct Eyes {
 }
 
 impl Eyes {
+    /// The plots in which enemies were seen just now.
+    pub(super) fn fresh(&self, now: u32) -> impl Iterator<Item = usize> + '_ {
+        self.sights.iter().filter(move |s| s.seen + 60 > now).map(|s| s.plot as usize)
+    }
+
     /// Enemies known to be near a place.
     pub fn near(&self, p: (f32, f32), r: f32) -> u32 {
         self.plots(p, r).map(|s| s.1).sum::<f32>() as u32
