@@ -8,7 +8,7 @@ for a in "$@"; do
 	case $a in
 		-Wl,*.def) args+=("${a#-Wl,}") ;;
 		# GNU things that Zig's linker does not know or brings itself
-		-lgcc_eh|-lgcc_s|-lgcc|-l:libpthread.a|-fno-use-linker-plugin|-Wl,--disable-auto-image-base|-Wl,--high-entropy-va|-Wl,--dynamicbase|-Wl,--nxcompat|-Wl,--disable-runtime-pseudo-reloc) ;;
+		-lgcc_eh|-lgcc_s|-lgcc|-l:libpthread.a|-lmsvcrt|-lmingwex|-lmingw32|-nodefaultlibs|-fno-use-linker-plugin|-Wl,--disable-auto-image-base|-Wl,--high-entropy-va|-Wl,--dynamicbase|-Wl,--nxcompat|-Wl,--disable-runtime-pseudo-reloc) ;;
 		*) args+=("$a") ;;
 	esac
 done
