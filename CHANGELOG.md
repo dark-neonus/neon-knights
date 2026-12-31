@@ -33,6 +33,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Paladins are half as large again.
 - A soldier who is hit darkens towards red for a moment, instead of turning pink all over.
 - Changing shape is ready again sooner.
+- Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
 - A crash when a squad still aimed at an enemy who had already vanished.
