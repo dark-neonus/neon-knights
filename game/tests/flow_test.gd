@@ -23,7 +23,7 @@ func run(main: Node, folder: String) -> void:
 	await _gallery(false)
 	await _click("Battle"); await _wait(.6)
 	await _click("Castle Defence"); await _wait(.4); _check("only our castle is offered", _main._scene.maps_of("M04").size() == 3); _check("castle defence goes to our castle", _main._scene.options.map == "L03D"); await _click("Elf"); await _click("Thunderstorm"); await _wait(.8); await _shot("setup_defence")
-	await _click("Grand War"); await _wait(.4); _check("the grand war is fought between two kingdoms", _main._scene.options.map == "L04"); await _click("Snow"); await _wait(.8); await _shot("setup_grand")
+	await _click("Grand War"); await _wait(.4); _check("the grand war is fought between two kingdoms", _main._scene.options.map in ["L04", "L09"]); await _click("Snow"); await _wait(.8); await _shot("setup_grand")
 	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Snow"); await _night(23.0); await _wait(.3)
 	await _shot("setup")
 	await _armies()

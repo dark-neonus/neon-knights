@@ -261,7 +261,9 @@ func _setup_page() -> void:
 	_put(preview, Vector2(66, 298), sheet)
 	if muster.hour < 0.0: muster.hour = WeatherPresets.default_hour(options.weather)
 	_show_preview()
-	sheet.write(LAND_ABOUT[options.map.trim_suffix("D")], Vector2(88, 314), 20, Kit.bold)
+	var told: Label = sheet.write(LAND_ABOUT[options.map.trim_suffix("D")], Vector2(88, 314), 20, Kit.bold) # over the picture, dark at night
+	told.add_theme_color_override("font_outline_color", Color(.93, .88, .76))
+	told.add_theme_constant_override("outline_size", 7)
 	var land := _button("token", "Land %d" % options.seed, Rect2(758, 308, 180, 44), Callable(), 21, sheet)
 	land.tooltip_text = "Every number is another valley. Press for a new one."
 	land.pressed.connect(func() -> void:
