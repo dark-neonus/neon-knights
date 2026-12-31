@@ -13,5 +13,7 @@ __pycache__/
 /tools/.turn.lock
 /tools/.progress.lock
 /tools/vsco/
+/tools/zig
+/tools/godot_windows
 assets_src/units/kit_cache/
 /tools/balance/
