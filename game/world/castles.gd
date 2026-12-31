@@ -45,7 +45,7 @@ func build(sim: BattleSim, races: Array) -> void:
 		var key := [id, p.team, Vector2i(floori(p.pos.x / QUARTER), floori(p.pos.z / QUARTER))]
 		if not quarters.has(key): quarters[key] = []
 		quarters[key].append([number, p])
-		if p.id in ["B01", "B02", "B11", "B12"] or p.id in ["B13", "B14"] and not id.begins_with("N"): _walls[number] = {places = [], id = id, p = p, view = null}
+		if not p.id in ["D14", "D15", "D16"]: _walls[number] = {places = [], id = id, p = p, view = null, gone = false}
 	var known := {} # the player walks on what he sees
 	for key: Array in quarters:
 		var id: String = key[0]; var all: Array = quarters[key]
@@ -111,20 +111,27 @@ func weather(wet: float, snow: float) -> void:
 		if CastleView._mats.has(r):
 			CastleView._mats[r].set_shader_parameter("wet", wet); CastleView._mats[r].set_shader_parameter("snow", snow)
 
-## Walls that crack and fall. What had fallen before the battle was loaded lies there at once.
+## Everything that cracks and falls. What had fallen before the battle was loaded lies there at once.
 func _break() -> void:
 	var now := _sim.walls()
 	if now == _state: return
 	for k: int in _walls:
 		var w: Dictionary = _walls[k]; var old: float = _state[k] if _state else 1.0
-		if now[k] >= .65 or now[k] == old: continue
+		if now[k] >= .65 or now[k] == old or w.gone: continue
 		if not w.view:
 			var v := CastleView.new(); v.team = COLOURS[w.p.team]; v.position = w.p.pos; v.rotation_degrees.y = w.p.yaw; add_child(v)
-			v.add_piece(w.id, Vector3.ZERO); v.pieces[0].node.scale = w.p.scale; v.set_state(0, "damaged"); w.view = v
+			v.add_piece(w.id, Vector3.ZERO); v.pieces[0].node.scale = w.p.scale; w.view = v
+			if v.has_state(0, "damaged"): v.set_state(0, "damaged")
+			else: v.scar(0) # no cracked model: the piece turns darker
 			for q: Array in w.places: q[0].set_instance_transform(q[1], Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -500, 0)))
 		if now[k] <= 0.0:
-			if _state: w.view.shatter(0, w.p.pos + Basis(Vector3.UP, deg_to_rad(w.p.yaw)) * Vector3(0, 6, 7), 10.0)
-			else: w.view.set_state(0, "rubble")
+			w.gone = true
+			var from: Vector3 = w.p.pos + Basis(Vector3.UP, deg_to_rad(w.p.yaw)) * Vector3(0, 6, 7)
+			if w.view.has_state(0, "rubble"):
+				if _state: w.view.shatter(0, from, 10.0)
+				else: w.view.set_state(0, "rubble")
+			else:
+				w.view.crumble(0, _sim.height(w.p.pos.x, w.p.pos.z), _state.size() > 0)
 	_state = now
 
 func _lean() -> void:

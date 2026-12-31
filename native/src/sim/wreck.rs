@@ -106,3 +106,74 @@ impl Sim {
         self.terrain.wild.bridges.iter().any(|b| p[0] >= b.x.0 && p[0] <= b.x.1 && p[2] >= b.z.0 && p[2] <= b.z.1 && (p[1] - b.level(p[0])).abs() < 2.5)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::land::world::Map;
+
+    fn castle() -> Sim {
+        let m = Map::of("L03", 7, [0, 0]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        s.mode = 5;
+        s.start(&m.flags, [60, 0], &[1.0], [0, 60], 500.0);
+        s
+    }
+
+    fn wait(s: &mut Sim) {
+        for _ in 0..2 * 60 + 5 {
+            s.step_walls();
+            s.tick += 1;
+        }
+    }
+
+    #[test]
+    fn a_side_wall_gatehouse_tower_and_house_fall() {
+        let mut s = castle();
+        let team = 1 - s.owners[0];
+        let pieces = s.terrain.works.pieces.clone();
+        for id in ["B03", "B05", "B08", "B11"] {
+            let k = pieces.iter().position(|p| p.id == id).unwrap_or_else(|| panic!("no {id}"));
+            let p = &pieces[k];
+            // Stones at its middle and a little above its foot.
+            let f = p.foot();
+            let (sin, cos) = p.yaw.to_radians().sin_cos();
+            let at = [p.pos[0] + f[0] * cos + f[1] * sin, p.pos[1] + 2.0, p.pos[2] - f[0] * sin + f[1] * cos];
+            for _ in 0..600 {
+                if s.walls[k] <= 0.0 { break }
+                s.burst(at, 5.0, 400.0, team, NONE, None);
+            }
+            assert!(s.walls[k] <= 0.0, "{id} stands, {}", s.wall_state()[k]);
+        }
+        let ground = pieces.iter().position(|p| p.id == "B11").unwrap();
+        let c = s.terrain.cell(pieces[ground].pos[0], pieces[ground].pos[2]);
+        wait(&mut s);
+        assert!(!s.terrain.is_blocked(pieces[ground].pos[0], pieces[ground].pos[2]) && s.flow[team as usize].ground.len() > c, "the house still blocks");
+        let gate = pieces.iter().find(|p| p.id == "B05").unwrap();
+        assert!(s.gates.iter().zip(&s.terrain.works.gates).any(|(g, w)| dist2(&w.pos, &gate.pos) < 16.0 && g.hp <= 0.0), "doors of the gatehouse stand");
+    }
+
+    #[test]
+    fn a_span_falls_drowns_its_men_and_the_ways_go_round() {
+        let (mut s, k) = ["L01", "L02", "L04", "L05", "L06", "L07", "L08"].iter().find_map(|id| {
+            let m = Map::of(id, 7, [0, 0]);
+            (!m.terrain.wild.bridges.is_empty()).then(|| (Sim::new(m.terrain, m.bases), 0))
+        }).expect("a land with a bridge");
+        let (x, z, y) = s.terrain.span_box(k, 1);
+        let mid = [(x[0] + x[1]) / 2.0, y, (z[0] + z[1]) / 2.0];
+        let man = s.spawn(0, 0, mid[0], mid[2], 0.0) as usize;
+        s.units[man].pos = mid;
+        let cell = s.terrain.cell(mid[0], mid[2]);
+        for _ in 0..100 {
+            s.blast_spans(&mid, 2.0, 500.0);
+        }
+        assert!(!s.units[man].alive, "he lives");
+        assert!(s.terrain.blocked[cell], "the gap is open");
+        assert!(s.turned);
+        wait(&mut s);
+        assert!(s.flow[0].ground[cell] == 0, "the way still leads over the gap");
+        let left = s.terrain.span_state();
+        assert!(left.contains(&0.0));
+    }
+}

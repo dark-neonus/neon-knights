@@ -385,9 +385,14 @@ func _struck(grade: int, kill: bool) -> void:
 	if kill or grade == 2: sounds.own("steel", -9.0 if kill else -13.0, 1.0 if kill else .8)
 
 var _pieces: Array[Dictionary] = []
+func _strike_camps(at: Vector3, radius: float) -> void:
+	if world is WorldView and world.camps: world.camps.blow(at, radius)
 func _fallen(piece: int) -> void:
 	if _pieces.is_empty(): _pieces = sim.castle_pieces()
-	if _pieces[piece].id in ["B01", "B02"]: hud.announce("A wall has fallen", 0 if _pieces[piece].team == 1 else 1)
+	if piece < 0:
+		hud.announce("A bridge is falling", 0); return
+	var what: String = {"B01": "A wall has fallen", "B02": "A wall has fallen", "B03": "A wall has fallen", "B05": "A gatehouse has fallen", "B07": "A tower has fallen", "B08": "A tower has fallen", "B09": "A tower has fallen", "B20": "A bridge has fallen", "B21": "A bridge has fallen", "B33": "A bridge has fallen"}.get(_pieces[piece].id, "")
+	if what: hud.announce(what, 0 if _pieces[piece].team == 1 else 1)
 
 func _events(e: PackedFloat32Array) -> void:
 	var ear := player.cam.position; var heard := 0
@@ -412,8 +417,8 @@ func _events(e: PackedFloat32Array) -> void:
 					hud.announce("Our gate is broken" if ours else "The gate is broken", 1 if ours else 0); sounds.at(pos, "fall", 4.0)
 				elif far < 60: sounds.at(pos + Vector3(0, 1.4, 0), "block", 0.0); if far < 50: effects.burst("wood", pos + Vector3(0, 1.4, 0))
 				continue
-			WAVE: sounds.at(pos, "wave", 3.0); effects.wave(pos, a); if far < 30: player._shake += .5
-			BLAST: sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 32: player._shake += .7 * (1 - far / 32)
+			WAVE: _strike_camps(pos, a); sounds.at(pos, "wave", 3.0); effects.wave(pos, a); if far < 30: player._shake += .5
+			BLAST: _strike_camps(pos, a); sounds.at(pos, "blast", 3.0); effects.blast(pos, a, sounds.races[int(b)]); if far < 32: player._shake += .7 * (1 - far / 32)
 			CAST: sounds.at(pos, "cast", 0.0)
 			SUMMON:
 				var c: Color = Fireball.HUES[sounds.races[int(b)]][3]
@@ -422,7 +427,7 @@ func _events(e: PackedFloat32Array) -> void:
 			CHILL:
 				if far < 90: effects.chill(pos, a, sounds.races[int(b)])
 				sounds.at(pos, "cast", 0.0, .6 if sounds.races[int(b)] == "necropolis" else 1.5)
-			SWEEP: sounds.at(pos + Vector3(0, 6, 0), "wave", 5.0, .55)
+			SWEEP: _strike_camps(pos, 6.0); sounds.at(pos + Vector3(0, 6, 0), "wave", 5.0, .55)
 			WALL:
 				if b <= 0.0: sounds.at(pos, "blast", 6.0, .6); sounds.at(pos, "fall", 4.0, .5); _fallen(int(a)); player._shake += .8 * clampf(1 - far / 60, 0, 1)
 				else: sounds.at(pos + Vector3(0, 3, 0), "block", 2.0, .6); if far < 80: effects.burst("dust", pos + Vector3(0, 3, 0))
@@ -441,6 +446,7 @@ func _events(e: PackedFloat32Array) -> void:
 				continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue
 			CRASH:
+				_strike_camps(pos, a)
 				sounds.at(pos, "blast", 6.0, .7); effects.crash(pos, a); player._shake += .7 * clampf(1 - far / 45, 0, 1)
 				for k in 5: effects.burst("dust", pos + Vector3(randf_range(-2, 2), randf_range(.2, 1.5), randf_range(-2, 2)))
 				continue
