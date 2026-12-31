@@ -63,10 +63,18 @@ pub struct Engine {
 pub struct Stone {
     pub pos: [f32; 3],
     pub prev: [f32; 3],
-    vel: [f32; 3],
-    kind: u8,
+    pub(super) vel: [f32; 3],
+    pub(super) kind: u8,
     pub team: u8,
     by: u32,
+}
+
+#[cfg(test)]
+impl Stone {
+    /// A catapult's stone on its way.
+    pub(super) fn thrown(pos: [f32; 3], vel: [f32; 3], team: u8) -> Stone {
+        Stone { pos, prev: pos, vel, team, by: NONE, ..Default::default() }
+    }
 }
 
 impl Engine {

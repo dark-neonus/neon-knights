@@ -89,6 +89,15 @@ impl Sim {
                 h.2 += 1;
             };
             for (kind, count) in counts[team as usize].iter().enumerate().take(KINDS) {
+                if matches!(kind as u8, PEASANT | WOMAN) {
+                    // Peasants do not march: they stay about their camp as its people.
+                    for _ in 0..*count {
+                        let p = base[team as usize];
+                        let id = self.spawn(team, kind as u8, p.0, p.1, 18.0) as usize;
+                        self.units[id].mark = NONE;
+                    }
+                    continue;
+                }
                 let count = match kind as u8 { HERO => (*count).min(1), MINION | THROWER => 0, _ => *count } as usize; // summons are only called
                 let led = if kind == groups::CAPTAIN as usize { count } else { led[kind].min(count) };
                 if kind == HERO as usize && team == 1 {

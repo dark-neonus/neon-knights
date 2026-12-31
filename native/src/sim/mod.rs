@@ -43,6 +43,9 @@ mod save;
 mod sight;
 mod summon;
 mod wreck;
+mod scatter;
+#[cfg(test)]
+mod paladin_tests;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
 mod mop;
 mod bold;
@@ -176,6 +179,8 @@ pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
 
 pub const FLYER: u8 = 13;
 pub const PEASANT: u8 = 14;
+pub const PALADIN: u8 = 6;
+pub const BIG_PALADIN: f32 = 1.5;
 pub const WOMAN: u8 = 15;
 
 /// What the player as a peasant does: 0 quick fists, 1 the hoe.
@@ -251,6 +256,11 @@ pub fn race(id: u32) -> [UnitDef; KINDS] {
     for (n, &k) in dials::UNITS.iter().enumerate() {
         defs[k].hp *= dial(dials::UNIT + 2 * n);
         defs[k].damage *= dial(dials::UNIT + 2 * n + 1);
+    }
+    if id % 3 == 0 {
+        // The human paladin is a head and shoulders above the other peoples' great men.
+        let d = &mut defs[PALADIN as usize];
+        (d.scale, d.tall, d.wide, d.range) = (d.scale * BIG_PALADIN, d.tall * BIG_PALADIN, d.wide * BIG_PALADIN, d.range * BIG_PALADIN);
     }
     defs
 }
@@ -354,6 +364,14 @@ pub struct Unit {
     /// Seconds since that one fell.
     gone: f32,
     fade: f32,
+    /// A summon going up a wall: where he comes down and how high he goes first (0: he is not climbing).
+    #[serde(default)]
+    pub climb: [f32; 4],
+    /// Seconds he still heeds a missile coming down, and which way he runs from it.
+    #[serde(default)]
+    pub duck: f32,
+    #[serde(default)]
+    pub away: [f32; 2],
 }
 pub const WITH_WINGS: u8 = 1;
 pub const ON_HORSE: u8 = 2;
@@ -804,6 +822,9 @@ pub struct Sim {
     pub engines: Vec<Engine>,
     pub magic: magic::Magic,
     pub stones: Vec<Stone>,
+    /// Tests: nobody runs from what falls.
+    #[cfg(test)]
+    pub calm: bool,
     /// Gates and breaches with the ways to them.
     holes: Vec<Hole>,
     /// Places all over each castle where its men wait.
@@ -961,6 +982,8 @@ impl Sim {
             stuck: vec![],
             might: 1.0,
             races: [0; 2],
+            #[cfg(test)]
+            calm: false,
             defs: [DEFS; 2],
             solid: Default::default(),
             level: 3,
@@ -1207,7 +1230,7 @@ impl Sim {
                 return; // men walk between the legs of a beast
             }
             let (mut dx, mut dz) = (u.pos[0] - o.x, u.pos[2] - o.z);
-            let other = &DEFS[o.kind as usize];
+            let other = &self.shape(o.id as usize);
             if long + other.long > 0.0 && dx * dx + dz * dz < 12.0 {
                 // From the nearest points of their backs.
                 let mut near = |s: f32, c: f32, l: f32| {
@@ -1368,6 +1391,13 @@ impl Sim {
         self.carry_out(acts);
         self.probe.lap(probe::ACTS);
         self.step_fire();
+        #[cfg(test)]
+        let heed = !self.calm;
+        #[cfg(not(test))]
+        let heed = true;
+        if heed {
+            self.step_scatter();
+        }
         self.step_arrows(&terrain);
         self.probe.lap(probe::ARROWS);
     }

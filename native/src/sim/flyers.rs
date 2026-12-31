@@ -51,7 +51,11 @@ impl Sim {
 
     /// The body to aim at and to touch: larger for one on wings.
     pub(super) fn shape(&self, i: usize) -> UnitDef {
-        let mut d = DEFS[self.units[i].kind as usize];
+        let u = &self.units[i];
+        let mut d = DEFS[u.kind as usize];
+        // Sizes differ between the peoples.
+        let own = &self.defs[u.team as usize][u.kind as usize];
+        (d.scale, d.tall, d.wide) = (own.scale, own.tall, own.wide);
         if self.aloft(i) {
             (d.wide, d.tall) = (d.wide * WINGSPAN, d.tall * WINGSPAN);
         }
