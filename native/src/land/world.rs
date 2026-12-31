@@ -148,6 +148,14 @@ impl River {
         self.fords.iter().map(|f| step(55.0, 105.0, (v.abs() - f).abs())).fold(1.0, f32::min)
     }
 
+    /// A high bridge from rim to rim of the canyon at `v` and its mirror: a second way across, between the fords.
+    fn high(&self, v: f32) -> [(f32, f32, f32); 2] {
+        [v, -v].map(|v| {
+            let mid = self.side(v);
+            (mid, v, self.width * 1.35 + 20.0 + 12.0 * even(mid, v, 34.0, 3, 21))
+        })
+    }
+
     /// Bridges over all arms: middle, half length.
     fn spans(&self) -> Vec<(f32, f32, f32)> {
         let all = self.fords.iter().flat_map(|f| if *f == 0.0 { vec![0.0] } else { vec![-f, *f] });
@@ -380,9 +388,10 @@ impl Map {
         let castle = (650.0, 0.0);
         let side = 560.0 + 80.0 * r(3);
         let shift = |s: Vec<(f32, f32, f32)>| s.into_iter().map(|q| (q.0 - 240.0, q.1, q.2)).collect();
+        let spans = [river.spans(), river.high(215.0).into()].concat();
         let nature = Nature {
             fins: vec![fin((60.0, 0.0), (0.0, -side), 0.48, 62.0, 105.0, 74.0), fin((60.0, 0.0), (0.0, side), 0.48, 62.0, 105.0, 74.0), fin((-480.0, 0.0), (-240.0, -330.0), 0.5, 34.0, 70.0, 42.0)],
-            spans: shift(river.spans()),
+            spans: shift(spans),
             lanes: 5,
             towers: vec![(-500.0, 330.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
             falls: [-500.0, -165.0, 165.0, 500.0].iter().enumerate().map(|(k, v)| { let s = if k % 2 == 0 { 1.0 } else { -1.0 }; ((river.side(*v) - 240.0 + 95.0 * s, *v), (-s, 0.0)) }).collect(),
@@ -420,9 +429,10 @@ impl Map {
         let (a, b) = (260.0 + 30.0 * r(4), 640.0 + 60.0 * r(5));
         let bases = [(-860.0, 0.0), (860.0, 0.0)];
         let fall = |v: f32, s: f32| [((river.side(v) + 100.0 * s, v), (-s, 0.0)), ((river.side(-v) - 100.0 * s, -v), (s, 0.0))];
+        let spans = [river.spans(), river.high(130.0).into(), river.high(495.0).into()].concat();
         let nature = Nature {
             fins: both(fin((-265.0, 0.0), (-a, -b), 0.31, 72.0, 82.0, 92.0)).into_iter().chain(both(fin((-265.0, 0.0), (-a * 0.95, b), 0.31, 72.0, 82.0, 92.0))).collect(),
-            spans: river.spans(),
+            spans,
             lanes: 5,
             towers: vec![(-235.0, 62.0, 1), (235.0, -62.0, 3), (-230.0, -430.0, 0), (230.0, 430.0, 2)],
             falls: [fall(185.0, 1.0), fall(555.0, -1.0), fall(920.0, 1.0)].concat(),

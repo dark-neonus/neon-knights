@@ -46,3 +46,47 @@ impl Terrain {
         self.h = old;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::land::world::{CELL, Map};
+
+    /// The ridges change rock only: rebuilding finds the same closed cells, and no open cell's corner moves on a second pass.
+    #[test]
+    fn crags_keep_the_ways() {
+        let mut t = Map::load("L01", 7).terrain;
+        let (closed, h) = (t.closed.clone(), t.h.clone());
+        t.crags(5);
+        t.rebuild_blocked();
+        assert!(t.closed == closed);
+        let w = t.n + 1;
+        for i in (0..t.n * t.n).filter(|i| !t.blocked[*i]) {
+            let k = i / t.n * w + i % t.n;
+            assert!([k, k + 1, k + w, k + w + 1].iter().all(|k| t.h[*k] == h[*k]), "open cell {i} moved");
+        }
+    }
+
+    /// The new bridges stand mirrored, span a gap and can be walked over from bank to bank.
+    #[test]
+    fn new_bridges_are_crossed() {
+        for (id, more) in [("L03", 2), ("L04", 4), ("L08", 2)] {
+            for seed in [3, 7] {
+                let t = Map::load(id, seed).terrain;
+                let all = &t.wild.bridges;
+                for b in &all[all.len() - more..] {
+                    let (x, z) = ((b.x.0 + b.x.1) / 2.0, (b.z.0 + b.z.1) / 2.0);
+                    assert!(t.height(x, z) - t.hill(x, z) > 1.5, "{id} {seed}: no gap under {:?}", b.x);
+                    let (from, to) = ((b.x.0 - 6.0, z), (b.x.1 + 6.0, z));
+                    let flow = t.flow_field(to, f32::MAX).ground;
+                    let (mut c, mut steps) = (t.cell(from.0, from.1), 0);
+                    while c != t.cell(to.0, to.1) && steps < 80 && (1..=8).contains(&flow[c]) {
+                        let (dx, dz) = super::super::NEIGHBOURS[flow[c] as usize - 1];
+                        c = (c as i32 + dx + dz * t.n as i32) as usize;
+                        steps += 1;
+                    }
+                    assert!(c == t.cell(to.0, to.1) && (steps as f32) * CELL < (b.x.1 - b.x.0) * 1.4 + 24.0, "{id} {seed}: {:?} {steps} steps", b.x);
+                }
+            }
+        }
+    }
+}
