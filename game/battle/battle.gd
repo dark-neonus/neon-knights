@@ -51,18 +51,19 @@ var _spikes: RefCounted # spikes.gd, off unless asked for
 var spent := PackedInt32Array([0, 0, 0, 0, 0]) # microseconds of the last frame: player, simulation, events, drawing, sound and interface
 
 func _ready() -> void:
+	WeatherPresets.modern(options) # ids of older options and saves
 	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(options.map, options.seed, peoples.find(options.race), peoples.find(options.enemy_race)); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
 	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://world/plain_world.gd").new(); add_child(world)
-	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle, "hour": options.get("hour", -1.0)})
+	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle, "hour": options.get("hour", -1.0), "sky": options.get("sky", "")})
 	if world is WorldView: _hour0 = world.hour
 	if world.has_method("warm"): world.warm()
 	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
 	sim.set_rain(WeatherPresets.WEATHER.get(options.weather, {}).get("splash", 0.0) > 0.0)
 	var sky: Dictionary = WeatherPresets.WEATHER.get(options.weather, {})
-	sim.set_wet(float(sky.get("snow", 0.0)) > 0.0 or bool(sky.get("storm", false)))
-	sim.set_damp(options.weather in ["W04", "W05", "W08"]) # snow: nothing catches
+	sim.set_wet(float(sky.get("snow", 0.0)) > 0.0 or float(sky.get("splash", 0.0)) > 0.0 or bool(sky.get("storm", false)))
+	sim.set_damp(options.weather in ["W04", "W05"]) # snow: nothing catches
 	var races := UnitLibrary.RACES.keys(); sim.set_sides(races.find(options.race), races.find(options.enemy_race), options.get("might", 100) / 100.0)
 	var pools := sides * 3 + Vector2i(20, 0)
 	var forts: Array = sim.castles()
@@ -297,8 +298,8 @@ func _weather_sight() -> void:
 	var share: float = WeatherPresets.WEATHER.get(id, {}).get("sight", 1.0)
 	if world is WorldView:
 		# Only the air counts here; how dark it is goes by `dark`.
-		if not id in WeatherPresets.EVENINGS and id != "W11": share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY.get(id, id)].get("sight", 1.0)
-		if WeatherPresets.WEATHER[id].get("lift", 0.0) > 0.0: share = lerpf(share, .9, WeatherPresets.lifted_at(world.hour))
+		share = WeatherPresets.WEATHER[WeatherPresets.BY_DAY.get(id, id)].get("sight", 1.0)
+		if WeatherPresets.WEATHER[id].get("lift", 0.0) > 0.0: share = lerpf(share, .9, WeatherPresets.lifted_at(world.hour) * WeatherPresets.WEATHER[id].lift)
 		sounds.night = world.is_night(); hud.hour = world.hour
 	sim.set_sight(share); sim.set_dark(world.dark() if world.has_method("dark") else 0.0)
 	if not _lamped:

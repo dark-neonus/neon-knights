@@ -23,9 +23,7 @@ const LAND_ABOUT := {"L01": "A fair valley: every kind of soldier finds work her
 	"L03": "Engines and ladders decide before the long walls.", "L04": "Two great castles: every arm of an army is needed.", "L05": "Archers, climbers and flyers do well; riders have no room.",
 	"L06": "Archers and flyers do well; wading men are easy targets.", "L07": "Shield walls and mages decide; riders cannot get around.", "L08": "Light foot, archers and flyers do well; the heavy are slow.",
 	"L09": "Riders and giants rule; archers have no cover."}
-const WEATHERS := [["W01", "Sunny"], ["W02", "Gloomy"], ["W03", "Rain"], ["W04", "Snow"], ["W05", "Blizzard"], ["W06", "Stormy dusk"], ["W07", "Grey autumn"], ["W08", "Winter night"],
-	["W09", "Night thunder"], ["W10", "Blood moon"], ["W11", "Night fog"], ["W12", "Ash fall"], ["W13", "Northern lights"], ["W14", "Dusk"], ["W15", "Sandstorm"],
-	["W16", "Racing clouds"], ["W17", "Far storm"], ["W18", "Morning fog"], ["W19", "Moonlit frost"], ["W20", "Ash storm"], ["W21", "Moonless night"]]
+const WEATHERS := WeatherPresets.LIST
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const PLACE := {"M04": ["L03D", "L05D", "L06D"], "M05": ["L03", "L05", "L06"], "M06": ["L04", "L09"]} # the lands of these kinds of battle, the others are fought on the open ones
 const CASTLES := ["L03", "L03D", "L04", "L05", "L05D", "L06", "L06D"]
@@ -193,10 +191,7 @@ func _choice(key: String, list: Array, place: Callable, style: String, font_size
 			options[key] = id
 			keep = key
 			if key == "mode": _fit_map()
-			if key == "weather": # nights by nature bring their hour, which may be changed
-				muster.hour = WeatherPresets.default_hour(id)
-				for c: Callable in refresh: c.call()
-			preview.display(options)
+			_show_preview()
 			if rebuild: _open.call_deferred("setup"), font_size, on, pic.call(id) if pic.is_valid() else null)
 		b.toggle_mode = true
 		b.button_group = group
@@ -221,15 +216,36 @@ var _offer: Callable # shows the newer version on the title page
 
 ## The hour the battle begins, in half hours, and whether it goes on; beside the word "Weather".
 func _time_row(sheet: Control) -> void:
-	var at := func() -> float: return muster.hour if muster.hour >= 0.0 else WeatherPresets.default_hour(options.weather)
-	var clock := func(h: float) -> String: return "%02d:%02d" % [int(h), int(roundf(fposmod(h, 1.0) * 60.0))]
-	var s := _rail(Rect2(220, 636, 360, 40), 0.0, 23.5, .5, at.call(), sheet)
-	var l: Label = sheet.write(clock.call(at.call()), Vector2(600, 642), 26, Kit.bold)
-	s.value_changed.connect(func(v: float) -> void: muster.hour = v; l.text = clock.call(v))
-	refresh.push_back(func() -> void: s.set_value_no_signal(at.call()); l.text = clock.call(at.call()); s.queue_redraw())
+	if muster.hour < 0.0: muster.hour = WeatherPresets.default_hour(options.weather)
+	var s := _rail(Rect2(206, 636, 330, 40), 0.0, 23.5, .5, muster.hour, sheet)
+	var l: Label = sheet.write(WeatherPresets.clock(muster.hour), Vector2(554, 642), 24, Kit.bold)
+	s.value_changed.connect(func(v: float) -> void: muster.hour = v; l.text = WeatherPresets.clock(v); _show_preview())
 	var passes: Button = Tick.make(race, "Time passes", muster.day_cycle, 230)
-	_put(passes, Vector2(720, 634), sheet)
+	_put(passes, Vector2(760, 634), sheet)
 	passes.toggled.connect(func(on: bool) -> void: muster.day_cycle = on)
+
+
+## Special nights, one at a time; in the free places after the weathers.
+func _sky_ticks(sheet: Control) -> void:
+	var ticks: Array[Button] = []
+	for n: Array in [["blood", "Blood moon", 66], ["aurora", "Northern lights", 326]]:
+		var t: Button = Tick.make(race, n[1], muster.sky == n[0], 250)
+		t.tooltip_text = "Shows at night"
+		_put(t, Vector2(n[2], 759), sheet)
+		ticks.push_back(t)
+		t.toggled.connect(func(on: bool) -> void:
+			if on:
+				muster.sky = n[0]
+				for other: Button in ticks:
+					if other != t: other.button_pressed = false
+			elif muster.sky == n[0]: muster.sky = ""
+			_show_preview())
+
+
+func _show_preview() -> void:
+	options.hour = muster.hour
+	options.sky = muster.sky
+	preview.display(options)
 
 
 func _setup_page() -> void:
@@ -243,8 +259,11 @@ func _setup_page() -> void:
 	_choice("map", maps, func(i: int) -> Rect2: return Rect2(66 + i * 178, 244, 172, 48), "token", 18, sheet, Callable(), true)
 	if not preview: preview = Preview.new(Vector2(884, 336))
 	_put(preview, Vector2(66, 298), sheet)
-	preview.display(options)
-	sheet.write(LAND_ABOUT[options.map.trim_suffix("D")], Vector2(88, 314), 20, Kit.bold)
+	if muster.hour < 0.0: muster.hour = WeatherPresets.default_hour(options.weather)
+	_show_preview()
+	var told: Label = sheet.write(LAND_ABOUT[options.map.trim_suffix("D")], Vector2(88, 314), 20, Kit.bold) # over the picture, dark at night
+	told.add_theme_color_override("font_outline_color", Color(.93, .88, .76))
+	told.add_theme_constant_override("outline_size", 7)
 	var land := _button("token", "Land %d" % options.seed, Rect2(758, 308, 180, 44), Callable(), 21, sheet)
 	land.tooltip_text = "Every number is another valley. Press for a new one."
 	land.pressed.connect(func() -> void:
@@ -254,6 +273,7 @@ func _setup_page() -> void:
 	sheet.write("Weather", Vector2(70, 642), 27, Kit.title)
 	_choice("weather", WEATHERS, func(i: int) -> Rect2: return Rect2(66 + (i % 7) * 128, 682 + (i / 7) * 38, 124, 35), "token", 15, sheet, Callable())
 	_time_row(sheet)
+	_sky_ticks(sheet)
 	sheet.write("Armies", Vector2(70, 808), 27, Kit.title)
 	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 804, 330, 46), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
 	if muster.heroes[1]: _slider("might", "Enemy hero", 854, 50, 300, 10, sheet, func(v: float) -> String: return "%d%% strong" % v)

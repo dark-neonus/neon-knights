@@ -22,9 +22,9 @@ func run(main: Node, folder: String) -> void:
 	await _shot("title")
 	await _gallery(false)
 	await _click("Battle"); await _wait(.6)
-	await _click("Castle Defence"); await _wait(.4); _check("only our castle is offered", _main._scene.maps_of("M04").size() == 3); _check("castle defence goes to our castle", _main._scene.options.map == "L03D"); await _click("Elf"); await _click("Stormy dusk"); await _wait(.8); await _shot("setup_defence")
-	await _click("Grand War"); await _wait(.4); _check("the grand war is fought between two kingdoms", _main._scene.options.map == "L04"); await _click("Snow"); await _wait(.8); await _shot("setup_grand")
-	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Winter night"); await _wait(.3)
+	await _click("Castle Defence"); await _wait(.4); _check("only our castle is offered", _main._scene.maps_of("M04").size() == 3); _check("castle defence goes to our castle", _main._scene.options.map == "L03D"); await _click("Elf"); await _click("Thunderstorm"); await _wait(.8); await _shot("setup_defence")
+	await _click("Grand War"); await _wait(.4); _check("the grand war is fought between two kingdoms", _main._scene.options.map in ["L04", "L09"]); await _click("Snow"); await _wait(.8); await _shot("setup_grand")
+	await _click("Conquest"); await _wait(.4); await _click("Twin Hills Island"); await _click("Snow"); await _night(23.0); await _wait(.3)
 	await _shot("setup")
 	await _armies()
 	await _click("Time passes"); await _wait(.2)
@@ -34,7 +34,7 @@ func run(main: Node, folder: String) -> void:
 	if not b: return _end()
 	_check("counts, heroes and day reach the battle", b.options.counts[0].size() == 21 and b.options.heroes == [true, false] and b.options.day_cycle == true)
 	_check("the hour of the chosen night goes on in the battle", b.world.day_cycle and b.world.hour > 23.05 and b.sounds.night)
-	_check("chosen race, map and weather reach the battle", b.options.race == "elf" and b.options.map == "L02" and b.options.weather == "W08")
+	_check("chosen race, map and weather reach the battle", b.options.race == "elf" and b.options.map == "L02" and b.options.weather == "W04" and is_equal_approx(b.options.hour, 23.0))
 	_check("player lives", b.player.state.get("alive", false))
 	var from: Vector3 = b.player.state.pos
 	_key(KEY_W, true); await _wait(2.0); _key(KEY_W, false)
@@ -178,3 +178,9 @@ func _shot(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	print("flow: at %d s, %s" % [Time.get_ticks_msec() / 1000, id])
 	_n += 1; get_viewport().get_texture().get_image().save_png("%s/flow%d_%s.png" % [_folder, _n, id])
+
+## Sets the hour slider of the setup page.
+func _night(hour: float) -> void:
+	for r: Node in _main._scene.find_children("*", "", true, false):
+		if r is Range and r.max_value == 23.5: r.value = hour
+	await _wait(.2)

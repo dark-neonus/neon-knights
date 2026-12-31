@@ -1,7 +1,8 @@
 extends Node
-## Renders the pictures of the setup page: every map in every weather, castles in every race.
+## Renders the pictures of the setup page: every map in every weather at three times (day, low sun for dawn and dusk, night), castles in every race.
 ## `-- previews <folder> <maps> <weathers> [races]`, run by scripts/previews.sh
 const SIZE := Vector2i(1100, 462)
+const TIMES := {"day": 12.0, "low": 18.7, "night": 0.0} # picture -> hour it is taken at
 
 func run(a: Array) -> void:
 	var races: Array = Array((a[3] as String).split(",")) if a.size() > 3 else UnitLibrary.RACES.keys()
@@ -29,10 +30,11 @@ func _map(dir: String, map: String, race: String, weathers: PackedStringArray) -
 		at = mid + (Vector3(s * .10, s * .12, s * .46) if map == "L01" else Vector3(s * .16, s * .13, s * .56)); to = mid + Vector3(0, 8, -s * (.05 if map == "L01" else .02))
 	cam.position = at; cam.look_at(to)
 	for w in weathers:
-		view.hour = WeatherPresets.default_hour(w); view.set_weather(w)
-		for i in 50: await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		var img := screen.get_texture().get_image()
-		if w in WeatherPresets.DARK and w != "W14": img.adjust_bcs(1.35, 1.0, 1.0) # dark ones stay readable beside bright paper
-		img.save_jpg("%s/%s_%s%s.jpg" % [dir, map, w, "_" + race if forts else ""], .86)
+		for time: String in TIMES:
+			view.hour = TIMES[time]; view.set_weather(w)
+			for i in 30: await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var img := screen.get_texture().get_image()
+			if time == "night": img.adjust_bcs(1.35, 1.0, 1.0) # dark ones stay readable beside bright paper
+			img.save_webp("%s/%s_%s_%s%s.webp" % [dir, map, w, time, "_" + race if forts else ""], true, .78)
 	screen.queue_free(); await get_tree().process_frame

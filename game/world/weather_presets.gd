@@ -41,7 +41,7 @@ const WEATHER := {
 	"W03": {wind = 8.0, sight = 0.6, sun = Color(.66, .74, .86), sun_energy = .36, sun_height = 55.0, ambient = .95, zenith = Color(.13, .15, .18), horizon = Color(.29, .32, .35),
 		cloud_light = Color(.40, .43, .46), cloud_dark = Color(.085, .10, .125), cover = 1.0, crisp = .16, glow = Color(.03, .03, .04), shade = 0.0,
 		fog = Color("636a73"), air = Vector2(.0050, 30), most = .75, fog_sky = .60, mist = Vector2(.0060, 6), mist_noise = .4, saturation = .84, vignette = .28, grain = .014, cool = Color(.93, .99, 1.08),
-		wet = 1.0, puddles = .55, splash = 1.0, trunk_dark = .2, lamps = 1.3, halo = 1.3, smoke = .15, storm = true,
+		wet = 1.0, puddles = .55, splash = 1.0, trunk_dark = .2, lamps = 1.3, halo = 1.3, smoke = .15,
 		fall = {count = 11000, box = Vector3(32, 20, 32), fall = Vector3(2.5, -18, 1.2), card = Vector2(.010, .75), swirl = 0.0, mixed = .35, colour = Color(.62, .68, .76, .34)}},
 	# Heavy snow: white, with soft blue shadows.
 	"W04": {sight = 0.65, sun = Color(1, .95, .88), sun_energy = .95, sun_height = 38.0, ambient = .50, zenith = Color(.36, .42, .52), horizon = Color(.66, .70, .75),
@@ -125,7 +125,7 @@ const WEATHER := {
 	# Morning fog: thick before the sun is high, gone by noon.
 	"W18": {sight = 0.14, sun = Color(1, .90, .74), sun_energy = 1.3, ambient = .66, zenith = Color(.19, .28, .46), horizon = Color(.62, .64, .66),
 		cover = .42, cloud_light = Color(.95, .93, .90), cloud_dark = Color(.42, .46, .54), glow = Color(.5, .34, .20),
-		fog = Color("b4bcc4"), air = Vector2(.090, 7), most = .985, fog_sky = .97, mist = Vector2(.050, 8), mist_noise = .9, gust = .1, wind = 1.5, patch = 0.0, lift = 1.0, dusk = .7,
+		fog = Color("b4bcc4"), air = Vector2(.090, 7), most = .985, fog_sky = .97, mist = Vector2(.050, 8), mist_noise = .9, gust = .1, wind = 1.5, patch = 0.0, lift = .5, dusk = .7,
 		saturation = .74, vignette = .22, wet = .5, lamps = .5, halo = 1.2},
 	# Moonlit frost: a hard clear night, everything rimed and glittering.
 	"W19": {sight = 0.5, sun = Color(.66, .80, 1), sun_energy = .78, ambient = 1.0, zenith = Color(.014, .024, .060), horizon = Color(.075, .120, .200),
@@ -166,16 +166,37 @@ static func sun_at(hour: float) -> float:
 static func night_at(hour: float) -> float: return smoothstep(.10, -.32, sun_at(hour))
 const NIGHT_LIFT := 1.3 # the darkest nights a little lighter: outlines near by can be seen
 ## The hour a weather is chosen with.
-const HOURS := {"W01": 7.5, "W02": 8.0, "W03": 16.5, "W04": 8.0, "W05": 16.5, "W06": 19.0, "W07": 16.5, "W08": 23.0, "W09": 22.0, "W10": 0.0, "W11": 1.0, "W12": 16.5, "W13": 0.0, "W14": 19.0, "W15": 17.0, "W16": 17.0, "W17": 17.0, "W18": 7.0, "W19": 0.0, "W20": 17.0, "W21": 0.0} # low sun, morning or evening, is the usual hour by day
+const HOURS := {"W01": 7.5, "W02": 8.0, "W03": 16.5, "W04": 8.0, "W05": 16.5, "W06": 19.0, "W07": 16.5, "W08": 23.0, "W09": 17.0, "W10": 0.0, "W11": 1.0, "W12": 16.5, "W13": 0.0, "W14": 19.0, "W15": 17.0, "W16": 17.0, "W17": 17.0, "W18": 7.0, "W19": 8.0, "W20": 17.0, "W21": 0.0} # low sun, morning or evening, is the usual hour by day
 static func default_hour(id: String) -> float: return HOURS.get(id, 10.0)
+## The weathers the player chooses from, one plain name each. The others above are what some of them look like at night or at dusk.
+const LIST := [["W01", "Clear"], ["W02", "Cloudy"], ["W16", "Racing clouds"], ["W03", "Rain"], ["W09", "Thunderstorm"], ["W18", "Fog"], ["W04", "Snow"], ["W05", "Blizzard"],
+	["W19", "Frost"], ["W07", "Autumn"], ["W12", "Ash fall"], ["W20", "Ash storm"], ["W15", "Sandstorm"]]
+const NIGHT := {"W02": "W21", "W04": "W08", "W18": "W11"} # weather -> its night look
+const EVENING_LOOK := {"W02": "W14", "W09": "W06"} # weather -> its dawn and dusk look
+## Special nights that may be chosen beside the weather; they show only when it is night.
+const SKIES := {"blood": "W10", "aurora": "W13"}
+## Ids of older options and saves -> weather, hour, special night.
+const MERGED := {"W06": ["W09", 19.0, ""], "W08": ["W04", 23.0, ""], "W10": ["W01", 0.0, "blood"], "W11": ["W18", 1.0, ""], "W13": ["W04", 0.0, "aurora"], "W14": ["W02", 19.0, ""], "W17": ["W09", 17.0, ""], "W21": ["W02", 0.0, ""]}
+
+## Turns an old weather id in `options` into weather, hour and sky.
+static func modern(options: Dictionary) -> void:
+	var old: Array = MERGED.get(options.get("weather", ""), [])
+	if old.is_empty(): return
+	options.weather = old[0]
+	if options.get("hour", -1.0) < 0.0: options.hour = old[1]
+	if options.get("sky", "") == "": options.sky = old[2]
+
+## "06:30 dawn"
+static func clock(hour: float) -> String:
+	var part := "night" if hour < 5.0 or hour >= 20.5 else "dawn" if hour < 8.0 else "morning" if hour < 11.0 else "noon" if hour < 14.0 else "afternoon" if hour < 17.5 else "dusk"
+	return "%02d:%02d %s" % [int(hour), int(roundf(fposmod(hour, 1.0) * 60.0)), part]
+
 ## Weathers that are nights or evenings by themselves lend the light of these by day.
 const BY_DAY := {"W06": "W02", "W08": "W04", "W09": "W03", "W10": "W01", "W11": "W02", "W13": "W04", "W14": "W02", "W19": "W01", "W21": "W02"}
 const EVENINGS := ["W06", "W14"]
-## Weathers that are dusk or night by the hour they come with (pictures of the setup page).
-const DARK := ["W06", "W08", "W09", "W10", "W11", "W13", "W14", "W19", "W21"]
 
-## A weather as it is at noon; `own` keeps the look of its night or evening.
-static func by_day(id: String) -> Dictionary:
+## A weather as it is at noon; `own` keeps the look of its night, `eve` of its evening. `sky`: a special night.
+static func by_day(id: String, sky := "") -> Dictionary:
 	var out := flat(id)
 	if BY_DAY.has(id):
 		var d := flat(BY_DAY[id])
@@ -185,6 +206,13 @@ static func by_day(id: String) -> Dictionary:
 		out.own = flat(id)
 		if id in EVENINGS: out.dusk_own = 1.0
 		else: out.night_own = 1.0
+		if id == "W09": # a thunderstorm by day: the rain's light under darker cloud
+			for k in ["zenith", "horizon", "cloud_light", "cloud_dark", "fog"]: out[k] = (out[k] as Color).darkened(.1)
+			out.sun_energy *= .9; out.fall = d.fall
+	if NIGHT.has(id): out.own = flat(NIGHT[id]); out.night_own = 1.0
+	if EVENING_LOOK.has(id): out.eve = flat(EVENING_LOOK[id]); out.dusk_own = 1.0
+	if SKIES.has(sky):
+		out.own = flat(SKIES[sky]); out.night_own = 1.0; out.special = true
 	return out
 
 ## Colours of dawn and evening under a clear sky, and how much of them each part of the sky takes.
@@ -198,6 +226,9 @@ static func at_hour(w: Dictionary, hour: float) -> Dictionary:
 	var veil := smoothstep(.72, 1.0, w.cover); var hue: float = w.dusk if w.dusk >= 0.0 else 1.0 - .9 * veil
 	var own: Dictionary = w.get("own", {})
 	out.ahead = 0.0; out.night = night
+	if w.get("special", false): # a special night clears the sky for itself
+		for k in ["cover", "crisp"]: out[k] = lerpf(w[k], own[k], night)
+		veil = smoothstep(.72, 1.0, out.cover)
 	if s >= 0.0:
 		out.sun_height = 4.0 + 50.0 * s; out.sun_yaw = fposmod(35.0 + (hour - 6.0) * 15.0, 360.0)
 		out.sun = (w.sun as Color).lerp(Color(1, .44, .16), low * hue); out.sun_energy = w.sun_energy * smoothstep(0.0, .26, s) * lerpf(1.0, .85, low)
@@ -221,7 +252,7 @@ static func at_hour(w: Dictionary, hour: float) -> Dictionary:
 	out.disc = day_disc if s >= 0.0 else (own.disc if w.night_own > 0 else moon_disc)
 	out.moon = own.get("moon", 1.0) if w.night_own > 0 else 1.0
 	if s >= 0.0: out.moon = 1.0
-	out.stars = maxf(own.get("stars", 0.0), 1.0 - veil) * smoothstep(0.0, -.38, s); out.aurora = w.aurora * night
+	out.stars = maxf(own.get("stars", 0.0), 1.0 - veil) * smoothstep(0.0, -.38, s); out.aurora = maxf(w.aurora, own.get("aurora", 0.0)) * night
 	out.ambient = lerpf(w.ambient * lerpf(1.0, .85, low), (own.ambient if w.night_own > 0 else 1.05) * NIGHT_LIFT, night)
 	out.tips = w.tips * (1.0 - night); out.sparkle = w.sparkle * (1.0 - night * (1.0 - w.night_own))
 	if w.night_own > 0:
@@ -229,8 +260,8 @@ static func at_hour(w: Dictionary, hour: float) -> Dictionary:
 	else:
 		out.saturation = lerpf(w.saturation, minf(w.saturation, .68), night); out.vignette = lerpf(w.vignette, maxf(w.vignette, .30), night)
 	if w.dusk_own > 0: # an evening of its own
-		var k_own := low * (1.0 if hour > 12.0 else .5)
-		for k in ["zenith", "horizon", "cloud_light", "cloud_dark", "glow", "disc", "fog", "sun_fog", "sun", "saturation", "vignette", "contrast", "grain", "cool", "warm", "air", "mist", "most", "fog_sky"]: out[k] = lerp(out[k], own[k], k_own)
+		var k_own := low * (1.0 if hour > 12.0 else .5); var eve: Dictionary = w.get("eve", own)
+		for k in ["zenith", "horizon", "cloud_light", "cloud_dark", "glow", "disc", "fog", "sun_fog", "sun", "saturation", "vignette", "contrast", "grain", "cool", "warm", "air", "mist", "most", "fog_sky"]: out[k] = lerp(out[k], eve[k], k_own)
 	out.lamps = maxf(w.lamps, maxf(night * (own.lamps if w.night_own > 0 else 1.9), low * .9))
 	out.halo = maxf(w.halo, maxf(night * (own.halo if w.night_own > 0 else 1.3), low * .5)); out.smoke = maxf(w.smoke, .15 * night)
 	out.rise = smoothstep(0.0, .09, absf(s))

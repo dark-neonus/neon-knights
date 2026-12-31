@@ -63,7 +63,7 @@ func _ready() -> void:
 		"danger": [r + "-T12", r + "-T11"], "triumph": [r + "-T13", r + "-T10"], "hero": [FOLDER[races[1]] + "-T12", FOLDER[races[1]] + "-T11"]}
 	var cues: JSON = load("res://assets/shared/cues.json"); if cues: _cues = cues.data
 	_mix()
-	night = get_parent().get("options") is Dictionary and get_parent().options.get("weather", "") in WeatherPresets.DARK # dusk and night
+	night = get_parent().get("options") is Dictionary and WeatherPresets.night_at(get_parent().options.get("hour", 12.0) if get_parent().options.get("hour", -1.0) >= 0.0 else WeatherPresets.default_hour(get_parent().options.get("weather", "W01"))) > .5 # dusk and night
 	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(Assets.sound(id))))
 	var sim: BattleSim = get_parent().get("sim")
 	if sim: _forts = sim.castles()
