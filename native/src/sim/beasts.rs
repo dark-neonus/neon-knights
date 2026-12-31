@@ -32,6 +32,9 @@ impl Sim {
         let (face, along, side) = self.face_of(k, &u.pos);
         let long = DEFS[BEAST as usize].long;
         if open {
+            // Out is away from the castle, whichever side of the line it stands on: else it would turn back on the line itself.
+            let face = self.face_of(k, &[p[0] * 2.0 - centre.0, 0.0, p[2] * 2.0 - centre.1]).0;
+            let along = (u.pos[0] - p[0]) * face[0] + (u.pos[2] - p[2]) * face[1];
             // First before the middle of the gap, then straight in.
             if side.abs() > 5.0 && along > 0.0 {
                 return Some(to((p[0] + face[0] * (long + 4.0), p[2] + face[1] * (long + 4.0)), 1.0));
