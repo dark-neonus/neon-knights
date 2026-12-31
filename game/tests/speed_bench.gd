@@ -54,17 +54,34 @@ func _clear(b: Battle) -> Vector3:
 func _frames(n: int) -> void:
 	for i in n: await get_tree().process_frame
 
+## Where a frame of the main thread goes: scripts (frame start to drawing), drawing, waiting for the screen; and the time it really ran.
+var _marks := {}
+var _span := PackedFloat64Array([0, 0, 0])
+var _n := 0
+
+func _mark(name: String) -> void:
+	var now := Time.get_ticks_usec()
+	if name == "start" and _marks.has("post") and _marks.has("start"):
+		_span[0] += _marks.pre - _marks.start; _span[1] += _marks.post - _marks.pre; _span[2] += now - _marks.post; _n += 1
+	_marks[name] = now
+
+func _ran() -> float:
+	var f := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
+	return f.get_line().get_slice(" ", 0).to_float() / 1e6 if f else 0.0
+
 func _measure() -> Dictionary:
 	await _frames(SETTLE)
+	_span = PackedFloat64Array([0, 0, 0]); _n = 0; var ran := _ran()
 	var gpu: Array[float] = []; var cpu := 0.0
 	var t := Time.get_ticks_usec()
 	for i in COUNT:
 		await get_tree().process_frame
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(_rid)); cpu += RenderingServer.viewport_get_measured_render_time_cpu(_rid) + RenderingServer.get_frame_setup_time_cpu()
 	var wall := (Time.get_ticks_usec() - t) / 1000.0 / COUNT
+	var busy := (_ran() - ran) / COUNT; var span := _span.duplicate(); for i in 3: span[i] /= maxi(_n, 1) * 1000.0
 	gpu.sort(); var sum := 0.0
 	for i in range(COUNT / 10, COUNT - COUNT / 10): sum += gpu[i]
-	return {gpu = sum / (COUNT - 2 * (COUNT / 10)), cpu = cpu / COUNT, frame = wall,
+	return {gpu = sum / (COUNT - 2 * (COUNT / 10)), cpu = cpu / COUNT, frame = wall, busy = busy, span = span,
 		draws = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), tris = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6}
 
 func _passes() -> void:
@@ -79,6 +96,18 @@ func _all(n: Node, out: Array) -> void:
 	out.append(n)
 	for c in n.get_children(): _all(c, out)
 
+## Puts the shadow casters back to meshes one level finer (on false), and then again as they are.
+func _finer(on: bool, shades: Array) -> void:
+	for n: MultiMeshInstance3D in shades:
+		var mm := n.multimesh
+		if on: mm.mesh = n.get_meta("own"); continue
+		n.set_meta("own", mm.mesh)
+		for lib: UnitLibrary in _battle.army._libs:
+			for key: String in lib._cache:
+				if lib._cache[key] == mm.mesh and not key.ends_with("/0"):
+					var finer := "%s/%d" % [key.get_slice("/", 0), int(key.get_slice("/", 1)) - 1]
+					if lib._cache.has(finer): mm.mesh = lib._cache[finer]
+
 func _parts() -> Dictionary:
 	var b := _battle; var w: WorldView = b.world; var every: Array = []; _all(b, every)
 	var men: Array = []; var shades: Array = []
@@ -91,7 +120,7 @@ func _parts() -> Dictionary:
 	var mats: Array = ground.map(func(n: MeshInstance3D) -> Material: return n.material_override)
 	var view := get_viewport(); var msaa := view.msaa_3d
 	var parts := {
-		"soldiers (seen)": hide.call(men), "soldiers' shadows": hide.call(shades), "beasts": hide.call([b.army._beasts]),
+		"soldiers (seen)": hide.call(men), "soldiers' shadows": hide.call(shades), "shadow meshes one level finer (as before)": _finer.bind(shades), "beasts": hide.call([b.army._beasts]),
 		"sun shadows, all": func(on: bool) -> void: w.sun.shadow_enabled = on,
 		"grass": hide.call(w._grass), "trees": hide.call(w._trees.map(func(t: Array) -> Node: return t[0]) + w._shadows),
 		"ground (hidden)": hide.call(ground),
@@ -113,16 +142,20 @@ func _run() -> void:
 	if _folder: get_viewport().get_texture().get_image().save_png("%s/speed_%d.png" % [_folder, _men])
 	print("%s | %s | men alive %s" % [RenderingServer.get_video_adapter_name(), get_window().size, _battle.sim.match_state().alive])
 	if _more.has("shot"): get_tree().quit(); return
+	get_tree().process_frame.connect(_mark.bind("start")); RenderingServer.frame_pre_draw.connect(_mark.bind("pre")); RenderingServer.frame_post_draw.connect(_mark.bind("post"))
 	var base := await _measure(); _passes()
 	print("| part | GPU ms without it | cost ms | Mtris | draws |")
 	print("| whole picture | %.2f | | %.2f | %d | cpu %.1f frame %.1f" % [base.gpu, base.tris, base.draws, base.cpu, base.frame])
 	print("scripts, ms: sim %.1f draw %.1f (men %.1f beasts %.1f)" % [_battle.spent[1] / 1000.0, _battle.spent[3] / 1000.0, _battle.army.spent.x / 1000.0, _battle.army.spent.y / 1000.0])
+	print("main thread, ms: scripts %.1f drawing %.1f waiting %.1f | ran %.1f of frame %.1f | %d FPS" % [base.span[0], base.span[1], base.span[2], base.busy, base.frame, 1000.0 / base.frame])
 	var only: PackedStringArray = str(_more.get("only", "")).split(",", false)
 	var parts := _parts()
 	for name: String in parts:
 		if only and not only.has(name): continue
 		var f: Callable = parts[name]
-		f.call(false); var off := await _measure(); f.call(true); var again := await _measure()
+		f.call(false); var off := await _measure()
+		if _folder: get_viewport().get_texture().get_image().save_png("%s/without.png" % _folder)
+		f.call(true); var again := await _measure()
 		print("| %s | %.2f | %.2f | %.2f | %d |" % [name, off.gpu, (base.gpu + again.gpu) / 2 - off.gpu, off.tris, off.draws])
 		base = again
 	get_tree().quit()

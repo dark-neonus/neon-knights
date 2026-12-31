@@ -39,9 +39,9 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 			var id := lib.id_of(kind if kind < KINDS else 12 if kind == KINDS else folk)
 			if kind != KINDS: lib.set_clips(sim, team, kind, id)
 			else: lib.set_bow_clips(sim, team, kind)
-			for lod in 6: # four to look at; the shadows are cast by the next coarser one
+			for lod in 6: # four to look at; the shadows are cast by meshes two levels coarser than the man is drawn with
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-				var fine := lod if lod < 4 else lod - 3
+				var fine := lod if lod < 4 else lod - 2
 				mm.mesh = lib.mesh(id, fine) if kind < KINDS else lib.with_bow(fine) if kind == KINDS else lib.with_tool(id, tool, fine)
 				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.look(id), lod > 3, size, glow_of(id))
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D
