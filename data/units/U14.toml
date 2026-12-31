@@ -1,0 +1,33 @@
+# Angel Knight. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 13
+id = "U14"
+arms = "U13" # first-person arms if it has none
+stand_in = "U01" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.0 # share in a quick battle
+army_mix = 0.01 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Riders and flyers"
+place = 2 # order inside the group
+about = "Jump to fly. A blow in the air is a dash that throws them back; aimed down, it strikes the ground. Shots hurt twice as much aloft, and your blows from there half."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 140.0
+armour = 0.15
+speed = 6.9
+damage = 35.0
+interval = 1.2
+range = 2.4
+ranged = false
+block = 0.0
+scale = 1.2
+
+[human]
+name = "Angel Knight"
+
+[elf]
+name = "Eagle Rider"
+
+[necropolis]
+name = "Vampire"

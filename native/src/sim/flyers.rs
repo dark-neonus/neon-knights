@@ -5,7 +5,7 @@ use super::magic::{ROOM, SLAM_PITCH};
 /// The dive: seconds, speed, half width of what it hits, seconds until the next, and how much harder it hits than a blow.
 const DIVE: [f32; 5] = [1.2, 27.0, 2.2, 2.85, 2.2];
 /// A dive that struck the ground: seconds he stays on his feet, harm of the slam in blows, speed with which he takes off again.
-const GROUNDED: [f32; 3] = [1.5, 1.6, 8.0];
+const GROUNDED: [f32; 3] = [0.5, 1.6, 8.0];
 /// How far they look, how high and wide they circle, and how fast they fly.
 const LOOK: f32 = 60.0;
 const HIGH: f32 = 9.0;
@@ -51,7 +51,11 @@ impl Sim {
 
     /// The body to aim at and to touch: larger for one on wings.
     pub(super) fn shape(&self, i: usize) -> UnitDef {
-        let mut d = DEFS[self.units[i].kind as usize];
+        let u = &self.units[i];
+        let mut d = DEFS[u.kind as usize];
+        // Sizes differ between the peoples.
+        let own = &self.defs[u.team as usize][u.kind as usize];
+        (d.scale, d.tall, d.wide) = (own.scale, own.tall, own.wide);
         if self.aloft(i) {
             (d.wide, d.tall) = (d.wide * WINGSPAN, d.tall * WINGSPAN);
         }
@@ -100,6 +104,12 @@ impl Sim {
         }
         let stunned = u.stun > 0.0;
         let here = u.pos;
+        u.cooldown -= DT;
+        u.balk -= DT;
+        u.gait -= DT; // on wings: seconds he still climbs away from what stopped him
+        if u.rung > airborne::FOOT * 0.5 {
+            return self.stride(i, u, terrain, out);
+        }
         if u.rung > 0.0 {
             return self.grounded(i, u, terrain, out);
         }
@@ -107,6 +117,10 @@ impl Sim {
             u.target = self.coarse.nearest(1 - u.team as usize, here[0], here[2], LOOK, 0.5, |o, d| {
                 (!(d > 100.0 && terrain.hides(o.x, o.z)) && !self.veiled(&u, o.id as usize)).then_some(d * if DEFS[o.kind as usize].ranged { 0.5 } else { 1.0 })
             });
+            // Nobody near and no flag to go to: after the last of them, however far.
+            if u.target == NONE && (self.tick + i as u32) % 10 == 0 && self.game.as_ref().is_none_or(|m| m.flags.is_empty() || u.squad == NONE) {
+                u.target = self.coarse.nearest(1 - u.team as usize, here[0], here[2], terrain.size, 1.0, |_, d| Some(d));
+            }
         }
         let floor = terrain.cover(here[0], here[2]);
         let mut want = [0.0f32; 3];
@@ -128,13 +142,27 @@ impl Sim {
             });
         } else {
             let air = self.units.get(u.target as usize).is_some() && self.aloft(u.target as usize);
-            let mark = self.units.get(u.target as usize).map(|t| [t.pos[0], t.pos[1] + 0.6 * DEFS[t.kind as usize].tall, t.pos[2]]);
+            let mark = self.units.get(u.target as usize).filter(|t| t.alive).map(|t| [t.pos[0], t.pos[1] + 0.6 * DEFS[t.kind as usize].tall, t.pos[2]]);
             let goal = mark.or_else(|| {
                 let m = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty())?;
                 let f = m.flags[m.squads[u.squad as usize].goal].pos;
                 Some([f.0, terrain.height(f.0, f.1), f.1])
             });
-            if let Some(p) = goal {
+            // A flag to be had below: down to it, unless one on wings is near or too many stand there.
+            let land = self.prize(&u).filter(|f| u.balk <= 0.0 && !air && !self.beset(u.team, &[f.0, terrain.height(f.0, f.1), f.1]));
+            if let Some(f) = land {
+                let (dx, dz) = (f.0 - here[0], f.1 - here[2]);
+                let l = dx.hypot(dz).max(0.1);
+                let v = if l > 3.0 { PACE * (l / 12.0).clamp(0.3, 1.0) } else { 0.0 };
+                let level = if l > 9.0 { self.ridge(terrain, &here, [dx, dz]) + 4.0 } else { terrain.height(here[0], here[2]) };
+                want = [dx / l * v, ((level - here[1]) * 1.5).clamp(-7.0, 7.0), dz / l * v];
+                u.yaw = turn(u.yaw, dx.atan2(dz), 4.0 * DT);
+                if l < FLAG_RADIUS * 0.8 && self.touchdown(terrain, &here) {
+                    (u.rung, u.fly, u.vel, u.anim, u.anim_t) = (airborne::FOOT, 0.0, [0.0; 2], ANIM_IDLE, 0.0);
+                    u.pos[1] = terrain.height(here[0], here[2]);
+                    return u;
+                }
+            } else if let Some(p) = goal {
                 let (dx, dz) = (p[0] - here[0], p[2] - here[2]);
                 let l = dx.hypot(dz).max(0.1);
                 if mark.is_some() && u.spell <= 0.0 && u.chill <= 0.0 && l < 24.0 && l > 5.0 {
@@ -157,14 +185,30 @@ impl Sim {
                     want = [v[0] * PACE, 0.0, v[1] * PACE];
                 }
             }
-            let top = floor.max(terrain.cover(here[0] + u.vel[0], here[2] + u.vel[1]));
+            // One on wings within arm's length he strikes with his weapon.
+            if air && !stunned && u.cooldown <= 0.0 {
+                let t = &self.units[u.target as usize];
+                let reach = self.breadth(i) + def.range;
+                if dist2(&t.pos, &here) + (t.pos[1] - here[1]).powi(2) < reach * reach {
+                    (u.cooldown, u.anim, u.anim_t) = (def.interval, ANIM_ATTACK + u.seed as u8 % 4, 0.0);
+                    out.events.push(Event { what: What::Swing, pos: here, a: FLYER as f32, b: 0.0 });
+                    out.acts.push((i as u32, men::Act::Hit(u.target, def.damage, here)));
+                }
+            }
+            let top = floor.max(self.ridge(terrain, &here, [want[0], want[2]]));
             // Against one in the air he flies at its height.
             let level = mark.filter(|_| air).map_or(top + HIGH + 5.0 * luck, |m| (m[1] - 0.6 * DEFS[FLYER as usize].tall).max(top + 0.5));
             // He rises only as fast as he goes ahead, and low down he always goes ahead.
             if level - here[1] > 3.0 && want[0].hypot(want[2]) < PACE * 0.8 {
                 (want[0], want[2]) = (u.yaw.sin() * PACE, u.yaw.cos() * PACE);
             }
-            want[1] = ((level - here[1]) * 1.2).clamp(-7.0, 1.0 + 0.6 * u.vel[0].hypot(u.vel[1]));
+            if land.is_none() {
+                want[1] = ((level - here[1]) * 1.2).clamp(-7.0, 1.0 + 0.6 * u.vel[0].hypot(u.vel[1]));
+            }
+            if u.gait > 0.0 {
+                want[1] = 8.0;
+            }
+            self.inward(&here, &mut want);
         }
         if u.slow > 0.0 && u.pass <= 0.0 {
             want = want.map(|w| w * 0.5);
@@ -176,7 +220,16 @@ impl Sim {
             u.fly += (want[1] - u.fly) * grip * DT;
         }
         let end = terrain.size - 3.0;
-        u.pos = self.fly(terrain, here, [(u.vel[0] + u.shove[0]) * DT, u.fly * DT, (u.vel[1] + u.shove[1]) * DT]);
+        let off = if u.pass > 0.0 { [0.0; 3] } else { self.air_push(i, &here) };
+        u.pos = self.fly(terrain, here, [(u.vel[0] + u.shove[0] + off[0]) * DT, (u.fly + off[1]) * DT, (u.vel[1] + u.shove[1] + off[2]) * DT]);
+        // Stopped by masonry: up and over it. Under a vault or an arch, where he cannot rise either: back.
+        let (meant, got) = (u.vel[0].hypot(u.vel[1]) * DT, (u.pos[0] - here[0]).hypot(u.pos[2] - here[2]));
+        if meant > 0.15 && got < meant * 0.3 && u.pass <= 0.0 {
+            if u.gait > 0.0 && u.pos[1] - here[1] < 0.05 {
+                (u.vel, u.yaw) = (u.vel.map(|v| -v), u.yaw + std::f32::consts::PI);
+            }
+            u.gait = 1.0;
+        }
         (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
         // Over whatever stands there, though never up into rock; near the ground he glides out of the dive.
         let low = terrain.cover(u.pos[0], u.pos[2]) + 0.5;
@@ -209,7 +262,6 @@ impl Sim {
     fn grounded(&self, me: usize, mut u: Unit, terrain: &Terrain, out: &mut men::Out) -> Unit {
         let def = self.defs[u.team as usize][FLYER as usize];
         u.rung -= DT;
-        u.cooldown -= DT;
         if u.stun <= 0.0 && u.cooldown <= 0.0 {
             if let Some(t) = self.units.get(u.target as usize).filter(|t| t.alive && t.team != u.team && dist2(&t.pos, &u.pos) < def.range * def.range) {
                 u.yaw = (t.pos[0] - u.pos[0]).atan2(t.pos[2] - u.pos[2]);

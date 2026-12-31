@@ -3,7 +3,7 @@ class_name Sounds extends Node3D
 const EFFECT := {"swing": "Blade swing", "steel": "Steel hit", "flesh": "Body hit", "block": "Shield hit", "bow": "Bow shot", "arrow": "Arrow hit", "step": "Step grass",
 	"plate": "Step armour", "armour": "Armour hit", "fall": "Body fall", "draw": "Sword draw", "horn": "Battle horn", "flag": "Flag captured",
 	"hoof": "Hoof", "neigh": "Ghost horse", "wave": "Shockwave", "blast": "Fire burst", "cast": "Fire throw", "bone": "Bone hit", "bark": "Bark hit", "horn_elf": "Elven horn", "horn_necropolis": "Horn of the dead"}
-const UNIT := ["H-U01", "H-U02", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U03", "H-U03", "H-U05", "H-U05", "H-U05", "H-U05", "H-U01", "H-U01", "H-U05", "H-U05", "H-U09", "H-U01", "H-U01"]
+const UNIT := UnitData.SOUND
 const FADE := 4.0 # between moods and pieces
 const HOLD := 20.0 # a mood lasts at least this long
 const CALM := 6.0 # and a new one must have been wanted this long, except a fight
@@ -32,6 +32,7 @@ var _on := 0
 var _part := [0.0, 0.0] # share of each of the two players in the fade
 var _state := ""
 var _held := HOLD
+var hush := 0.0 # 0 to 1: his eyes are on a few enemies near, the noise further off is a little quieter
 var stand := false # a last stand is on: the tensest music
 var _wish := "" # the mood wanted now, and since when
 var _since := 0.0
@@ -62,7 +63,7 @@ func _ready() -> void:
 		"danger": [r + "-T12", r + "-T11"], "triumph": [r + "-T13", r + "-T10"], "hero": [FOLDER[races[1]] + "-T12", FOLDER[races[1]] + "-T11"]}
 	var cues: JSON = load("res://assets/shared/cues.json"); if cues: _cues = cues.data
 	_mix()
-	night = get_parent().get("options") is Dictionary and get_parent().options.get("weather", "") in WeatherPresets.DARK # dusk and night
+	night = get_parent().get("options") is Dictionary and WeatherPresets.night_at(get_parent().options.get("hour", 12.0) if get_parent().options.get("hour", -1.0) >= 0.0 else WeatherPresets.default_hour(get_parent().options.get("weather", "W01"))) > .5 # dusk and night
 	for list: Array in _music.values(): list.assign(list.filter(func(id: String) -> bool: return ResourceLoader.exists(Assets.sound(id))))
 	var sim: BattleSim = get_parent().get("sim")
 	if sim: _forts = sim.castles()
@@ -135,7 +136,7 @@ func own(set_name: String, db := 0.0, pitch := 1.0) -> void:
 
 ## `kind` is the unit kind, plus 100 for the enemy.
 func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
-	var u: String = FOLDER[races[kind / 100]] + UNIT[clampi(kind % 100, 0, 20)].substr(1)
+	var u: String = FOLDER[races[kind / 100]] + UNIT[clampi(kind % 100, 0, UnitData.COUNT - 1)].substr(1)
 	# One soldier in four is a woman; everyone keeps his own pitch.
 	var list: Array = _voices.get("%s/%s/%s" % [u, "woman" if who % 4 == 0 else "man", mood], _voices.get("%s/man/%s" % [u, mood], []))
 	if list.is_empty() and not u.begins_with("H"): list = _voices.get("H%s/man/%s" % [u.substr(1), mood], []) # not recorded yet
@@ -143,6 +144,7 @@ func say(pos: Vector3, kind: int, who: int, mood: String, db := 0.0) -> void:
 
 func _play(pos: Vector3, id: String, db: float, pitch: float, bus: String) -> void:
 	if ear and pos.distance_to(ear.global_position) > 110: return
+	if ear and pos.distance_to(ear.global_position) > 14.0: db -= 3.0 * hush
 	for p in _free:
 		if not p.playing:
 			p.stream = _stream(id); p.position = pos; p.volume_db = db; p.pitch_scale = pitch; p.bus = bus; p.play(); return

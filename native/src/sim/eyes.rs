@@ -44,6 +44,11 @@ pub struct Eyes {
 }
 
 impl Eyes {
+    /// The plots in which enemies were seen just now.
+    pub(super) fn fresh(&self, now: u32) -> impl Iterator<Item = usize> + '_ {
+        self.sights.iter().filter(move |s| s.seen + 60 > now).map(|s| s.plot as usize)
+    }
+
     /// Enemies known to be near a place.
     pub fn near(&self, p: (f32, f32), r: f32) -> u32 {
         self.plots(p, r).map(|s| s.1).sum::<f32>() as u32
@@ -150,11 +155,11 @@ impl Sim {
             }
         };
         for p in own.values() {
-            each((p[0], p[2]), view, &|o, to| { let d = off((p[0], p[2]), to); d < view.min(shown(o, to) * 1.5) && (d < 30.0 || self.overland(*p, to)) });
+            each((p[0], p[2]), view, &|o, to| { let d = off((p[0], p[2]), to); d < view.min(shown(o, to) * (1.5 - 0.5 * self.light.dark)) && (d < 30.0 || self.overland(*p, to)) });
         }
         for p in self.places.iter().filter(|p| p.kind == places::WATCH && p.owner == team as i8) {
             let far = places::LOOKOUT.min(self.murk() * 2.0);
-            each((p.pos[0], p.pos[2]), far, &|o, to| off((p.pos[0], p.pos[2]), to) < far.min(shown(o, to) * 2.0) && self.watched(team as u8, to.0, to.1));
+            each((p.pos[0], p.pos[2]), far, &|o, to| off((p.pos[0], p.pos[2]), to) < far.min(shown(o, to) * (2.0 - self.light.dark)) && self.watched(team as u8, to.0, to.1));
         }
         let keep = MEMORY[self.wits(team) - 1] * 30;
         eyes.sights.retain(|s| eyes.looked[s.plot as usize] != now && s.seen + keep > now);

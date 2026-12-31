@@ -1,0 +1,12 @@
+# The peoples, in the order of the race numbers of the simulation. Read by scripts/units.py.
+[[race]]
+key = "human"
+letter = "H"
+
+[[race]]
+key = "elf"
+letter = "E"
+
+[[race]]
+key = "necropolis"
+letter = "N"

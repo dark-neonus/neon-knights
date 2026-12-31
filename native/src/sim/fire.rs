@@ -31,8 +31,8 @@ const CATCH: f32 = 0.05;
 const GRASS_HARM: f32 = 3.0;
 const GRASS_CATCH: f32 = 0.05;
 /// How far their light reaches for the rules.
-const PATCH_LIGHT: f32 = 8.0;
-const TREE_LIGHT: f32 = 16.0;
+const PATCH_LIGHT: f32 = 22.0;
+const TREE_LIGHT: f32 = 36.0;
 
 /// One thing that burns on the field.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]

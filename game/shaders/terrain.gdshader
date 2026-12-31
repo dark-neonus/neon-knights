@@ -6,6 +6,8 @@ uniform float splash = 0.0;
 uniform float drift = 0.0; // snow or sand blown along the ground
 uniform vec3 drift_tint = vec3(0.88, 0.91, 0.96);
 uniform float mud = 0.0; // the ground after rain
+uniform float snow_line = 105.0; // height of lasting snow on the mountains
+uniform float glints = 1.0; // sparkles of snow near by; off at the lowest quality
 // Flat grid chunks lifted by the height map. UV.x = 1 marks skirts that hide cracks between detail levels.
 varying vec3 pos;
 
@@ -24,7 +26,15 @@ void fragment() {
 #endif
 	vec2 p = pos.xz;
 	float y = pos.y;
-	vec3 n = ground_normal(p);
+	// Beyond the field the mountains are shaded facet by facet: hard ridges, and cheaper than four height readings.
+	vec3 n;
+	if (p.x > 0.0 && p.y > 0.0 && p.x < map_size && p.y < map_size) {
+		n = ground_normal(p);
+	} else {
+		n = normalize(cross(dFdy(pos), dFdx(pos)));
+		n *= n.y < 0.0 ? -1.0 : 1.0;
+		if (n.y < 0.12) n = ground_normal(p); // skirts between detail levels
+	}
 	float a = texture(noise_map, p / 190.0).r;
 	float b = texture(noise_map, p / 31.0).g;
 	float c = texture(noise_map, p / 6.1).b;
@@ -45,7 +55,15 @@ void fragment() {
 	vec2 qx = dFdx(q);
 	vec2 qy = dFdy(q);
 
-	vec3 col = meadow(a, b, c, mask.g) * (0.62 + 0.76 * turf.b);
+	vec3 kinds = texture(noise_map, turned(p) / 93.0).rgb;
+	// The same turf again, larger and turned: where the two change places nothing repeats.
+	turf = mix(turf, texture(ground_tex, vec3(turned(p) / 8.3, 0.0)), smoothstep(0.42, 0.58, b * 0.6 + d * 0.4));
+	vec3 col = meadow(a, b, c, mask.g, kinds) * (0.62 + 0.76 * turf.b);
+	// Thin places where soil and small stones show through, and dark moss in the lush ones.
+	float bald = smoothstep(0.53, 0.60, c * 0.45 + d * 0.25 + kinds.b * 0.30) * (1.0 - 0.6 * mask.g);
+	col = mix(col, mix(earth_low, earth_high, d) * (0.45 + 1.1 * soil.b), bald * 0.55);
+	float mossy = smoothstep(0.54, 0.62, c * 0.35 + e * 0.15 + kinds.r * 0.50) * (1.0 - bald);
+	col = mix(col, grass_low * vec3(0.62, 0.88, 0.60) * (0.7 + 0.6 * d), mossy * 0.45);
 
 	float dead = deadness(p, (b - 0.5) * 0.45 + (c - 0.5) * 0.15);
 	if (dead > 0.0) {
@@ -70,7 +88,11 @@ void fragment() {
 	earth = mix(earth, vec3(0.072, 0.064, 0.070) * (0.7 + 0.6 * c), dead * 0.93);
 	float path = smoothstep(0.34, 0.5, worn + (0.5 - turf.a) * 0.22) * used;
 	if (close > 0.0) {
-		if (path < 1.0) near_ground(tint, fine, q, qx, qy, 0.0, 1.0);
+		if (path < 1.0) {
+			near_ground(tint, fine, q, qx, qy, 0.0, 1.0);
+			near_ground(tint, fine, turned(q) * 0.62, turned(qx) * 0.62, turned(qy) * 0.62, 0.0, smoothstep(0.40, 0.60, b * 0.5 + c * 0.5));
+			if (bald > 0.02) near_ground(tint, fine, turned(q) * 0.9, turned(qx) * 0.9, turned(qy) * 0.9, kinds.g > 0.5 ? 2.0 : 1.0, bald * 0.85);
+		}
 		if (dead > 0.02) near_ground(tint, fine, q * 0.7, qx * 0.7, qy * 0.7, 5.0, dead);
 		if (path > 0.0) {
 			near_ground(tint, fine, q, qx, qy, 1.0, path);
@@ -94,6 +116,8 @@ void fragment() {
 	if (slope > 0.0) {
 		vec3 bare = mix(earth_low, mix(earth_high, rock_high, 0.55), smoothstep(0.3, 0.7, b * 0.4 + c * 0.6)) * (0.35 + 1.3 * soil.b);
 		bare = mix(bare, vec3(dot(bare, vec3(0.3))), dead * 0.9);
+		// Scree: pale broken stone in the fans below the cliffs.
+		bare = mix(bare, mix(rock_low, rock_high, 0.35 + 0.6 * smoothstep(0.3, 0.7, e)) * (0.6 + 0.8 * d), smoothstep(0.42, 0.62, c * 0.6 + b * 0.4) * smoothstep(9.0, 30.0, y) * (1.0 - dead) * 0.8);
 		col = mix(col, bare, slope * 0.85);
 		bend = mix(bend, (soil.xy - 0.5) * 1.6, slope);
 		if (close > 0.0) near_ground(tint, fine, q * 0.8, qx * 0.8, qy * 0.8, 2.0, slope);
@@ -114,7 +138,13 @@ void fragment() {
 		float rib = texture(noise_map, vec2((side.x > side.y ? p.y : p.x) / 34.0, y / 260.0)).g;
 		vec3 rock = mix(rock_low, rock_high, clamp(0.55 * smoothstep(0.34, 0.62, band) + 0.55 * smoothstep(0.35, 0.65, rib), 0.0, 1.0));
 		rock *= (0.25 + 1.5 * st.b) * (0.45 + 1.1 * big.b) * mix(0.55, 1.0, smoothstep(0.05, 0.35, st.a));
-		rock = mix(rock, grass_low * 1.1, 0.55 * smoothstep(0.52, 0.64, up + (big.a - 0.5) * 0.25)); // moss
+		// Beds of harder and softer stone, each with a shadow under its lip.
+		float bed = fract(warp / 11.0 + rib * 0.6);
+		rock *= (0.90 + 0.18 * smoothstep(0.35, 0.55, bed)) * mix(0.80, 1.0, smoothstep(0.0, 0.16, bed));
+		// Green low down, bare and paler higher up.
+		float height = smoothstep(30.0, 110.0, y + (a - 0.5) * 40.0);
+		rock = mix(rock, mix(rock, vec3(dot(rock, vec3(0.33))), 0.45) * 1.2, height);
+		rock = mix(rock, grass_low * 1.1, 0.55 * smoothstep(0.52, 0.64, up + (big.a - 0.5) * 0.25) * (1.0 - height)); // moss
 		rock = mix(rock, rock * vec3(0.30, 0.29, 0.33), dead);
 		rock = mix(rock, rock * vec3(0.75, 1.0, 1.05), elf * 0.7);
 		col = mix(col, rock, cliff);
@@ -127,6 +157,10 @@ void fragment() {
 			fine_lean = mix(fine_lean, side.x > side.y ? vec3(0.0, fine.y, fine.x) : vec3(fine.x, fine.y, 0.0), cliff);
 		}
 	}
+
+	// Old snow on the high crests: it lies on the gentler faces and in streaks down the gullies.
+	float cap = smoothstep(snow_line, snow_line + 30.0, y + (a - 0.5) * 50.0 + (c - 0.5) * 16.0) * smoothstep(0.42, 0.66, up + (soil.b - 0.5) * 0.5) * (1.0 - dead);
+	col = mix(col, vec3(0.62, 0.66, 0.74) * (0.88 + 0.24 * d), cap);
 
 	if (close > 0.0) {
 		col *= mix(vec3(1.0), tint.rgb * mix(0.55, 1.12, smoothstep(0.0, 0.55, tint.a)), close);
@@ -188,4 +222,9 @@ void fragment() {
 	float near = smoothstep(260.0, 40.0, length(VERTEX)) * (1.0 - 0.7 * white);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + lean * near), 0.0)).xyz);
 	LIT(SPECULAR, 0.0, vec3(0.0));
+	if (glints > 0.0 && white > 0.5 && damp < 0.1) { // a few grains that catch the sun, within some metres
+		vec3 cell = vec3(floor(p * 22.0), floor(dot(VIEW, VIEW_MATRIX[0].xyz) * 9.0 + dot(VIEW, VIEW_MATRIX[1].xyz) * 7.0));
+		float h = fract(sin(dot(cell.xy, vec2(12.9898, 78.233))) * 43758.5453);
+		lit_glint = step(0.994, h) * step(0.35, fract(h * 91.7 + cell.z * 0.37)) * smoothstep(14.0, 3.0, length(VERTEX)) * white * 0.45;
+	}
 }

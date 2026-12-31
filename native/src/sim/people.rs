@@ -1,13 +1,16 @@
-//! The people of the castles: they work at their places, run to the keep when enemies come, and a few of them fight, badly.
+//! The people of the castles: they work at their places and run from enemies. They never march
+//! nor attack; only one who is hit and cannot get away strikes back.
 use super::*;
 
 /// Peasant man and woman.
 const FOLK: [u8; 2] = [14, 15];
 /// Most people of one castle.
 const MOST: usize = 44;
-/// Metres at which they run from an enemy, and at which the brave ones strike.
+/// Metres at which they run from an enemy.
 const FRIGHT: f32 = 38.0;
-const BRAVE: f32 = 9.0;
+/// One who was hit and has an enemy within so many metres strikes back, for so many seconds.
+pub(super) const CORNERED: f32 = 2.5;
+pub(super) const ANGRY: f32 = 3.0;
 
 /// Lives in the castle and is no soldier: he counts for no flag, no gate, no victory.
 pub fn civil(u: &Unit) -> bool {
@@ -35,18 +38,20 @@ impl Sim {
 
     /// One of the people after this tick. None: he fights like a soldier.
     pub(super) fn folk(&self, i: usize, u: &Unit, terrain: &Terrain) -> Option<Unit> {
-        if (self.tick + i as u32) % 12 != 0 && u.fear <= 0.0 && u.hunt == NONE && u.anim >= ANIM_WORK {
+        if (self.tick + i as u32) % 12 != 0 && u.fear <= 0.0 && u.hunt == NONE && u.anim >= ANIM_WORK && u.flash <= 0.0 && u.bow <= 0.0 {
             return Some(*u); // at work
         }
         let mut u = *u;
-        if (self.tick + i as u32) % 12 == 0 {
+        if (self.tick + i as u32) % 12 == 0 || u.bow > 0.0 { // beaten he looks all the time
             u.hunt = self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], FRIGHT, 1.0, |o, d| ((o.y - u.pos[1]).abs() < 9.0).then_some(d));
         }
         let foe = self.units.get(u.hunt as usize).filter(|t| t.alive && t.team != u.team);
-        if foe.is_some_and(|t| u.seed % 4 == 0 && dist2(&t.pos, &u.pos) < BRAVE * BRAVE) && u.fear <= 0.0 {
+        // `bow` here: seconds he is still ready to defend himself.
+        if (u.bow > 0.0 || u.strike >= 0.0) && u.fear <= 0.0 && foe.is_some_and(|t| dist2(&t.pos, &u.pos) < CORNERED * CORNERED) {
             return None;
         }
         (u.target, u.strike) = (NONE, -1.0);
+        u.bow -= DT;
         u.stun -= DT;
         let p = terrain.works.places.get(u.mark as usize);
         let mut want = [0.0f32; 2];
@@ -94,5 +99,54 @@ impl Sim {
             (u.anim, u.anim_t) = (anim, (u.seed % 100) as f32 * 0.03);
         }
         Some(u)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field(far: f32) -> (Sim, usize, usize) {
+        let m = crate::land::world::Map::of("L01", 5, [0; 2]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.spawn(0, 0, 60.0, 60.0, 0.0); // unit 0 is the player and never thinks
+        let c = (s.terrain.size * 0.5, s.terrain.size * 0.5);
+        let a = s.spawn(0, PEASANT, c.0, c.1, 0.0) as usize;
+        s.units[a].mark = NONE;
+        let b = s.spawn(1, 0, c.0, c.1 + far, 0.0) as usize;
+        (s, a, b)
+    }
+
+    #[test]
+    fn a_peasant_runs_and_does_not_strike() {
+        let (mut s, a, b) = field(6.0);
+        let at = s.units[b].pos;
+        for _ in 0..90 {
+            let u = &mut s.units[b];
+            (u.pos, u.hp, u.stun) = (at, 1e7, 9.0);
+            s.step();
+            s.events.clear();
+        }
+        assert!(dist2(&s.units[a].pos, &at) > 144.0);
+        assert_eq!(s.units[b].hp, 1e7);
+    }
+
+    #[test]
+    fn a_hit_and_cornered_peasant_strikes_back() {
+        let (mut s, a, b) = field(1.4);
+        let mut struck = false;
+        for _ in 0..300 {
+            let p = s.units[a].pos;
+            let u = &mut s.units[b];
+            (u.pos, u.hp, u.stun) = ([p[0], p[1], p[2] + 1.4], 1e6, 9.0);
+            s.units[a].hp = 1e6;
+            if s.tick % 30 == 0 {
+                s.hurt(a, 5.0, None, b as u32);
+            }
+            s.step();
+            s.events.clear();
+            struck |= s.units[b].hp < 1e6;
+        }
+        assert!(struck);
     }
 }

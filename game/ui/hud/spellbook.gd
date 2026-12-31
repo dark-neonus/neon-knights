@@ -14,6 +14,30 @@ const HUB := 150. # the middle of the wheel
 const HOLD := .1 # seconds before the wheel opens, so that a tap does not flash it
 const SLOW := .1 # speed of the battle while it is open
 const DEAD := 12. # pixels round the centre that choose nothing yet
+const CARD := 420. # width of the card that explains the spell pointed at, at the left edge, clear of the middle of the view
+## The card: skill -> one plain sentence, then the numbers of native/src/sim/magic.rs (name, value). "%d" is damage, grown by the ranks.
+const TOLD := {
+	3: ["You jump ahead and land with a shockwave.", [["Jump", "16 m"], ["Shockwave", "8 m round"], ["Damage", "%d"]]],
+	4: ["A crack runs ahead, throws men up and breaks gates.", [["Length", "34 m"], ["Damage", "%d"], ["Broken ground slows", "12 s"]]],
+	5: ["You grow huge, hit harder and are hard to hurt.", [["Lasts", "15 s"], ["Your blows", "x1.8"], ["Harm taken", "half"], ["Heals at once", "50%"]]],
+	6: ["Fallen comrades rise round a banner and hold that place.", [["Soldiers", "8"], ["Stay", "35 s"], ["Reach", "25 m"]]],
+	10: ["Lightning jumps from enemy to enemy ahead of you.", [["Damage", "%d, less each jump"], ["Enemies", "up to 10"], ["Reach", "45 m"]]],
+	11: ["Everyone near you freezes where they stand.", [["Radius", "14 m"], ["Frozen", "4.5 s"], ["Damage", "30"]]],
+	12: ["Burning rocks fall where you look and break walls too.", [["Rocks", "15"], ["Damage", "%d each"], ["Area", "12 m round"], ["Falls for", "4 s"], ["Reach", "75 m"]]],
+	13: ["A whirlwind goes where you look and throws men into the air.", [["Lasts", "8 s"], ["Radius", "8 m"], ["Damage", "55 at its heart"]]],
+	16: ["Ghostly bowmen appear where you look and shoot from there.", [["Bowmen", "8"], ["Stay", "30 s"], ["Reach", "60 m"]]],
+	17: ["The ground turns to swamp and holds men and horses fast.", [["Radius", "12 m"], ["Lasts", "14 s"], ["Reach", "50 m"]]],
+	18: ["A wall of thorns stops men and arrows, and stings.", [["Length", "16 m"], ["Lasts", "18 s"], ["Damage", "18 a second"]]],
+	19: ["Ghost riders burst out behind you and ride over everybody.", [["Horsemen", "10"], ["Ride for", "5.5 s"]]],
+	20: ["A great guardian comes and follows you.", [["Stays", "40 s"]]],
+	23: ["You are further on in an instant.", [["Distance", "20 m"]]],
+	24: ["You tear life out of the enemies around you.", [["Enemies", "up to 8"], ["Radius", "15 m"], ["Damage", "45 each"], ["You heal", "16 each"]]],
+	25: ["Images of you fight on while you cannot be seen.", [["Images", "3"], ["They last", "14 s"], ["Unseen", "6 s"]]],
+	26: ["Black fog that nobody can see or shoot through.", [["Radius", "18 m"], ["Lasts", "18 s"], ["Reach", "60 m"]]],
+	27: ["Fallen soldiers near you get up and fight for you.", [["Soldiers", "up to 12"], ["Stay", "35 s"]]],
+	29: ["Light mends you and the comrades beside you.", [["You", "45% over 3 s"], ["Comrades", "25%"], ["Radius", "10 m"]]],
+	30: ["You walk, run and fly much faster.", [["Speed", "x2"], ["Lasts", "6 s"]]],
+}
 var race := "human"
 var skin := {}
 var on := false ## the player is a hero and lives
@@ -42,7 +66,7 @@ func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; texture_filter = TEXT
 func skill_at(k: int) -> int: return Skills.slots[k] if k >= 0 and k < Skills.PLACES else -1
 func _wait(i: int) -> float: var n := Skills.order(i); return waits[n] if n < waits.size() else 0.
 func _paid(i: int) -> bool: return Settings.cheats or mana >= Skills.ACTIVE[i][1]
-func ready_for(i: int) -> bool: return _paid(i) and _wait(i) <= 0. and (not flying or i == Skills.HASTE) and not cannot
+func ready_for(i: int) -> bool: return _paid(i) and _wait(i) <= 0. and (not flying or i != 3) and not cannot # on wings all but the leap (3), which needs ground
 
 
 ## The filled places, in the order of the types and within a type as Skills.TYPES lists them.
@@ -282,6 +306,7 @@ func _wheel(c: Vector2, a: float) -> void:
 		draw_polyline(_arc(c, (RADIUS + 40.) * grow, from, to), Color(tone, .9 * a), 7., true)
 		var at := c + mid * (RADIUS + 62.) * grow + Vector2(0, 9 + mid.y * 6.)
 		Kit.text(self, Kit.title, at, Skills.TYPES[type][0], 27, Color(tone.lightened(.25), a), Kit.LEFT if mid.x > .35 else Kit.RIGHT if mid.x < -.35 else Kit.CENTER, 7)
+	if pick >= 0: _card(c, a)
 	draw_circle(c, (HUB - 8.) * grow, Color(.04, .03, .035, .8 * a)); draw_arc(c, (HUB - 8.) * grow, 0, TAU, 72, Color(accent, a), 4., true)
 	if pick < 0:
 		Kit.text(self, Kit.title, c + Vector2(0, -4), "Spells", 34, Color(skin.light, a), Kit.CENTER, 5)
@@ -293,6 +318,38 @@ func _wheel(c: Vector2, a: float) -> void:
 	Kit.text(self, Kit.bold, c + Vector2(0, high * .5 + 18), "%d mana" % Skills.ACTIVE[i][1], 26, Color(Color(.62, .76, 1) if _paid(i) else Color(1, .45, .4), a), Kit.CENTER, 4)
 	var w := _wait(i)
 	Kit.text(self, Kit.bold, c + Vector2(0, high * .5 + 50), "ready again in %d s" % ceili(w * Skills.ACTIVE[i][0]) if w > .02 else "wait %d s after use" % ceili(Skills.ACTIVE[i][0]), 21, Color(Color(1, .7, .5) if w > .02 else Kit.DIM, a), Kit.CENTER, 4)
+
+
+## Damage of a spell with the ranks the hero has: fire and lightning grow with Embers, the leap with Sharp Steel.
+static func damage_of(i: int) -> int:
+	var base: float = {3: 320., 4: 105., 10: 170., 12: 150.}.get(i, 0.)
+	var rank := 0
+	var k := 7 if i in [10, 12] else 0 if i == 3 else -1
+	if k >= 0 and k < Skills.ranks.size(): rank = Skills.ranks[k]
+	return roundi(base * (1. + (.12 if k == 7 else .10) * rank))
+
+
+## [name, sentence, [[what, number]...]] of a spell, its mana and wait last.
+static func told(i: int) -> Array:
+	var t: Array = TOLD[i]
+	var rows: Array = (t[1] as Array).map(func(r: Array) -> Array: return [r[0], (r[1] as String).replace("%d", str(damage_of(i)))])
+	rows.append_array([["Mana", str(Skills.ACTIVE[i][1])], ["Wait", "%d s" % ceili(Skills.ACTIVE[i][0])]])
+	return [Skills.ALL[i][1], t[0], rows]
+
+
+func _card(c: Vector2, a: float) -> void:
+	if not TOLD.has(pick): return
+	var t := told(pick); var x := 28.; var inside := CARD - 44.
+	var head := Kit.body.get_multiline_string_size(t[1], Kit.LEFT, inside, 25).y
+	var box := Rect2(x, 0, CARD, 92. + head + (t[2] as Array).size() * 34.); box.position.y = c.y - box.size.y * .5
+	draw_rect(box, Color(.04, .03, .035, .9 * a)); draw_rect(box, Color(skin.accent, .8 * a), false, 2.)
+	Kit.text(self, Kit.title, box.position + Vector2(22, 46), t[0], 33, Color(_tone(pick).lightened(.25), a), Kit.LEFT, 4)
+	draw_multiline_string(Kit.body, box.position + Vector2(22, 86), t[1], Kit.LEFT, inside, 25, -1, Color(skin.light, a))
+	var y := box.position.y + 90. + head
+	for row: Array in t[2]:
+		y += 34.
+		Kit.text(self, Kit.body, Vector2(x + 22, y - 6), row[0], 23, Color(Kit.DIM, a), Kit.LEFT, 0)
+		Kit.text(self, Kit.bold, Vector2(x + CARD - 22, y - 6), row[1], 24, Color(skin.light, a), Kit.RIGHT, 0)
 
 
 func _picture(i: int, p: Vector2, side: float, a: float) -> void:

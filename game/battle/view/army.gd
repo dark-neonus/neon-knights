@@ -1,6 +1,6 @@
 class_name Army extends Node3D
 ## Draws every soldier, arrow and flag of a running BattleSim.
-const KINDS := 21 # of the simulation, see sim/mod.rs
+const KINDS := UnitData.COUNT # of the simulation, see sim/mod.rs
 const TEAMS := [Color(.10, .33, .85), Color(.78, .10, .10), Color(.75, .73, .68)] # own, enemy, nobody
 ## Glow of each kind, by the number in its id: the same kinds in all three peoples have lamps to be seen by at night
 ## (lamps.gd gives them real light too); on all others eyes, arrows and candles only rest faintly. Giants have their own.
@@ -39,9 +39,9 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 			var id := lib.id_of(kind if kind < KINDS else 12 if kind == KINDS else folk)
 			if kind != KINDS: lib.set_clips(sim, team, kind, id)
 			else: lib.set_bow_clips(sim, team, kind)
-			for lod in 6: # four to look at; the shadows are cast by the next coarser one
+			for lod in 6: # four to look at; the shadows are cast by meshes two levels coarser than the man is drawn with
 				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-				var fine := lod if lod < 4 else lod - 3
+				var fine := lod if lod < 4 else lod - 2
 				mm.mesh = lib.mesh(id, fine) if kind < KINDS else lib.with_bow(fine) if kind == KINDS else lib.with_tool(id, tool, fine)
 				sim.set_mesh(team, kind, lod, mm); _show(mm, lib.look(id), lod > 3, size, glow_of(id))
 	_arrows.transform_format = MultiMesh.TRANSFORM_3D

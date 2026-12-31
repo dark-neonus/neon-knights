@@ -1,4 +1,5 @@
 //! Siege engines: catapult, trebuchet and battering ram, their crews and what they throw.
+use super::field_engines::{FIELD, FIELD_SLOW};
 use super::*;
 
 pub const CATAPULT: u8 = 0;
@@ -53,19 +54,34 @@ pub struct Engine {
     /// Hands at work this tick.
     pub hands: u8,
     aim: [f32; 3],
+    /// A catapult of the open field that is going forward, see sim/field_engines.rs.
+    #[serde(default)]
+    pub roll: bool,
 }
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub struct Stone {
     pub pos: [f32; 3],
     pub prev: [f32; 3],
-    vel: [f32; 3],
-    kind: u8,
+    pub(super) vel: [f32; 3],
+    pub(super) kind: u8,
     pub team: u8,
     by: u32,
 }
 
+#[cfg(test)]
+impl Stone {
+    /// A catapult's stone on its way.
+    pub(super) fn thrown(pos: [f32; 3], vel: [f32; 3], team: u8) -> Stone {
+        Stone { pos, prev: pos, vel, team, by: NONE, ..Default::default() }
+    }
+}
+
 impl Engine {
+    pub(super) fn new(kind: u8, team: u8, castle: u8, pos: [f32; 3], yaw: f32) -> Engine {
+        Engine { kind, team, castle, pos, yaw, hp: MAKES[kind as usize].hp, wait: 3.0, fired: 9.0, rolled: 0.0, shot: [0.0; 2], by: NONE, hands: 0, aim: [0.0; 3], roll: false }
+    }
+
     fn make(&self) -> &'static Make {
         &MAKES[self.kind as usize]
     }
@@ -132,7 +148,7 @@ impl Sim {
                     [[0.0, 0.0], [3.0, 0.0], [-3.0, 0.0], [0.0, 3.0], [0.0, -3.0]].iter().all(|m| !t.is_blocked(q[0] + m[0], q[1] + m[1]) && (t.height(q[0] + m[0], q[1] + m[1]) - h).abs() < 1.5)
                 });
                 let Some(q) = spot else { continue };
-                self.engines.push(Engine { kind, team, castle: c as u8, pos: [q[0], t.height(q[0], q[1]), q[1]], yaw, hp: MAKES[kind as usize].hp, wait: 3.0, fired: 9.0, rolled: 0.0, shot: [0.0; 2], by: NONE, hands: 0, aim: [0.0; 3] });
+                self.engines.push(Engine::new(kind, team, c as u8, [q[0], t.height(q[0], q[1]), q[1]], yaw));
             }
         }
     }
@@ -170,7 +186,7 @@ impl Sim {
 
     /// Nothing is left for it to do.
     fn idle(&self, e: &Engine) -> bool {
-        self.owners[e.castle as usize] == e.team || e.kind == RAM && self.gate_of(e).is_none()
+        e.castle != FIELD && self.owners[e.castle as usize] == e.team || e.kind == RAM && self.gate_of(e).is_none()
     }
 
     /// The gate a ram goes for: the closest of those outside that still hold.
@@ -194,6 +210,9 @@ impl Sim {
 
     /// What the bots shoot at: the wall nearest to the gate, and after some breaches the thick of the enemy.
     fn mark(&mut self, e: &Engine) -> Option<[f32; 3]> {
+        if e.castle == FIELD {
+            return self.mass_mark(e);
+        }
         let w = self.terrain.works.clone();
         let make = e.make();
         let mine = |p: &[f32; 3]| dist2(p, &e.pos) < make.range * make.range && dist2(p, &e.pos) > 900.0;
@@ -230,7 +249,7 @@ impl Sim {
         let e = &mut self.engines[k];
         let hands = e.hands.max(1) as f32;
         (e.fired, e.shot, e.by) = (0.0, [steep, speed], by);
-        e.wait = e.make().reload * if hands >= 2.0 { 1.0 } else { 1.4 };
+        e.wait = e.make().reload * if hands >= 2.0 { 1.0 } else { 1.4 } * if e.castle == FIELD { FIELD_SLOW } else { 1.0 };
         let (pos, kind) = (e.pos, e.kind);
         self.tell(What::Engine, pos, kind as f32, 1.0);
     }
@@ -336,6 +355,9 @@ impl Sim {
                 }
                 self.player.strike = false;
             } else {
+                if e.castle == FIELD {
+                    self.roll_up(&mut e);
+                }
                 if e.hands > 0 && e.wait < 3.5 && e.fired > 2.0 {
                     if e.aim == [0.0; 3] || (self.tick + k as u32) % 90 == 0 {
                         e.aim = self.mark(&e).unwrap_or([0.0; 3]);

@@ -25,7 +25,7 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    fn level(&self, x: f32) -> f32 {
+    pub(crate) fn level(&self, x: f32) -> f32 {
         let t = ((x - self.x.0) / (self.x.1 - self.x.0)).clamp(0.0, 1.0);
         self.y.0 + (self.y.1 - self.y.0) * t + self.arch * 4.0 * t * (1.0 - t)
     }
@@ -122,6 +122,8 @@ pub struct Wild {
     pub falls: Vec<Fall>,
     /// Per cell: high grass.
     pub grass: Vec<bool>,
+    /// The spans of every bridge: what is left of them, and which have fallen.
+    pub(super) spans: Vec<super::spans::Spans>,
 }
 
 /// What a soldier can climb: men, men on horses, beasts.
@@ -263,7 +265,8 @@ impl Terrain {
             Some(k) => *k as usize - 1,
         };
         if let Some(b) = w.bridges.get(k) {
-            return if (b.x.0..=b.x.1).contains(&x) && (b.z.0..=b.z.1).contains(&z) { b.level(x).max(h) } else { h };
+            return if !(b.x.0..=b.x.1).contains(&x) || !(b.z.0..=b.z.1).contains(&z) { h }
+                else if !self.span_down(k, x) { b.level(x).max(h) } else if self.span_dammed(k, x) { self.rubble(k, x, h) } else { h };
         }
         let k = k - w.bridges.len();
         if let Some(v) = w.caves.get(k) {
@@ -300,6 +303,7 @@ impl Terrain {
             }
         }
         self.wild.lot = lot;
+        self.raise_spans();
     }
 
     /// (blocked for men, bits of the classes that cannot stand there) for a cell with something wild in or beside it. None: only the slope counts.
@@ -316,8 +320,11 @@ impl Terrain {
             return side.then_some((true, 7));
         }
         let k = k - 1;
-        if k < w.bridges.len() {
-            return Some((false, 0));
+        if let Some(b) = w.bridges.get(k) {
+            // The gap of a fallen span, where it was over water or a drop.
+            let h = self.height(x, z);
+            let gap = self.span_down(k, x) && !self.span_dammed(k, x) && (h < WATER || b.level(x) - h > 0.9);
+            return Some((gap, if gap { 7 } else { 0 }));
         }
         let k = k - w.bridges.len();
         if let Some(v) = w.caves.get(k) {

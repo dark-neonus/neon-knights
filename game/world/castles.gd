@@ -17,18 +17,23 @@ var _walls := {} # number of the piece -> {places: [[MultiMesh, place in it]], i
 var _state := PackedFloat32Array()
 var _next := 0.0
 var _ladders: Array[Node3D] = []
+var _lit: Array[OmniLight3D] = [] # the lamps of the great buildings
 var _gates := {} # number -> {view, hinges, open, whole}
 
 ## Lights inside the great buildings: place, colour, reach.
 const LAMPS := {
-	"N": [[Vector3(0, 6, 1), 16.0], [Vector3(0, 10, -12.5), 24.0], [Vector3(-22, 5, -13), 16.0], [Vector3(22, 5, -13), 16.0], [Vector3(6, 22, -15), 17.0], [Vector3(-12, 27, -15), 14.0], [Vector3(-6, 35, -16), 15.0], [Vector3(-13, 52, -17), 13.0]],
-	"H": [[Vector3(0, 5, 17), 14.0], [Vector3(0, 10, 4), 20.0], [Vector3(0, 9, -9), 18.0], [Vector3(0, 22, -2.8), 15.0], [Vector3(8, 6, -2.8), 13.0], [Vector3(-8, 6, -2.8), 13.0], [Vector3(8.9, 14, 9), 11.0], [Vector3(-8.9, 14, 9), 11.0]],
-	"E": [[Vector3(0, 6, 18), 20.0], [Vector3(14, 90, 0), 18.0], [Vector3(-14, 90, 0), 18.0], [Vector3(0, 36, 18), 18.0]]}
+	"N": [[Vector3(0, 6, 1), 34.0], [Vector3(0, 10, -12.5), 48.0], [Vector3(-22, 5, -13), 34.0], [Vector3(22, 5, -13), 34.0], [Vector3(-6, 35, -16), 34.0]],
+	"H": [[Vector3(0, 5, 17), 32.0], [Vector3(0, 10, 4), 44.0], [Vector3(0, 9, -9), 40.0], [Vector3(0, 22, -2.8), 32.0]],
+	"E": [[Vector3(0, 6, 18), 44.0], [Vector3(14, 90, 0), 36.0], [Vector3(-14, 90, 0), 36.0], [Vector3(0, 36, 18), 36.0]]}
 const GLOW := {"N": Color(1, .42, .22), "H": Color(1, .74, .42), "E": Color(1, .80, .45)}
+
+## By day the wide lamps are turned down, so that sunlit walls keep their colour.
+func night(share: float) -> void:
+	for o in _lit: o.light_energy = o.get_meta("power") * lerpf(.4, 1.0, clampf(share, 0.0, 1.0))
 
 func _lamps(race: String, p: Dictionary) -> void:
 	for l: Array in LAMPS[race]:
-		var o := OmniLight3D.new(); o.light_color = GLOW[race]; o.light_energy = 4.0 if race == "N" else 2.2; o.omni_range = l[1]; o.omni_attenuation = .8; o.light_specular = .2
+		var o := OmniLight3D.new(); o.light_color = GLOW[race]; o.light_energy = 3.0 if race == "N" else 1.6; o.set_meta("power", o.light_energy); _lit.append(o); o.omni_range = l[1]; o.omni_attenuation = .8; o.light_specular = .2
 		o.distance_fade_enabled = true; o.distance_fade_begin = 90; o.distance_fade_length = 40
 		o.position = p.pos + Basis(Vector3.UP, deg_to_rad(p.yaw)) * (l[0] * p.scale); add_child(o)
 
@@ -45,7 +50,7 @@ func build(sim: BattleSim, races: Array) -> void:
 		var key := [id, p.team, Vector2i(floori(p.pos.x / QUARTER), floori(p.pos.z / QUARTER))]
 		if not quarters.has(key): quarters[key] = []
 		quarters[key].append([number, p])
-		if p.id in ["B01", "B02", "B11", "B12"] or p.id in ["B13", "B14"] and not id.begins_with("N"): _walls[number] = {places = [], id = id, p = p, view = null}
+		if not p.id in ["D14", "D15", "D16"]: _walls[number] = {places = [], id = id, p = p, view = null, gone = false}
 	var known := {} # the player walks on what he sees
 	for key: Array in quarters:
 		var id: String = key[0]; var all: Array = quarters[key]
@@ -111,20 +116,27 @@ func weather(wet: float, snow: float) -> void:
 		if CastleView._mats.has(r):
 			CastleView._mats[r].set_shader_parameter("wet", wet); CastleView._mats[r].set_shader_parameter("snow", snow)
 
-## Walls that crack and fall. What had fallen before the battle was loaded lies there at once.
+## Everything that cracks and falls. What had fallen before the battle was loaded lies there at once.
 func _break() -> void:
 	var now := _sim.walls()
 	if now == _state: return
 	for k: int in _walls:
 		var w: Dictionary = _walls[k]; var old: float = _state[k] if _state else 1.0
-		if now[k] >= .65 or now[k] == old: continue
+		if now[k] >= .65 or now[k] == old or w.gone: continue
 		if not w.view:
 			var v := CastleView.new(); v.team = COLOURS[w.p.team]; v.position = w.p.pos; v.rotation_degrees.y = w.p.yaw; add_child(v)
-			v.add_piece(w.id, Vector3.ZERO); v.pieces[0].node.scale = w.p.scale; v.set_state(0, "damaged"); w.view = v
+			v.add_piece(w.id, Vector3.ZERO); v.pieces[0].node.scale = w.p.scale; w.view = v
+			if v.has_state(0, "damaged"): v.set_state(0, "damaged")
+			else: v.scar(0) # no cracked model: the piece turns darker
 			for q: Array in w.places: q[0].set_instance_transform(q[1], Transform3D(Basis.from_scale(Vector3.ONE * .0001), Vector3(0, -500, 0)))
 		if now[k] <= 0.0:
-			if _state: w.view.shatter(0, w.p.pos + Basis(Vector3.UP, deg_to_rad(w.p.yaw)) * Vector3(0, 6, 7), 10.0)
-			else: w.view.set_state(0, "rubble")
+			w.gone = true
+			var from: Vector3 = w.p.pos + Basis(Vector3.UP, deg_to_rad(w.p.yaw)) * Vector3(0, 6, 7)
+			if w.view.has_state(0, "rubble"):
+				if _state: w.view.shatter(0, from, 10.0)
+				else: w.view.set_state(0, "rubble")
+			else:
+				w.view.crumble(0, _sim.height(w.p.pos.x, w.p.pos.z), _state.size() > 0)
 	_state = now
 
 func _lean() -> void:

@@ -107,8 +107,10 @@ impl Map {
             let ends = step(182.0, 192.0, u.abs()) * (1.0 - step(125.0, 150.0, v.abs() + 8.0 * rough));
             let gorge = 1.0 - step(22.0, 30.0, v.abs());
             let mut y = mix(rock, 5.0 + 1.2 * rough, ends.max(gorge));
-            if u.abs() < 200.0 && v < -30.0 && v > -62.0 {
-                y = 5.0 + 17.0 * ((192.0 - u.abs()) / 70.0).clamp(0.0, 1.0);
+            // The ledge ends in a cliff straight over the bottom: no rock between them, whoever stands there looks and shoots down.
+            if u.abs() < 200.0 && v < -22.0 && v > -62.0 {
+                let ledge = 5.0 + 17.0 * ((192.0 - u.abs()) / 70.0).clamp(0.0, 1.0);
+                y = mix(5.0 + 1.2 * rough, ledge, step(22.0, 29.0 + 1.5 * rough, -v));
             }
             mix(y, 70.0, step(0.92, 1.0, rim(u, v, 320.0)))
         })
@@ -117,7 +119,8 @@ impl Map {
     /// Shallow water nearly everywhere, with dry islands and a net of narrow paths.
     pub(super) fn drowned_marsh(seed: u32) -> Self {
         let bases = [(-480.0, 0.0), (480.0, 0.0)];
-        let nature = Nature { towers: vec![(-200.0, 150.0, 1), (200.0, -150.0, 3)], ..Default::default() };
+        // Long bridges straight towards the middle: dry feet where the others wade.
+        let nature = Nature { towers: vec![(-200.0, 150.0, 1), (200.0, -150.0, 3)], spans: vec![(-180.0, 0.0, 52.0), (180.0, 0.0, 52.0)], lanes: 3, ..Default::default() };
         Self::build(1280.0, bases, vec![(0.0, 0.0), (-60.0, -330.0), (60.0, 330.0)], vec![], nature, seed, |u, v| {
             let water = -0.65 + 0.3 * even(u, v, 45.0, 2, seed ^ 3);
             let isle = step(0.10, 0.19, even(u, v, 85.0, 3, seed));

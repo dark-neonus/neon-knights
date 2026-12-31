@@ -108,6 +108,8 @@ impl Sim {
     }
 
     pub(super) fn step_beasts(&mut self, terrain: &Terrain) {
+        let beasts = &self.beasts;
+        self.tread.retain(|i, _| beasts.contains(i));
         for b in self.beasts.clone() {
             if self.units[b as usize].alive && b != self.player.id && self.wear(b as usize) {
                 self.step_beast(b as usize, terrain);
@@ -166,7 +168,8 @@ impl Sim {
                     Act::Crumble => self.crumble(i as usize),
                     Act::Quake => {
                         // The great hammer shakes the ground.
-                        let at = [u.pos[0] + u.yaw.sin() * 2.2, u.pos[1], u.pos[2] + u.yaw.cos() * 2.2];
+                        let far = 2.2 * def.scale / DEFS[u.kind as usize].scale;
+                        let at = [u.pos[0] + u.yaw.sin() * far, u.pos[1], u.pos[2] + u.yaw.cos() * far];
                         self.tell(What::Wave, at, QUAKE, 0.5);
                         self.burst(at, QUAKE, def.damage, u.team, i, None);
                     }
@@ -242,6 +245,9 @@ impl Sim {
             if let Some(u) = self.folk(i, &u, terrain) {
                 return u;
             }
+            if u.target == NONE {
+                u.target = self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], people::CORNERED, 1.0, |_, d| Some(d));
+            }
         }
         let mut dice = Dice::new(self.rng, self.tick, i);
         let mut acts = vec![];
@@ -253,6 +259,7 @@ impl Sim {
         u.guard -= DT;
         u.spell -= DT;
         u.bow -= DT;
+        u.duck -= DT;
         // A rider who runs onto a pike stops short.
         if matches!(u.kind, RIDER | MOUNTED) && u.stun <= 0.0 {
             if let Some(p) = self.piked(&u) {
@@ -330,7 +337,7 @@ impl Sim {
             let far = if !settled { 10.0 } else if def.ranged { reach * HIGH } else { self.notice(sight) };
             // On the walls a man looks all round.
             let wary = def.ranged && u.deck != NONE || squad.is_some_and(|s| s.fire > self.tick);
-            u.target = self.find_target(&u, far, !def.ranged, wing, wary, &[]);
+            u.target = self.find_target(i, &u, far, !def.ranged, wing, wary, &[]);
             let mut open = u.target == NONE || self.sees(terrain, &u, &self.units[u.target as usize], &def, u.kind);
             // Told to, bowmen all shoot at what the hero looks at.
             if let Some(s) = squad.filter(|s| def.ranged && s.bid == groups::VOLLEY) {
@@ -343,7 +350,7 @@ impl Sim {
                 // The nearest is hidden: perhaps one who stands elsewhere is not. From a wall he tries harder.
                 let mut hidden = vec![self.units[u.target as usize].pos];
                 while !open && hidden.len() <= if u.deck != NONE { 10 } else { 1 } {
-                    let other = self.find_target(&u, far, false, wing, wary, &hidden);
+                    let other = self.find_target(i, &u, far, false, wing, wary, &hidden);
                     if other == NONE {
                         break;
                     }
@@ -355,7 +362,7 @@ impl Sim {
             }
             // Better one with no tree in the way; if all stand in the woods, he shoots into them all the same.
             if open && def.ranged && u.target != NONE && !self.wood_free(&u, &self.units[u.target as usize], &def) {
-                let other = self.find_target(&u, far, false, wing, wary, &[self.units[u.target as usize].pos]);
+                let other = self.find_target(i, &u, far, false, wing, wary, &[self.units[u.target as usize].pos]);
                 if other != NONE && self.wood_free(&u, &self.units[other as usize], &def) && self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
                     u.target = other;
                 }
@@ -386,6 +393,8 @@ impl Sim {
         } else if lost {
             u.target = NONE;
         }
+        // The daring push through to the bowmen, see sim/bold.rs.
+        let push = if stunned || waver || ride.is_some() { None } else { self.breakthrough(i, &mut u) };
 
         let over = if !self.owners.is_empty() && self.game.is_some() && u.squad != NONE && u.post == NONE && u.mount == 0 && u.crew == 0 && (u.target == NONE || self.ladders.iter().any(|l| dist2(&self.spot(l).foot, &u.pos) < 16.0)) && !def.ranged && u.stun <= 0.0 && u.strike < 0.0 { self.storm(&u, i, out) } else { None };
         let duty = if u.crew != 0 { self.duty(&u) } else { None };
@@ -401,7 +410,7 @@ impl Sim {
             let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
             let far = (dx * dx + dz * dz).sqrt().max(0.01);
             // Between the bodies, whatever their size.
-            let dist = if def.ranged { far } else { (gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) - (def.wide - 0.45)).max(0.01) };
+            let dist = if def.ranged { far } else { (gap(&t, &self.shape(u.target as usize), u.pos[0], u.pos[2]) - (def.wide - 0.45)).max(0.01) };
             in_range = dist <= if def.ranged { reach * (1.0 + ((u.pos[1] - t.pos[1]) * 0.015).clamp(0.0, HIGH - 1.0)) } else if u.kind == RIDER { reach + CONTACT * u.vel[0].hypot(u.vel[1]) } else { reach };
             if u.kind == RIDER {
                 want = [dx / far, dz / far]; // never stops among them
@@ -425,6 +434,7 @@ impl Sim {
             if let Some(v) = group.filter(|_| def.ranged && !leads && u.strike < 0.0 && u.cooldown > 0.3).and_then(|s| self.beside(&u, s)) {
                 want = v;
             }
+            in_range = self.make_room(i, &u, dist, far, [dx / far, dz / far], in_range, &mut want);
             if groups::bears(u.kind) && u.strike < 0.0 && !stunned {
                 if t.target == i as u32 && t.strike > CONTACT - 1.5 * DT && !DEFS[t.kind as usize].ranged && dice.roll() < 0.55 * skill.guard {
                     u.guard = u.guard.max(CONTACT + 0.15); // sees the blow coming
@@ -433,10 +443,10 @@ impl Sim {
                 }
             }
             let bid = squad.filter(|s| s.bid == groups::VOLLEY);
-            let together = !def.ranged || (leads || dist < 16.0) && bid.is_none() || bid.or(group).is_none_or(|s| self.volley(&u, s, def.interval * 1.1 + skill.react * 0.33));
+            let together = !def.ranged || (leads || dist < 16.0) && bid.is_none() || bid.or(squad.filter(|s| s.lead != 0 && !self.plain())).or(group).is_none_or(|s| self.volley(&u, s, def.interval * 1.1 + skill.react * 0.33));
             if in_range && together && !stunned && u.cooldown <= 0.0 && u.strike < 0.0 && (u.guard <= 0.0 || u.cooldown < -0.3) {
                 (u.guard, u.bow) = (0.0, 0.0);
-                u.cooldown = def.interval * (0.9 + 0.2 * dice.roll()) + skill.react * 0.33;
+                u.cooldown = def.interval * (0.9 + 0.2 * dice.roll()) * self.mage_wait(u.kind) + skill.react * 0.33;
                 u.strike = CONTACT;
                 u.anim = ANIM_ATTACK + (dice.roll() * 4.0) as u8 % 4;
                 u.anim_t = 0.0;
@@ -552,6 +562,14 @@ impl Sim {
             }
         }
 
+        // A group that falls back, waits in reserve or manoeuvres goes its own way.
+        if let Some(v) = squad.filter(|_| !stunned && duty.is_none()).and_then(|s| self.war_way(&u, s, leads)) {
+            (want, in_range) = (v, false);
+        }
+
+        if let Some(v) = push {
+            (want, in_range) = (v, false);
+        }
         // On the march and while waiting, those of one special kind keep apart. In a group their places do that.
         if u.target == NONE && !stunned && u.post == NONE && u.deck == NONE && u.crew == 0 && group.is_none() && duty.is_none() && over.is_none() && gate.is_none() && self.spread(u.kind) {
             want = self.keep_apart(&u, want);
@@ -563,7 +581,7 @@ impl Sim {
             }
             // The wall: shields up while there is an enemy to face. Others lift them when shot at.
             // Pikemen keep them up all the way at bowmen.
-            let bows = u.kind == PIKEMAN && group.is_some_and(|s| self.units.get(s.foe as usize).is_some_and(|f| DEFS[f.kind as usize].ranged));
+            let bows = u.kind == PIKEMAN && group.is_some_and(|s| self.units.get(s.foe as usize).is_some_and(|f| f.alive && DEFS[f.kind as usize].ranged));
             if groups::bears(u.kind) && (bows || group.is_some_and(|s| s.foe != NONE && s.form == groups::WALL) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
                 u.guard = u.guard.max(0.3);
             }
@@ -623,7 +641,7 @@ impl Sim {
                 let (mut best, units) = ((def.range + 0.9, NONE), &self.units);
                 self.bodies(u.pos[0], u.pos[2], def.range + 1.0, |j| {
                     let (o, l) = (&units[j], gap(&u, &def, units[j].pos[0], units[j].pos[2]));
-                    if o.alive && o.team != u.team && level(&u, o) && l - (DEFS[o.kind as usize].wide - 0.45) < best.0 {
+                    if o.alive && o.team != u.team && level(&u, o) && l - (self.defs[o.team as usize][o.kind as usize].wide - 0.45) < best.0 {
                         best = (l, j as u32);
                     }
                 });
@@ -642,7 +660,7 @@ impl Sim {
                     act(Act::Shoot(u.target));
                 } else if u.kind == 6 {
                     act(Act::Quake);
-                } else if gap(&t, &DEFS[t.kind as usize], u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (u.kind != PIKEMAN || ahead_of(&u, &t.pos) > 0.3) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
+                } else if gap(&t, &self.shape(u.target as usize), u.pos[0], u.pos[2]) < def.range + 0.6 + def.wide - 0.45 && level(&u, &t) && (u.kind != PIKEMAN || ahead_of(&u, &t.pos) > 0.3) && (skill.miss == 0.0 || dice.roll() > skill.miss) {
                     let fast = u.kind == RIDER && u.vel[0].hypot(u.vel[1]) > 0.7 * def.speed;
                     act(Act::Hit(u.target, k * if fast && u.gait >= horse::CHARGE_RUN { horse::CHARGE_BLOW } else if fast { horse::FAST_BLOW } else { 1.0 }, u.pos));
                     if u.kind == RIDER {
@@ -685,12 +703,18 @@ impl Sim {
             if u.kind == SUMMONER {
                 want = self.shy(&u, want);
             }
+            if u.duck > 0.0 {
+                want = u.away; // out from under what is falling
+            }
         }
         // Pikemen with raised shields stand shoulder to shoulder, closer than a crowd would let them.
         let room = if u.kind == PIKEMAN && u.guard > 0.0 && u.target == NONE { (groups::PIKE_GAP[self.races[u.team as usize] as usize % 3] - 0.51).max(0.1) } else { def.wide * 1.1 };
         let push = self.crowd(i, &u, room);
         let horse = horse::mounted(u.kind) && u.mount == 0;
-        let s = def.speed * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
+        let s = def.speed * squad.filter(|s| s.war.slow && u.target == NONE).map_or(1.0, |_| front::MAIN_PACE) * if u.slow > 0.0 { 0.5 } else { 1.0 } * if u.guard > 0.0 { 0.8 } else { 1.0 } * if waver { 0.65 } else { 1.0 } * self.mire(&u, false);
+        if !stunned && !in_range {
+            self.rescue(i, &mut u, want, terrain);
+        }
         let walk = if horse {
             // His body goes where it gallops: it does not turn on the spot.
             u.yaw = head;
@@ -741,14 +765,15 @@ impl Sim {
     }
 
     /// `touch`: only men he could walk up to without changing between ground and wall.
-    pub(super) fn find_target(&self, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: &[[f32; 3]]) -> u32 {
+    pub(super) fn find_target(&self, i: usize, u: &Unit, range: f32, touch: bool, wing: bool, wary: bool, but: &[[f32; 3]]) -> u32 {
         // Men on the wings go for the bows.
-        self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], range, if wing { 0.4 } else { 1.0 }, |o, d| {
+        let least = if wing || u.kind == FIRE_MAGE { 0.4 } else { 1.0 };
+        self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], range, least, |o, d| {
             // Who stands in high grass is seen only from close by.
             if d > 100.0 && self.terrain.hides(o.x, o.z) {
                 return None;
             }
-            if d > 256.0 && d > self.shows(&self.units[o.id as usize]).powi(2) {
+            if d > 64.0 && d > self.shows(&self.units[o.id as usize]).powi(2) {
                 return None;
             }
             if !wary && self.overlooks(u, o.x, o.z, d, range) || but.iter().any(|p| (o.x - p[0]).hypot(o.z - p[2]) < 11.0) {
@@ -765,7 +790,8 @@ impl Sim {
             }
             // Riders look for men in the open and keep off pikes and woods.
             let shy = if u.kind == RIDER { if o.kind == PIKEMAN { 6.0 } else if self.terrain.woody(o.x, o.z) { 3.0 } else { 1.0 } } else { 1.0 };
-            (near && !self.veiled(u, o.id as usize)).then_some(shy * if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d })
+            let d = if wing && DEFS[o.kind as usize].ranged { d * 0.4 } else { d };
+            (near && !self.veiled(u, o.id as usize)).then(|| shy * if self.plain() { d } else { self.liking(u, i, o.id as usize, o.kind, o.x, o.z, d) })
         })
     }
 }

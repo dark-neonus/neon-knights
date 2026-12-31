@@ -65,6 +65,19 @@ func _run() -> void:
 	_check("M hides the map", not b.hud.chart.visible)
 	await _press(KEY_M)
 	_check("M brings it back", b.hud.chart.mode == 1)
+	var told: Dictionary = b.hud.book.TOLD
+	_check("every spell of the wheel is explained", Skills.ACTIVE.keys().all(func(i: int) -> bool: return i == Skills.WINGS or told.has(i)))
+	if "wheel" in args: # unit=U12: the spell chooser with one spell pointed at
+		Skills.ranks.fill(1)
+		var book: Control = b.hud.book
+		book._held = true; book._time = 1.; book.pick = 12
+		await create_timer(.6, true, false, true).timeout
+		await _shot(out + "_wheel")
+		book.close()
+	Settings.map_foes = false; Settings.map_own = false
+	await create_timer(.4).timeout
+	await _shot(out + "_nomen")
+	Settings.map_foes = true; Settings.map_own = true
 	await _press(KEY_F1)
 	await create_timer(.4).timeout
 	_check("F1 opens the controls and pauses", paused and b.pause.visible and b.pause.page == "controls")

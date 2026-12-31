@@ -30,12 +30,13 @@ uniform vec3 elf_b = vec3(0.0);
 
 vec3 noise(vec2 p) { return textureLod(noise_map, p, 0.0).rgb; }
 
+#include "res://shaders/mountains.gdshaderinc"
 float ground_height(vec2 p) {
 	float y = textureLod(height_map, (p / 4.0 + 0.5) / (map_size / 4.0 + 1.0), 0.0).r;
 	// Hills go on beyond the edge of the map, rivers and sea stay open.
 	float d = length(max(abs(p - map_size * 0.5) - map_size * 0.5, 0.0));
 	if (d > 0.0) {
-		y += smoothstep(0.5, 30.0, y) * smoothstep(0.0, 160.0, d) * (15.0 + 0.05 * d + 120.0 * (noise(p / 900.0).r - 0.35) + 60.0 * (noise(p / 310.0).r - 0.5));
+		y += smoothstep(0.5, 30.0, y) * mountains(p, d);
 	}
 	return y;
 }
@@ -54,12 +55,18 @@ vec3 ground_normal(vec2 p) {
 
 vec4 ground_mask(vec2 p) { return textureLod(path_map, p / map_size, 0.0); }
 
-// a, b, c: noise at 190 m, 31 m and 6 m.
-vec3 meadow(float a, float b, float c, float woods) {
+// Where the meadow changes its kind: three noises at some 90 m, turned so that they never run along the others.
+vec2 turned(vec2 p) { return vec2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80); }
+// a, b, c: noise at 190 m, 31 m and 6 m; k: noise of the kinds: lush clover, straw, russet heath.
+vec3 meadow(float a, float b, float c, float woods, vec3 k) {
 	vec3 g = mix(grass_low, grass_high, smoothstep(0.38, 0.55, a * 0.55 + b * 0.45));
 	g = mix(g, grass_dry, smoothstep(0.52, 0.66, a * 0.6 + b * 0.4) * 0.85);
+	k += (b - 0.5) * 0.22 + (c - 0.5) * 0.10; // ragged edges
+	g = mix(g, grass_low * vec3(0.80, 0.98, 0.95), smoothstep(0.50, 0.62, k.r) * 0.75);
+	g = mix(g, grass_dry * vec3(0.88, 0.90, 0.85), smoothstep(0.52, 0.64, k.g) * 0.50);
+	g = mix(g, mix(earth_high, grass_dry, 0.35) * vec3(0.80, 0.70, 0.62), smoothstep(0.53, 0.65, k.b) * 0.42);
 	g = mix(g, grass_low * vec3(0.95, 0.75, 0.9), woods * 0.75);
-	return g * (0.86 + 0.28 * c);
+	return g * (0.80 + 0.40 * c);
 }
 
 // 1 where nothing lives any more.

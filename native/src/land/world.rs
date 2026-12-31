@@ -1,6 +1,8 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
+mod spans;
+mod crags;
 mod more;
 pub mod woods;
 use wild::{Climber, Fin, Wild};
@@ -45,6 +47,8 @@ pub struct Terrain {
     pub blocked: Vec<bool>,
     /// What a step from every cell to each of its eight neighbours costs, SHUT or OUTSIDE. All flow fields share it.
     pub paths: [Vec<u8>; 3],
+    /// Cells of the roads, see land/roads.rs.
+    pub road: Vec<bool>,
     /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
     pub trunks: Vec<Vec<[f32; 3]>>,
     /// Trunks and crowns that stop arrows, as the trees are drawn.
@@ -147,6 +151,14 @@ impl River {
         self.fords.iter().map(|f| step(55.0, 105.0, (v.abs() - f).abs())).fold(1.0, f32::min)
     }
 
+    /// A high bridge from rim to rim of the canyon at `v` and its mirror: a second way across, between the fords.
+    fn high(&self, v: f32) -> [(f32, f32, f32); 2] {
+        [v, -v].map(|v| {
+            let mid = self.side(v);
+            (mid, v, self.width * 1.35 + 20.0 + 12.0 * even(mid, v, 34.0, 3, 21))
+        })
+    }
+
     /// Bridges over all arms: middle, half length.
     fn spans(&self) -> Vec<(f32, f32, f32)> {
         let all = self.fords.iter().flat_map(|f| if *f == 0.0 { vec![0.0] } else { vec![-f, *f] });
@@ -237,7 +249,7 @@ impl Map {
                 });
             }
         });
-        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
+        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), road: vec![], trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
@@ -295,6 +307,10 @@ impl Map {
         terrain.drain(home);
         terrain.rebuild_blocked();
         castle::finish(&mut terrain);
+        terrain.crags(seed ^ 53);
+        terrain.rebuild_blocked();
+        terrain.drain(home); // the new ridges leave no hole to fall into
+        terrain.rebuild_blocked();
         // A base or flag named after a castle lies in its inner court.
         let at = |p: (f32, f32)| courts.iter().find(|k| k.0 == p).map_or((p.0 + c, p.1 + c), |k| k.1);
         let keep: Vec<_> = flats.iter().map(|f| (f.0, f.1, if f.2 > 100.0 { 330.0 } else { f.2 + 8.0 })).collect();
@@ -379,7 +395,7 @@ impl Map {
         let shift = |s: Vec<(f32, f32, f32)>| s.into_iter().map(|q| (q.0 - 240.0, q.1, q.2)).collect();
         let nature = Nature {
             fins: vec![fin((60.0, 0.0), (0.0, -side), 0.48, 62.0, 105.0, 74.0), fin((60.0, 0.0), (0.0, side), 0.48, 62.0, 105.0, 74.0), fin((-480.0, 0.0), (-240.0, -330.0), 0.5, 34.0, 70.0, 42.0)],
-            spans: shift(river.spans()),
+            spans: shift(river.spans()), // no high bridge here: the rims lead nowhere, men stood there for ever
             lanes: 5,
             towers: vec![(-500.0, 330.0, 1), (70.0, -135.0, 0), (60.0, 470.0, 2)],
             falls: [-500.0, -165.0, 165.0, 500.0].iter().enumerate().map(|(k, v)| { let s = if k % 2 == 0 { 1.0 } else { -1.0 }; ((river.side(*v) - 240.0 + 95.0 * s, *v), (-s, 0.0)) }).collect(),
@@ -417,9 +433,10 @@ impl Map {
         let (a, b) = (260.0 + 30.0 * r(4), 640.0 + 60.0 * r(5));
         let bases = [(-860.0, 0.0), (860.0, 0.0)];
         let fall = |v: f32, s: f32| [((river.side(v) + 100.0 * s, v), (-s, 0.0)), ((river.side(-v) - 100.0 * s, -v), (s, 0.0))];
+        let spans = [river.spans(), river.high(130.0).into(), river.high(495.0).into()].concat();
         let nature = Nature {
             fins: both(fin((-265.0, 0.0), (-a, -b), 0.31, 72.0, 82.0, 92.0)).into_iter().chain(both(fin((-265.0, 0.0), (-a * 0.95, b), 0.31, 72.0, 82.0, 92.0))).collect(),
-            spans: river.spans(),
+            spans,
             lanes: 5,
             towers: vec![(-235.0, 62.0, 1), (235.0, -62.0, 3), (-230.0, -430.0, 0), (230.0, 430.0, 2)],
             falls: [fall(185.0, 1.0), fall(555.0, -1.0), fall(920.0, 1.0)].concat(),
@@ -469,7 +486,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
+        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), road: vec![], trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
         t.rebuild_blocked();
         t
     }
@@ -535,6 +552,14 @@ impl Terrain {
 
     pub fn rebuild_blocked(&mut self) {
         self.find_blocked();
+        self.repath();
+    }
+
+    /// The costs of the ways anew, once the cells are known.
+    pub(super) fn repath(&mut self) {
+        if self.closed.is_empty() {
+            return;
+        }
         let t = &*self;
         self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap()));
     }
@@ -577,7 +602,11 @@ impl Terrain {
                 } else if shut(x, z) || dx * dz != 0 && (shut(x, cz) || shut(cx, z)) {
                     SHUT // never cut a blocked corner
                 } else {
-                    self.toll((z * n + x) as usize, c as usize, class).map_or(SHUT, |t| (if dx * dz != 0 { 14 } else { 10 } + t).min(253) as u8)
+                    self.toll((z * n + x) as usize, c as usize, class).map_or(SHUT, |t| {
+                        let step = if dx * dz != 0 { 14 } else { 10 };
+                        let paved = self.road.get(c as usize) == Some(&true) && self.road.get((z * n + x) as usize) == Some(&true);
+                        (if paved { step * 2 / 3 } else { step } + t).min(253) as u8
+                    })
                 });
             }
         }

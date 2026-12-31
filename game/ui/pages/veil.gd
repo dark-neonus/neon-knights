@@ -117,7 +117,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 	var sheet := _board(Rect2(at, Vector2(900, 860)))
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
-		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Camera shake", .01]]
+		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Impact", .01]]
 	var y := 112.
 	var first: Control
 	for r: Array in rows:
@@ -132,7 +132,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 			show_value.call(v)
 			Cfg.apply())
 		if not first: first = s
-		y += 43.
+		y += 40.
 	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
 	var foes := ButtonGroup.new()
 	for q in 5:
@@ -141,7 +141,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 		b.toggle_mode = true
 		b.button_group = foes
 		b.button_pressed = Cfg.difficulty == q + 1
-	y += 62.
+	y += 53.
 	sheet.write("Picture quality", Vector2(80, y + 10), 27, Kit.bold)
 	var group := ButtonGroup.new()
 	for q in 3:
@@ -149,7 +149,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = Cfg.quality == q
-	y += 62.
+	y += 53.
 	sheet.write("Whole screen", Vector2(80, y + 10), 27, Kit.bold)
 	var full := _button("token", "On" if Cfg.fullscreen else "Off", Rect2(330, y, 154, 54), Callable(), 25, sheet)
 	full.toggle_mode = true
@@ -165,7 +165,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 	old.toggled.connect(func(on: bool) -> void:
 		old.caption = "On" if on else "Off"
 		Cfg.write("old_weather", on))
-	y += 62.
+	y += 53.
 	sheet.write("Marks above soldiers", Vector2(80, y + 10), 27, Kit.bold)
 	var marks := _button("token", "On" if Cfg.marks else "Off", Rect2(370, y, 114, 54), Callable(), 25, sheet)
 	marks.toggle_mode = true
@@ -181,7 +181,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 		cheats.caption = "On" if on else "Off"
 		Cfg.write("cheats", on)
 		Skills.load())
-	y += 62.
+	y += 53.
 	sheet.write("Blood", Vector2(80, y + 10), 27, Kit.bold)
 	var blood := _button("token", "On" if Cfg.blood else "Off", Rect2(370, y, 114, 54), Callable(), 25, sheet)
 	blood.toggle_mode = true
@@ -196,7 +196,7 @@ func _settings(at: Vector2, back: Callable) -> void:
 	frames.pressed.connect(func() -> void:
 		Cfg.write("frames", (Cfg.frames + 1) % 3)
 		frames.caption = LIMITS[Cfg.frames])
-	y += 62.
+	y += 53.
 	sheet.write("Running with Shift", Vector2(80, y + 10), 27, Kit.bold)
 	var run := _button("token", "Switch" if Cfg.run_toggle else "Hold", Rect2(370, y, 114, 54), Callable(), 22, sheet)
 	run.tooltip_text = "Switch: press once to run, again to walk. Hold: run while it is held"
@@ -210,6 +210,21 @@ func _settings(at: Vector2, back: Callable) -> void:
 	news.toggled.connect(func(on: bool) -> void:
 		news.caption = "On" if on else "Off"
 		Cfg.write("updates", on))
+	y += 53.
+	sheet.write("Focus on enemies", Vector2(80, y + 10), 27, Kit.bold)
+	var focus := _button("token", "On" if Cfg.focus else "Off", Rect2(370, y, 114, 54), Callable(), 25, sheet)
+	focus.tooltip_text = "The picture leans a little towards the enemies you look at"
+	focus.toggle_mode = true
+	focus.button_pressed = Cfg.focus
+	focus.toggled.connect(func(on: bool) -> void:
+		focus.caption = "On" if on else "Off"
+		Cfg.write("focus", on))
+	y += 53.
+	sheet.write("Soldiers on the map", Vector2(80, y + 10), 27, Kit.bold)
+	for r: Array in [["map_foes", "Enemies", 370], ["map_own", "Ours", 565]]:
+		var t: Button = load("res://ui/pages/setup/tick.gd").make(race, r[1], Cfg.read(r[0]), 180)
+		_put(t, Vector2(r[2], y + 4), sheet)
+		t.toggled.connect(func(on: bool) -> void: Cfg.write(r[0], on))
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)
 	sheet.tree_exiting.connect(Cfg.save)
 	_focus(first)

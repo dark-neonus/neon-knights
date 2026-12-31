@@ -23,7 +23,8 @@ func run(args: Array) -> void:
 		print("BEAST %s lamps at %.2f" % [race, WorldView.firelight]); get_tree().quit(); return
 	p = b.sim.beast_at(0); b.sim.put_player(p.x + side.x * 4.5, p.y, p.z + side.y * 4.5); await _wait(.1); await _shot(out, race + "_near")
 	await _press(16, .6); var s: Dictionary = b.sim.player_state(1); var high: float = s.pos.y - b.sim.height(s.pos.x, s.pos.z)
-	print("BEAST %s rides %.1f m high, at hand %d" % [race, high, s.at_hand]); if s.at_hand != 5 or high < 7: bad += 1
+	print("BEAST %s rides %.1f m high, at hand %d" % [race, high, s.at_hand]); if not s.reins or s.at_hand != 10 or high < 7: bad += 1; print("BEAST not at the reins")
+	await _press(64, .2); b.bot.keys = 0; if b.sim.player_state(1).at_hand != 5: bad += 1; print("BEAST reins not let go")
 	b.player.pitch = -.25; await _wait(1.5); await _shot(out, race + "_back")
 	b.bot.walk = Vector2(0, -1); await _wait(1.2); b.bot.walk = Vector2.ZERO; b.player.pitch = -.1; await _shot(out, race + "_riders")
 	# Up the ladder to the lookout, two pictures from there, and down again.
@@ -33,8 +34,14 @@ func run(args: Array) -> void:
 	print("BEAST %s lookout %.1f m over the deck" % [race, high - lib.meta.units["%s-U11" % lib.letter].deck[1] * 15.0 / 7.0]); if s.perch < 1.0: bad += 1; print("BEAST not up")
 	b.player.pitch = 0.0; await _wait(.8); await _shot(out, race + "_top")
 	b.player.pitch = -.75; await _wait(.4); await _shot(out, race + "_down")
-	if not await _seat_to(Vector2(t[2], t[3] + t[5] - .35), 3): bad += 1; print("BEAST no way down")
-	await _press(4, .1); b.bot.keys = 0; await _wait(1.4); if b.sim.player_state(1).perch > 0.0: bad += 1; print("BEAST not down")
+	# From the lookout E goes on to the next station: the reins, by way of a basket where there are baskets.
+	for n in 3:
+		var hand: int = b.sim.player_state(1).at_hand
+		if hand == 5 or hand == 10: break
+		if not hand in [9, 11]: bad += 1; print("BEAST no way down, at hand %d" % hand); break
+		await _press(16, .1); b.bot.keys = 0; await _wait(1.4)
+	s = b.sim.player_state(1); if s.perch > 0.0 or not s.reins: bad += 1; print("BEAST not down")
+	await _press(64, .2); b.bot.keys = 0
 	var bk: Array = lib.meta.units["%s-U11" % lib.letter].get("basket", []).map(func(v): return v * 15.0 / 7.0)
 	if bk: bad += await _baskets(out, race, bk)
 	await _seat_to(Vector2(0, t[1] + 4.0), 5)

@@ -10,8 +10,11 @@ global uniform vec4 world_clouds; // moved by (metres), 1 / metres of one repeat
 varying float cloud;
 varying vec4 lit_back; // light from behind; a: rim
 varying float lit_f0; // shine of things that are not metal
+global uniform vec3 ground_bounce; // sunlight thrown back by the ground, or the blue of shadows on snow
+varying vec3 lit_up; // the sky's direction in the view
+varying float lit_glint; // a tiny dry sparkle of snow
 
-#define LIT(spec, rim, back) lit_back = vec4(back, rim); lit_f0 = 0.16 * (spec) * (spec)
+#define LIT(spec, rim, back) lit_back = vec4(back, rim); lit_f0 = 0.16 * (spec) * (spec); lit_up = VIEW_MATRIX[1].xyz; lit_glint = 0.0
 
 float cloud_over(vec3 w) { return textureLod(cloud_map, (w.xz - world_clouds.xy) * world_clouds.z, 0.0).r * world_clouds.w; }
 
@@ -19,6 +22,10 @@ void light() {
 	float a = LIGHT_IS_DIRECTIONAL ? ATTENUATION * (1.0 - cloud) : ATTENUATION;
 	float nl = dot(NORMAL, LIGHT);
 	float d = clamp(nl, 0.0, 1.0) / PI;
+	if (LIGHT_IS_DIRECTIONAL) { // fills only what the sun does not reach, more from below
+		DIFFUSE_LIGHT += LIGHT_COLOR * ground_bounce * ((1.0 - a * clamp(nl * 2.0, 0.0, 1.0)) * (0.6 - 0.4 * dot(NORMAL, lit_up)) / PI);
+		SPECULAR_LIGHT += LIGHT_COLOR * (a * lit_glint);
+	}
 	DIFFUSE_LIGHT += LIGHT_COLOR * a * (d + (vec3(1.0 / PI) - d) * lit_back.rgb);
 	float nv = max(dot(NORMAL, VIEW), 0.001);
 	if (lit_back.a > 0.0) DIFFUSE_LIGHT += LIGHT_COLOR * a * lit_back.a * pow(1.0 - min(nv, 1.0), (1.0 - ROUGHNESS) * 16.0) * mix(vec3(1.0), ALBEDO, 0.6) / PI;

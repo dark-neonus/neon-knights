@@ -8,7 +8,7 @@ const DARK: f32 = 0.5;
 /// One man in so many of the plain foot (swordsmen, legionaries) carries one.
 const ONE_IN: u32 = 12;
 /// Metres a torch lights for the rules, and how bright it is there, 0 to 1.
-pub(super) const REACH: f32 = 6.0;
+pub(super) const REACH: f32 = 18.0;
 pub(super) const GLARE: f32 = 0.7;
 /// Seconds a placed torch burns, and in rain, snow or storm; over the last `FADE` it dies away.
 const LIFE: f32 = 180.0;
@@ -24,6 +24,8 @@ const BAND: u32 = 5;
 const SAFE: f32 = 25.0;
 const EACH: usize = 3;
 const ABOUT: f32 = 16.0;
+/// Seconds until the player may stick another one into the ground.
+pub const PLAYER_WAIT: f32 = 30.0;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -32,6 +34,8 @@ pub struct Torch {
     /// Share of its life still in it.
     pub left: f32,
     squad: u32,
+    /// Whose colour it burns in.
+    pub team: u8,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -40,6 +44,8 @@ pub struct Torches {
     pub placed: VecDeque<Torch>,
     /// Snow or storm; rain is known to the simulation itself.
     pub wet: bool,
+    /// Seconds until the player has a new torch.
+    pub wait: f32,
     /// Looks in a row at which each squad stood.
     stood: Vec<u8>,
 }
@@ -76,7 +82,7 @@ impl Sim {
         held.chain(self.torches.placed.iter().map(|t| (t.pos, self.flame_of(t)))).collect()
     }
 
-    /// For the picture, within `reach` of `at`: place of the foot, yaw, strength, and 1 if a man holds it.
+    /// For the picture, within `reach` of `at`: place of the foot, yaw, strength, 1 if a man holds it, team.
     pub fn torches(&self, at: [f32; 3], reach: f32, f: f32) -> Vec<f32> {
         let near = |p: &[f32; 3]| (p[0] - at[0]).powi(2) + (p[2] - at[2]).powi(2) < reach * reach;
         let mut out = vec![];
@@ -86,16 +92,40 @@ impl Sim {
         for (i, u) in self.units.iter().enumerate() {
             if near(&u.pos) && self.carries(i) {
                 let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
-                out.extend([l(0), l(1), l(2), u.yaw, 1.0, 1.0]);
+                out.extend([l(0), l(1), l(2), u.yaw, 1.0, 1.0, u.team as f32]);
             }
         }
         for t in self.torches.placed.iter().filter(|t| near(&t.pos)) {
-            out.extend([t.pos[0], t.pos[1], t.pos[2], 0.0, self.flame_of(t), 0.0]);
+            out.extend([t.pos[0], t.pos[1], t.pos[2], 0.0, self.flame_of(t), 0.0, t.team as f32]);
         }
         out
     }
 
+    /// The player sticks a torch into the ground before his feet. By night only, on firm ground, and not twice within `PLAYER_WAIT`.
+    pub fn player_torch(&mut self) -> bool {
+        let Some(u) = self.units.get(self.player.id as usize).filter(|u| u.alive && u.mount == 0 && u.ladder == 0) else { return false };
+        if self.light.dark <= DARK || self.torches.wait > 0.0 || self.player.air > 0.0 {
+            return false;
+        }
+        let (x, z) = (u.pos[0] + u.yaw.sin() * 1.3, u.pos[2] + u.yaw.cos() * 1.3);
+        // On walls and floors, and with rock before him, it stands where he stands.
+        let open = u.deck == NONE && !self.terrain.is_blocked(x, z) && (self.terrain.height(x, z) - u.pos[1]).abs() < 1.2;
+        let pos = if open { [x, self.terrain.height(x, z), z] } else { u.pos };
+        let (squad, team) = (u.squad, u.team);
+        self.stick(Torch { pos, left: 1.0, squad, team });
+        self.torches.wait = PLAYER_WAIT;
+        true
+    }
+
+    fn stick(&mut self, t: Torch) {
+        self.torches.placed.push_back(t);
+        while self.torches.placed.len() > MOST {
+            self.torches.placed.pop_front();
+        }
+    }
+
     pub(super) fn step_torches(&mut self) {
+        self.torches.wait = (self.torches.wait - DT).max(0.0);
         if self.tick % 10 == 0 {
             let burnt = 10.0 * DT / self.torch_life();
             self.torches.placed.iter_mut().for_each(|t| t.left -= burnt);
@@ -125,18 +155,15 @@ impl Sim {
                 continue;
             }
             let a = k as f32 * 2.4 + have as f32 * 2.1;
-            self.place_torch(c[0] + a.sin() * 4.5, c[1] + a.cos() * 4.5, k as u32);
+            self.place_torch(c[0] + a.sin() * 4.5, c[1] + a.cos() * 4.5, k as u32, team);
         }
     }
 
-    pub(super) fn place_torch(&mut self, x: f32, z: f32, squad: u32) {
+    pub(super) fn place_torch(&mut self, x: f32, z: f32, squad: u32, team: u8) {
         if self.terrain.is_blocked(x, z) {
             return;
         }
-        self.torches.placed.push_back(Torch { pos: [x, self.terrain.height(x, z), z], left: 1.0, squad });
-        while self.torches.placed.len() > MOST {
-            self.torches.placed.pop_front();
-        }
+        self.stick(Torch { pos: [x, self.terrain.height(x, z), z], left: 1.0, squad, team });
     }
 }
 
@@ -150,7 +177,7 @@ fn a_placed_torch_burns_out() {
     for (wet, life) in [(false, LIFE), (true, WET_LIFE)] {
         s.torches.wet = wet;
         s.torches.placed.clear();
-        s.place_torch(x, z, 0);
+        s.place_torch(x, z, 0, 0);
         assert!(s.torches.placed.len() == 1);
         let mut ticks = 0;
         while !s.torches.placed.is_empty() {
@@ -161,7 +188,26 @@ fn a_placed_torch_burns_out() {
         assert!((ticks as f32 * DT - life).abs() < 1.0, "burnt {} s, not {life}", ticks as f32 * DT);
     }
     for _ in 0..200 {
-        s.place_torch(x, z, 0);
+        s.place_torch(x, z, 0, 0);
     }
     assert!(s.torches.placed.len() == MOST);
+}
+
+#[cfg(test)]
+#[test]
+fn the_player_sticks_a_torch_every_half_minute() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let (x, z) = m.bases[0];
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.player.id = s.spawn(1, 0, x, z, 0.0);
+    assert!(!s.player_torch(), "not by day");
+    s.set_dark(1.0);
+    assert!(s.player_torch() && !s.player_torch(), "one, then he has to wait");
+    let t = &s.torches.placed[0];
+    assert!(t.team == 1 && (t.pos[0] - x).hypot(t.pos[2] - z) < 1.5);
+    for _ in 0..(PLAYER_WAIT / DT) as u32 + 2 {
+        s.tick += 1;
+        s.step_torches();
+    }
+    assert!(s.player_torch() && s.torches.placed.len() == 2);
 }

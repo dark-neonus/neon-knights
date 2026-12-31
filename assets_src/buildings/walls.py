@@ -10,6 +10,7 @@ import towers as TW
 
 H = 15.0
 FACE = 4.25  # outer side of the battlements
+BREAST = H + .5  # top of the breastwork; the castles stretch the walls by a third to a half: with the teeth it must stay under a man's eyes (1.64 m)
 
 
 def rest(kind, hp, size, bites, stump=1.6, piece=9, **k):
@@ -19,8 +20,8 @@ def rest(kind, hp, size, bites, stump=1.6, piece=9, **k):
 def section(foot):
     """Cross-section (z, y) with the strip of every edge. Extra rows near the ground and under the battlements carry the baked shade."""
     batter = by(.9, 1.3, .7)
-    p = [(-4.0, foot, "big"), (4.0 + batter * (1 + max(0, -foot - 1) * .05), foot, "big"), (4.0 + batter * .8, .5, "big"), (4.0 + batter * .4, 2.2, "trim"), (3.86, 2.6, "stone"), (3.8, 7.5, "stone"), (3.8, 12.4, "stone"), (3.8, 13.7, "trim"), (FACE, 14.5, "stone"), (FACE, 16.05, "trim"),
-         (3.15, 16.05, "stone"), (3.15, H, "floor"), (-3.65, H, "trim"), (-3.65, H + .2, "trim"), (-4.1, H + .2, "trim"), (-4.1, 14.5, "trim"), (-3.9, 14.3, "stone"), (-3.9, 12.6, "stone"), (-3.9, 6, "stone"), (-3.9, 1.6, "big"), (-4.0, .4, "big")]
+    p = [(-4.0, foot, "big"), (4.0 + batter * (1 + max(0, -foot - 1) * .05), foot, "big"), (4.0 + batter * .8, .5, "big"), (4.0 + batter * .4, 2.2, "trim"), (3.86, 2.6, "stone"), (3.8, 7.5, "stone"), (3.8, 12.4, "stone"), (3.8, 13.7, "trim"), (FACE, 14.5, "stone"), (FACE, BREAST, "trim"),
+         (3.15, BREAST, "stone"), (3.15, H, "floor"), (-3.65, H, "trim"), (-3.65, H + .2, "trim"), (-4.1, H + .2, "trim"), (-4.1, 14.5, "trim"), (-3.9, 14.3, "stone"), (-3.9, 12.6, "stone"), (-3.9, 6, "stone"), (-3.9, 1.6, "big"), (-4.0, .4, "big")]
     return [(a, b) for a, b, _ in p], [s for *_, s in p]
 
 
@@ -33,20 +34,21 @@ def body(x0, x1, foot=-1.5):
     return Part(v, f, s * k + ["core"] * 2)
 
 
-def teeth(x0, x1, z=3.7, y=16.0):
-    """Battlements."""
+def teeth(x0, x1, z=3.7, y=BREAST - .05):
+    """Battlements: low on a walk, so that bowmen see and are seen; full size as the crown of a roof (y = 0)."""
+    q = 1 if y == 0 else by(.4, .3, .32)
     ps, n = [], int(round((x1 - x0) / 2))
     for i in range(n):
         x = x0 + 1 + 2 * i
         if pieces.R == "H":
-            ps += [box(x - .62, x + .62, y, y + 1.05, z - .5, z + .5, "stone"), box(x - .7, x + .7, y + 1.05, y + 1.35, z - .58, z + .58, "trim", (.9, .15), core="trim")]
+            ps += [box(x - .62, x + .62, y, y + 1.05 * q, z - .5, z + .5, "stone"), box(x - .7, x + .7, y + 1.05 * q, y + 1.35 * q, z - .58, z + .58, "trim", (.9, .15), core="trim")]
         elif pieces.R == "N":
             for d, k in ((-.5, 1.9), (.5, 1.1)):
-                k *= u(.9, 1.12)
+                k *= u(.9, 1.12) * q
                 ps.append(prism([(x + d - .42, y), (x + d + .42, y), (x + d + .3, y + k * .55), (x + d + u(-.08, .08), y + k), (x + d - .3, y + k * .55)], z - .3, z + .3, "z", "trim", core="core"))
         else:
-            ps += [prism([(x - .7, y), (x + .7, y), (x + .85, y + .55), (x + .5, y + 1.1), (x, y + 1.7), (x - .5, y + 1.1), (x - .85, y + .55)], z - .22, z + .22, "z", "plaster", core="plaster"),
-                   prism([(x, y + .2), (x + .34, y + .65), (x, y + 1.25), (x - .34, y + .65)], z + .2, z + .3, "z", "accent", core="accent")]
+            ps += [prism([(x - .7, y), (x + .7, y), (x + .85, y + .55 * q), (x + .5, y + 1.1 * q), (x, y + 1.7 * q), (x - .5, y + 1.1 * q), (x - .85, y + .55 * q)], z - .22, z + .22, "z", "plaster", core="plaster"),
+                   prism([(x, y + .2 * q), (x + .34, y + .65 * q), (x, y + 1.25 * q), (x - .34, y + .65 * q)], z + .2, z + .3, "z", "accent", core="accent")]
     return ps
 
 

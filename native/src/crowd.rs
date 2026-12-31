@@ -136,7 +136,7 @@ impl Crowd {
                     continue;
                 }
                 if u.kind != u8::MAX && c * SHARE + k != own {
-                    write(clips, u, s.swell(c * SHARE + k, u) * if u.look == WITH_WINGS && s.races[u.team as usize] == NIGHT && (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) { KING_GROWS } else { 1.0 }, s.ghostly(c * SHARE + k, u), eye, &mut out);
+                    write(clips, u, s.swell(c * SHARE + k, u) * s.defs[u.team as usize][u.kind as usize].scale / DEFS[u.kind as usize].scale * if u.look == WITH_WINGS && s.races[u.team as usize] == NIGHT && (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) { KING_GROWS } else { 1.0 }, s.ghostly(c * SHARE + k, u), eye, &mut out);
                 }
             }
             out

@@ -1,0 +1,33 @@
+# King. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 11
+id = "U12"
+arms = "U12" # first-person arms if it has none
+stand_in = "U12" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.0 # share in a quick battle
+army_mix = 0.0 # share on the army page
+playable = true # the player can be one
+in_army = false # listed on the army page
+group = "Hero"
+place = 1 # order inside the group
+about = "Only you can be the hero. 1 sword, 2 bow, 4 hammer with shockwave, 5 fireball."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 220.0
+armour = 0.30
+speed = 6.6
+damage = 50.0
+interval = 0.9
+range = 2.5
+ranged = false
+block = 0.0
+scale = 1.5
+
+[human]
+name = "King"
+
+[elf]
+name = "Elf Queen"
+
+[necropolis]
+name = "Dracula"

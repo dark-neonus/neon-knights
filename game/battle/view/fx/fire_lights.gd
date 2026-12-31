@@ -20,20 +20,23 @@ var _new: Array = [] # [at, colour, energy, range, score]
 var _bursts: Array = [] # [at, colour, energy, range, age, time]
 var _cards := MultiMesh.new()
 var _carded := 0
+var _glows: Array = [] # [at, colour, size]: warm ground under fires too far for a light
 
 func _ready() -> void:
 	for i in MOST:
-		var l := OmniLight3D.new(); l.shadow_enabled = false; l.visible = false; l.light_specular = .25; l.omni_attenuation = 1.2; add_child(l); _lights.append(l)
-		_slots.append({"at": Vector3.ZERO, "colour": Color.BLACK, "energy": 0., "range": 1., "level": 0., "held": false})
+		var l := OmniLight3D.new(); l.shadow_enabled = false; l.visible = false; l.light_specular = .1; add_child(l); _lights.append(l)
+		_slots.append({"at": Vector3.ZERO, "colour": Color.BLACK, "energy": 0., "range": 1., "fall": 1.2, "level": 0., "held": false})
 	var q := QuadMesh.new(); q.size = Vector2.ONE * 2; q.orientation = PlaneMesh.FACE_Y
 	var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = GLOW; q.material = m
 	_cards.transform_format = MultiMesh.TRANSFORM_3D; _cards.use_colors = true; _cards.mesh = q; _cards.instance_count = CARDS; _cards.visible_instance_count = 0
 	var n := MultiMeshInstance3D.new(); n.multimesh = _cards; n.custom_aabb = AABB(Vector3.ONE * -4000, Vector3.ONE * 9000); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
 
 ## A fire that burns in this frame.
-func add(at: Vector3, colour: Color, energy: float, wide: float) -> void: _new.append([at, colour, energy, wide, 0.])
+func add(at: Vector3, colour: Color, energy: float, wide: float, fall := 1.2) -> void: _new.append([at, colour, energy, wide, 0., fall])
 ## A burst of light that dies away.
 func flash(at: Vector3, colour: Color, energy: float, wide: float, time: float) -> void: _bursts.append([at, colour, energy, wide, 0., time])
+## A glow on the ground for one frame, in place of a light.
+func glow(at: Vector3, colour: Color, size: float) -> void: _glows.append([at, colour, size])
 
 ## Glow on the ground, for a fire without a light of its own.
 func card(at: Vector3, up: Vector3, colour: Color, size: float) -> void:
@@ -53,11 +56,11 @@ func update(dt: float, eye: Vector3) -> void:
 	for i in range(_bursts.size() - 1, -1, -1):
 		var b: Array = _bursts[i]; b[4] += dt
 		if b[4] >= b[5]: _bursts.remove_at(i); continue
-		var k: float = 1. - b[4] / b[5]; want.append([b[0], b[1], b[2] * k * k, b[3], 0., true])
+		var k: float = 1. - b[4] / b[5]; want.append([b[0], b[1], b[2] * k * k, b[3], 0., 1.2, true])
 	for c: Array in _new: c.append(false); want.append(c)
 	_new.clear()
 	for c: Array in want:
-		var far: float = eye.distance_to(c[0]); c[4] = -1. if far > FAR else c[2] * c[3] / (100. + far * far) * (3. if c[5] else 1.)
+		var far: float = eye.distance_to(c[0]); c[4] = -1. if far > FAR else c[2] * c[3] / (100. + far * far) * (3. if c[6] else 1.)
 	want.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
 	# Lights keep their fire while it stays among the strongest; a little more than MOST are looked at, so that two do not change places all the time.
 	var taken := {}
@@ -74,20 +77,23 @@ func update(dt: float, eye: Vector3) -> void:
 		var into: Variant = null
 		for s: Dictionary in _slots:
 			if not s.held and s.level <= 0.: into = s; break
-		if into == null and want[i][5]: # a burst takes the weakest light: in its glare nobody sees it go
+		if into == null and want[i][6]: # a burst takes the weakest light: in its glare nobody sees it go
 			for s: Dictionary in _slots:
 				if into == null or s.energy * s.level < into.energy * into.level: into = s
 			if into.energy * into.level > want[i][2]: into = null
 		if into == null: continue
-		_hold(into, want[i]); into.level = 1. if want[i][5] else .001
+		_hold(into, want[i]); into.level = 1. if want[i][6] else .001
 	for i in MOST:
 		var s: Dictionary = _slots[i]; var l := _lights[i]
 		s.level = clampf(s.level + dt * (FADE_IN if s.held else -FADE_OUT), 0., 1.)
 		l.visible = s.level > 0.
-		if l.visible: l.position = s.at; l.light_color = s.colour; l.light_energy = s.energy * s.level * lerpf(.4, 1., dark); l.omni_range = s.range
+		if l.visible: l.position = s.at; l.light_color = s.colour; l.light_energy = s.energy * s.level * lerpf(.4, 1., dark); l.omni_range = s.range; l.omni_attenuation = s.fall
 
-func _hold(s: Dictionary, c: Array) -> void: s.at = c[0]; s.colour = c[1]; s.energy = c[2]; s.range = c[3]; s.held = true
+func _hold(s: Dictionary, c: Array) -> void: s.at = c[0]; s.colour = c[1]; s.energy = c[2]; s.range = c[3]; s.fall = c[5]; s.held = true
 
 ## The cards of the last frame are thrown away, then they are laid anew.
 func clear_cards() -> void: _carded = 0
-func show_cards() -> void: _cards.visible_instance_count = _carded
+func show_cards() -> void:
+	for g: Array in _glows: card(g[0], Vector3.UP, g[1], g[2])
+	_glows.clear()
+	_cards.visible_instance_count = _carded

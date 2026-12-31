@@ -39,6 +39,12 @@ var _mists := [] # red ones, over graves
 var _floor := 0.0 # height where ground mist lies
 var _ahead := 215.0 # sun in front of our camp
 var _lamps: Array[OmniLight3D] = []
+const LAMP_WIDE := 36.0 # metres a camp fire lights
+const LAMP_FALL := .75 # soft: readable far out, no burnt middle
+const LAMP_POWER := 2.4
+const SOFT_SUN := 0.0 # angular size of the sun in degrees at quality 2; 0 = off: cost not measured, .7 gives soft edges
+const BOUNCE := .55 # share of sunlight that the ground throws back into the shadows, times its colour
+var _snow := 0.0
 var _shapes := {} # per plant id, see `_shape_of`
 var _castles := Castles.new()
 var _keeps: Array = [] # places of the castles
@@ -110,6 +116,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	if _keeps: _castle(places)
 	for f: Vector3 in places.flags: _watch_fires(f)
 	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGBA8, _mask))
+	sim.set_roads(_mask, _mask_n) # quicker to walk and ride on, see land/roads.rs
 	add_child(_wild); _wild.build(self, sim)
 	_terrain(); _grasses(); _sky()
 	for m in _kit.materials: _elf_land(m)
@@ -168,6 +175,10 @@ func set_quality(q: int) -> void:
 	for n in _shadows: n.visibility_range_end = [70., 120., 170.][quality]
 	for g in _grass: g.multimesh.visible_instance_count = int(g.multimesh.instance_count * [.3, .65, 1.][quality])
 	_env.ssao_enabled = quality == 2 and classic
+	_pass.level = quality
+	sun.light_angular_distance = SOFT_SUN if quality == 2 else 0.0
+	for m in _ground: m.set_shader_parameter("glints", 1.0 if quality > 0 else 0.0)
+	_bounce()
 	_env.glow_enabled = quality > 0 and classic
 	sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][quality]
 	sun.directional_shadow_max_distance = [60., 110., 170.][quality]
@@ -183,7 +194,7 @@ func _exit_tree() -> void: RenderingServer.global_shader_parameter_set("world_cl
 func set_weather(id: String) -> void:
 	_id = id
 	if classic: _classic_weather(id); return
-	var to := WeatherPresets.by_day(id)
+	var to := WeatherPresets.by_day(id, _opts.get("sky", ""))
 	_to = to; _cloud_picture(to)
 	if _now.is_empty() or not is_inside_tree() or blend_time <= 0: _now = to; _blend = 1.0; _look(_now)
 	else: _from = _now; _blend = 0.0
@@ -235,7 +246,8 @@ func _look(w: Dictionary, lights := false) -> void:
 	var glow: Vector3 = three.call(w.sun_fog)
 	var above: Vector3 = three.call(w.horizon.lerp(w.zenith, .45)).lerp(three.call(w.cloud_dark.lerp(w.cloud_light, .35)), .75 * w.cover)
 	_pass.leaves = w.autumn
-	_castles.weather(w.wet, w.snow)
+	_castles.weather(w.wet, w.snow); _castles.night(w.lamps)
+	_snow = w.snow; _bounce()
 	_pass.values = PackedFloat32Array([air.x, air.y, air.z, air.w, mist.x, mist.y, mist.z, mist.w, fog.x, fog.y, fog.z, w.mist_noise,
 		to_sun.x, to_sun.y, to_sun.z, above.x, glow.x, glow.y, glow.z, 9.0, w.saturation * 1.12, w.contrast, w.vignette, w.grain,
 		w.cool.r, w.cool.g, w.cool.b, above.y, w.warm.r, w.warm.g, w.warm.b, above.z])
@@ -254,10 +266,16 @@ func _look(w: Dictionary, lights := false) -> void:
 	_share(air, mist, fog, above)
 	if _fall and _to.has("fall"): # flakes and drops have no light of their own
 		var c: Color = _to.fall.colour; var k := lerpf(1.0, .35, w.night * (1.0 - w.night_own))
+		if _to.get("own", {}).has("fall"): c = c.lerp(_to.own.fall.colour, w.night) # the night look's own flakes and drops
 		_fall.material_override.set_shader_parameter("colour", Color(c.r * k, c.g * k, c.b * k, c.a))
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
 	_smoke.set_shader_parameter("colour", three.call(w.horizon) * 1.25)
-	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = 15; l.omni_attenuation = 1.3; l.light_specular = 1.5
+	for l in _lamps: l.visible = w.lamps > .01; l.light_color = Color(1, .56, .20); l.omni_range = LAMP_WIDE; l.omni_attenuation = LAMP_FALL; l.light_specular = .3
+
+## The colour of the ground lights the shadows from below; on snow they turn bluish (cloud.gdshaderinc).
+func _bounce() -> void:
+	var c := Vector3(.20, .19, .09).lerp(Vector3(.22, .36, .72), clampf(_snow, 0.0, 1.0)) * (BOUNCE if quality > 0 else 0.0)
+	RenderingServer.global_shader_parameter_set("ground_bounce", c)
 
 ## Fires that belong to the battle undo the fog by these.
 func _share(air: Vector4, mist: Vector4, fog: Vector3, above: Vector3) -> void:
@@ -283,7 +301,7 @@ func _process(dt: float) -> void:
 			if _tick <= 0.0 and _blend >= 1.0: _tick = .1; _look(_now, true)
 			elif _blend >= 1.0: _lit = WeatherPresets.at_hour(_now, hour); _shine(_lit) # shadows and light move with every frame
 		var t := Time.get_ticks_msec() * .001
-		for i in _lamps.size(): _lamps[i].light_energy = _lit.lamps * (3.0 + .40 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .14 * sin(t * 23.0 + i))
+		for i in _lamps.size(): _lamps[i].light_energy = _lit.lamps * (LAMP_POWER + .18 * sin(t * 11.0 + i * 1.7) * sin(t * 6.3 + i * 4.1) + .06 * sin(t * 23.0 + i))
 	if not (WeatherClassic.of(_id).has("storm") if classic else _to.get("storm", false)):
 		sun.light_energy = _sun_energy; _env.background_energy_multiplier = 1.0
 		return
@@ -368,20 +386,34 @@ func _paths(h: PackedFloat32Array, places: Dictionary) -> void:
 			var at := Vector2i(x, z)
 			if _in_castle(Vector2(x + .5, z + .5) * CELL, 50) and _sim.blocked((x + .5) * CELL, (z + .5) * CELL) or up > 4.2 or lo < -1.1 or x < 3 or z < 3 or x > n - 4 or z > n - 4: g.set_point_solid(at)
 			else: g.set_point_weight_scale(at, 1.5 + up * 2.0 + (4.0 if lo < .4 else 0.0))
+	var ways := [] # from, to
 	for f: Vector3 in places.flags:
 		for b: Vector3 in places.bases:
-			if Vector2(f.x - b.x, f.z - b.z).length() < 60: continue
-			var ids := g.get_id_path(Vector2i(int(b.x / CELL), int(b.z / CELL)), Vector2i(int(f.x / CELL), int(f.z / CELL)))
-			var line := PackedVector2Array()
-			for id in ids:
-				line.append((Vector2(id) + Vector2(.5, .5)) * CELL)
-				if not g.is_point_solid(id): g.set_point_weight_scale(id, 1.0)
-			for k in 6:
-				var s := line.duplicate()
-				for i in range(1, line.size() - 1): s[i] = (line[i - 1] + line[i] * 2 + line[i + 1]) / 4
-				line = s
-			for i in range(1, line.size()):
-				for t in [0., .5]: _stamp(line[i - 1].lerp(line[i], t), 5.2 if _size < 700 else 6.5, 0)
+			if Vector2(f.x - b.x, f.z - b.z).length() >= 60: ways.append([Vector2(b.x, b.z), Vector2(f.x, f.z)])
+	# Every bridge is open to the roads, and a road leads from each of its ends to the nearest base or flag.
+	for v: PackedFloat32Array in wild.bridges:
+		for z in range(int(v[2] / CELL), int(v[3] / CELL)):
+			for x in range(int(v[0] / CELL) - 1, int(v[1] / CELL) + 1): g.set_point_solid(Vector2i(x, z), false); g.set_point_weight_scale(Vector2i(x, z), 1.0)
+		var mid: float = (v[2] + v[3]) / 2
+		ways.append([Vector2(v[0] - 4, mid), Vector2(v[1] + 4, mid)])
+		for end: Vector2 in [Vector2(v[0] - 4, mid), Vector2(v[1] + 4, mid)]:
+			var near := Vector2.INF
+			for p: Vector3 in places.flags + places.bases:
+				if Vector2(p.x, p.z).distance_to(end) < near.distance_to(end): near = Vector2(p.x, p.z)
+			ways.append([end, near])
+	for way: Array in ways:
+		var from: Vector2 = way[0]; var to: Vector2 = way[1]
+		var ids := g.get_id_path(Vector2i(from / CELL), Vector2i(to / CELL))
+		var line := PackedVector2Array()
+		for id in ids:
+			line.append((Vector2(id) + Vector2(.5, .5)) * CELL)
+			if not g.is_point_solid(id): g.set_point_weight_scale(id, 1.0)
+		for k in 6:
+			var s := line.duplicate()
+			for i in range(1, line.size() - 1): s[i] = (line[i - 1] + line[i] * 2 + line[i + 1]) / 4
+			line = s
+		for i in range(1, line.size()):
+			for t in [0., .5]: _stamp(line[i - 1].lerp(line[i], t), 5.2 if _size < 700 else 6.5, 0)
 
 func _ground_material(shader: String, values := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % shader)
@@ -417,6 +449,8 @@ func _grid(side: float, cell: float, skirt_deep := 1.0) -> ArrayMesh:
 
 func _terrain() -> void:
 	var mat := _ground_material("terrain"); _holes = _ground_material("terrain")
+	if String(_opts.get("map", "L01")).left(3) in ["L02", "L03"]:
+		for m in [mat, _holes]: m.set_shader_parameter("snow_line", 9999.0) # warm lands
 	if wild.caves.size() > 0: # only pieces with a cave pay for the hole
 		var cut := Shader.new(); cut.code = (_holes.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define CAVES").replace("#include \"", "#include \"res://shaders/"); _holes.shader = cut
 		var a: Array[Vector4] = []; var b: Array[Vector4] = []
@@ -638,13 +672,21 @@ func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
 			var y := _sim.height(p.x, p.y)
 			if y < 3: continue
 			# Same sum as ground_height() in world.gdshaderinc.
-			y += smoothstep(.5, 30, y) * smoothstep(0, 160, d) * (15 + .05 * d + 120 * (at.call(p, 900.0) - .35) + 60 * (at.call(p, 310.0) - .5))
+			y += smoothstep(.5, 30, y) * _beyond(noise, p, d)
+			if y > 120: continue # bare rock and snow above the woods
 			var id: String = "X-P03" if rng.randf() < .6 else "X-P02"
 			var s := rng.randf_range(1.3, 2.3)
 			if _is_dead(p, 1.15 + rng.randf() * .55): id = DEAD; y += .7
 			if not put.has(id): put[id] = []
 			put[id].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, y - .8, p.y)))
 	for id in put: _scatter(id, put[id], true)
+
+## Same sum as mountains() in mountains.gdshaderinc.
+func _beyond(noise: Image, p: Vector2, d: float) -> float:
+	var at := func(scale: float, k: int) -> float: return 1.0 - absf(noise.get_pixel(posmod(int(p.x / scale * 256), 256), posmod(int(p.y / scale * 256), 256))[k] * 2.0 - 1.0)
+	var massif := .2 + 1.1 * smoothstep(.35, .68, noise.get_pixel(posmod(int((p.x / 2900 + .37) * 256), 256), posmod(int((p.y / 2900 + .37) * 256), 256)).r)
+	var a: float = at.call(1500.0, 0); var b: float = at.call(1000.0, 1); var c: float = at.call(420.0, 2)
+	return smoothstep(0, 160, d) * (10 + .04 * d) + smoothstep(30, 320, d) * lerpf(150, 240, smoothstep(600, 3000, _size)) * (massif * a * a * a * (.35 + .8 * b * b) + .09 * c * a)
 
 ## Puts one kind of plant in chunks, each with its detail levels.
 func _scatter(id: String, all: Array, far := false, crown := false) -> void:
@@ -754,7 +796,7 @@ func _red_mist(k: Dictionary, rng: RandomNumberGenerator) -> void:
 # --- Camps ---
 
 func _lamp(p: Vector3) -> void:
-	var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .58, .24); l.omni_range = 17; l.omni_attenuation = 1.3
+	var l := OmniLight3D.new(); l.position = p; l.light_color = Color(1, .58, .24); l.omni_range = LAMP_WIDE; l.omni_attenuation = LAMP_FALL
 	l.distance_fade_enabled = true; l.distance_fade_begin = 130; l.distance_fade_length = 40
 	add_child(l); _lamps.append(l)
 	_card(p - Vector3(0, .75, 0), 6.0, 6.0, _halo); _card(p + Vector3(0, 2.6, 0), 2.6, 6.5, _smoke)
@@ -778,7 +820,13 @@ func _watch_fires(f: Vector3) -> void:
 			var m := MeshInstance3D.new(); m.mesh = mesh; m.position = p; m.visibility_range_end = 420; add_child(m)
 		_sim.add_obstacle(p.x, p.z, .6); _lamp(p + Vector3(0, 1.5, 0))
 
+var camps: CampBreak
+## A tent or the like that a strong blow breaks.
+func strikable(node: Node3D, solid := 1.5) -> void:
+	if not camps: camps = CampBreak.new(_sim); add_child(camps)
+	camps.add(node, solid)
 func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
+	if not camps: camps = CampBreak.new(_sim); add_child(camps)
 	var back := Vector3(base.x - enemy.x, 0, base.z - enemy.z).normalized(); var side := Vector3(-back.z, 0, back.x)
 	var rng := RandomNumberGenerator.new(); rng.seed = 40 # both camps are the same
 	var put := func(mesh: Mesh, along: float, across: float, turn: float, solid := 0.0, scale := 1.0) -> void:
@@ -788,6 +836,7 @@ func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 		m.visibility_range_end = 420
 		add_child(m)
 		if solid > 0: _sim.add_obstacle(p.x, p.z, solid)
+		camps.add(m, solid)
 		if solid > .4: _stamp(Vector2(p.x, p.z), solid * 1.75 if solid > 1.5 else solid * 2.2, 3, .9)
 	# Tents stand in an arc at the back and face the middle; the front stays open.
 	var big := _kit.pavilion(team); var small := _kit.tent(team)

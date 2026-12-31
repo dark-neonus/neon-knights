@@ -14,6 +14,9 @@ impl Player {
 impl Sim {
     /// Puts the player on the field. Point 0 is the base, 1.. are flags. False if that place or the pool is not available.
     pub fn enter(&mut self, kind: u8, point: usize) -> bool {
+        if kind as usize >= KINDS {
+            return false;
+        }
         if kind == BEAST {
             return self.enter_beast(point);
         }
@@ -103,7 +106,12 @@ impl Sim {
         self.player.input.ladder = false;
         self.player.input.reins = false;
         self.player.reins = u.mount != 0 && self.player.reins != input.reins;
+        if input.reins && !self.player.reins {
+            self.player.command = 0; // he lets go of it
+        }
         if self.player.reins {
+            self.player.command = u.mount;
+            self.set_pace(input);
             self.player.strike |= input.attack > 0.0;
         }
         if self.player.engine != 0 {
@@ -146,7 +154,7 @@ impl Sim {
         }
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding) * if self.hasty(&u) { 2.0 } else { 1.0 };
+        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.6 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding) * if self.hasty(&u) { 2.0 } else { 1.0 };
 
         // Blow or shot. A click a little before he is ready is kept; earlier ones are lost and break the rhythm.
         let mut breath = false;
@@ -215,7 +223,7 @@ impl Sim {
                     let o = &units[j];
                     let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
                     let far = dx.hypot(dz).max(0.01);
-                    let facing = (dx * u.yaw.sin() + dz * u.yaw.cos()) / far;
+                    let facing = if far < 0.3 { 1.0 } else { (dx * u.yaw.sin() + dz * u.yaw.cos()) / far }; // in one spot with him
                     let (it, l) = (self.shape(j), gap(o, &self.shape(j), u.pos[0], u.pos[2]));
                     if o.alive && o.team != u.team && level(&u, o) && l < reach && (facing > 0.72 || l < 0.9 && facing > 0.2) {
                         // How far the view passes by his body, sideways and up or down, over the distance.

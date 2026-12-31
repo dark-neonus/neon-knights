@@ -1,0 +1,34 @@
+# War Elephant. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 10
+id = "U11"
+arms = "U05" # first-person arms if it has none
+stand_in = "U05" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.002 # share in a quick battle
+army_mix = 0.002 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Giants"
+place = 2 # order inside the group
+about = "You ride a beast of your own. C takes the reins. Costs eight men of the reserve."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 15000.0
+armour = 0.30
+speed = 3.5
+damage = 110.0
+interval = 5.0
+range = "4.0 * GREAT"
+ranged = false
+block = 0.0
+scale = "GREAT"
+body = ["12.6 * GREAT", "2.8 * GREAT", "4.2 * GREAT"] # tall, half width, reach fore and aft
+
+[human]
+name = "War Elephant"
+
+[elf]
+name = "Gigantic Bear"
+
+[necropolis]
+name = "Black Widow"

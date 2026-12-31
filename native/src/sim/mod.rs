@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 pub mod dials;
+pub mod unit_table;
 use dials::dial;
 pub mod siege;
 pub mod ember;
@@ -16,22 +17,31 @@ mod lamps;
 mod last_stand;
 mod torches;
 pub mod mind;
+pub mod brain;
+#[cfg(test)]
+mod brain_duel;
 pub mod magic;
 use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
 
 mod beasts;
+mod tread;
 pub mod champion;
+mod airborne;
 mod flyers;
 pub mod probe;
 mod combat;
 mod flank;
+mod front;
 pub mod fire;
+mod focus;
 pub mod groups;
 mod grid;
 mod horse;
 use grid::{Grid, Sides};
 mod men;
+#[cfg(test)]
+mod night_tests;
 pub use men::crew;
 mod people;
 pub use people::civil;
@@ -41,7 +51,16 @@ mod rules;
 mod save;
 mod sight;
 mod summon;
+mod wreck;
+mod scatter;
+#[cfg(test)]
+mod paladin_tests;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
+mod mop;
+mod bold;
+mod field_engines;
+#[cfg(test)]
+mod crash_test;
 #[cfg(test)]
 mod tests;
 
@@ -71,7 +90,7 @@ const RELOAD: [f32; 2] = [0.8, 2.0];
 /// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
 pub const REST: f32 = 4.0;
 const HEALING: f32 = 0.06;
-const HORSE_SPEED: f32 = 12.75;
+const HORSE_SPEED: f32 = 13.2; // as fast as the winged hero flies
 /// How much higher a rider sits.
 const SADDLE: f32 = 0.95;
 /// The player's blows. A click this long before he is ready is kept; a blow this long after it still keeps the rhythm.
@@ -146,7 +165,7 @@ const QUAKE: f32 = 3.0;
 
 /// Speed of what he shoots.
 fn missile(kind: u8) -> f32 {
-    match kind { 3 => 66.0, THROWER => 18.0, SUMMONER => 30.0, FIRE_MAGE => 44.0, _ => 44.0 }
+    match LIKE[kind as usize % KINDS] { 3 => 66.0, THROWER => 18.0, SUMMONER => 30.0, FIRE_MAGE => 44.0, _ => 44.0 }
 }
 
 /// The hero (U12): the player, or one bot of the enemy.
@@ -169,6 +188,8 @@ pub fn hero_arms(def: UnitDef, item: u8) -> UnitDef {
 
 pub const FLYER: u8 = 13;
 pub const PEASANT: u8 = 14;
+pub const PALADIN: u8 = 6;
+pub const BIG_PALADIN: f32 = 1.5;
 pub const WOMAN: u8 = 15;
 
 /// What the player as a peasant does: 0 quick fists, 1 the hoe.
@@ -177,40 +198,14 @@ pub fn folk_arms(def: UnitDef, item: u8) -> UnitDef {
     UnitDef { damage, interval, range, ..def }
 }
 
-/// Number of kinds. After the hero: general, flyer, peasant man and woman, the general while he rides, and the pikeman (model U17).
-pub const KINDS: usize = 21;
+/// The kinds and their numbers (SPEC section 5) are in data/units/*.toml, see scripts/units.py.
+pub use unit_table::{DEFS, KINDS, LIKE};
 pub const MOUNTED: u8 = 16;
 pub const PIKEMAN: u8 = 17;
 /// A pike stops a rider this far off, so fast, and then: seconds he is dazed, harm against a blow of the pike.
 const PIKE: [f32; 4] = [3.4, 5.0, 1.3, 2.5];
 /// A pikeman alone with an enemy within this reach, no shield beside him, does only this share of harm.
 const CLOSE: [f32; 2] = [1.6, 0.55];
-/// SPEC section 5, U01..U17.
-pub const DEFS: [UnitDef; KINDS] = [
-    d(100.0, 0.15, 6.0, 25.0, 1.0, 2.0, false, 0.1, 1.0),
-    d(110.0, 0.25, 5.1, 28.0, 1.3, 3.2, false, 0.25, 1.0),
-    d(70.0, 0.05, 6.0, 22.0, 1.8, 80.0, true, 0.0, 1.0),
-    d(80.0, 0.10, 5.1, 45.0, 3.5, 110.0, true, 0.0, 1.0),
-    d(180.0, 0.40, 4.8, 40.0, 1.3, 2.2, false, 0.25, 1.2),
-    d(260.0, 0.50, 4.2, 65.0, 1.8, 2.6, false, 0.1, 1.5),
-    d(380.0, 0.60, 3.6, 90.0, 2.6, 2.8, false, 0.1, 2.5),
-    body(d(200.0, 0.25, 13.5, 35.0, 1.1, 2.5, false, 0.1, 1.0), 2.7, 0.6, 0.9),
-    d(45.0, 0.0, 5.8, 100.0, 2.3, 72.0, true, 0.0, 1.5),
-    d(45.0, 0.0, 5.8, 26.0, 3.4, 20.0, true, 0.0, 1.5),
-    body(d(15000.0, 0.30, 3.5, 110.0, 5.0, 4.0 * GREAT, false, 0.0, GREAT), 12.6 * GREAT, 2.8 * GREAT, 4.2 * GREAT),
-    d(220.0, 0.30, 6.6, 50.0, 0.9, 2.5, false, 0.0, 1.5),
-    d(200.0, 0.35, 6.3, 45.0, 1.0, 2.4, false, 0.2, 1.3),
-    d(140.0, 0.15, 6.9, 35.0, 1.2, 2.4, false, 0.0, 1.2),
-    d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
-    d(45.0, 0.0, 5.4, 6.0, 1.1, 1.5, false, 0.0, 1.0),
-    body(d(200.0, 0.35, 9.0, 45.0, 1.0, 2.8, false, 0.1, 1.0), 2.7, 0.6, 0.9),
-    d(135.0, 0.30, 4.2, 34.0, 1.9, 4.0, false, 0.25, 1.0),
-    // U19 summoner, then his summoned fighter and thrower: weak and fast.
-    d(70.0, 0.05, 5.6, 14.0, 2.8, 26.0, true, 0.0, 1.0),
-    body(d(35.0, 0.0, 8.1, 8.0, 0.7, 1.6, false, 0.0, 1.0), 1.3, 0.35, 0.0),
-    body(d(35.0, 0.0, 8.1, 7.0, 2.6, 22.0, true, 0.0, 1.0), 1.3, 0.35, 0.0),
-];
-
 /// What a level of difficulty changes about the enemy.
 pub struct Skill {
     /// Scatter of his arrows.
@@ -244,6 +239,11 @@ pub fn race(id: u32) -> [UnitDef; KINDS] {
     for (n, &k) in dials::UNITS.iter().enumerate() {
         defs[k].hp *= dial(dials::UNIT + 2 * n);
         defs[k].damage *= dial(dials::UNIT + 2 * n + 1);
+    }
+    if id % 3 == 0 {
+        // The human paladin is a head and shoulders above the other peoples' great men.
+        let d = &mut defs[PALADIN as usize];
+        (d.scale, d.tall, d.wide, d.range) = (d.scale * BIG_PALADIN, d.tall * BIG_PALADIN, d.wide * BIG_PALADIN, d.range * BIG_PALADIN);
     }
     defs
 }
@@ -347,6 +347,16 @@ pub struct Unit {
     /// Seconds since that one fell.
     gone: f32,
     fade: f32,
+    /// A summon going up a wall: where he comes down and how high he goes first (0: he is not climbing).
+    #[serde(default)]
+    pub climb: [f32; 4],
+    /// Seconds he still heeds a missile coming down, and which way he runs from it.
+    #[serde(default)]
+    pub duck: f32,
+    #[serde(default)]
+    pub away: [f32; 2],
+    /// Where he was at the last look whether he is stuck.
+    anchor: [f32; 2],
 }
 pub const WITH_WINGS: u8 = 1;
 pub const ON_HORSE: u8 = 2;
@@ -504,6 +514,8 @@ struct Squad {
     bid: u8,
     until: u32,
     mark: (f32, f32),
+    /// Its part in the battle, see front.rs.
+    war: front::War,
 }
 
 /// How the squads of one side go about one flag: they march, form up out of reach and storm it together.
@@ -546,6 +558,8 @@ pub struct Match {
     pub by_score: bool,
     squads: Vec<Squad>,
     schemes: Vec<Scheme>,
+    #[serde(default)]
+    brains: Vec<brain::Brain>,
     eyes: Vec<eyes::Eyes>,
     /// By team, then flag.
     fronts: Vec<Front>,
@@ -553,6 +567,8 @@ pub struct Match {
     pub mode: u8,
     /// Seconds the match may last, 0 for no end.
     pub length: f32,
+    /// Who has taken the other side's keep, and at which tick; see sim/mop.rs.
+    pub taken: Option<(u8, u32)>,
     queue: std::collections::VecDeque<(u32, u8, u8, u32)>, // tick, team, kind, squad
 }
 
@@ -609,6 +625,11 @@ pub struct Player {
     pub horse: bool,
     /// He steers the beast he rides on.
     pub reins: bool,
+    /// The beast that is his to command, from 1; it holds the pace he set also while he is in its lookout or a basket.
+    pub command: u32,
+    /// The pace of that beast: -1 back, 0 halt, 1 walk, 2 fast; and the pace key as it was.
+    pub pace: i8,
+    pub pace_key: i8,
     /// A blow of his beast or engine has been ordered.
     strike: bool,
     /// Siege engine he works, from 1.
@@ -642,7 +663,9 @@ fn kin_ways(t: &Terrain, base: [(f32, f32); 2], flags: &[(f32, f32)], part: [boo
 
 /// Moves a unit by its walking speed plus what is left of the last shove. `free`: he may go over an edge. The height is left to the caller.
 fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bool]) {
-    let v = [walk[0] + u.shove[0], walk[1] + u.shove[1]];
+    // On a road all who walk or ride are quicker; the great beasts are not.
+    let pace = if u.deck == NONE && u.kind != BEAST && terrain.on_road(u.pos[0], u.pos[2]) { crate::land::roads::ROAD_PACE } else { 1.0 };
+    let v = [walk[0] * pace + u.shove[0], walk[1] * pace + u.shove[1]];
     if v == [0.0; 2] {
         return;
     }
@@ -657,7 +680,9 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
     if terrain.open_to(u.kind, u.pos[0], nz, u.pos[1], free, shut) {
         u.pos[2] = nz;
     }
-    terrain.trunks_push(&mut u.pos);
+    if u.kind != BEAST {
+        terrain.trunks_push(&mut u.pos); // giants break through the trees
+    }
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
 }
 
@@ -763,6 +788,8 @@ pub struct Sim {
     free: Vec<u32>,
     /// Living beasts, too large for the fine grid.
     beasts: Vec<u32>,
+    /// How each giant moves, see tread.rs.
+    tread: std::collections::BTreeMap<u32, tread::Tread>,
     corpses: std::collections::VecDeque<u32>,
     flow: [Arc<Flow>; 2],
     /// See `kin_ways`.
@@ -784,6 +811,9 @@ pub struct Sim {
     pub engines: Vec<Engine>,
     pub magic: magic::Magic,
     pub stones: Vec<Stone>,
+    /// Tests: nobody runs from what falls.
+    #[cfg(test)]
+    pub calm: bool,
     /// Gates and breaches with the ways to them.
     holes: Vec<Hole>,
     /// Places all over each castle where its men wait.
@@ -804,6 +834,11 @@ pub struct Sim {
     /// Specials in squads of their own kind, to compare.
     #[cfg(test)]
     clumped: bool,
+    /// Who has men at him and how full the ground is, see front.rs.
+    field: front::Field,
+    /// The old way of fighting, to measure against.
+    #[cfg(test)]
+    plain: bool,
     /// The harm now being dealt comes from afar: arrows, bolts, fireballs, engines.
     shot: bool,
     /// Backs of the beasts by team: half width, height, half length, middle. Height 0: nobody rides on them.
@@ -842,6 +877,8 @@ pub struct Sim {
     rain: bool,
     /// How strong the enemy's hero is, 1 as usual: health, speed, harm and sight, see `set_sides`.
     might: f32,
+    /// Sides with the old commander; false gives a side `brain.rs`, which has not yet beaten it in duels.
+    pub old_mind: [bool; 2],
     /// 0 Human, 1 Elf, 2 Necropolis.
     pub(crate) races: [u32; 2],
     pub player: Player,
@@ -888,6 +925,7 @@ impl Sim {
             tick: 0,
             free: vec![],
             beasts: vec![],
+            tread: Default::default(),
             corpses: Default::default(),
             flow,
             kin: Default::default(),
@@ -914,6 +952,9 @@ impl Sim {
             squad_kind: vec![],
             #[cfg(test)]
             clumped: false,
+            field: Default::default(),
+            #[cfg(test)]
+            plain: false,
             #[cfg(test)]
             bare: false,
             shot: false,
@@ -939,7 +980,10 @@ impl Sim {
             blaze: Default::default(),
             stuck: vec![],
             might: 1.0,
+            old_mind: [true; 2],
             races: [0; 2],
+            #[cfg(test)]
+            calm: false,
             defs: [DEFS; 2],
             solid: Default::default(),
             level: 3,
@@ -1186,7 +1230,7 @@ impl Sim {
                 return; // men walk between the legs of a beast
             }
             let (mut dx, mut dz) = (u.pos[0] - o.x, u.pos[2] - o.z);
-            let other = &DEFS[o.kind as usize];
+            let other = &self.shape(o.id as usize);
             if long + other.long > 0.0 && dx * dx + dz * dz < 12.0 {
                 // From the nearest points of their backs.
                 let mut near = |s: f32, c: f32, l: f32| {
@@ -1298,6 +1342,8 @@ impl Sim {
             }
             self.corpses.pop_front();
             self.units[c as usize].kind = u8::MAX; // hidden, slot reusable
+            // No squad goes on looking at him: what has no kind has no entry in `DEFS`.
+            self.game.iter_mut().flat_map(|m| &mut m.squads).filter(|s| s.foe == c).for_each(|s| s.foe = NONE);
             self.free.push(c);
         }
         self.probe.start();
@@ -1307,6 +1353,7 @@ impl Sim {
         if self.tick % sight::RELIGHT == 1 {
             self.relight();
         }
+        self.count_field();
         self.probe.lap(probe::GRID);
 
         let terrain = self.terrain.clone();
@@ -1345,6 +1392,13 @@ impl Sim {
         self.carry_out(acts);
         self.probe.lap(probe::ACTS);
         self.step_fire();
+        #[cfg(test)]
+        let heed = !self.calm;
+        #[cfg(not(test))]
+        let heed = true;
+        if heed {
+            self.step_scatter();
+        }
         self.step_arrows(&terrain);
         self.probe.lap(probe::ARROWS);
     }
@@ -1358,6 +1412,7 @@ fn against(kind: u8, victim: u8) -> f32 {
 /// How straight ahead of `u` a place lies, -1 behind to 1 in front.
 fn ahead_of(u: &Unit, p: &[f32; 3]) -> f32 {
     let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
+    if dx.hypot(dz) < 0.3 { return 1.0 } // in one spot with him
     (dx * u.yaw.sin() + dz * u.yaw.cos()) / dx.hypot(dz).max(0.01)
 }
 

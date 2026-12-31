@@ -14,6 +14,10 @@ const DEATH: i32 = 12;
 /// Seconds until a sweep lands, and in all.
 const BLOW: f32 = 1.08;
 const SWEEP: f32 = 2.4;
+/// Moves without a clip, see sim/tread.rs: the stomp and the rush at a wall.
+const STOMP: i32 = -1;
+const SLAM: f32 = 1.2;
+const RAM: i32 = -2;
 
 #[derive(Default)]
 struct Leg {
@@ -119,6 +123,16 @@ fn frame(way: Vector3, bend: Vector3) -> Basis {
 /// Weight of drawing back (x) and of the blow (y) in the course of a sweep.
 fn blow(t: f32) -> Vector2 {
     Vector2::new(smooth(0.0, 0.7, t) * (1.0 - smooth(0.78, BLOW, t)), smooth(0.80, BLOW + 0.04, t) * (1.0 - smooth(1.35, 2.3, t)))
+}
+
+/// The front reared for a stomp: 0 to 1, up slowly, down at once.
+fn reared(t: f32) -> f32 {
+    smooth(0.0, 0.9, t) * (1.0 - smooth(1.04, 1.2, t))
+}
+
+/// The head lowered for the rush: while it runs at the wall.
+fn lowered(t: f32) -> f32 {
+    smooth(2.3, 3.0, t) * (1.0 - smooth(4.0, 4.6, t))
 }
 
 fn wave(k: f32) -> f32 {
@@ -319,6 +333,16 @@ impl BeastBones {
             pitch += 0.09 * k;
             roll += 0.10 * k;
         }
+        if d.state == STOMP {
+            let k = reared(d.t);
+            pitch -= 0.30 * k;
+            down += 1.1 * k - 0.35 * wave((d.t - SLAM).max(0.0) * 6.0);
+        } else if d.state == RAM {
+            let k = lowered(d.t);
+            pitch += 0.09 * k;
+            down -= 0.3 * k + 0.4 * wave((d.t - 4.0).max(0.0) * 4.0);
+            ahead += 0.5 * k;
+        }
         if d.dead {
             let fall = d.death * d.death * (1.0 + 0.06 * (d.death * 9.0).sin() * (1.0 - d.death));
             let side = if d.state % 2 != 0 { 1.0 } else { -1.0 };
@@ -357,6 +381,11 @@ impl BeastBones {
                     toe -= 0.8 * a.x.max(a.y);
                 }
             }
+        }
+        if d.state == STOMP && l.foot.z > 0.0 && (!self.spider || l.foot.z > 6.0) {
+            let k = reared(d.t);
+            p += Vector3::new(0.0, 3.6 * k, 0.9 * k);
+            toe -= 0.6 * k;
         }
         if d.dead {
             let k = smooth(0.1, 0.95, d.death);
@@ -406,6 +435,12 @@ impl BeastBones {
         } else if (HIT..DEATH).contains(&d.state) {
             pitch -= 0.35 * wave(d.t * 4.0);
             gape += 0.4 * wave(d.t * 4.0);
+        }
+        if d.state == STOMP {
+            pitch -= 0.3 * reared(d.t);
+            gape += 0.5 * reared(d.t);
+        } else if d.state == RAM {
+            pitch += 0.55 * lowered(d.t);
         }
         if d.dead {
             pitch += 0.25 * smooth(0.5, 1.6, d.t);

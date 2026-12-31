@@ -41,7 +41,8 @@ impl Sim {
             self.scatter(self.units[j].squad);
             self.hurt(j, dmg, Some([at[0], self.units[j].pos[1], at[2]]), by);
         }
-        self.blast_walls(team, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { dial(dials::WALL_HARM) });
+        // The player's own blows break his own castle too.
+        self.blast_walls(if by == self.player.id { u8::MAX } else { team }, &at, radius, damage * if fire.is_some() { siege::FIRE_HARM } else { dial(dials::WALL_HARM) });
         let gates: Vec<usize> = (0..self.terrain.works.gates.len()).filter(|k| self.gates[*k].team != team && self.gates[*k].hp > 0.0 && dist2(&at, &self.terrain.works.gates[*k].pos) < (radius + 2.0).powi(2)).collect();
         for k in gates {
             self.hurt_gate(k, damage * if fire.is_some() { siege::FIRE_GATE } else { 1.0 });
@@ -200,7 +201,13 @@ impl Sim {
         if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
             t.harm[1 - u.team as usize][k as usize] += dmg.min(u.hp.max(0.0));
         }
+        if summoned(u) && dmg > 0.0 {
+            dmg = dmg.max(u.hp); // a summon dies of anything
+        }
         u.hp -= dmg;
+        if matches!(u.kind, PEASANT | WOMAN) {
+            u.bow = people::ANGRY; // hit, he may strike back if he cannot get away
+        }
         if u.hp <= 0.0 && self.reborn(i) {
             self.units[i].hp = 0.5 * def.hp;
         }
@@ -305,7 +312,7 @@ impl Sim {
         let spread = 0.02 * dist * skill.scatter * self.blur_at(t) * dial(dials::SHOT_SCATTER);
         let (ex, ez) = ((self.rand() - 0.5) * spread, (self.rand() - 0.5) * spread);
         let gone = [0, 2].map(|k| (t.pos[k] - t.prev[k]) / DT); // not his will: he may be stuck
-        let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| Self::aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
+        let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| self.aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
         let flame = self.lights_arrow(u);
         self.arrows.push(Arrow {
             flame,
@@ -314,7 +321,7 @@ impl Sim {
             from: from[1],
             vel: [aim[0] / time, aim[1] / time + 0.5 * GRAVITY * if fire { FLOAT } else { 1.0 } * (time + DT), aim[2] / time],
             team: u.team,
-            damage: def.damage,
+            damage: def.damage * self.mage_wait(u.kind),
             life: 6.0,
             by,
             fire,
@@ -398,7 +405,7 @@ impl Sim {
                 }
                 if hit != NONE {
                     let o = self.units[hit as usize];
-                    let head = a.by == self.player.id && a.pos[1] - o.pos[1] > 0.83 * DEFS[o.kind as usize].tall;
+                    let head = a.by == self.player.id && a.pos[1] - o.pos[1] > 0.83 * self.defs[o.team as usize][o.kind as usize].tall;
                     if head {
                         self.tell(What::Head, a.pos, 0.0, 0.0);
                     }

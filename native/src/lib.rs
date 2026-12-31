@@ -110,6 +110,21 @@ impl BattleSim {
 
     /// Strength left of every piece of the castles, from 0 to 1.
     #[func]
+    fn bridge_spans(&self) -> PackedFloat32Array {
+        self.sim.iter().flat_map(|s| s.terrain.span_state()).collect()
+    }
+
+    /// A camp thing has been broken: nothing round stands there any more.
+    #[func]
+    fn remove_obstacle(&mut self, x: f32, z: f32) {
+        if let Some(s) = self.sim.as_mut() {
+            let t = std::sync::Arc::make_mut(&mut s.terrain);
+            let c = t.cell(x, z);
+            t.trunks[c].retain(|q| (q[0] - x).hypot(q[1] - z) > 0.5);
+        }
+    }
+
+    #[func]
     fn walls(&self) -> PackedFloat32Array {
         self.sim.iter().flat_map(|s| s.wall_state()).collect()
     }
@@ -298,6 +313,13 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.terrain.works.walks()).flatten().collect()
     }
 
+    /// The roads of the ground picture, see land/roads.rs.
+    #[func]
+    fn set_roads(&mut self, mask: PackedByteArray, side: u32) {
+        let s = self.sim.as_mut().expect("setup first");
+        std::sync::Arc::make_mut(&mut s.terrain).set_roads(mask.as_slice(), side as usize);
+    }
+
     /// Height of the ground, stairs or wall top under a point.
     #[func]
     fn floor(&self, x: f32, y: f32, z: f32) -> f32 {
@@ -340,7 +362,19 @@ impl BattleSim {
         }
     }
 
-    /// Torches within `reach` of `at` for torches.gd: x, y, z, yaw, strength, held.
+    /// The player sticks a torch into the ground; false if he cannot now.
+    #[func]
+    fn player_torch(&mut self) -> bool {
+        self.sim.as_mut().is_some_and(|s| s.player_torch())
+    }
+
+    /// Seconds until he has the next one.
+    #[func]
+    fn torch_wait(&self) -> f32 {
+        self.sim.as_ref().map_or(0.0, |s| s.torches.wait)
+    }
+
+    /// Torches within `reach` of `at` for torches.gd: x, y, z, yaw, strength, held, team.
     #[func]
     fn torches(&self, at: Vector3, reach: f32, f: f32) -> PackedFloat32Array {
         self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.torches(at.to_array(), reach, f).as_slice().into())
@@ -575,7 +609,7 @@ impl BattleSim {
         vdict! {
             "ember" => s.player.ember, "waits" => &waits, "summon" => if u.kind == sim::SUMMONER { (u.spell / sim::CALL_WAIT).clamp(0.0, 1.0) } else { -1.0 }, "summons" => if u.kind == sim::SUMMONER { s.summons_of(s.player.id as usize) as i32 } else { 0 }, "blows" => s.player.blows, "chain" => s.player.chain as i32, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
+            "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "stomp" => s.stomp_wait(), "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }
@@ -598,6 +632,7 @@ impl BattleSim {
         vdict! {
             "score" => Vector2::new(m.score[0], m.score[1]), "limit" => m.limit, "pool" => Vector2i::new(m.pool[0], m.pool[1]), "alive" => alive,
             "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "mode" => m.mode as i32, "length" => m.length, "flags" => &flags,
+            "taken" => m.taken.map_or(-1, |t| t.0 as i32), "taken_at" => m.taken.map_or(0.0, |t| t.1 as f32 * sim::DT),
         }
     }
 
@@ -643,6 +678,13 @@ impl BattleSim {
         Vector2i::new(n[0] as i32, n[1] as i32)
     }
 
+    /// What the player's eyes rest on, see sim/focus.rs: x is the kind, yzw the place.
+    #[func]
+    fn focus(&self, eye: Vector3, look: Vector3) -> Vector4 {
+        let f = self.sim.as_ref().map_or([0.0; 4], |s| s.focus([eye.x, eye.y, eye.z], [look.x, look.y, look.z]));
+        Vector4::new(f[0], f[1], f[2], f[3])
+    }
+
     /// Walking direction from a place to a flag.
     #[func]
     fn way(&self, x: f32, z: f32, flag: u32) -> Vector2 {
@@ -677,6 +719,9 @@ impl BattleSim {
     #[func]
     fn spawn(&mut self, team: u8, kind: u8, count: u32, center: Vector2, spread: f32) {
         let s = self.sim.as_mut().expect("setup first");
+        if kind as usize >= sim::KINDS || team > 1 {
+            return godot_error!("spawn: no unit kind {kind} of team {team}");
+        }
         for _ in 0..count {
             let id = s.spawn(team, kind, center.x, center.y, spread);
             s.launch(id);
@@ -859,9 +904,10 @@ impl BattleSim {
 
 impl BattleSim {
     fn beast_rows(&self, f: f32, most: f32) -> PackedFloat32Array {
-        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST && Vector3::from_array(u.pos).distance_to(self.eye) <= most)).flat_map(|(i, u)| {
+        self.sim.iter().flat_map(|s| s.units.iter().enumerate().filter(|(_, u)| u.kind == sim::BEAST && Vector3::from_array(u.pos).distance_to(self.eye) <= most).map(move |(i, u)| (s, i, u))).flat_map(|(s, i, u)| {
             let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * f;
-            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, u.anim as f32, u.anim_t, u.vel[0], u.vel[1]]
+            let (state, t) = s.tread_pose(i).unwrap_or((u.anim as f32, u.anim_t));
+            [i as f32, u.team as f32, l(0), l(1), l(2), u.yaw, state, t, u.vel[0], u.vel[1]]
         }).collect()
     }
 

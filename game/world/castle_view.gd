@@ -46,6 +46,33 @@ func set_state(i: int, state: String) -> void:
 	pieces[i].state = state
 	for n: Node3D in pieces[i].node.get_children(): n.visible = n.name == state
 
+func has_state(i: int, state: String) -> bool:
+	return pieces[i].node.has_node(state)
+
+## Damage of a model without a cracked version.
+static var _soot: StandardMaterial3D
+func scar(i: int) -> void:
+	if not _soot:
+		_soot = StandardMaterial3D.new(); _soot.albedo_color = Color(0, 0, 0, .35); _soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _soot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for m: MeshInstance3D in pieces[i].node.find_children("*", "MeshInstance3D", true, false): m.material_overlay = _soot
+
+## A model without a rubble version goes: a heap of stones stays on the ground at height `ground`. `live`: it falls now.
+func crumble(i: int, ground: float, live: bool) -> void:
+	var size: Array = meta()[pieces[i].id].size
+	var node: Node3D = pieces[i].node
+	node.visible = false; pieces[i].state = "rubble"
+	var at := node.global_position
+	var wide := Vector2(minf(size[0] * node.scale.x, 24.0), minf(size[2] * node.scale.z, 24.0))
+	var heap := Heap.make(wide, clampf(size[1] * .14, .3, 3.5), String(pieces[i].id).left(1))
+	add_child(heap); heap.global_position = Vector3(at.x, ground, at.z); heap.global_rotation.y = node.global_rotation.y
+	if not live: return
+	_dust(Vector3(at.x, ground, at.z), [wide.x, minf(size[1], 30.0), wide.y])
+	for n in clampi(int(size[0] * size[1] / 25.0), 3, 24):
+		var f := MeshInstance3D.new(); f.mesh = heap.multimesh.mesh; f.scale = Vector3.ONE * randf_range(.5, 1.4)
+		add_child(f)
+		f.global_position = Vector3(at.x, ground, at.z) + Vector3(randf_range(-.5, .5) * wide.x, randf_range(1.0, maxf(size[1] * .8, 2.0)), randf_range(-.5, .5) * wide.y)
+		_flying.append({node = f, v = Vector3(randf_range(-3, 3), randf_range(-1, 3), randf_range(-3, 3)), spin = Vector3(randf_range(-2, 2), randf_range(-1, 1), randf_range(-2, 2)), life = randf_range(3.0, 4.5), r = .5, floor = ground})
+
 ## Turns a piece to rubble; its chunks fly away from `from`, bounce once or twice and sink.
 func shatter(i: int, from: Vector3, power := 7.0) -> void:
 	set_state(i, "rubble")
@@ -69,8 +96,9 @@ func _process(dt: float) -> void:
 		f.v.y -= 12.0 * dt
 		n.position += f.v * dt
 		if f.spin.length() > .05: n.rotate(f.spin.normalized(), f.spin.length() * dt)
-		if n.position.y < f.r and f.v.y < 0.0 and f.life > 1.0:
-			n.position.y = f.r
+		var low: float = f.r + f.get("floor", 0.0)
+		if n.position.y < low and f.v.y < 0.0 and f.life > 1.0:
+			n.position.y = low
 			f.v *= Vector3(0.45, -0.22, 0.45)
 			f.spin *= 0.4
 		elif f.life < 1.0:

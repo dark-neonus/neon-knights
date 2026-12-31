@@ -184,8 +184,8 @@ func _draw_marks() -> void:
 	if state.is_empty(): return
 	var k := 1. if mode == 1 else 1.7
 	var r := _inner().grow(-9. * k)
-	_dots(own, Color(.62, .80, 1., .55), 2.4 * k)
-	_dots(foes, Color(1., .30, .20, .95 if last else .7), (2.4 if not last else 6.) * k)
+	if Settings.map_own: _dots(own, Color(.62, .80, 1., .55), 2.4 * k)
+	if Settings.map_foes: _dots(foes, Color(1., .30, .20, .95 if last else .7), (2.4 if not last else 6.) * k)
 	for i in bases.size():
 		var at := _on(bases[i]).clamp(r.position, r.end)
 		Kit.icon(_marks, Kit.ICONS.tent, at, 19. * k, Kit.TEAM[i].lightened(.25))
@@ -215,7 +215,7 @@ func _draw_marks() -> void:
 		_marks.draw_circle(at, 7.8 * k, tone.darkened(.45 if f.owner >= 0 else .5), true, -1, true)
 		_marks.draw_arc(at, 8.4 * k, 0, TAU, 24, tone if not out else Color(tone, .5), 1.6 * k, true)
 		_marks.draw_string(Kit.title, at + Vector2(-Kit.title.get_string_size(f.name, Kit.LEFT, -1, int(12 * k)).x * .5, 4.4 * k), f.name, Kit.LEFT, -1, int(12 * k), Color.WHITE)
-	if hero != Vector2.INF: # the crest of his people on a dark disc with a red rim, also from the edge
+	if hero != Vector2.INF and Settings.map_foes: # the crest of his people on a dark disc with a red rim, also from the edge
 		var at := _on(hero); var out := not r.has_point(at)
 		at = at.clamp(r.position, r.end)
 		var s := 15. * k * (1. + .06 * sin(Time.get_ticks_msec() * .006))

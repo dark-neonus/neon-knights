@@ -8,6 +8,7 @@ from more import near
 from . import heads
 from .elf_parts import leaf, lit
 from .beast_pack import opened
+from .basket import baskets
 from .lookout import lookout
 
 UP = np.array((0, 1.0, 0))
@@ -169,6 +170,17 @@ def deck(K, b):
     return ps
 
 
+def woven(K, b):
+    """The side baskets of branches, leaves twined round their rims."""
+    x, z, y, r = b.basket
+    ps = baskets(K, b, b.w("body"), "trunk", "wood", "wood")
+    for s in (-1, 1):
+        ring = [(s * x + i * r, y + .058, z + j * r) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for k in range(4):
+            ps += garland(K, ring[k], ring[(k + 1) % 4], .035, b.w("body"), seed=k, leaves=6)
+    return ps
+
+
 def banners(K, b):
     """Cloth of the side's colour: swags along both rails and a saddle cloth over the flank."""
     w, ps = b.w("body"), []
@@ -262,5 +274,5 @@ def bear(b, K, lod, driver):
         ps.append(K.tube(brow, .014, "crown_d", K.n(5, 4), w=head, caps=(False, False)))
         for i, q in enumerate(brow):
             ps.append(leaf(K, q, ((i - 2) * .5, .5 if i % 2 else -.3, -.2), (0, .3, 1), .085, .050, "crown" if i % 2 else "leaf", head, two=False))
-    ps += tufts(K, b.kit_weights) + claws(K, b) + antlers(K, b) + opened(deck(K, b)) + banners(K, b) + wood(K, b) + hung(K, b)
+    ps += tufts(K, b.kit_weights) + claws(K, b) + antlers(K, b) + opened(deck(K, b) + woven(K, b)) + banners(K, b) + wood(K, b) + hung(K, b)
     return ps + b.driver(driver, lod)

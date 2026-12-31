@@ -8,15 +8,22 @@ pub const MINION: u8 = 19;
 pub const THROWER: u8 = 20;
 
 /// Seconds between two calls, how many come at once, how many of one summoner and of one side may live at once.
-pub const CALL_WAIT: f32 = 12.0;
+pub const CALL_WAIT: f32 = 6.0;
 const CALLED: usize = 4;
-const MOST: usize = 20;
-const SIDE_MOST: usize = 400;
+const MOST: usize = 60;
+const SIDE_MOST: usize = 800;
 /// He calls when an enemy is this close to him, and keeps this far from them.
 const CALL_NEAR: f32 = 90.0;
 const SHY: f32 = 13.0;
-/// What his summons attack lies this close to him.
-const GUARDS: f32 = 45.0;
+/// His summons take up enemies this close to him, chase one this far, and look this far round themselves.
+const GUARDS: f32 = 60.0;
+const CHASE: f32 = 110.0;
+const SEEK: f32 = 45.0;
+/// Each enemy standing near one makes him seem this much farther (squared metres): lone men are hunted first.
+const LONE: f32 = 0.6;
+/// Metres a second up and over a wall, and the highest they get over.
+const CLIMB_UP: f32 = 4.0;
+const HIGHEST: f32 = 18.0;
 /// Seconds they last after he falls, and without ever having fought.
 const CRUMBLE: f32 = 3.0;
 const IDLE_LIFE: f32 = 60.0;
@@ -69,6 +76,7 @@ impl Sim {
             let id = self.spawn(lord.team, kind, at.0 + a.sin() * 2.4, at.1 + a.cos() * 2.4, 0.4) as usize;
             let u = &mut self.units[id];
             (u.lord, u.lord_seed, u.fade, u.yaw, u.prev_yaw) = (i as u32, lord.seed, IDLE_LIFE, lord.yaw, lord.yaw);
+            u.hp = 1.0; // anything that harms him at all kills him, see `hurt`
             let pos = u.pos;
             self.tell(What::Summon, pos, k as f32, lord.team as f32);
         }
@@ -112,27 +120,55 @@ impl Sim {
             acts.push(Act::Crumble);
             return;
         }
+        if u.climb[3] > 0.0 {
+            return scale(u);
+        }
         if !self.owners.is_empty() {
             u.deck = terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
         }
         let home = lord.map_or(u.pos, |l| l.pos);
-        let near = |t: &Unit| t.alive && t.team != u.team && dist2(&t.pos, &home) < GUARDS * GUARDS;
         if (self.tick as usize + i) % 15 == 0 {
-            u.target = self.find_target(u, GUARDS, true, false, true, &[]);
+            let held = self.units.get(u.target as usize).is_some_and(|t| t.alive && t.team != u.team && dist2(&t.pos, &u.pos) < 36.0);
+            if !held {
+                u.target = self.horde_prey(u, home);
+            }
         }
-        if self.units.get(u.target as usize).is_some_and(|t| !near(t)) {
+        if self.units.get(u.target as usize).is_some_and(|t| !t.alive || t.team == u.team || dist2(&t.pos, &home) > CHASE * CHASE) {
             u.target = NONE;
         }
         let mut want = [0.0; 2];
         let mut facing = None;
+        let mut free = false;
         if let Some(t) = self.units.get(u.target as usize) {
             let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
             let l = dx.hypot(dz).max(0.01);
-            let reach = if def.ranged { def.range } else { def.range + DEFS[t.kind as usize].wide - 0.45 };
-            if l > reach || !def.ranged && !level(u, t) {
-                want = self.straight(u, (t.pos[0], t.pos[2]), f32::MAX).unwrap_or([dx / l, dz / l]);
+            let reach = if def.ranged { def.range } else { def.range + self.defs[t.team as usize][t.kind as usize].wide - 0.45 };
+            let inside = l <= reach && (def.ranged || level(u, t));
+            // Each has his own side of the man, and works round him to it.
+            let own = (u.seed % 628) as f32 * 0.01;
+            let now = (-dx).atan2(-dz);
+            let round = (own - now + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            let a = now + round.clamp(-0.9, 0.9);
+            let r = reach * if def.ranged { 0.7 } else { 0.8 } + ((l - reach) * 0.5).clamp(0.0, 5.0);
+            let (px, pz) = (t.pos[0] + a.sin() * r - u.pos[0], t.pos[2] + a.cos() * r - u.pos[2]);
+            let p = px.hypot(pz);
+            if !inside {
+                let k = 1.0 / p.max(0.01);
+                want = self.straight(u, (t.pos[0] + a.sin() * r, t.pos[2] + a.cos() * r), f32::MAX).unwrap_or([px * k, pz * k]);
+                if !def.ranged && (t.deck != u.deck || !level(u, t)) {
+                    free = t.pos[1] < u.pos[1] - 1.0; // down off the wall
+                    want = [dx / l, dz / l];
+                    if u.deck == NONE && t.deck != NONE && self.scale_from(u, terrain, want) {
+                        want = [0.0; 2];
+                    }
+                } else if !def.ranged && u.deck == NONE && u.vel[0].hypot(u.vel[1]) < 1.0 {
+                    self.scale_from(u, terrain, [dx / l, dz / l]); // a house in the way
+                }
             } else {
                 facing = Some(dx.atan2(dz));
+                if !def.ranged && round.abs() > 0.5 && p > 0.6 {
+                    want = [px / p * 0.6, pz / p * 0.6];
+                }
                 if u.cooldown <= 0.0 && u.strike < 0.0 && u.stun <= 0.0 {
                     u.cooldown = def.interval * (0.9 + 0.2 * (u.seed % 100) as f32 * 0.01);
                     (u.strike, u.anim, u.anim_t, u.arm) = (CONTACT, ANIM_ATTACK + (self.tick % 4) as u8, 0.0, 1);
@@ -145,6 +181,7 @@ impl Sim {
             let l = dx.hypot(dz);
             if l > 1.0 {
                 let k = (l / 4.0).min(1.0) / l;
+                free = u.deck != NONE && home[1] < u.pos[1] - 1.0;
                 want = self.straight(u, (u.pos[0] + dx, u.pos[2] + dz), f32::MAX).unwrap_or([dx * k, dz * k]);
             }
         }
@@ -171,7 +208,7 @@ impl Sim {
             u.vel[a] += (want[a] * s + push[a] * 5.0 - u.vel[a]) * (10.0 * DT);
         }
         let vel = u.vel;
-        slide(u, terrain, vel, false, &self.shut[u.team as usize]);
+        slide(u, terrain, vel, free, &self.shut[u.team as usize]);
         settle(u, terrain);
         let moving = u.vel[0].hypot(u.vel[1]) > 0.6;
         match facing {
@@ -186,6 +223,82 @@ impl Sim {
                 (u.anim, u.anim_t) = (a, (u.seed % 100) as f32 * 0.01);
             }
         }
+    }
+}
+
+impl Sim {
+    /// Whom a summon goes for: near, seen, and above all one who stands alone.
+    fn horde_prey(&self, u: &Unit, home: [f32; 3]) -> u32 {
+        self.coarse.nearest(1 - u.team as usize, u.pos[0], u.pos[2], SEEK, 1.0, |o, d| {
+            let far = (o.x - home[0]).powi(2) + (o.z - home[2]).powi(2);
+            if far > GUARDS * GUARDS || d > 100.0 && self.terrain.hides(o.x, o.z) || self.veiled(u, o.id as usize) {
+                return None;
+            }
+            let company = self.coarse.around(o.x, o.z, 6.0)[1 - u.team as usize].min(12) as f32;
+            Some(d * (1.0 + LONE * (company - 1.0).max(0.0)))
+        })
+    }
+
+    /// Is there masonry ahead that he can get up, onto its walk, or over it? Then he starts.
+    fn scale_from(&self, u: &mut Unit, terrain: &Terrain, way: [f32; 2]) -> bool {
+        if self.owners.is_empty() && !terrain.walled(u.pos[0] + way[0], u.pos[2] + way[1]) {
+            return false;
+        }
+        let at = |s: f32| (u.pos[0] + way[0] * s, u.pos[2] + way[1] * s);
+        if !terrain.walled(at(1.0).0, at(1.0).1) && !terrain.walled(at(2.0).0, at(2.0).1) {
+            return false;
+        }
+        let mut peak = u.pos[1];
+        for k in 2..=24 {
+            let (x, z) = at(k as f32 * 0.5);
+            let deck = terrain.deck_at(x, z, 1e4);
+            if let Some(d) = terrain.works.decks.get(deck as usize).filter(|d| !d.dead) {
+                let y = d.height(x, z);
+                // A little further in, clear of the parapet.
+                let (x, z) = at(k as f32 * 0.5 + 0.4);
+                if y - u.pos[1] > 1.5 && y - u.pos[1] < HIGHEST && terrain.deck_at(x, z, 1e4) == deck {
+                    u.climb = [x, d.height(x, z), z, peak.max(y + 1.0)];
+                    return true;
+                }
+                continue;
+            }
+            if !terrain.walled(x, z) {
+                // Over the roof and down on the far side.
+                let y = terrain.height(x, z);
+                if !terrain.is_blocked(x, z) && peak - u.pos[1] > 1.5 && peak - u.pos[1] < HIGHEST {
+                    u.climb = [x, y, z, peak + 0.2];
+                    return true;
+                }
+                return false;
+            }
+            peak = peak.max(terrain.cover(x, z));
+        }
+        false
+    }
+}
+
+/// Up the wall, over its edge, and down to where he is going.
+fn scale(u: &mut Unit) {
+    let [x, y, z, top] = u.climb;
+    let (dx, dz) = (x - u.pos[0], z - u.pos[2]);
+    let l = dx.hypot(dz);
+    let step = CLIMB_UP * DT;
+    (u.vel, u.shove, u.strike) = ([0.0; 2], [0.0; 2], -1.0);
+    if l > 0.05 && u.pos[1] < top {
+        u.pos[1] = (u.pos[1] + step).min(top);
+    } else if l > 0.05 {
+        let k = (step / l).min(1.0);
+        (u.pos[0], u.pos[2]) = (u.pos[0] + dx * k, u.pos[2] + dz * k);
+    } else if u.pos[1] > y + 0.05 {
+        u.pos[1] = (u.pos[1] - 2.0 * step).max(y);
+    } else {
+        (u.pos, u.climb) = ([x, y, z], [0.0; 4]);
+    }
+    if l > 0.05 {
+        u.yaw = dx.atan2(dz);
+    }
+    if u.anim != ANIM_RUN {
+        (u.anim, u.anim_t) = (ANIM_RUN, 0.0);
     }
 }
 
@@ -218,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn summoner_calls_four_and_never_more_than_twenty() {
+    fn summoner_calls_four_and_never_more_than_sixty() {
         let (mut s, a, b) = field(80.0);
         assert_eq!(hold(&mut s, b, 2.0), 4);
         assert_eq!(s.units.iter().filter(|u| u.alive && u.kind == THROWER).count(), 2);
@@ -255,5 +368,75 @@ mod tests {
             }
         }
         panic!("no end, {} alive", s.alive());
+    }
+
+    #[test]
+    fn any_harm_kills_a_summon() {
+        let (mut s, a, b) = field(80.0);
+        hold(&mut s, b, 2.0);
+        let j = s.units.iter().position(|u| u.alive && summoned(u)).unwrap();
+        s.hurt(j, 0.3, None, NONE);
+        assert!(!s.units[j].alive && s.units[a].alive);
+    }
+
+    #[test]
+    fn summons_come_round_a_lone_man_from_several_sides() {
+        let (mut s, a, b) = field(30.0);
+        let home = s.units[a].pos;
+        std::sync::Arc::make_mut(&mut s.terrain).wild.grass.clear(); // nobody hides
+        for _ in 0..20 {
+            hold(&mut s, b, 1.0);
+            s.units[a].pos = home; // alone he would march on, and they with him
+        }
+        let t = s.units[b].pos;
+        let mut sides = [false; 4];
+        for u in s.units.iter().filter(|u| u.alive && u.kind == MINION && dist2(&u.pos, &t) < 16.0) {
+            sides[(((u.pos[0] - t[0]).atan2(u.pos[2] - t[2]) + std::f32::consts::PI) / std::f32::consts::FRAC_PI_2) as usize % 4] = true;
+        }
+        assert!(sides.iter().filter(|x| **x).count() >= 3, "{sides:?}");
+    }
+
+    #[test]
+    fn summoned_fighters_climb_a_castle_wall() {
+        let m = crate::land::world::Map::of("L03D", 5, [0; 2]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        let works = s.terrain.works.clone();
+        let c = works.castles[0].clone();
+        let own = m.owners[0];
+        // Before a shooting place of the outer wall, outside, with one enemy standing on it.
+        for p in c.posts.iter().filter(|p| p.deck != NONE) {
+            let (dx, dz) = (p.at.0 - c.centre.0, p.at.1 - c.centre.1);
+            let l = dx.hypot(dz);
+            let from = (p.at.0 + dx / l * 8.0, p.at.1 + dz / l * 8.0);
+            if s.terrain.is_blocked(from.0, from.1) {
+                continue;
+            }
+            let a = s.spawn(1 - own, SUMMONER, from.0 + dx / l * 4.0, from.1 + dz / l * 4.0, 0.0) as usize;
+            let j = s.spawn(1 - own, MINION, from.0, from.1, 0.0) as usize;
+            s.units[j].lord = a as u32;
+            s.units[j].lord_seed = s.units[a].seed;
+            s.units[j].fade = 99.0;
+            let b = s.spawn(own, 0, p.at.0, p.at.1, 0.0) as usize;
+            let y = works.decks[p.deck as usize].height(p.at.0, p.at.1);
+            s.units[b].pos = [p.at.0, y, p.at.1];
+            (s.units[b].prev, s.units[b].deck) = (s.units[b].pos, p.deck);
+            let at = s.units[b].pos;
+            for _ in 0..30 * 15 {
+                let u = &mut s.units[b];
+                (u.pos, u.hp, u.stun) = (at, 1e7, 9.0);
+                s.units[a].spell = 9.0;
+                s.units[a].hp = 1e7;
+                s.step();
+                s.events.clear();
+                if s.units[j].alive && s.units[j].pos[1] > y - 0.5 && s.units[j].deck != NONE {
+                    return;
+                }
+            }
+            s.units[j].alive = false;
+            s.units[b].alive = false;
+            s.units[a].alive = false;
+        }
+        panic!("none got up");
     }
 }
