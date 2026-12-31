@@ -43,6 +43,8 @@ mod sight;
 mod summon;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
 mod mop;
+mod bold;
+mod field_engines;
 #[cfg(test)]
 mod crash_test;
 #[cfg(test)]
@@ -74,7 +76,7 @@ const RELOAD: [f32; 2] = [0.8, 2.0];
 /// The player's wounds close when he rests: seconds until it starts, and share of his health per second.
 pub const REST: f32 = 4.0;
 const HEALING: f32 = 0.06;
-const HORSE_SPEED: f32 = 12.75;
+const HORSE_SPEED: f32 = 13.2; // as fast as the winged hero flies
 /// How much higher a rider sits.
 const SADDLE: f32 = 0.95;
 /// The player's blows. A click this long before he is ready is kept; a blow this long after it still keeps the rhythm.
@@ -647,7 +649,9 @@ fn kin_ways(t: &Terrain, base: [(f32, f32); 2], flags: &[(f32, f32)], part: [boo
 
 /// Moves a unit by its walking speed plus what is left of the last shove. `free`: he may go over an edge. The height is left to the caller.
 fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bool]) {
-    let v = [walk[0] + u.shove[0], walk[1] + u.shove[1]];
+    // On a road all who walk or ride are quicker; the great beasts are not.
+    let pace = if u.deck == NONE && u.kind != BEAST && terrain.on_road(u.pos[0], u.pos[2]) { crate::land::roads::ROAD_PACE } else { 1.0 };
+    let v = [walk[0] * pace + u.shove[0], walk[1] * pace + u.shove[1]];
     if v == [0.0; 2] {
         return;
     }

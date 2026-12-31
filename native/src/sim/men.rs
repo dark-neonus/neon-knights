@@ -386,6 +386,8 @@ impl Sim {
         } else if lost {
             u.target = NONE;
         }
+        // The daring push through to the bowmen, see sim/bold.rs.
+        let push = if stunned || waver || ride.is_some() { None } else { self.breakthrough(i, &mut u) };
 
         let over = if !self.owners.is_empty() && self.game.is_some() && u.squad != NONE && u.post == NONE && u.mount == 0 && u.crew == 0 && (u.target == NONE || self.ladders.iter().any(|l| dist2(&self.spot(l).foot, &u.pos) < 16.0)) && !def.ranged && u.stun <= 0.0 && u.strike < 0.0 { self.storm(&u, i, out) } else { None };
         let duty = if u.crew != 0 { self.duty(&u) } else { None };
@@ -552,6 +554,9 @@ impl Sim {
             }
         }
 
+        if let Some(v) = push {
+            (want, in_range) = (v, false);
+        }
         // On the march and while waiting, those of one special kind keep apart. In a group their places do that.
         if u.target == NONE && !stunned && u.post == NONE && u.deck == NONE && u.crew == 0 && group.is_none() && duty.is_none() && over.is_none() && gate.is_none() && self.spread(u.kind) {
             want = self.keep_apart(&u, want);

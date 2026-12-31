@@ -62,6 +62,7 @@ impl Sim {
         }).collect();
         let flags: Vec<Flag> = flags;
         self.bring_engines(&flags);
+        self.field_catapults(&counts);
         let mut squads = vec![];
         self.squad_kind.clear();
         let head = self.head_start(counts.iter().map(|c| c.iter().sum::<u32>()).max().unwrap_or(0));

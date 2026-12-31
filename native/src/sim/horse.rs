@@ -3,12 +3,12 @@ use super::*;
 use super::men::Act;
 
 /// Speed gained and lost in a second (m/s²), and lost when nobody urges the horse.
-const GAIN: f32 = 4.5;
-const REIN: f32 = 9.0;
-const COAST: f32 = 4.0;
+const GAIN: f32 = 3.3;
+const REIN: f32 = 7.0;
+const COAST: f32 = 2.6;
 /// Turn at a stand (rad/s); at this speed (m/s) it is half as quick: radius about 1.5 m at a walk, 15 m at a gallop.
 const HORSE_TURN: f32 = 2.4;
-const TURN_EASE: f32 = 7.0;
+const TURN_EASE: f32 = 5.5;
 /// Least share of the speed kept in a sharp turn.
 const SHARP: f32 = 0.25;
 /// A gallop: above this speed, for this many seconds, and the horse rides men down.
@@ -148,4 +148,22 @@ fn ahead(u: &Unit, dir: [f32; 2], p: [f32; 3], r: f32) -> bool {
     let (dx, dz) = (p[0] - u.pos[0], p[2] - u.pos[2]);
     let l = dx.hypot(dz);
     l < r && dx * dir[0] + dz * dir[1] > 0.6 * l && (p[1] - u.pos[1]).abs() < LEVEL
+}
+
+#[cfg(test)]
+#[test]
+fn a_road_carries_half_as_fast_again() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut t = m.terrain;
+    let side = t.n;
+    let go = |t: &Terrain| {
+        let p = [t.size / 2.0, 0.0, t.size / 2.0];
+        let mut u = Unit { pos: p, kind: RIDER, deck: NONE, ..Default::default() };
+        super::slide(&mut u, t, [4.0, 0.0], true, &[]);
+        u.pos[0] - p[0]
+    };
+    let slow = go(&t);
+    t.set_roads(&vec![255u8; side * side * 4], side);
+    let fast = go(&t);
+    assert!(slow > 0.0 && (fast / slow - crate::land::roads::ROAD_PACE).abs() < 0.01, "{slow} {fast}");
 }

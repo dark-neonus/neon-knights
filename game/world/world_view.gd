@@ -110,6 +110,7 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	if _keeps: _castle(places)
 	for f: Vector3 in places.flags: _watch_fires(f)
 	_maps.path_map = ImageTexture.create_from_image(Image.create_from_data(_mask_n, _mask_n, false, Image.FORMAT_RGBA8, _mask))
+	sim.set_roads(_mask, _mask_n) # quicker to walk and ride on, see land/roads.rs
 	add_child(_wild); _wild.build(self, sim)
 	_terrain(); _grasses(); _sky()
 	for m in _kit.materials: _elf_land(m)

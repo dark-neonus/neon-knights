@@ -149,7 +149,7 @@ impl Sim {
         }
         let ahead = input.walk[0] * u.yaw.sin() + input.walk[1] * u.yaw.cos();
         let run = input.run && !input.block && !input.crouch && ahead > 0.3;
-        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.5 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding) * if self.hasty(&u) { 2.0 } else { 1.0 };
+        let pace = if riding { HORSE_SPEED * if input.run && ahead > 0.3 { 1.6 } else { 1.0 } } else { def.speed * if run && u.kind != PIKEMAN { 1.55 } else if input.crouch { 0.45 } else if input.block { 0.6 } else { 1.0 } } * if u.chill > 0.0 { 0.0 } else if stunned { 0.3 } else { 1.0 } * if u.slow > 0.0 { 0.5 } else { 1.0 } * self.mire(&u, riding) * if self.hasty(&u) { 2.0 } else { 1.0 };
 
         // Blow or shot. A click a little before he is ready is kept; earlier ones are lost and break the rhythm.
         let mut breath = false;

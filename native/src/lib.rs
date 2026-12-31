@@ -298,6 +298,13 @@ impl BattleSim {
         self.sim.iter().flat_map(|s| s.terrain.works.walks()).flatten().collect()
     }
 
+    /// The roads of the ground picture, see land/roads.rs.
+    #[func]
+    fn set_roads(&mut self, mask: PackedByteArray, side: u32) {
+        let s = self.sim.as_mut().expect("setup first");
+        std::sync::Arc::make_mut(&mut s.terrain).set_roads(mask.as_slice(), side as usize);
+    }
+
     /// Height of the ground, stairs or wall top under a point.
     #[func]
     fn floor(&self, x: f32, y: f32, z: f32) -> f32 {
