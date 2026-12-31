@@ -5,12 +5,11 @@ use super::*;
 const GATE: f32 = 13.0;
 
 impl Sim {
-    /// Where a beast goes that no gate lets through: on the enemy's castle it takes the nearest stretch of wall, or walks in where one has fallen; its own castle it guards from outside.
-    fn siege_way(&self, u: &Unit, flag: (f32, f32)) -> Option<[f32; 2]> {
+    /// Where a beast goes that no gate lets through: on the enemy's castle it rams its wall until the gap is wide enough and walks in; its own castle it guards from outside.
+    fn siege_way(&mut self, i: usize, u: &Unit, flag: (f32, f32)) -> Option<[f32; 2]> {
         let c = self.castle_of(flag)?;
-        let castle = &self.terrain.works.castles[c];
-        let off = |p: (f32, f32)| (p.0 - castle.centre.0).abs().max((p.1 - castle.centre.1).abs());
-        let out = off((u.pos[0], u.pos[2]));
+        let (centre, half, turned) = { let castle = &self.terrain.works.castles[c]; (castle.centre, castle.half, castle.turn) };
+        let out = (u.pos[0] - centre.0).abs().max((u.pos[2] - centre.1).abs());
         let to = |p: (f32, f32), near: f32| {
             let (dx, dz) = (p.0 - u.pos[0], p.1 - u.pos[2]);
             let l = dx.hypot(dz);
@@ -19,41 +18,31 @@ impl Sim {
         if self.owners[c] == u.team {
             // Before the gate, each with room around it.
             let k = (u.seed % 5) as f32 - 2.0;
-            let far = castle.half + 45.0;
-            let p = (castle.centre.0 + castle.turn.0 * far + castle.turn.1 * k * 26.0, castle.centre.1 + castle.turn.1 * far - castle.turn.0 * k * 26.0);
-            return (out < castle.half + 160.0).then(|| to(p, 6.0));
+            let far = half + 45.0;
+            let p = (centre.0 + turned.0 * far + turned.1 * k * 26.0, centre.1 + turned.1 * far - turned.0 * k * 26.0);
+            return (out < half + 160.0).then(|| to(p, 6.0));
         }
-        if out > castle.half + 50.0 || out < castle.half - 14.0 {
+        if out > half + 50.0 || out < half - 14.0 {
             return None;
         }
-        let gate = |p: &[f32; 3]| self.terrain.works.gates.iter().any(|g| dist2(&g.pos, p) < GATE * GATE);
-        let walls = self.terrain.works.pieces.iter().enumerate().filter(|(_, p)| p.castle as usize == c && siege::soft(p.id) && !gate(&p.pos));
-        let (_, k, p) = walls.map(|(k, p)| (dist2(&u.pos, &p.pos) * if self.walls[k] <= 0.0 { 0.3 } else { 1.0 }, k, (p.pos[0], p.pos[2]))).min_by(|a, b| a.0.total_cmp(&b.0))?;
-        Some(if self.walls[k] <= 0.0 { let v = to(p, 5.0); if v == [0.0; 2] { to(castle.centre, 1.0) } else { v } } else { to(p, DEFS[BEAST as usize].long) })
-    }
-
-    /// Two beasts never stand in each other: both step aside, along the shortest way between their backs.
-    fn apart(&self, i: usize, u: &Unit) -> [f32; 2] {
-        let def = &DEFS[BEAST as usize];
-        let mut push = [0.0f32; 2];
-        for &j in self.beasts.iter().filter(|j| **j as usize != i) {
-            let o = &self.units[j as usize];
-            let far = 2.0 * (def.wide + def.long);
-            if !o.alive || dist2(&o.pos, &u.pos) > far * far {
-                continue;
+        let works = self.terrain.clone();
+        let gate = |k: usize| works.works.gates.iter().any(|g| dist2(&g.pos, &works.works.pieces[k].pos) < GATE * GATE);
+        let (k, open) = self.wall_aim(i, u, c, gate)?;
+        let p = self.terrain.works.pieces[k].pos;
+        let (face, along, side) = self.face_of(k, &u.pos);
+        let long = DEFS[BEAST as usize].long;
+        if open {
+            // First before the middle of the gap, then straight in.
+            if side.abs() > 5.0 && along > 0.0 {
+                return Some(to((p[0] + face[0] * (long + 4.0), p[2] + face[1] * (long + 4.0)), 1.0));
             }
-            for a in [-1.0, 0.0, 1.0] {
-                let p = [u.pos[0] + u.yaw.sin() * def.long * a, u.pos[2] + u.yaw.cos() * def.long * a];
-                let k = ((p[0] - o.pos[0]) * o.yaw.sin() + (p[1] - o.pos[2]) * o.yaw.cos()).clamp(-def.long, def.long);
-                let (dx, dz) = (p[0] - o.pos[0] - o.yaw.sin() * k, p[1] - o.pos[2] - o.yaw.cos() * k);
-                // Exactly on one another: the lower number goes one way, the higher the other.
-                let l = dx.hypot(dz);
-                let (dx, dz, l) = if l < 0.05 { (if i < j as usize { 1.0 } else { -1.0 }, 0.3, 1.0) } else { (dx, dz, l) };
-                let deep = (2.0 * def.wide - l).max(0.0) / (2.0 * def.wide);
-                push = [push[0] + dx / l * deep, push[1] + dz / l * deep];
-            }
+            return Some(if along > -long { [-face[0], -face[1]] } else { to(centre, 1.0) });
         }
-        push
+        if along > 0.0 && along < long + 11.0 && side.abs() < 6.0 {
+            // Square to it, then the rush.
+            return Some(if self.charge(i, u, k) { [0.0; 2] } else { [-face[0] * 0.02, -face[1] * 0.02] });
+        }
+        Some(to((p[0] + face[0] * (long + 6.0), p[2] + face[1] * (long + 6.0)), 1.0))
     }
 
     /// A beast walks on along its way, whoever hits it, and now and then sweeps away those before it.
@@ -62,6 +51,15 @@ impl Sim {
         let def = self.defs[u.team as usize][BEAST as usize];
         u.cooldown -= DT;
         u.stun = 0.0;
+        let driven = self.driven() == Some(i);
+        let by = if driven { self.player.id } else { i as u32 };
+        // The player's key for the stomp is the one that raises ladders.
+        self.raise(i, &u, driven && self.player.input.ladder, !driven);
+        if self.deed(i, &mut u, terrain, by) {
+            self.smash(i, &u);
+            self.units[i] = u;
+            return;
+        }
         let front = |o: &Unit| {
             let (dx, dz) = (o.pos[0] - u.pos[0], o.pos[2] - u.pos[2]);
             dx * u.yaw.sin() + dz * u.yaw.cos() > 0.15 * dx.hypot(dz)
@@ -78,16 +76,16 @@ impl Sim {
         if goal.is_some_and(|f| there(f.0)) {
             want = [0.0; 2];
         }
-        if let Some(v) = goal.and_then(|f| self.siege_way(&u, f.0)) {
+        let flag = goal.map(|f| f.0);
+        if let Some(v) = flag.filter(|_| !driven).and_then(|f| self.siege_way(i, &u, f)) {
             want = v;
         }
-        // The player steers: it goes where he wants, turning as fast as its mass allows.
-        let driven = self.driven() == Some(i);
-        let order = driven && std::mem::take(&mut self.player.strike);
+        // The player steers it, as heavily as it goes by itself.
+        let mut order = driven && std::mem::take(&mut self.player.strike);
         let input = self.player.input;
         let pace = if driven && input.run { TROT } else { 1.0 };
-        if driven {
-            want = input.walk;
+        if order && self.charge_near(i, &u) {
+            order = false;
         }
         if u.strike < 0.0 && u.cooldown <= if driven { REINS } else { 0.0 } && (order || !driven) {
             let mut near = driven as u32;
@@ -96,7 +94,7 @@ impl Sim {
                 let o = &units[j];
                 near += (o.team != u.team && gap(&u, &def, o.pos[0], o.pos[2]) < def.range + 1.0 && front(o)) as u32;
             });
-            if near > 0 || self.gate_near(&u, reach + 4.0).is_some() || self.wall_near(u.team, &u.pos, reach + 5.0).is_some() {
+            if near > 0 || self.gate_near(&u, reach + 4.0).is_some() {
                 u.cooldown = def.interval * (0.9 + 0.3 * self.rand());
                 u.strike = SWEEP[0];
                 u.anim = ANIM_ATTACK + (self.rand() * 4.0) as u8 % 4;
@@ -121,35 +119,27 @@ impl Sim {
         if sweeping {
             want = [0.0; 2];
         }
-        if driven {
-            let l = want[0].hypot(want[1]);
-            if l > 0.1 {
-                u.yaw = turn(u.yaw, want[0].atan2(want[1]), 0.5 * DT);
-            }
-            let go = (want[0] * u.yaw.sin() + want[1] * u.yaw.cos()).max(0.0);
-            want = [u.yaw.sin() * go, u.yaw.cos() * go];
-        }
         let push = self.apart(i, &u);
         let pace = pace * self.mire(&u, false);
-        for a in 0..2 {
-            u.vel[a] += (want[a] * def.speed * pace - u.vel[a]) * (3.0 * DT);
+        if driven {
+            self.steer(i, &mut u, Input { walk: if sweeping { [0.0; 2] } else { input.walk }, ..input }, def.speed * pace);
+        } else {
+            self.heavy(i, &mut u, want, def.speed * pace);
         }
         // Whoever is pushed back does not press on against it.
         let (l, on) = (push[0].hypot(push[1]), u.vel[0] * push[0] + u.vel[1] * push[1]);
         let against = if l > 0.05 && on < 0.0 { on / (l * l) * (l * 3.0).min(1.0) } else { 0.0 };
-        let walk = [0, 1].map(|a| u.vel[a] - push[a] * against + push[a] * 5.0);
+        let walk = [0, 1].map(|a| u.vel[a] - push[a] * against + push[a] * 9.0);
         let shut = &self.shut[u.team as usize];
         let here = u.pos;
         slide(&mut u, terrain, walk, false, shut);
         let nearer = |g: &crate::land::castle::Gate| dist2(&g.pos, &u.pos) < GATE * GATE && dist2(&g.pos, &u.pos) < dist2(&g.pos, &here);
-        if terrain.works.gates.iter().any(nearer) {
+        if terrain.works.gates.iter().any(nearer) || self.narrow(&here, &u.pos) {
             u.pos = here;
         }
         settle(&mut u, terrain);
+        self.smash(i, &u);
         let moving = u.vel[0].hypot(u.vel[1]) > 0.4;
-        if moving && !sweeping && !driven {
-            u.yaw = turn(u.yaw, u.vel[0].atan2(u.vel[1]), 0.45 * DT);
-        }
         if !sweeping {
             let a = if moving { ANIM_RUN } else { ANIM_IDLE };
             if a != u.anim {
@@ -160,8 +150,6 @@ impl Sim {
         self.units[i] = u;
         if let Some(k) = gate {
             self.hurt_gate(k, def.damage * 12.0);
-        } else if u.strike < 0.0 && u.strike > -DT {
-            self.ram(u.team, u.pos, reach + 5.0);
         }
         for j in thrown {
             self.hurt(j, def.damage, Some(u.pos), if driven { self.player.id } else { i as u32 });

@@ -73,7 +73,7 @@ impl Sim {
     }
 
     /// What a piece of a castle withstands. None: it stands for ever.
-    fn strength(&self, p: &crate::land::castle::Piece) -> Option<f32> {
+    pub(super) fn strength(&self, p: &crate::land::castle::Piece) -> Option<f32> {
         let race = self.terrain.works.castles[p.castle as usize].race % 3;
         match p.id {
             "B01" | "B02" => Some(dial(dials::WALL_HP + race as usize)),
@@ -175,6 +175,7 @@ impl Sim {
             .map(|(k, p)| (dist2(at, &p.pos), k)).filter(|(d, _)| *d < r * r).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1)
     }
 
+    #[allow(dead_code)] // giants rush at walls now, see tread.rs
     pub(super) fn ram(&mut self, team: u8, at: [f32; 3], r: f32) {
         if let Some(k) = self.wall_near(team, &at, r) {
             self.hurt_wall(k, RAM);
@@ -475,10 +476,12 @@ impl Sim {
         u.ladder != 0
     }
 
-    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it; and whether F raises a ladder.
+    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it, 9 into a giant's basket, 10 out of it; and whether F raises a ladder.
     pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
         if u.mount != 0 {
-            return (self.at_tower(u), false);
+            let team = self.units[u.mount as usize - 1].team as usize;
+            let basket = self.baskets[team][2] > 0.0;
+            return (if u.rung.abs() == 3.0 { 10 } else if basket && u.rung == 0.0 && u.seat[0].abs() > self.decks[team][0] - EDGE { 9 } else { self.at_tower(u) }, false);
         }
         if u.ladder != 0 {
             return (6, false);
@@ -496,7 +499,7 @@ impl Sim {
             }
         }
         let place = !self.owners.is_empty() && self.can_place(u.team, &u.pos, 9.0).is_some();
-        (if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else { 0 }, place)
+        (if self.basket_near(u).is_some() { 9 } else if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else { 0 }, place)
     }
 
     /// The player's keys at ladders and beasts. True if they had a meaning here.
@@ -506,7 +509,13 @@ impl Sim {
             d(a).total_cmp(&d(b))
         }).unwrap_or(0);
         match self.at_hand(u).0 {
-            1 | 3 if u.mount != 0 => self.tower_key(u, true, true),
+            1 | 3 | 10 if u.mount != 0 => self.tower_key(u, true, false),
+            9 if u.mount != 0 => self.tower_key(u, true, false),
+            9 => {
+                let (b, side) = self.basket_near(u).unwrap_or((0, 1.0));
+                let basket = self.baskets[u.team as usize];
+                (u.mount, u.rung, u.seat) = (b, side * 3.0, [side * basket[0], basket[1]]);
+            }
             1 => {
                 let k = near(self, false);
                 if self.ladders[k].up >= 1.0 { (u.ladder, u.rung) = (k as u32 + 1, 0.0) } else { self.ladders[k].raise = true }
@@ -662,7 +671,7 @@ impl Sim {
             }
             return;
         }
-        if up && u.rung == 0.0 && self.baskets[team][2] > 0.0 && u.seat[0].abs() > self.decks[team][0] - 0.7 && self.at_tower(u) == 5 {
+        if up && u.rung == 0.0 && self.baskets[team][2] > 0.0 && u.seat[0].abs() > self.decks[team][0] - EDGE && matches!(self.at_tower(u), 1 | 5) {
             u.rung = u.seat[0].signum() * (2.0 + DT);
             return;
         }
@@ -681,7 +690,23 @@ impl Sim {
 
     /// The beast of his side that a man can step onto.
     pub(super) fn mount_near(&self, u: &Unit) -> Option<u32> {
-        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < 5.0).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team && self.decks[u.team as usize][1] > 0.0).map(|b| (gap(&self.units[b as usize], &DEFS[BEAST as usize], u.pos[0], u.pos[2]), b)).filter(|q| q.0 < MOUNT).min_by(|a, b| a.0.total_cmp(&b.0)).map(|q| q.1 + 1)
+    }
+
+    /// A basket that a man on the ground can step into: the beast from 1, and the side.
+    pub(super) fn basket_near(&self, u: &Unit) -> Option<(u32, f32)> {
+        let basket = self.baskets[u.team as usize];
+        if basket[2] <= 0.0 {
+            return None;
+        }
+        self.beasts.iter().copied().filter(|b| self.units[*b as usize].team == u.team).find_map(|b| {
+            let o = &self.units[b as usize];
+            let (s, c) = o.yaw.sin_cos();
+            [1.0f32, -1.0].into_iter().find(|side| {
+                let (x, z) = (o.pos[0] + basket[0] * side * c + basket[1] * s, o.pos[2] - basket[0] * side * s + basket[1] * c);
+                (u.pos[0] - x).hypot(u.pos[2] - z) < 4.5 && (u.pos[1] - o.pos[1]).abs() < 3.0
+            }).map(|side| (b + 1, side))
+        })
     }
 
     /// One of the bowmen riding keeps watch from the lookout, and leaves it to the player.
@@ -750,6 +775,9 @@ impl Sim {
     }
 }
 
+/// Metres from the middle of a deck's side edge where E and jump go down into a basket, and from a body where one can step on.
+const EDGE: f32 = 1.5;
+const MOUNT: f32 = 8.0;
 /// Seconds up or down the ladder of a beast's lookout.
 const CLIMB_TOWER: f32 = 0.9;
 
@@ -868,6 +896,7 @@ mod tests {
         s.decks = [[2.0, 10.5, 2.0, -1.0]; 2];
         assert!(s.enter(BEAST, 0) && s.player.reins);
         let b = s.driven().unwrap();
+        s.units[b].yaw = 0.0;
         let from = s.units[b].pos;
         for _ in 0..240 {
             s.player.input.walk = [0.0, 1.0];

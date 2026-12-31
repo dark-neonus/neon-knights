@@ -349,12 +349,13 @@ func _hud() -> void:
 		var m := sim.magic_state(); var up := m[4] > 0
 		if up: item[0].name = "Dash"; item[0].wait = m[6]
 		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": Skills.WING_KEY[0] if up else "Space"})
-	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave", "Basket", "Out of basket"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.kind == Player.HERO: item.insert(1, {"name": "Wings", "pic": Skills.pic(Skills.WINGS), "ammo": -1, "active": false, "on": sim.magic_state()[4] > 0, "wait": sim.skill_waits()[Skills.order(Skills.WINGS)], "key": Skills.WING_KEY[0]})
 	if alive and s.summon >= 0.0: item.push_front({"name": "Summon %d/20" % s.summons, "ammo": -1, "active": s.summon <= 0.0, "wait": s.summon, "key": ""})
 	if alive and s.engine > 0: item[0].wait = s.loading
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
-	if alive and (s.at_hand == 5 or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
+	if alive and (s.at_hand in [5, 9] or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
+	if alive and s.reins: item.push_front({"name": "Stomp", "ammo": -1, "active": s.stomp <= 0.0, "wait": s.stomp, "key": "F"})
 	hud.crowd(sim, _acc / TICK, TICK)
 	if hud.help: # F1
 		hud.help = false; _view = get_viewport().get_texture().get_image()

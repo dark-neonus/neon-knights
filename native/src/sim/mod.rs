@@ -21,6 +21,7 @@ use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};
 
 mod beasts;
+mod tread;
 pub mod champion;
 mod flyers;
 pub mod probe;
@@ -657,7 +658,9 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
     if terrain.open_to(u.kind, u.pos[0], nz, u.pos[1], free, shut) {
         u.pos[2] = nz;
     }
-    terrain.trunks_push(&mut u.pos);
+    if u.kind != BEAST {
+        terrain.trunks_push(&mut u.pos); // giants break through the trees
+    }
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
 }
 
@@ -763,6 +766,8 @@ pub struct Sim {
     free: Vec<u32>,
     /// Living beasts, too large for the fine grid.
     beasts: Vec<u32>,
+    /// How each giant moves, see tread.rs.
+    tread: std::collections::BTreeMap<u32, tread::Tread>,
     corpses: std::collections::VecDeque<u32>,
     flow: [Arc<Flow>; 2],
     /// See `kin_ways`.
@@ -888,6 +893,7 @@ impl Sim {
             tick: 0,
             free: vec![],
             beasts: vec![],
+            tread: Default::default(),
             corpses: Default::default(),
             flow,
             kin: Default::default(),

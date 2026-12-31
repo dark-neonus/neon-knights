@@ -30,6 +30,7 @@ var horse: GhostHorse
 var _call := false # use what is at hand, or call the ghost horse
 var _raise := false # a ladder
 var _reins := false # of the beast he rides on
+var _tread := 0.0 # metres the giant under him has gone since its last step
 var _riding := false
 const HERO := 11
 const RAIL := 1.5 # metres he stands higher on a beast, to look over the rail of its deck
@@ -128,6 +129,9 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	var high := minf(EYE * state.scale, state.room - .12) # stoops where the ceiling is low
 	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high + RAIL * int(state.beast > 0.0) * (1.0 - state.perch), 1 - exp((-6 if riding else -12) * dt)) # no rail to look over on the lookout
 	var before := sin(hands._bob)
+	if state.beast > 0.0: # each heavy step of the giant nods the view
+		_tread += v.length() * dt
+		if _tread > 3.2: _tread = 0.0; _drop += .07
 	hands.loaded = state.ready
 	# Dracula floats over the ground: no steps, no bobbing, only a slow swaying.
 	var floats: bool = hands.race == "necropolis" and state.kind == HERO and not riding

@@ -108,6 +108,8 @@ impl Sim {
     }
 
     pub(super) fn step_beasts(&mut self, terrain: &Terrain) {
+        let beasts = &self.beasts;
+        self.tread.retain(|i, _| beasts.contains(i));
         for b in self.beasts.clone() {
             if self.units[b as usize].alive && b != self.player.id && self.wear(b as usize) {
                 self.step_beast(b as usize, terrain);

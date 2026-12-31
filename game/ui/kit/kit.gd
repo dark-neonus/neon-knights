@@ -24,7 +24,7 @@ const ICONS := {
 	"shrine": preload("res://ui/kit/icons/shrine.svg"), "tower": preload("res://ui/kit/icons/tower.svg"), "gem": preload("res://ui/kit/icons/gem.svg"),
 }
 # Words looked for in an item or unit name, first match wins.
-const WORDS := [["ghost horse", "horse"], ["reins", "horse"], ["beast", "horse"], ["step off", "horse"], ["operate", "hammer"], ["engine", "hammer"], ["ladder", "spear"], ["climb", "spear"], ["push over", "spear"], ["let go", "spear"], ["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
+const WORDS := [["ghost horse", "horse"], ["reins", "horse"], ["beast", "horse"], ["basket", "horse"], ["stomp", "hammer"], ["step off", "horse"], ["operate", "hammer"], ["engine", "hammer"], ["ladder", "spear"], ["climb", "spear"], ["push over", "spear"], ["let go", "spear"], ["crossbow", "crossbow"], ["bow", "bow"], ["arch", "bow"], ["ranger", "crossbow"], ["horse", "sword"], ["rider", "sword"],
 	["spear", "spear"], ["lance", "spear"], ["pike", "spear"], ["legion", "spear"], ["thorn guard", "spear"], ["hammer", "hammer"], ["paladin", "hammer"],
 	["fire", "fire"], ["mage", "fire"], ["lich", "fire"], ["druid", "fire"], ["dancer", "sword"], ["skeleton", "sword"], ["heal", "pack"], ["pack", "pack"], ["knight", "sword"], ["shield", "shield"],
 	["thorn", "spear"]]
@@ -35,7 +35,7 @@ const KEYS := [
 	["Fighting", [["Left button", "Hold to gather strength, release to strike or shoot"], ["Right button", "Block or aim; raised just in time it parries"], ["R", "Give up this life"]]],
 	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Hold Q", "Spell wheel in slow time: click a spell to cast"], ["Z X V B G T H N", "Spells by letter"], ["6 7 8 9", "Orders: follow, hold, charge, volley"]]],
 	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
-	["Beasts", [["E", "Step on or off"], ["C", "Take or give back the reins"], ["W A S D", "Steer, with Shift faster"], ["Left button", "Swing its head"]]],
+	["Beasts", [["E", "Step on or off, into or out of a basket"], ["C", "Take or give back the reins"], ["W  S", "Walk on, halt; Shift faster"], ["A  D", "Turn it; look around freely"], ["Left button", "Swing its head, or rush a wall close ahead"], ["F", "Great stomp"]]],
 	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F3", "Show or hide frames per second"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
 ]
 # What differs between the three skins apart from the pictures in skins/<race>/.
