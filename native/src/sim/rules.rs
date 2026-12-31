@@ -140,7 +140,7 @@ impl Sim {
             Some(_) => 0,
             None => pool[t] / 4,
         });
-        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        self.game = Some(Match { blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], brains: vec![], eyes: vec![], fronts: vec![], mode: self.mode, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
         // Who shoots from the walls is there from the beginning.
