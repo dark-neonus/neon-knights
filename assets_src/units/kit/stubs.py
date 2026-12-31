@@ -1,6 +1,8 @@
 """Units made by scripts/new_unit.sh: assets_src/units/stubs/<ID>.py starts as the model of another unit."""
 import glob, os, runpy
 
+import common
+
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stubs")
 
 
@@ -13,6 +15,7 @@ def add(letter, ids, entry, maker, units):
         if uid not in stubs:
             return entry(uid)
         s = stubs[uid]
+        common.FORMS[uid] = common.FORMS[s["BASE"]]  # how his body is shaped
         made = dict(entry(s["BASE"]), name=s["NAME"])
         if "beast" not in made:  # riders and beasts keep the mesh of their source
             made["make"] = maker(lambda: s["shape"](fns[s["BASE"]]))

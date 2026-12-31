@@ -80,7 +80,7 @@ func set_clips(sim: BattleSim, team: int, kind: int, id: String) -> void:
 	for k in WORK.size() if work else 0: # what the people do at their places
 		var c: Dictionary = meta.clips[work.get(WORK[k], work.sit)]
 		sim.set_clip(team, kind, 18 + k, c.start, c.frames, FPS, c.loop)
-	if SHIELDS.has(UnitData.LIKE[kind]):
+	if kind < UnitData.COUNT and SHIELDS.has(UnitData.LIKE[kind]): # beyond: slots of the people with tools
 		for k in 4:
 			var c: Dictionary = meta.clips.get("u17_block", meta.clips.block) if kind == 17 and k == 2 else meta.clips[SHIELDS[UnitData.LIKE[kind]][k]]
 			sim.set_clip(team, kind, [0, 1, 16, 17][k], c.start, c.frames, FPS, c.loop)

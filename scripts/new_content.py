@@ -40,7 +40,7 @@ def unit(a):
     open(f"{ROOT}/{stub}", "w").write(
         f'"""The shape of {a.name}; starts as {race["letter"]}-{base}."""\n'
         f'BASE = "{race["letter"]}-{base}"\nNAME = {name}\n\n\n'
-        'def shape(base):\n    base()  # the source; add or replace pieces here (see the kit_*.py of this people)\n')
+        'def shape(base):\n    return base()  # the source; change what it returns (see the kit_*.py of this people)\n')
     cards = []
     for r in races:
         old = f"game/ui/art/skins/{r['key']}/unit_{base}.jpg"
