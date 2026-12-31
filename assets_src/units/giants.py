@@ -139,7 +139,6 @@ class Elephant(Giant):
         b, legs = four_legs((V(.22, .98, .33), V(.23, .50, .37), V(.23, .10, .34)), (V(.21, .98, -.40), V(.22, .52, -.37), V(.22, .10, -.42)))
         self.deck = (.31, 1.50, .30, -.17)
         self.tower = (0, -.44, 0, -.59, 2.06, .095)  # ladder foot x, z; platform x, z, height, half width
-        self.basket = (.66, -.04, .55, .09)  # outside the flanks, between the legs
         super().__init__(rig, bones + b, legs, {"hl": 0, "fl": .25, "hr": .5, "fr": .75}, .30, .66, .10, 90)
 
     def base(self, body=(0, 0, 0), pitch=0.0, yaw=0.0, roll=0.0, head=0.0, hyaw=0.0, trunk=(0, 0, 0, 0), side=0.0, ears=0.0, tail=0.0):
