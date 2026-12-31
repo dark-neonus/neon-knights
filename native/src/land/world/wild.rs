@@ -1,5 +1,6 @@
 //! What stands in the open land and changes where one can walk: bridges, caves, lone watchtowers, waterfalls, high grass.
 //! All of them have one floor per place, so `Terrain::height` and the flow fields know them without a second level.
+use crate::land::shared::Shared;
 use super::{CELL, Terrain, WATER, fbm, step};
 use std::f32::consts::PI;
 use std::sync::Arc;
@@ -64,7 +65,7 @@ pub struct Tower {
     pub at: (f32, f32),
     pub y: f32,
     pub yaw: u32,
-    hp: Arc<AtomicI32>, // shared by all copies of the land
+    pub(super) hp: Arc<AtomicI32>, // shared by all copies of the land
     pub fallen: bool,
 }
 
@@ -115,13 +116,13 @@ pub struct Fall {
 #[derive(Clone, Default)]
 pub struct Wild {
     /// Per cell: 0 nothing, else number of the thing, counted bridges, caves, towers. Empty if there is none.
-    lot: Vec<u8>,
+    lot: Shared<Vec<u8>>,
     pub bridges: Vec<Bridge>,
     pub caves: Vec<Cave>,
     pub towers: Vec<Tower>,
     pub falls: Vec<Fall>,
     /// Per cell: high grass.
-    pub grass: Vec<bool>,
+    pub grass: Shared<Vec<bool>>,
     /// The spans of every bridge: what is left of them, and which have fallen.
     pub(super) spans: Vec<super::spans::Spans>,
 }
@@ -302,7 +303,7 @@ impl Terrain {
                 }
             }
         }
-        self.wild.lot = lot;
+        self.wild.lot = lot.into();
         self.raise_spans();
     }
 
@@ -359,10 +360,14 @@ impl Terrain {
 
     /// Towers without strength become heaps of stone.
     pub fn fell(&mut self) {
-        for t in &mut self.wild.towers {
-            t.fallen |= t.hp.load(Relaxed) <= 0;
+        let mut fell = vec![];
+        for t in self.wild.towers.iter_mut().filter(|t| !t.fallen && t.hp.load(Relaxed) <= 0) {
+            t.fallen = true;
+            fell.push(t.at);
         }
-        self.rebuild_blocked();
+        for (x, z) in fell {
+            self.rebuild_within([x - TOWER, x + TOWER], [z - TOWER, z + TOWER]);
+        }
     }
 
     /// Everything wild as plain numbers, for drawing.

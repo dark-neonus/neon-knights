@@ -1,6 +1,7 @@
 //! Castles, one kind per race: walls with a walkable top, stairs, gates, bridges, buildings and shooting posts.
 //! Here: what the simulation asks (floors, stairs, gates, ways). `mason.rs` has the tools that build, `human.rs`, `elf.rs` and `undead.rs` the three plans.
 //! Local axes: +z is the front, x runs along it; `yaw` turns them into the world in quarter turns.
+use crate::land::shared::Shared;
 use crate::land::world::{BACK, OUTSIDE, SHUT, CELL, NEIGHBOURS, Terrain, wild::Climber};
 use std::collections::VecDeque;
 mod elf;
@@ -151,7 +152,7 @@ pub struct Castle {
 
 #[derive(Clone, Default)]
 pub struct Works {
-    cell: Vec<u32>,
+    cell: Shared<Vec<u32>>,
     sites: Vec<Site>,
     pub decks: Vec<Deck>,
     pub ramps: Vec<Ramp>,
@@ -239,7 +240,7 @@ pub fn found(t: &mut Terrain, near: (f32, f32), yaw: u32, race: u32, _plan: Plan
         }
     }
     if t.works.cell.is_empty() {
-        t.works.cell = vec![0; t.n * t.n];
+        t.works.cell = vec![0; t.n * t.n].into();
         t.works.sites.push(EMPTY);
     }
     let (flag, half) = [(human::FLAG, human::HALF), (elf::FLAG, elf::HALF), (undead::FLAG, undead::HALF)][race as usize];

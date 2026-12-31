@@ -3,3 +3,4 @@ pub mod castle;
 pub mod solid;
 pub mod roads;
 pub mod world;
+pub mod shared;

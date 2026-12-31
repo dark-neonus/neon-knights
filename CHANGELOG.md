@@ -22,6 +22,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
+- Blood on the ground is dark red, no longer pink, and a man who is hit is no longer painted red all over.
 - Big battles by day run up to a third faster: soldiers change to simpler models by their size on the screen, fewer fires shine on their surroundings in sunlight.
 - A gatehouse, tower or wall that falls now leans and sinks into a cloud of dust, instead of vanishing at once.
 - Hordes: a fight has a front two to three times wider, three or four men go for one enemy, lines push, break and gather again, archers shoot in volleys.
@@ -47,6 +48,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- The game no longer stops for a moment when a bridge, a watchtower or a castle wall falls on a large map.
 - A crash when a squad still aimed at an enemy who had already vanished.
 - Towers and riders of giants no longer stand inside each other.
 

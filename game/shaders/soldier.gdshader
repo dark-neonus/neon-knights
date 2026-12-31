@@ -88,7 +88,7 @@ void fragment() {
 		c *= mix(vec3(0.20, 0.165, 0.19), vec3(1.0), smoothstep(0.12, 0.98, open)); // hidden places, a little warm
 	}
 	c *= COLOR.a; // darker towards the ground (units on a kit; 1 elsewhere)
-	ALBEDO = mix(c, c * vec3(1.25, 0.55, 0.5) + vec3(0.06, 0.0, 0.0), flash);
+	ALBEDO = mix(c, c * vec3(1.15, 0.72, 0.68) + vec3(0.02, 0.0, 0.0), flash); // a hint only, he is not painted red
 	ROUGHNESS = 0.8 - 0.5 * cold;
 	if (!own_picture && !borrowed && uv.y > 2.5 && uv.x > 0.5) { // sheet of the hero: gold and engraved plate shine, his face and hair a little
 		bool plate = uv.y > 2.75 && !(uv.x > 0.75 && uv.y > 2.875);

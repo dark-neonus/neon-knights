@@ -89,17 +89,19 @@ impl Terrain {
 
     /// Spans without strength fall. True if the land changed.
     pub fn drop_spans(&mut self) -> bool {
-        let mut any = false;
-        for s in &mut self.wild.spans {
+        let mut changed = vec![];
+        for (k, s) in self.wild.spans.iter_mut().enumerate() {
             let down = s.hp.iter().enumerate().fold(0, |m, (i, h)| m | ((h.load(Relaxed) <= 0) as u32) << i);
             let dam = s.hp.iter().enumerate().fold(0, |m, (i, h)| m | ((h.load(Relaxed) == DAM) as u32) << i);
-            any |= down != s.down || dam != s.dam;
+            let new = (down ^ s.down) | (dam ^ s.dam);
+            changed.extend((0..s.hp.len()).filter(|i| new >> i & 1 != 0).map(|i| (k, i)));
             (s.down, s.dam) = (down, dam);
         }
-        if any {
-            self.rebuild_blocked();
+        for (k, i) in &changed {
+            let (x, z, _) = self.span_box(*k, *i);
+            self.rebuild_within(x, z);
         }
-        any
+        !changed.is_empty()
     }
 
     /// Would the land still join `a` and `b` if the spans without strength fell?
@@ -119,5 +121,41 @@ impl Terrain {
             }
             self.drop_spans();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::land::world::Map;
+
+    #[test]
+    fn a_fallen_span_or_tower_changes_the_same_cells_as_a_whole_rebuild() {
+        let mut fallen = 0;
+        for id in ["L01", "L02", "L04", "L05", "L06", "L08"] {
+            let mut t = Map::of(id, 7, [0, 0]).terrain;
+            for k in 0..t.wild.spans.len() {
+                t.wild.spans[k].hp[0].store(0, Relaxed);
+                t.wild.spans[k].hp.last().unwrap().store(DAM, Relaxed);
+                fallen += t.drop_spans() as usize;
+            }
+            for k in 0..t.wild.towers.len() {
+                t.wild.towers[k].hp.store(0, Relaxed);
+                fallen += 1;
+            }
+            let from = std::time::Instant::now();
+            t.fell();
+            let near = from.elapsed();
+            let mut whole = t.clone();
+            let from = std::time::Instant::now();
+            whole.rebuild_blocked();
+            let whole_took = from.elapsed();
+            let from = std::time::Instant::now();
+            t.joined_after((50.0, 50.0), (t.size - 50.0, t.size - 50.0));
+            println!("joined {:?}", from.elapsed());
+            println!("{id}: {} cells, towers {near:?}, whole map {whole_took:?}", t.n * t.n);
+            assert!(t.blocked == whole.blocked && t.closed == whole.closed && t.paths == whole.paths, "{id}");
+        }
+        assert!(fallen > 0);
     }
 }

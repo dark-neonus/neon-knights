@@ -9,7 +9,7 @@ extends "res://tests/bot.gd"
 ##            y counts from the ground under the anchor, or from the ground under the camera with "ground": true. "follow": true: the anchor is looked up in every picture. "turn": degrees the path is turned about the anchor.
 ##   path     [[second, eye x, y, z, look x, y, z, angle of view], ...], smooth between them; look counts from the anchor
 ##   do       [[second, name, ...], ...]: take n | press | release | cast skill(1..) | cast_at skill dx dz | horse | jump | dash bool | yaw degrees | turn degrees | pitch degrees | walk x y keys | put dx y dz (from the anchor) | aim (at the nearest enemy) |
-##            aim_hero (keeps looking at the enemy's hero) | aim_off | spawn team kind count dx dz spread | clash flag share | on_wall dx dz | ignite dx dz patches | hour h | slow factor | hit_wall piece damage | fell [ids] | say text team | call name [args] (any function of BattleSim)
+##            aim_hero (keeps looking at the enemy's hero) | aim_off | spawn team kind count dx dz spread | clash flag share | on_wall dx dz | ignite dx dz patches | focus bool | hour h | slow factor | hit_wall piece damage | fell [ids] | say text team | call name [args] (any function of BattleSim)
 ##   gates    [{...}]: stone gates of the story, see film_gate.gd
 ##   lamps    [[x, y, z, to x, y, z, red, green, blue, strength (, anything: casts no shadow)], ...]: lamps of a photographer, from the anchor, turned like the path
 ##   stills   [second, ...]: pictures <out>.1.png ... (for posters and screenshots)
@@ -100,6 +100,7 @@ func _act(b: Battle, d: Array) -> void:
 			b.player.yaw = atan2(at.x - _anchor.x, at.z - _anchor.z); s.put_player(at.x, at.y + .1, at.z); print("film: on the wall at ", at)
 		"clash": s.clash(int(d[2]), d[3])
 		"ignite": s.ignite(Vector3(_anchor.x + d[2], s.height(_anchor.x + d[2], _anchor.z + d[3]), _anchor.z + d[3]), int(d[4]))
+		"focus": Settings.focus = d[2]
 		"hour": b.world.hour = d[2]
 		"slow": Engine.time_scale = d[2]
 		"hit_wall": s.hit_wall(int(d[2]), d[3])

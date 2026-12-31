@@ -1,4 +1,5 @@
 //! Terrain height map and navigation: seeded generation, blocked cells and flow fields.
+use crate::land::shared::Shared;
 use crate::land::castle::{self, Plan, Works};
 pub mod wild;
 mod spans;
@@ -39,25 +40,26 @@ pub fn fbm(x: f32, z: f32, octaves: u32, seed: u32) -> f32 {
     sum
 }
 
+/// Copied when it changes while a search in the background still reads it, hence the shared layers.
 #[derive(Clone)]
 pub struct Terrain {
     pub size: f32,
     pub n: usize, // cells per side; heights are (n + 1)^2
-    pub h: Vec<f32>,
-    pub blocked: Vec<bool>,
+    pub h: Shared<Vec<f32>>,
+    pub blocked: Shared<Vec<bool>>,
     /// What a step from every cell to each of its eight neighbours costs, SHUT or OUTSIDE. All flow fields share it.
-    pub paths: [Vec<u8>; 3],
+    pub paths: [Shared<Vec<u8>>; 3],
     /// Cells of the roads, see land/roads.rs.
-    pub road: Vec<bool>,
+    pub road: Shared<Vec<bool>>,
     /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
-    pub trunks: Vec<Vec<[f32; 3]>>,
+    pub trunks: Shared<Vec<Vec<[f32; 3]>>>,
     /// Trunks and crowns that stop arrows, as the trees are drawn.
-    pub woods: woods::Woods,
+    pub woods: Shared<woods::Woods>,
     /// Cells under walls and houses.
-    pub built: Vec<bool>,
+    pub built: Shared<Vec<bool>>,
     pub works: Works,
     /// Who cannot stand on a cell, one bit per `wild::Climber`.
-    pub closed: Vec<u8>,
+    pub closed: Shared<Vec<u8>>,
     pub wild: Wild,
     /// Camps and throwing engines of besiegers stay this far from the castle's middle (a shore), 0: as near as they like.
     pub stand: f32,
@@ -249,7 +251,7 @@ impl Map {
                 });
             }
         });
-        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), road: vec![], trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
+        let mut terrain = Terrain { size, n, h: h.into(), blocked: Default::default(), paths: Default::default(), road: Default::default(), trunks: vec![vec![]; n * n].into(), woods: Default::default(), built: vec![false; n * n].into(), works: Works::default(), closed: Default::default(), wild: Wild::default(), stand: 0.0 };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
@@ -486,7 +488,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), road: vec![], trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
+        let mut t = Terrain { size, n, h: h.into(), blocked: Default::default(), paths: Default::default(), road: Default::default(), trunks: vec![vec![]; n * n].into(), woods: Default::default(), built: vec![false; n * n].into(), works: Works::default(), closed: Default::default(), wild: Wild::default(), stand: 0.0 };
         t.rebuild_blocked();
         t
     }
@@ -561,56 +563,79 @@ impl Terrain {
             return;
         }
         let t = &*self;
-        self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap()));
+        self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap().into()));
+    }
+
+    /// The same as `rebuild_blocked` when only something between `x` and `z` changed: a fallen span costs its own cells, not the whole map.
+    pub(super) fn rebuild_within(&mut self, x: [f32; 2], z: [f32; 2]) {
+        if self.closed.is_empty() {
+            return self.rebuild_blocked();
+        }
+        let n = self.n;
+        let cells = |r: [f32; 2], more: usize| ((r[0].max(0.0) / CELL) as usize).saturating_sub(more)..((r[1].max(0.0) / CELL) as usize + more + 1).min(n);
+        let new: Vec<_> = cells(z, 3).flat_map(|cz| cells(x, 3).map(move |cx| cz * n + cx)).map(|c| (c, self.closed_at(c))).collect();
+        let (blocked, closed) = (&mut *self.blocked, &mut *self.closed);
+        for (c, b) in new {
+            (blocked[c], closed[c]) = b;
+        }
+        // One cell more: the steps into the changed cells.
+        for (k, class) in [Climber::Man, Climber::Horse, Climber::Beast].into_iter().enumerate() {
+            let new: Vec<_> = cells(z, 5).flat_map(|cz| cells(x, 5).map(move |cx| cz * n + cx)).map(|c| (c, self.costs_at(c, class))).collect();
+            let paths = &mut *self.paths[k];
+            for (c, steps) in new {
+                paths[c * 8..c * 8 + 8].copy_from_slice(&steps);
+            }
+        }
     }
 
     /// Only which cells are closed, without the costs of the ways.
     fn find_blocked(&mut self) {
+        let (blocked, closed): (Vec<bool>, Vec<u8>) = (0..self.n * self.n).map(|i| self.closed_at(i)).unzip();
+        (self.blocked, self.closed) = (blocked.into(), closed.into());
+    }
+
+    fn closed_at(&self, i: usize) -> (bool, u8) {
         let w = self.n + 1;
-        (self.blocked, self.closed) = (0..self.n * self.n)
-            .map(|i| {
-                if self.built[i] {
-                    return (true, 7);
-                }
-                if let Some(b) = self.wild_blocks(i) {
-                    return b;
-                }
-                let k = (i / self.n) * w + i % self.n;
-                let c = [self.h[k], self.h[k + 1], self.h[k + w], self.h[k + w + 1]];
-                let lo = c.iter().cloned().fold(f32::MAX, f32::min);
-                if c.iter().all(|y| *y < DEEP) {
-                    return (true, 7);
-                }
-                let slope = (c.iter().cloned().fold(f32::MIN, f32::max) - lo) / CELL;
-                let shut = [0u8, 7, 10].iter().enumerate().map(|(b, kind)| ((slope > Self::steep(*kind)) as u8) << b).sum::<u8>();
-                (shut & 1 != 0, shut)
-            })
-            .unzip();
+        if self.built[i] {
+            return (true, 7);
+        }
+        if let Some(b) = self.wild_blocks(i) {
+            return b;
+        }
+        let k = (i / self.n) * w + i % self.n;
+        let c = [self.h[k], self.h[k + 1], self.h[k + w], self.h[k + w + 1]];
+        let lo = c.iter().cloned().fold(f32::MAX, f32::min);
+        if c.iter().all(|y| *y < DEEP) {
+            return (true, 7);
+        }
+        let slope = (c.iter().cloned().fold(f32::MIN, f32::max) - lo) / CELL;
+        let shut = [0u8, 7, 10].iter().enumerate().map(|(b, kind)| ((slope > Self::steep(*kind)) as u8) << b).sum::<u8>();
+        (shut & 1 != 0, shut)
     }
 
     /// What every step between neighbours costs, for the search of ways.
     fn costs(&self, class: Climber) -> Vec<u8> {
+        (0..self.n * self.n).flat_map(|c| self.costs_at(c, class)).collect()
+    }
+
+    fn costs_at(&self, c: usize, class: Climber) -> [u8; 8] {
         let n = self.n as i32;
         let shut = |x: i32, z: i32| self.closed[(z * n + x) as usize] & class.bit() != 0;
-        let mut out = Vec::with_capacity(self.closed.len() * 8);
-        for c in 0..n * n {
-            let (cx, cz) = (c % n, c / n);
-            for (dx, dz) in NEIGHBOURS {
-                let (x, z) = (cx + dx, cz + dz);
-                out.push(if x < 0 || z < 0 || x >= n || z >= n {
-                    OUTSIDE
-                } else if shut(x, z) || dx * dz != 0 && (shut(x, cz) || shut(cx, z)) {
-                    SHUT // never cut a blocked corner
-                } else {
-                    self.toll((z * n + x) as usize, c as usize, class).map_or(SHUT, |t| {
-                        let step = if dx * dz != 0 { 14 } else { 10 };
-                        let paved = self.road.get(c as usize) == Some(&true) && self.road.get((z * n + x) as usize) == Some(&true);
-                        (if paved { step * 2 / 3 } else { step } + t).min(253) as u8
-                    })
-                });
+        let (cx, cz) = (c as i32 % n, c as i32 / n);
+        NEIGHBOURS.map(|(dx, dz)| {
+            let (x, z) = (cx + dx, cz + dz);
+            if x < 0 || z < 0 || x >= n || z >= n {
+                OUTSIDE
+            } else if shut(x, z) || dx * dz != 0 && (shut(x, cz) || shut(cx, z)) {
+                SHUT // never cut a blocked corner
+            } else {
+                self.toll((z * n + x) as usize, c, class).map_or(SHUT, |t| {
+                    let step = if dx * dz != 0 { 14 } else { 10 };
+                    let paved = self.road.get(c) == Some(&true) && self.road.get((z * n + x) as usize) == Some(&true);
+                    (if paved { step * 2 / 3 } else { step } + t).min(253) as u8
+                })
             }
-        }
-        out
+        })
     }
 
     pub fn height(&self, x: f32, z: f32) -> f32 {

@@ -15,7 +15,7 @@ impl Sim {
 
     /// Ends the mopping up when its time is out.
     pub(super) fn mop_up(&self, m: &mut Match) {
-        if let Some((taker, since)) = m.taken.filter(|t| (self.tick - t.1) as f32 * DT >= MOP_UP) {
+        if let Some((taker, _)) = m.taken.filter(|t| (self.tick - t.1) as f32 * DT >= MOP_UP) {
             (m.winner, m.by_score) = (taker as i8, true);
         }
     }

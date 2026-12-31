@@ -18,8 +18,8 @@ void fragment() {
 	bool wet = t < 4 || t == 12 || t == 14; float grow = t == 12 ? smoothstep(0.0, 5.0, look.w) : smoothstep(0.0, 0.18, look.w);
 	float r = length(UV * 2.0 - 1.0); float dry = smoothstep(4.0, 40.0, look.w);
 	ALPHA = m.r * (wet ? smoothstep(grow, grow - 0.25, r * 0.85) * 0.93 : grow) * smoothstep(1.0, 0.75, look.y);
-	ALBEDO = tone * (wet ? mix(1.0, 0.55, dry) * mix(1.25, 0.7, m.g) : 1.0);
-	ROUGHNESS = wet ? mix(0.16, 0.75, dry) : 0.9; SPECULAR = wet ? 0.55 : 0.2;
+	ALBEDO = tone * (wet ? mix(0.32, 0.2, dry) * mix(1.25, 0.7, m.g) : 1.0);
+	ROUGHNESS = wet ? mix(0.5, 0.9, dry) : 0.9; SPECULAR = wet ? 0.12 : 0.2; // smoother, the sky in it made blood pink
 	EMISSION = tone * (t == 4 ? vec3(6.0, 1.6, 0.3) * 6.0 : vec3(1.0)) * m.g * look.z * exp(-look.w * 0.9);
 	if (t == 4) ALBEDO = tone * (0.6 + 0.4 * m.g);
 }
