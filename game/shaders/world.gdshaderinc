@@ -30,12 +30,13 @@ uniform vec3 elf_b = vec3(0.0);
 
 vec3 noise(vec2 p) { return textureLod(noise_map, p, 0.0).rgb; }
 
+#include "res://shaders/mountains.gdshaderinc"
 float ground_height(vec2 p) {
 	float y = textureLod(height_map, (p / 4.0 + 0.5) / (map_size / 4.0 + 1.0), 0.0).r;
 	// Hills go on beyond the edge of the map, rivers and sea stay open.
 	float d = length(max(abs(p - map_size * 0.5) - map_size * 0.5, 0.0));
 	if (d > 0.0) {
-		y += smoothstep(0.5, 30.0, y) * smoothstep(0.0, 160.0, d) * (15.0 + 0.05 * d + 120.0 * (noise(p / 900.0).r - 0.35) + 60.0 * (noise(p / 310.0).r - 0.5));
+		y += smoothstep(0.5, 30.0, y) * mountains(p, d);
 	}
 	return y;
 }

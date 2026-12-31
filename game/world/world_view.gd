@@ -369,20 +369,34 @@ func _paths(h: PackedFloat32Array, places: Dictionary) -> void:
 			var at := Vector2i(x, z)
 			if _in_castle(Vector2(x + .5, z + .5) * CELL, 50) and _sim.blocked((x + .5) * CELL, (z + .5) * CELL) or up > 4.2 or lo < -1.1 or x < 3 or z < 3 or x > n - 4 or z > n - 4: g.set_point_solid(at)
 			else: g.set_point_weight_scale(at, 1.5 + up * 2.0 + (4.0 if lo < .4 else 0.0))
+	var ways := [] # from, to
 	for f: Vector3 in places.flags:
 		for b: Vector3 in places.bases:
-			if Vector2(f.x - b.x, f.z - b.z).length() < 60: continue
-			var ids := g.get_id_path(Vector2i(int(b.x / CELL), int(b.z / CELL)), Vector2i(int(f.x / CELL), int(f.z / CELL)))
-			var line := PackedVector2Array()
-			for id in ids:
-				line.append((Vector2(id) + Vector2(.5, .5)) * CELL)
-				if not g.is_point_solid(id): g.set_point_weight_scale(id, 1.0)
-			for k in 6:
-				var s := line.duplicate()
-				for i in range(1, line.size() - 1): s[i] = (line[i - 1] + line[i] * 2 + line[i + 1]) / 4
-				line = s
-			for i in range(1, line.size()):
-				for t in [0., .5]: _stamp(line[i - 1].lerp(line[i], t), 5.2 if _size < 700 else 6.5, 0)
+			if Vector2(f.x - b.x, f.z - b.z).length() >= 60: ways.append([Vector2(b.x, b.z), Vector2(f.x, f.z)])
+	# Every bridge is open to the roads, and a road leads from each of its ends to the nearest base or flag.
+	for v: PackedFloat32Array in wild.bridges:
+		for z in range(int(v[2] / CELL), int(v[3] / CELL)):
+			for x in range(int(v[0] / CELL) - 1, int(v[1] / CELL) + 1): g.set_point_solid(Vector2i(x, z), false); g.set_point_weight_scale(Vector2i(x, z), 1.0)
+		var mid: float = (v[2] + v[3]) / 2
+		ways.append([Vector2(v[0] - 4, mid), Vector2(v[1] + 4, mid)])
+		for end: Vector2 in [Vector2(v[0] - 4, mid), Vector2(v[1] + 4, mid)]:
+			var near := Vector2.INF
+			for p: Vector3 in places.flags + places.bases:
+				if Vector2(p.x, p.z).distance_to(end) < near.distance_to(end): near = Vector2(p.x, p.z)
+			ways.append([end, near])
+	for way: Array in ways:
+		var from: Vector2 = way[0]; var to: Vector2 = way[1]
+		var ids := g.get_id_path(Vector2i(from / CELL), Vector2i(to / CELL))
+		var line := PackedVector2Array()
+		for id in ids:
+			line.append((Vector2(id) + Vector2(.5, .5)) * CELL)
+			if not g.is_point_solid(id): g.set_point_weight_scale(id, 1.0)
+		for k in 6:
+			var s := line.duplicate()
+			for i in range(1, line.size() - 1): s[i] = (line[i - 1] + line[i] * 2 + line[i + 1]) / 4
+			line = s
+		for i in range(1, line.size()):
+			for t in [0., .5]: _stamp(line[i - 1].lerp(line[i], t), 5.2 if _size < 700 else 6.5, 0)
 
 func _ground_material(shader: String, values := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % shader)
@@ -418,6 +432,8 @@ func _grid(side: float, cell: float, skirt_deep := 1.0) -> ArrayMesh:
 
 func _terrain() -> void:
 	var mat := _ground_material("terrain"); _holes = _ground_material("terrain")
+	if String(_opts.get("map", "L01")).left(3) in ["L02", "L03"]:
+		for m in [mat, _holes]: m.set_shader_parameter("snow_line", 9999.0) # warm lands
 	if wild.caves.size() > 0: # only pieces with a cave pay for the hole
 		var cut := Shader.new(); cut.code = (_holes.shader as Shader).code.replace("shader_type spatial;", "shader_type spatial;\n#define CAVES").replace("#include \"", "#include \"res://shaders/"); _holes.shader = cut
 		var a: Array[Vector4] = []; var b: Array[Vector4] = []
@@ -639,13 +655,21 @@ func _far_woods(rng: RandomNumberGenerator, woods: FastNoiseLite) -> void:
 			var y := _sim.height(p.x, p.y)
 			if y < 3: continue
 			# Same sum as ground_height() in world.gdshaderinc.
-			y += smoothstep(.5, 30, y) * smoothstep(0, 160, d) * (15 + .05 * d + 120 * (at.call(p, 900.0) - .35) + 60 * (at.call(p, 310.0) - .5))
+			y += smoothstep(.5, 30, y) * _beyond(noise, p, d)
+			if y > 120: continue # bare rock and snow above the woods
 			var id: String = "X-P03" if rng.randf() < .6 else "X-P02"
 			var s := rng.randf_range(1.3, 2.3)
 			if _is_dead(p, 1.15 + rng.randf() * .55): id = DEAD; y += .7
 			if not put.has(id): put[id] = []
 			put[id].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, y - .8, p.y)))
 	for id in put: _scatter(id, put[id], true)
+
+## Same sum as mountains() in mountains.gdshaderinc.
+func _beyond(noise: Image, p: Vector2, d: float) -> float:
+	var at := func(scale: float, k: int) -> float: return 1.0 - absf(noise.get_pixel(posmod(int(p.x / scale * 256), 256), posmod(int(p.y / scale * 256), 256))[k] * 2.0 - 1.0)
+	var massif := .2 + 1.1 * smoothstep(.35, .68, noise.get_pixel(posmod(int((p.x / 2900 + .37) * 256), 256), posmod(int((p.y / 2900 + .37) * 256), 256)).r)
+	var a: float = at.call(1500.0, 0); var b: float = at.call(1000.0, 1); var c: float = at.call(420.0, 2)
+	return smoothstep(0, 160, d) * (10 + .04 * d) + smoothstep(30, 320, d) * lerpf(150, 240, smoothstep(600, 3000, _size)) * (massif * a * a * a * (.35 + .8 * b * b) + .09 * c * a)
 
 ## Puts one kind of plant in chunks, each with its detail levels.
 func _scatter(id: String, all: Array, far := false, crown := false) -> void:

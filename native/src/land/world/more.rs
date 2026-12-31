@@ -117,7 +117,8 @@ impl Map {
     /// Shallow water nearly everywhere, with dry islands and a net of narrow paths.
     pub(super) fn drowned_marsh(seed: u32) -> Self {
         let bases = [(-480.0, 0.0), (480.0, 0.0)];
-        let nature = Nature { towers: vec![(-200.0, 150.0, 1), (200.0, -150.0, 3)], ..Default::default() };
+        // Long bridges straight towards the middle: dry feet where the others wade.
+        let nature = Nature { towers: vec![(-200.0, 150.0, 1), (200.0, -150.0, 3)], spans: vec![(-180.0, 0.0, 52.0), (180.0, 0.0, 52.0)], lanes: 3, ..Default::default() };
         Self::build(1280.0, bases, vec![(0.0, 0.0), (-60.0, -330.0), (60.0, 330.0)], vec![], nature, seed, |u, v| {
             let water = -0.65 + 0.3 * even(u, v, 45.0, 2, seed ^ 3);
             let isle = step(0.10, 0.19, even(u, v, 85.0, 3, seed));
