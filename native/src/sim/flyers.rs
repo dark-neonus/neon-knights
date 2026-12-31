@@ -128,7 +128,7 @@ impl Sim {
             });
         } else {
             let air = self.units.get(u.target as usize).is_some() && self.aloft(u.target as usize);
-            let mark = self.units.get(u.target as usize).map(|t| [t.pos[0], t.pos[1] + 0.6 * DEFS[t.kind as usize].tall, t.pos[2]]);
+            let mark = self.units.get(u.target as usize).filter(|t| t.alive).map(|t| [t.pos[0], t.pos[1] + 0.6 * DEFS[t.kind as usize].tall, t.pos[2]]);
             let goal = mark.or_else(|| {
                 let m = self.game.as_ref().filter(|m| u.squad != NONE && !m.flags.is_empty())?;
                 let f = m.flags[m.squads[u.squad as usize].goal].pos;

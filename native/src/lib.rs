@@ -677,6 +677,9 @@ impl BattleSim {
     #[func]
     fn spawn(&mut self, team: u8, kind: u8, count: u32, center: Vector2, spread: f32) {
         let s = self.sim.as_mut().expect("setup first");
+        if kind as usize >= sim::KINDS || team > 1 {
+            return godot_error!("spawn: no unit kind {kind} of team {team}");
+        }
         for _ in 0..count {
             let id = s.spawn(team, kind, center.x, center.y, spread);
             s.launch(id);

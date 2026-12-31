@@ -563,7 +563,7 @@ impl Sim {
             }
             // The wall: shields up while there is an enemy to face. Others lift them when shot at.
             // Pikemen keep them up all the way at bowmen.
-            let bows = u.kind == PIKEMAN && group.is_some_and(|s| self.units.get(s.foe as usize).is_some_and(|f| DEFS[f.kind as usize].ranged));
+            let bows = u.kind == PIKEMAN && group.is_some_and(|s| self.units.get(s.foe as usize).is_some_and(|f| f.alive && DEFS[f.kind as usize].ranged));
             if groups::bears(u.kind) && (bows || group.is_some_and(|s| s.foe != NONE && s.form == groups::WALL) || s.fire > self.tick && ((u.seed % 100) as f32) < 80.0 * skill.guard) {
                 u.guard = u.guard.max(0.3);
             }

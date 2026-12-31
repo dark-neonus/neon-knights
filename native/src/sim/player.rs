@@ -14,6 +14,9 @@ impl Player {
 impl Sim {
     /// Puts the player on the field. Point 0 is the base, 1.. are flags. False if that place or the pool is not available.
     pub fn enter(&mut self, kind: u8, point: usize) -> bool {
+        if kind as usize >= KINDS {
+            return false;
+        }
         if kind == BEAST {
             return self.enter_beast(point);
         }

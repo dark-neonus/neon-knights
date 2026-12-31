@@ -43,6 +43,8 @@ mod sight;
 mod summon;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
 #[cfg(test)]
+mod crash_test;
+#[cfg(test)]
 mod tests;
 
 pub const DT: f32 = 1.0 / 30.0;
@@ -1298,6 +1300,8 @@ impl Sim {
             }
             self.corpses.pop_front();
             self.units[c as usize].kind = u8::MAX; // hidden, slot reusable
+            // No squad goes on looking at him: what has no kind has no entry in `DEFS`.
+            self.game.iter_mut().flat_map(|m| &mut m.squads).filter(|s| s.foe == c).for_each(|s| s.foe = NONE);
             self.free.push(c);
         }
         self.probe.start();
