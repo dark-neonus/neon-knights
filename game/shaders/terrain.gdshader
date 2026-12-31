@@ -6,6 +6,7 @@ uniform float splash = 0.0;
 uniform float drift = 0.0; // snow or sand blown along the ground
 uniform vec3 drift_tint = vec3(0.88, 0.91, 0.96);
 uniform float mud = 0.0; // the ground after rain
+uniform float glints = 1.0; // sparkles of snow near by; off at the lowest quality
 // Flat grid chunks lifted by the height map. UV.x = 1 marks skirts that hide cracks between detail levels.
 varying vec3 pos;
 
@@ -188,4 +189,9 @@ void fragment() {
 	float near = smoothstep(260.0, 40.0, length(VERTEX)) * (1.0 - 0.7 * white);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n + lean * near), 0.0)).xyz);
 	LIT(SPECULAR, 0.0, vec3(0.0));
+	if (glints > 0.0 && white > 0.5 && damp < 0.1) { // a few grains that catch the sun, within some metres
+		vec3 cell = vec3(floor(p * 22.0), floor(dot(VIEW, VIEW_MATRIX[0].xyz) * 9.0 + dot(VIEW, VIEW_MATRIX[1].xyz) * 7.0));
+		float h = fract(sin(dot(cell.xy, vec2(12.9898, 78.233))) * 43758.5453);
+		lit_glint = step(0.994, h) * step(0.35, fract(h * 91.7 + cell.z * 0.37)) * smoothstep(14.0, 3.0, length(VERTEX)) * white * 0.45;
+	}
 }

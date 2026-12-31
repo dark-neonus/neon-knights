@@ -1,11 +1,12 @@
 class_name Lamps extends Node3D
 ## Real light by night for the nearest units with glowing parts and for burning men: a few lamps without shadows, handed
 ## from man to man. They light the bearer and those around him a little. Off by day.
-const MOST := 8
-const RANGE := 4.0 # metres a lamp lights
+const MOST := 6 # few and wide
+const RANGE := 12.0 # metres a lamp lights
+const APART := 5.0 # one lamp for those this near together
 const REACH := 55.0 # no lamp further from the eye than this; they fade out over the last FADE metres
 const FADE := 20.0
-const POWER := .9 # light of one lamp in the darkest night
+const POWER := .8 # light of one lamp in the darkest night
 const UP := 1.5 # above the man's feet
 const ASIDE := .45 # towards the eye, else the lamp sits inside the body and lights nothing that is seen
 ## Colour of a people's lamps, and of fire.
@@ -15,12 +16,15 @@ var _lamps: Array[OmniLight3D] = []
 
 func _ready() -> void:
 	for i in MOST:
-		var l := OmniLight3D.new(); l.omni_range = RANGE; l.shadow_enabled = false; l.light_specular = .1; l.visible = false
+		var l := OmniLight3D.new(); l.omni_range = RANGE; l.shadow_enabled = false; l.light_specular = .1; l.omni_attenuation = .8; l.visible = false
 		add_child(l); _lamps.append(l)
 
 func draw(sim: BattleSim, world: Node, eye: Vector3, races: Array, f: float) -> void:
 	var dark: float = world.dark() if world.has_method("dark") else clampf((WorldView.firelight - .2) / 1.5, 0.0, 1.0)
-	var near := sim.glowers(eye, REACH, MOST, f) if dark > .05 else PackedVector4Array()
+	var all := sim.glowers(eye, REACH, MOST * 6, f) if dark > .05 else PackedVector4Array()
+	var near: Array[Vector4] = []
+	for q: Vector4 in all:
+		if near.size() < MOST and not near.any(func(o: Vector4) -> bool: return Vector3(o.x - q.x, o.y - q.y, o.z - q.z).length() < APART): near.append(q)
 	for i in MOST:
 		var l := _lamps[i]; l.visible = i < near.size()
 		if not l.visible: continue

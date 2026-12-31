@@ -4,7 +4,11 @@ extends Node3D
 const HELD_SEEN := 90.0 # metres a torch in the hand is drawn
 const PLACED_SEEN := 220.0
 const MOST := 240 # drawn at once
-const LIT := 6 # nearest ones that ask for a real light
+const LIT := 6 # real lights asked for: the nearest torches, one for those that stand together
+const APART := 9.0 # metres; a torch this near to a lit one shares its light
+const LAMP_RANGE := 21.0 # metres its light reaches
+const LAMP_ENERGY := 1.5
+const LAMP_FALL := .7 # attenuation: low, so that the light is wide and soft, not a hot spot
 const HAND := Vector3(.36, .95, .22) # left of the man, height of the foot of the brand, forward
 const BRAND := .42 # size of the brand in the hand against the one in the ground
 const PLACED := .7
@@ -43,12 +47,15 @@ func draw(sim: BattleSim, fire: Node, eye: Vector3, f: float) -> void:
 		near.append([far, top, k * flick])
 		n += 1
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var lamps: Array[Vector3] = []
 	for j in near.size():
 		var top: Vector3 = near[j][1]; var k: float = near[j][2]
-		if j < LIT: fire.add(top + Vector3(0, .3, 0), WARM, 1.6 * k, 7.)
+		var shared := lamps.any(func(p: Vector3) -> bool: return p.distance_squared_to(top) < APART * APART)
+		var own := not shared and lamps.size() < LIT
+		if own: lamps.append(top); fire.add(top + Vector3(0, .8, 0), WARM, LAMP_ENERGY * k, LAMP_RANGE, LAMP_FALL)
 		var ground := Vector3(top.x, sim.floor(top.x, top.y, top.z) + .1, top.z)
-		_cards.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 2.6), ground))
-		_cards.set_instance_color(j, WARM * (.16 * k * (.4 if j < LIT else 1.)))
+		_cards.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 4.), ground))
+		_cards.set_instance_color(j, WARM * (.14 * k * (.3 if own or shared else 1.)))
 	_brands.visible_instance_count = n; _flames.visible_instance_count = n; _cards.visible_instance_count = n
 
 ## The banners of the last stands; returns the teams whose banner has just been planted.
@@ -62,7 +69,7 @@ func stands(sim: BattleSim) -> Array:
 		for x: float in [-1.6, 1.6]:
 			for k in 2:
 				var m := MeshInstance3D.new(); m.mesh = _kit.flame() if k else _kit.torch(); m.position = Vector3(x, 2.05 * k * PLACED, 0); m.scale = Vector3.ONE * PLACED; b.add_child(m)
-		var l := OmniLight3D.new(); l.position = Vector3(0, 3.5, 1.0); l.omni_range = 14.; l.light_color = WARM; l.light_energy = 1.2; l.shadow_enabled = false; l.distance_fade_enabled = true; l.distance_fade_begin = 90.; b.add_child(l)
+		var l := OmniLight3D.new(); l.position = Vector3(0, 3.5, 1.0); l.omni_range = 36.; l.omni_attenuation = LAMP_FALL; l.light_color = WARM; l.light_energy = 1.3; l.shadow_enabled = false; l.distance_fade_enabled = true; l.distance_fade_begin = 90.; b.add_child(l)
 	for team: int in _banners.keys():
 		if not on.has(team): (_banners[team] as Node).queue_free(); _banners.erase(team)
 	return fresh
