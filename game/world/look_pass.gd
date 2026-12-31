@@ -118,7 +118,7 @@ void main() {
 	imageStore(to, at, vec4(sum, 1.0));
 }
 """
-const BLOOM := .16 # strength of the glare
+const BLOOM := .08 # strength of the glare
 var level := 1 # graphics quality; 0: neither bloom nor auto exposure
 var _glare: RID
 var _glare_pipe: RID

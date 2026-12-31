@@ -32,6 +32,8 @@ mod grid;
 mod horse;
 use grid::{Grid, Sides};
 mod men;
+#[cfg(test)]
+mod night_tests;
 pub use men::crew;
 mod people;
 pub use people::civil;
