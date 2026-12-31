@@ -52,9 +52,11 @@ impl Sim {
         u.cooldown -= DT;
         u.stun = 0.0;
         let driven = self.driven() == Some(i);
+        // Away from the reins it strikes by itself and the rider cannot stomp.
+        let reined = driven && self.player.reins;
         let by = if driven { self.player.id } else { i as u32 };
         // The player's key for the stomp is the one that raises ladders.
-        self.raise(i, &u, driven && self.player.input.ladder, !driven);
+        self.raise(i, &u, reined && self.player.input.ladder, !reined);
         if self.deed(i, &mut u, terrain, by) {
             self.smash(i, &u);
             self.units[i] = u;
@@ -81,14 +83,13 @@ impl Sim {
             want = v;
         }
         // The player steers it, as heavily as it goes by itself.
-        let mut order = driven && std::mem::take(&mut self.player.strike);
+        let mut order = reined && std::mem::take(&mut self.player.strike);
         let input = self.player.input;
-        let pace = if driven && input.run { TROT } else { 1.0 };
         if order && self.charge_near(i, &u) {
             order = false;
         }
-        if u.strike < 0.0 && u.cooldown <= if driven { REINS } else { 0.0 } && (order || !driven) {
-            let mut near = driven as u32;
+        if u.strike < 0.0 && u.cooldown <= if reined { REINS } else { 0.0 } && (order || !reined) {
+            let mut near = reined as u32;
             let units = &self.units;
             self.coarse.each(u.pos[0], u.pos[2], reach + def.long, |j| {
                 let o = &units[j];
@@ -120,9 +121,9 @@ impl Sim {
             want = [0.0; 2];
         }
         let push = self.apart(i, &u);
-        let pace = pace * self.mire(&u, false);
+        let pace = self.mire(&u, false);
         if driven {
-            self.steer(i, &mut u, Input { walk: if sweeping { [0.0; 2] } else { input.walk }, ..input }, def.speed * pace);
+            self.steer(i, &mut u, input, if sweeping { 0.0 } else { def.speed * pace });
         } else {
             self.heavy(i, &mut u, want, def.speed * pace);
         }

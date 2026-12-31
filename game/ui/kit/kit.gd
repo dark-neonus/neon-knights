@@ -35,7 +35,7 @@ const KEYS := [
 	["Fighting", [["Left button", "Hold to gather strength, release to strike or shoot"], ["Right button", "Block or aim; raised just in time it parries"], ["R", "Give up this life"]]],
 	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Hold Q", "Spell wheel in slow time: click a spell to cast"], ["Z X V B G T H N", "Spells by letter"], ["6 7 8 9", "Orders: follow, hold, charge, volley"]]],
 	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
-	["Beasts", [["E", "Step on or off, into or out of a basket"], ["C", "Take or give back the reins"], ["W  S", "Walk on, halt; Shift faster"], ["A  D", "Turn it; look around freely"], ["Left button", "Swing its head, or rush a wall close ahead"], ["F", "Great stomp"]]],
+	["Beasts", [["E", "Get on; go between reins, lookout and basket"], ["C", "Take or let go the reins; then E steps off"], ["W  S", "A step faster or slower: back, halt, walk, fast"], ["A  D", "Turn it; the mouse only looks and aims"], ["Left button", "At the reins: swing its head, or rush a wall close ahead"], ["F", "At the reins: great stomp"]]],
 	["The game", [["M", "Map: small, large, off"], ["F1", "This page"], ["F3", "Show or hide frames per second"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
 ]
 # What differs between the three skins apart from the pictures in skins/<race>/.

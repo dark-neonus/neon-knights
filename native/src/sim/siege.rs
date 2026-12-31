@@ -476,12 +476,12 @@ impl Sim {
         u.ladder != 0
     }
 
-    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it, 9 into a giant's basket, 10 out of it; and whether F raises a ladder.
+    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it, 9 into a giant's basket, 10 up to its lookout, 11 to its reins; and whether F raises a ladder.
     pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
         if u.mount != 0 {
             let team = self.units[u.mount as usize - 1].team as usize;
             let basket = self.baskets[team][2] > 0.0;
-            return (if u.rung.abs() == 3.0 { 10 } else if basket && u.rung == 0.0 && u.seat[0].abs() > self.decks[team][0] - EDGE { 9 } else { self.at_tower(u) }, false);
+            return (if let Some(s) = self.rein_key(u) { s } else if basket && u.rung == 0.0 && u.seat[0].abs() > self.decks[team][0] - EDGE { 9 } else { self.at_tower(u) }, false);
         }
         if u.ladder != 0 {
             return (6, false);
@@ -509,8 +509,8 @@ impl Sim {
             d(a).total_cmp(&d(b))
         }).unwrap_or(0);
         match self.at_hand(u).0 {
-            1 | 3 | 10 if u.mount != 0 => self.tower_key(u, true, false),
-            9 if u.mount != 0 => self.tower_key(u, true, false),
+            1 | 3 if u.mount != 0 => self.tower_key(u, true, true),
+            k @ (9 | 10 | 11) if u.mount != 0 => self.go_to(u, k),
             9 => {
                 let (b, side) = self.basket_near(u).unwrap_or((0, 1.0));
                 let basket = self.baskets[u.team as usize];
@@ -527,8 +527,11 @@ impl Sim {
                 (u.ladder, u.rung) = (k as u32 + 1, s.rim[1] - s.foot[1] + OVER * 0.9);
             }
             4 => {
+                // Straight to the reins; it walks on if it was walking.
                 (u.mount, u.rung) = (self.mount_near(u).unwrap_or(0), 0.0);
-                u.seat = [0.0, self.decks[u.team as usize][3]];
+                let v = self.units.get((u.mount as usize).wrapping_sub(1)).map_or([0.0; 2], |b| b.vel);
+                (self.player.pace, self.player.pace_key) = ((v[0].hypot(v[1]) > 0.5) as i8, 0);
+                self.go_to(u, 11);
             }
             5 if u.rung.abs() == 3.0 => self.drop_off(u),
             5 => {
@@ -552,7 +555,7 @@ impl Sim {
     /// The beast the player steers.
     pub(super) fn driven(&self) -> Option<usize> {
         let u = self.units.get(self.player.id as usize)?;
-        (self.player.reins && u.alive && u.mount != 0).then(|| u.mount as usize - 1)
+        (u.alive && u.mount != 0 && (self.player.reins || self.player.command == u.mount)).then(|| u.mount as usize - 1)
     }
 
     /// The player comes back as a bowman on a beast of his own, with the reins in his hands. It costs as much as `BEAST_PRICE` men; without them he takes a beast that still lives.
@@ -581,7 +584,7 @@ impl Sim {
             u.seat = [0.0, self.decks[0][3] + self.decks[0][2] * 0.8];
             u.pos = [b.pos[0], b.pos[1] + self.decks[0][1], b.pos[2]];
             u.prev = u.pos;
-            self.player.reins = true;
+            (self.player.reins, self.player.command) = (true, beast as u32 + 1);
         }
         true
     }
@@ -899,12 +902,13 @@ mod tests {
         s.units[b].yaw = 0.0;
         let from = s.units[b].pos;
         for _ in 0..240 {
-            s.player.input.walk = [0.0, 1.0];
+            (s.player.input.walk, s.player.input.yaw) = ([0.0, 1.0], 0.0);
             s.step();
         }
         let to = s.units[b].pos;
         assert!(to[2] - from[2] > 8.0 && (to[0] - from[0]).abs() < 8.0, "{from:?} {to:?}");
         assert!((s.units[s.player.id as usize].pos[1] - to[1] - 10.5).abs() < 0.5);
+        (s.player.pace, s.units[b].vel) = (0, [0.0; 2]);
         let foe = s.spawn(1, 0, to[0], to[2] + 7.0, 0.1) as usize;
         s.units[foe].stun = 9.0;
         s.player.input = Input { attack: 1.0, ..Default::default() };

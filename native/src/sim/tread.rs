@@ -30,6 +30,8 @@ const RUSH: f32 = 0.52;
 /// Stretches of wall this near are neighbours, and a giant needs so many fallen ones side by side to pass.
 pub(super) const NEIGHBOUR: f32 = 19.0;
 const GAP: usize = 3;
+/// The player's paces, as shares of the beast's own: back, halt, walk, fast.
+const PACES: [f32; 4] = [-0.45, 0.0, 1.0, TROT];
 /// Rows for the view: the two moves that have no clip of their own.
 const SHOW_STOMP: f32 = -1.0;
 const SHOW_RAM: f32 = -2.0;
@@ -84,11 +86,53 @@ impl Sim {
         self.weigh(i, u, turn, go);
     }
 
-    /// The reins: ahead and back are speed, the sides turn it. Where the rider looks does not matter.
+    /// Each press of forward or back changes the pace by one step.
+    pub(super) fn set_pace(&mut self, input: Input) {
+        let (s, c) = input.yaw.sin_cos();
+        let ahead = input.walk[0] * s + input.walk[1] * c;
+        let key = (ahead > 0.5) as i8 - (ahead < -0.5) as i8;
+        let p = &mut self.player;
+        if key != p.pace_key {
+            (p.pace, p.pace_key) = ((p.pace + key).clamp(-1, 2), key);
+        }
+    }
+
+    /// The player's beast: it holds its pace; at the reins the sides turn it. Where he looks does not matter.
     pub(super) fn steer(&mut self, i: usize, u: &mut Unit, input: Input, speed: f32) {
         let (s, c) = input.yaw.sin_cos();
-        let (ahead, right) = (input.walk[0] * s + input.walk[1] * c, input.walk[1] * s - input.walk[0] * c);
-        self.weigh(i, u, -right.clamp(-1.0, 1.0) * TURN, ahead.max(0.0) * speed);
+        let right = if self.player.reins { input.walk[1] * s - input.walk[0] * c } else { 0.0 };
+        self.weigh(i, u, -right.clamp(-1.0, 1.0) * TURN, PACES[(self.player.pace + 1) as usize] * speed);
+    }
+
+    /// Where the E key takes him on his beast: 9 into a basket, 10 up to the lookout, 11 to the reins.
+    pub(super) fn rein_key(&self, u: &Unit) -> Option<u8> {
+        let team = self.units[u.mount as usize - 1].team as usize;
+        let (basket, tower) = (self.baskets[team][2] > 0.0, self.towers[team][4] > 0.0);
+        if self.player.reins {
+            if tower { Some(10) } else { basket.then_some(9) }
+        } else if u.rung.abs() == 3.0 {
+            Some(11)
+        } else if u.rung > 0.0 && u.rung <= 1.0 {
+            Some(if basket { 9 } else { 11 })
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn go_to(&mut self, u: &mut Unit, station: u8) {
+        let deck = self.decks[self.units[u.mount as usize - 1].team as usize];
+        match station {
+            9 => (u.rung, self.player.reins) = (if u.seat[0] < 0.0 { -2.0 } else { 2.0 } + DT * u.seat[0].signum(), false),
+            10 => (u.rung, self.player.reins) = (DT, false),
+            _ => {
+                if u.rung.abs() >= 2.0 {
+                    u.rung = u.rung.signum() * (4.0 + DT);
+                } else {
+                    (u.rung, u.seat) = (0.0, [0.0, deck[3] + deck[2] * 0.8]);
+                }
+                (self.player.reins, self.player.command) = (true, u.mount);
+            }
+        }
     }
 
     fn weigh(&mut self, i: usize, u: &mut Unit, turn: f32, go: f32) {
@@ -332,7 +376,7 @@ impl Sim {
         for (j, foot, d) in near {
             let k = 1.0 - d / REACH;
             if self.units[j].team != u.team {
-                self.hurt(j, if d < UNDER { 1.0e9 } else { STOMP_HARM * k }, Some(foot), by);
+                self.hurt(j, if d < UNDER { 1.0e9 } else { STOMP_HARM * k }, (d >= UNDER).then_some(foot), by); // no shield holds a foot off
             }
             // From a foot outwards; one under it is thrown away from the giant.
             let from = if d < 0.5 { [u.pos[0], foot[1], u.pos[2]] } else { foot };

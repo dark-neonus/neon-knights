@@ -34,6 +34,7 @@ var _tread := 0.0 # metres the giant under him has gone since its last step
 var _riding := false
 const HERO := 11
 const RAIL := 1.5 # metres he stands higher on a beast, to look over the rail of its deck
+const REIN_RISE := 1.3 # and higher still with the reins in hand
 const RIDER := 7
 const FLYER := 13
 const DASH_WIDE := 1.18 # how much wider the view is in a dash
@@ -127,7 +128,7 @@ func order(dt: float, walk: Vector2, keys: int, block: bool) -> void:
 	var v: Vector2 = state.vel; var speed := v.length() if state.air <= 0.0 else 0.0
 	var running: bool = keys & 1 != 0 and walk.y > .3
 	var high := minf(EYE * state.scale, state.room - .12) # stoops where the ceiling is low
-	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high + RAIL * int(state.beast > 0.0) * (1.0 - state.perch), 1 - exp((-6 if riding else -12) * dt)) # no rail to look over on the lookout
+	_eye = lerpf(_eye, high + .95 if riding else minf(high, 1.05 * state.scale) if keys & 2 else high + (RAIL + REIN_RISE * int(state.reins)) * int(state.beast > 0.0) * (1.0 - state.perch), 1 - exp((-6 if riding else -12) * dt)) # no rail to look over on the lookout
 	var before := sin(hands._bob)
 	if state.beast > 0.0: # each heavy step of the giant nods the view
 		_tread += v.length() * dt

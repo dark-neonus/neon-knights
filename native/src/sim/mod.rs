@@ -610,6 +610,11 @@ pub struct Player {
     pub horse: bool,
     /// He steers the beast he rides on.
     pub reins: bool,
+    /// The beast that is his to command, from 1; it holds the pace he set also while he is in its lookout or a basket.
+    pub command: u32,
+    /// The pace of that beast: -1 back, 0 halt, 1 walk, 2 fast; and the pace key as it was.
+    pub pace: i8,
+    pub pace_key: i8,
     /// A blow of his beast or engine has been ordered.
     strike: bool,
     /// Siege engine he works, from 1.
