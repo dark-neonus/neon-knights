@@ -1,21 +1,13 @@
 class_name UnitGroups
 ## The order in which soldiers are offered everywhere: groups with headings, the weakest first in each. Only for the eye; the numbers of the kinds stay.
 
-## Kind numbers: 0 is U01; 16 is the captain in the saddle, so the pikemen (U17) are 17. A new kind goes into its line here.
+## Kind numbers and groups are written in data/units/*.toml. 0 is U01; 16 is the captain in the saddle, so the pikemen (U17) are 17.
 const PIKEMAN := 17
-const GROUPS := [
-	["People", [15, 14]],
-	["Foot", [0, 1, PIKEMAN, 4, 12, 5]],
-	["Bows and crossbows", [2, 3]],
-	["Mages", [9, 8, 18]],
-	["Riders and flyers", [7, 13]],
-	["Giants", [6, 10]],
-	["Hero", [11]],
-]
+const GROUPS := UnitData.GROUPS
 
 ## The model and picture number of a kind, and back.
-static func id(kind: int) -> String: return "U17" if kind == PIKEMAN else "U%02d" % (kind + 1)
-static func kind_of(unit: String) -> int: return PIKEMAN if unit == "U17" else int(unit.right(2)) - 1
+static func id(kind: int) -> String: return UnitData.IDS[kind]
+static func kind_of(unit: String) -> int: return UnitData.IDS.rfind(unit)
 
 ## Picture of a kind in a panel; who has none yet shows the peasant.
 static func face(people: String, kind: int) -> String:

@@ -145,6 +145,12 @@ if RACE != "X":
     new = walls_and_town(RACE)
     todo = [q for q in todo if q[0][2:] not in new] + [(f"{RACE}-{k}", title, fn, "") for k, (title, fn) in new.items()]
     todo += [(f"{RACE}-{k}", title, fn, "") for k, (title, fn) in decor.DECOR.items() if RACE in decor.USED.get(k, "HEN")]
+# copies made by scripts/new_object.sh
+COPIES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "objects.json")
+if os.path.exists(COPIES):
+    with open(COPIES) as f:
+        for new_id, c in json.load(f).items():
+            todo += [(new_id, c["name"], q[2], q[3]) for q in todo if q[0] == c["from"] and new_id[0] == c["from"][0]]
 for pid, title, fn, tex in todo:
     if not ONLY or pid[2:] in ONLY:
         race = "H" if RACE == "X" else RACE

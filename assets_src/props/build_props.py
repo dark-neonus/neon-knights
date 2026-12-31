@@ -16,6 +16,9 @@ PROPS = {
     "X-P13": ("Weapon stand", F, "WeaponStand", 700, 512), "X-P14": ("Wagon", V, "Prop_Wagon", 1500, 512), "X-P15": ("Healing potion", F, "Potion_1", 400, 256),
     "X-P16": ("Anvil", F, "Anvil_Log", 500, 256), "X-P17": ("Training dummy", F, "Dummy", 900, 512), "X-P18": ("Banner", F, "Banner_1", 700, 512),
 }
+# copies made by scripts/new_object.sh
+COPIES = json.load(open(f"{HERE}/objects.json")) if os.path.exists(f"{HERE}/objects.json") else {}
+PROPS |= {i: (c["name"], *PROPS[c["from"]][1:]) for i, c in COPIES.items() if c["from"] in PROPS}
 meta = {}
 for pid, (name, pack, model, budget, size) in PROPS.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)

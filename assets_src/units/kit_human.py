@@ -11,6 +11,7 @@ import atlas
 from common import U, S, IDX, BONES, keep, aim
 from more import crossbow, lit, burning, HORSE_STATES
 from kit import build, human_horse
+from kit import stubs
 from kit.core import Kit, merge, move, facing, draped, unit
 from kit.layout import head_faces
 from kit.eyes import eyes, surface, MALE
@@ -1445,4 +1446,4 @@ if __name__ == "__main__":
         states = [s.split("_", 1)[1] for s in OLD[uid]["states"][:6]]  # the same movements as before
         work = {"work": human2.WORK} if "work" in OLD[uid] else {}
         return dict(name=name, make=maker(fn), states=states, budget=budget, extra={"kit": True}, source=SOURCE) | work
-    build.run("Human", human2.RIG, [i for i, *_ in UNITS_], entry)
+    build.run("Human", human2.RIG, *stubs.add("H", [i for i, *_ in UNITS_], entry, maker, UNITS_))

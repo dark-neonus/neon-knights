@@ -1,0 +1,32 @@
+# Captain. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 12
+id = "U13"
+arms = "U13" # first-person arms if it has none
+stand_in = "U12" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.0 # share in a quick battle
+army_mix = 0.028 # share on the army page
+playable = false # the player can be one
+in_army = true # listed on the army page
+group = "Foot"
+place = 5 # order inside the group
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 200.0
+armour = 0.35
+speed = 6.3
+damage = 45.0
+interval = 1.0
+range = 2.4
+ranged = false
+block = 0.2
+scale = 1.3
+
+[human]
+name = "Captain"
+
+[elf]
+name = "Warden"
+
+[necropolis]
+name = "Captain of the Dead"

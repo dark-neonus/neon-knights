@@ -1,0 +1,33 @@
+# Ice Mage. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 9
+id = "U10"
+arms = "U03" # first-person arms if it has none
+stand_in = "U03" # model used while it has none
+sound = "H-U03" # voice and weapon sounds of this unit
+mix = 0.02 # share in a quick battle
+army_mix = 0.02 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "Mages"
+place = 1 # order inside the group
+about = "Holds enemies fast, and slows those further off."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 45.0
+armour = 0.0
+speed = 5.8
+damage = 26.0
+interval = 3.4
+range = 20.0
+ranged = true
+block = 0.0
+scale = 1.5
+
+[human]
+name = "Ice Mage"
+
+[elf]
+name = "Dryad"
+
+[necropolis]
+name = "Ghost"

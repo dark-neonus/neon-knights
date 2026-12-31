@@ -1,0 +1,31 @@
+# Captain on his horse. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 16
+id = "U17"
+arms = "U01"
+stand_in = "U13" # model used while it has none
+sound = "H-U05" # voice and weapon sounds of this unit
+mix = 0.0 # share in a quick battle
+army_mix = 0.0 # share on the army page
+playable = false # the player can be one
+in_army = false # listed on the army page
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 200.0
+armour = 0.35
+speed = 9.0
+damage = 45.0
+interval = 1.0
+range = 2.8
+ranged = false
+block = 0.1
+scale = 1.0
+body = [2.7, 0.6, 0.9] # tall, half width, reach fore and aft
+
+[human]
+name = "Captain on his horse"
+
+[elf]
+name = "Warden on a white horse"
+
+[necropolis]
+name = "Captain of the Dead on his horse"

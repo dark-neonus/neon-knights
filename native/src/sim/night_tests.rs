@@ -20,11 +20,11 @@ fn the_dark_hides_as_from_the_player() {
     s.units[t].vel = [4.0, 0.0];
     assert!(s.shows(&s.units[t]) > still, "running gives away");
     s.units[t].vel = [0.0; 2];
-    s.place_torch(x + 7.0, z, 0);
+    s.place_torch(x + 7.0, z, 0, 0);
     s.relight();
     assert!(s.shows(&s.units[t]) > still * 2.0, "seven metres from a torch he stands in its light");
     s.torches.placed.clear();
-    s.place_torch(x + 45.0, z, 0);
+    s.place_torch(x + 45.0, z, 0, 0);
     s.relight();
     assert!(s.shows(&s.units[t]) < still * 1.1, "far from it he is hidden");
 }

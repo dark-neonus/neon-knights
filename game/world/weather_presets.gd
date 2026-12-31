@@ -138,8 +138,8 @@ const WEATHER := {
 		fog = Color("554941"), air = Vector2(.070, 8), most = .975, fog_sky = .95, mist = Vector2(.030, 6), mist_noise = 1.0, gust = 1.0, wind = 24.0, dusk = .1,
 		saturation = .45, contrast = 1.12, vignette = .42, grain = .032, warm = Color(1.08, 1.0, .88), drift = .6, drift_tint = Color(.23, .20, .19), trunk_dark = .5, lamps = 1.6, halo = 1.8,
 		fall = {count = 14000, box = Vector3(30, 14, 30), fall = Vector3(14, -1.6, 5), card = Vector2(.024, .20), swirl = .8, mixed = .9, colour = Color(.30, .26, .24, .8)}},
-	# Moonless night: low cloud, no moon, no stars; only fire and what glows of itself.
-	"W21": {sight = 0.2, sun = Color(.50, .60, .85), sun_energy = .04, ambient = .30, zenith = Color(.004, .005, .009), horizon = Color(.010, .013, .020),
+	# Moonless night: low cloud, no moon, no stars. Black on purpose: only fires, torches and lamps show anything, and only near them.
+	"W21": {sight = 0.2, sun = Color(.50, .60, .85), sun_energy = .04, ambient = .26, zenith = Color(.004, .005, .009), horizon = Color(.010, .013, .020),
 		cloud_light = Color(.012, .015, .022), cloud_dark = Color(.003, .004, .007), cover = 1.0, crisp = .2, glow = Color(0, 0, 0), shade = .0,
 		fog = Color("07090d"), air = Vector2(.040, 14), most = .95, fog_sky = .9, mist = Vector2(.010, 5), mist_noise = .5, wind = 3.0, dusk = .15,
 		saturation = .50, contrast = 1.10, vignette = .50, grain = .022, trunk_dark = .4, lamps = 2.4, halo = 2.2, smoke = .1},
@@ -164,7 +164,7 @@ static func sun_at(hour: float) -> float:
 	return (c - SET) / (1.0 - SET if c > SET else 1.0 + SET)
 ## How much night it is: a long twilight from a little before sunset to well after.
 static func night_at(hour: float) -> float: return smoothstep(.10, -.32, sun_at(hour))
-const NIGHT_LIFT := 1.3 # the darkest nights a little lighter: outlines near by can be seen
+const NIGHT_LIFT := 1.5 # overcast nights are dim, not black; the moonless W21 stays black (its ambient counts this in)
 ## The hour a weather is chosen with.
 const HOURS := {"W01": 7.5, "W02": 8.0, "W03": 16.5, "W04": 8.0, "W05": 16.5, "W06": 19.0, "W07": 16.5, "W08": 23.0, "W09": 17.0, "W10": 0.0, "W11": 1.0, "W12": 16.5, "W13": 0.0, "W14": 19.0, "W15": 17.0, "W16": 17.0, "W17": 17.0, "W18": 7.0, "W19": 8.0, "W20": 17.0, "W21": 0.0} # low sun, morning or evening, is the usual hour by day
 static func default_hour(id: String) -> float: return HOURS.get(id, 10.0)

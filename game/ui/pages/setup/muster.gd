@@ -1,11 +1,11 @@
 extends RefCounted
 ## The two armies of the battle to come and the rest of the last choice on the setup page, kept in user://setup.cfg.
 
-const KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18] # unit numbers; 11 is the hero, chosen apart, 19 and 20 are only summoned
+const KINDS := UnitData.ARMY # unit numbers; 11 is the hero, chosen apart, 19 and 20 are only summoned
 const LIMIT := 10000 # soldiers in all
 const SIZES := [200, 400, 1000, 3000, 10000]
-const MIX := [.222, .095, .14, .07, .09, .045, .03, .06, .025, .02, .002, 0., .028, .01, .035, .035, 0., .065, .015, 0., 0.]
-const SLOTS := 21 # entries of the arrays by kind
+const MIX := UnitData.ARMY_MIX
+const SLOTS := UnitData.COUNT # entries of the arrays by kind
 const NAMES := { # for kinds whose models may still be missing
 	"human": {12: "Captain", 13: "Angel knight", 14: "Man", 15: "Woman"},
 	"elf": {12: "Warden", 13: "Elf on an eagle", 14: "Elf man", 15: "Elf woman"},
@@ -177,7 +177,7 @@ func load(choice: Dictionary, allowed: Dictionary) -> void:
 	for side in 2:
 		var c: Variant = file.get_value("army", "counts%d" % side, 0)
 		var o: Variant = file.get_value("army", "on%d" % side, 0)
-		if not (c is PackedInt32Array and o is PackedByteArray and c.size() == o.size() and c.size() in [16, 18, SLOTS]): continue # 16: saved before the pikemen
+		if not (c is PackedInt32Array and o is PackedByteArray and c.size() == o.size() and c.size() in [16, 18, 21, SLOTS]): continue # 16: saved before the pikemen
 		for kind: int in KINDS.filter(func(k: int) -> bool: return k < c.size()):
 			if kind >= c.size():
 				counts[side][kind] = 0

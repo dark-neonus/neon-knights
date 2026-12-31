@@ -362,7 +362,19 @@ impl BattleSim {
         }
     }
 
-    /// Torches within `reach` of `at` for torches.gd: x, y, z, yaw, strength, held.
+    /// The player sticks a torch into the ground; false if he cannot now.
+    #[func]
+    fn player_torch(&mut self) -> bool {
+        self.sim.as_mut().is_some_and(|s| s.player_torch())
+    }
+
+    /// Seconds until he has the next one.
+    #[func]
+    fn torch_wait(&self) -> f32 {
+        self.sim.as_ref().map_or(0.0, |s| s.torches.wait)
+    }
+
+    /// Torches within `reach` of `at` for torches.gd: x, y, z, yaw, strength, held, team.
     #[func]
     fn torches(&self, at: Vector3, reach: f32, f: f32) -> PackedFloat32Array {
         self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.torches(at.to_array(), reach, f).as_slice().into())

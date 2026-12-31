@@ -4,9 +4,9 @@ signal over(result: Dictionary)
 signal left
 signal load_file(file: String)
 const TICK := 1.0 / 30.0
-const KINDS := {"U01": 0, "U02": 1, "U03": 2, "U04": 3, "U05": 4, "U06": 5, "U07": 6, "U08": 7, "U09": 8, "U10": 9, "U11": 10, "U12": 11, "U14": 13, "U15": 14, "U16": 15, "U17": 17, "U19": 18} # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
+const KINDS := UnitData.PLAYABLE # what the player can be, U13 is only for the captains; as U11 he rides a beast of his own
 const BEAST := 10
-const MIX := [.28, .11, .16, .08, .10, .05, .03, .07, .025, .02, .002, 0., 0., 0., 0., 0., 0., .07, .015, 0., 0.] # shares of the kinds if the setup page gives no numbers
+const MIX := UnitData.MIX # shares of the kinds if the setup page gives no numbers
 const MOST := 10000 # soldiers in all
 const HERO := 11
 const RESPAWN := 5.0
@@ -86,7 +86,7 @@ func _ready() -> void:
 		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); torches.races = engines.races; add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
 	if world is WorldView:
 		for n: Node3D in sites.tents: world.strikable(n)
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
@@ -126,7 +126,7 @@ func _ready() -> void:
 static func armies(o: Dictionary) -> Array[PackedInt32Array]:
 	var all: Array[PackedInt32Array] = []; var total := 0
 	for team in 2:
-		var n := PackedInt32Array(); n.resize(21)
+		var n := PackedInt32Array(); n.resize(UnitData.COUNT)
 		if o.has("counts"):
 			for k in mini(o.counts[team].size(), n.size()): n[k] = maxi(o.counts[team][k], 0)
 		else:
@@ -367,6 +367,7 @@ func _hud() -> void:
 	if alive and s.ladder: item.push_front({"name": "Raise ladder", "ammo": -1, "active": true, "key": "F"})
 	if alive and (s.at_hand in [5, 9, 11] or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
 	if alive and s.reins: item.push_front({"name": "Stomp", "ammo": -1, "active": s.stomp <= 0.0, "wait": s.stomp, "key": "F"})
+	if alive and world.has_method("dark") and world.dark() > .5: item.push_front({"name": "Torch", "ammo": -1, "active": false, "wait": sim.torch_wait(), "key": "Tab"})
 	hud.crowd(sim, _acc / TICK, TICK)
 	if hud.help: # F1
 		hud.help = false; _view = get_viewport().get_texture().get_image()

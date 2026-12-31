@@ -1,0 +1,33 @@
+# Peasant. One source for this unit; after a change: scripts/units.py, then ./build.sh
+kind = 14
+id = "U15"
+arms = "U15" # first-person arms if it has none
+stand_in = "U01" # model used while it has none
+sound = "H-U01" # voice and weapon sounds of this unit
+mix = 0.0 # share in a quick battle
+army_mix = 0.035 # share on the army page
+playable = true # the player can be one
+in_army = true # listed on the army page
+group = "People"
+place = 2 # order inside the group
+about = "1 bare fists, 2 a hoe. Weak and poor, but quick on the feet."
+
+[stats] # before the factors of each people (sim/mod.rs race)
+hp = 45.0
+armour = 0.0
+speed = 5.4
+damage = 6.0
+interval = 1.1
+range = 1.5
+ranged = false
+block = 0.0
+scale = 1.0
+
+[human]
+name = "Peasant"
+
+[elf]
+name = "Elf"
+
+[necropolis]
+name = "Skeleton"

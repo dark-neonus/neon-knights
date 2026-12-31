@@ -129,7 +129,7 @@ func equip(k: int) -> void:
 	if k == 18: k = 9 # the summoner takes the hands and staff of the frost mage
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
-	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k in Player.FOLK else k].duplicate()
+	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k in Player.FOLK else UnitData.LIKE[k]].duplicate()
 	_spear = k in [1, 17] or k == 13 and race == "elf"; if _spear and k == 13: gear[0] = "W02"
 	_fists = k in Player.FOLK and item == 0
 	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists(UnitGroups.id(k) + "-arms") else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
@@ -137,7 +137,7 @@ func equip(k: int) -> void:
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
 	var l := Node3D.new(); l.rotation.y = PI; left.add_child(l)
-	var arms: Node3D = _model(UnitGroups.id(k) + "-arms" if k != 13 and _exists(UnitGroups.id(k) + "-arms") else ["U01", "U02", "U03", "U03", "U05", "U05", "U05", "U05", "U03", "U03", "U05", "U12", "U13", "U13", "U15", "U16"][k] + "-arms")
+	var arms: Node3D = _model(UnitGroups.id(k) + "-arms" if k != 13 and _exists(UnitGroups.id(k) + "-arms") else UnitData.ARMS[k] + "-arms")
 	for part in ["hand_r", "arm_r", "hand_l", "arm_l"]:
 		var n: Node3D = arms.find_child(part, true, false)
 		n.get_parent().remove_child(n); n.owner = null; (r if part.ends_with("r") else l).add_child(n)

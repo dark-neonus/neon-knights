@@ -158,7 +158,7 @@ def bearing(p):
 def crown(c, r, y, up, segs=8, n=8, roof=(), strip="trim", w=.3, phase=0, posts=True):
     """Parapet of an open platform and the posts that carry the roof `up` over it."""
     k = r * np.cos(np.pi / segs) - .08
-    ps = [wedge(c, k - .34, k, 360 / 16 * i, 360 / 16 * (i + 1), y - .1, y + 1.05, strip) for i in range(16)]
+    ps = [wedge(c, k - .34, k, 360 / 16 * i, 360 / 16 * (i + 1), y - .1, y + .8, strip) for i in range(16)]
     if posts:
         ps += [bearing(lathe([(w * 1.4, y), (w, y + .7), (w * .8, y + up - .5), (w * 1.7, y + up + .3), (0, y + up + .3)], 6, strip, smooth=50, core=strip).move(*(polar(k - .3, 0, phase + 360 / n * i) + np.array([c[0], 0, c[1]])))) for i in range(n)]
     return ps + list(roof)
