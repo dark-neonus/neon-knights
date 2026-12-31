@@ -6,7 +6,7 @@ uniform float splash = 0.0;
 uniform float drift = 0.0; // snow or sand blown along the ground
 uniform vec3 drift_tint = vec3(0.88, 0.91, 0.96);
 uniform float mud = 0.0; // the ground after rain
-uniform float snow_line = 135.0; // height of lasting snow on the mountains
+uniform float snow_line = 105.0; // height of lasting snow on the mountains
 // Flat grid chunks lifted by the height map. UV.x = 1 marks skirts that hide cracks between detail levels.
 varying vec3 pos;
 
@@ -32,6 +32,7 @@ void fragment() {
 	} else {
 		n = normalize(cross(dFdy(pos), dFdx(pos)));
 		n *= n.y < 0.0 ? -1.0 : 1.0;
+		if (n.y < 0.12) n = ground_normal(p); // skirts between detail levels
 	}
 	float a = texture(noise_map, p / 190.0).r;
 	float b = texture(noise_map, p / 31.0).g;
@@ -126,7 +127,7 @@ void fragment() {
 		rock *= (0.25 + 1.5 * st.b) * (0.45 + 1.1 * big.b) * mix(0.55, 1.0, smoothstep(0.05, 0.35, st.a));
 		// Beds of harder and softer stone, each with a shadow under its lip.
 		float bed = fract(warp / 11.0 + rib * 0.6);
-		rock *= (0.80 + 0.36 * smoothstep(0.35, 0.55, bed)) * mix(0.62, 1.0, smoothstep(0.0, 0.16, bed));
+		rock *= (0.90 + 0.18 * smoothstep(0.35, 0.55, bed)) * mix(0.80, 1.0, smoothstep(0.0, 0.16, bed));
 		// Green low down, bare and paler higher up.
 		float height = smoothstep(30.0, 110.0, y + (a - 0.5) * 40.0);
 		rock = mix(rock, mix(rock, vec3(dot(rock, vec3(0.33))), 0.45) * 1.2, height);
