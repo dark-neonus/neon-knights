@@ -265,7 +265,8 @@ impl Terrain {
             Some(k) => *k as usize - 1,
         };
         if let Some(b) = w.bridges.get(k) {
-            return if (b.x.0..=b.x.1).contains(&x) && (b.z.0..=b.z.1).contains(&z) && !self.span_down(k, x) { b.level(x).max(h) } else { h };
+            return if !(b.x.0..=b.x.1).contains(&x) || !(b.z.0..=b.z.1).contains(&z) { h }
+                else if !self.span_down(k, x) { b.level(x).max(h) } else if self.span_dammed(k, x) { self.rubble(k, x, h) } else { h };
         }
         let k = k - w.bridges.len();
         if let Some(v) = w.caves.get(k) {
@@ -322,7 +323,7 @@ impl Terrain {
         if let Some(b) = w.bridges.get(k) {
             // The gap of a fallen span, where it was over water or a drop.
             let h = self.height(x, z);
-            let gap = self.span_down(k, x) && (h < WATER || b.level(x) - h > 0.9);
+            let gap = self.span_down(k, x) && !self.span_dammed(k, x) && (h < WATER || b.level(x) - h > 0.9);
             return Some((gap, if gap { 7 } else { 0 }));
         }
         let k = k - w.bridges.len();

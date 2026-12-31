@@ -9,7 +9,7 @@ extends "res://tests/bot.gd"
 ##            y counts from the ground under the anchor, or from the ground under the camera with "ground": true. "follow": true: the anchor is looked up in every picture. "turn": degrees the path is turned about the anchor.
 ##   path     [[second, eye x, y, z, look x, y, z, angle of view], ...], smooth between them; look counts from the anchor
 ##   do       [[second, name, ...], ...]: take n | press | release | cast skill(1..) | cast_at skill dx dz | horse | jump | dash bool | yaw degrees | turn degrees | pitch degrees | walk x y keys | put dx y dz (from the anchor) | aim (at the nearest enemy) |
-##            aim_hero (keeps looking at the enemy's hero) | aim_off | spawn team kind count dx dz spread | clash flag share | ignite dx dz patches | hour h | slow factor | hit_wall piece damage | say text team | call name [args] (any function of BattleSim)
+##            aim_hero (keeps looking at the enemy's hero) | aim_off | spawn team kind count dx dz spread | clash flag share | ignite dx dz patches | hour h | slow factor | hit_wall piece damage | fell [ids] | say text team | call name [args] (any function of BattleSim)
 ##   gates    [{...}]: stone gates of the story, see film_gate.gd
 ##   lamps    [[x, y, z, to x, y, z, red, green, blue, strength (, anything: casts no shadow)], ...]: lamps of a photographer, from the anchor, turned like the path
 ##   stills   [second, ...]: pictures <out>.1.png ... (for posters and screenshots)
@@ -97,6 +97,11 @@ func _act(b: Battle, d: Array) -> void:
 		"hour": b.world.hour = d[2]
 		"slow": Engine.time_scale = d[2]
 		"hit_wall": s.hit_wall(int(d[2]), d[3])
+		"fell": # every piece of these kinds
+			var k := 0
+			for q: Dictionary in s.castle_pieces():
+				if q.id in d[2]: s.hit_wall(k, 1e9)
+				k += 1
 		"say": b.hud.announce(d[2], int(d[3]))
 		"call": s.callv(d[2], d[3] if d.size() > 3 else [])
 		_: push_error("film: unknown " + str(d[1]))

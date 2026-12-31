@@ -779,6 +779,10 @@ func _watch_fires(f: Vector3) -> void:
 		_sim.add_obstacle(p.x, p.z, .6); _lamp(p + Vector3(0, 1.5, 0))
 
 var camps: CampBreak
+## A tent or the like that a strong blow breaks.
+func strikable(node: Node3D, solid := 1.5) -> void:
+	if not camps: camps = CampBreak.new(_sim); add_child(camps)
+	camps.add(node, solid)
 func _camp(team: int, base: Vector3, enemy: Vector3) -> void:
 	if not camps: camps = CampBreak.new(_sim); add_child(camps)
 	var back := Vector3(base.x - enemy.x, 0, base.z - enemy.z).normalized(); var side := Vector3(-back.z, 0, back.x)

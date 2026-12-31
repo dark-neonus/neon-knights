@@ -66,7 +66,10 @@ func _fall_span(d: Dictionary, live: bool) -> void:
 	d.node.visible = false
 	var b: PackedFloat32Array = d.b
 	var mid := Vector3((d.x0 + d.x1) * .5, 0, (b[2] + b[3]) * .5); mid.y = _sim.height(mid.x, mid.z)
-	var heap := Heap.make(Vector2(d.x1 - d.x0, b[3] - b[2]) * .85, 1.8, "H"); heap.position = mid; add_child(heap)
+	var heap := Heap.make(Vector2(d.x1 - d.x0, b[3] - b[2]) * .85, .9, "H"); heap.position = mid; add_child(heap)
+	for i in heap.multimesh.instance_count: # the stones follow the floor: a gap's bed, or the dam men wade over
+		var t := heap.multimesh.get_instance_transform(i); t.origin.y += _sim.height(mid.x + t.origin.x, mid.z + t.origin.z) - mid.y
+		heap.multimesh.set_instance_transform(i, t)
 	if not live: return
 	var p := CPUParticles3D.new(); p.mesh = CastleView._puff(); p.one_shot = true; p.explosiveness = .9; p.amount = 30; p.lifetime = 2.5
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3((d.x1 - d.x0) * .5, 2.0, (b[3] - b[2]) * .5)

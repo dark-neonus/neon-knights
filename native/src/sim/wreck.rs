@@ -76,10 +76,8 @@ impl Sim {
         for (k, i, left) in self.terrain.strike_spans(at, radius, damage) {
             let (x, z, y) = self.terrain.span_box(k, i);
             let mid = [(x[0] + x[1]) / 2.0, y, (z[0] + z[1]) / 2.0];
-            let mut left = left;
-            if left <= 0.0 && !self.terrain.joined_after(self.base[0], self.base[1]) {
-                self.terrain.hold_span(k, i);
-                left = 0.01;
+            if left <= 0.0 {
+                self.terrain.fell_span(k, i, self.base[0], self.base[1]);
             }
             self.tell(What::Wall, mid, -1.0, left);
             if left <= 0.0 {
@@ -175,5 +173,32 @@ mod tests {
         assert!(s.flow[0].ground[cell] == 0, "the way still leads over the gap");
         let left = s.terrain.span_state();
         assert!(left.contains(&0.0));
+    }
+
+    #[test]
+    fn with_every_bridge_down_the_two_sides_still_meet() {
+        for id in ["L01", "L02", "L04", "L05", "L06", "L07", "L08"] {
+            let m = Map::of(id, 7, [0, 0]);
+            if m.terrain.wild.bridges.is_empty() {
+                continue;
+            }
+            let mut s = Sim::new(m.terrain, m.bases);
+            let (a, b) = (s.base[0], s.base[1]);
+            if s.terrain.flow_field(b, f32::MAX).ground[s.terrain.cell(a.0, a.1)] == 0 {
+                continue;
+            }
+            for k in 0..s.terrain.wild.bridges.len() {
+                let n = s.terrain.span_hp().len();
+                for i in 0..n {
+                    let bridge = &s.terrain.wild.bridges[k];
+                    let x = bridge.x.0 + 1.0 + 12.0 * i as f32;
+                    if x >= bridge.x.1 { break }
+                    let at = [x, bridge.level(x), (bridge.z.0 + bridge.z.1) / 2.0];
+                    for _ in 0..30 { s.blast_spans(&at, 2.0, 500.0) }
+                }
+            }
+            assert!(!s.terrain.span_state().contains(&1.0), "{id}: a span stands {:?}", s.terrain.span_state());
+            assert!(s.terrain.flow_field(b, f32::MAX).ground[s.terrain.cell(a.0, a.1)] != 0, "{id}: the sides are parted");
+        }
     }
 }
