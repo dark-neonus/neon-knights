@@ -283,7 +283,7 @@ func update(s: Dictionary) -> void:
 	if key != items_key or shows and head_left <= 0.:
 		items_key = key
 		items.queue_redraw()
-	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time)])
+	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time), s.get("taken", -1)])
 	if key != top_key:
 		top_key = key
 		top_text.queue_redraw()
@@ -730,6 +730,11 @@ func _draw_top_text() -> void:
 			Kit.carved(top_text, Kit.bold, at + Vector2(12, 7), ("+%d" % state.pool[team]) if k else str(state.alive[team]), 20, skin.light)
 	Kit.carved(top_text, Kit.bold, o + Vector2(234, 86), "to %d" % state.limit if state.mode < 2 else "lives" if state.mode in [4, 5] else "slain", 20, skin.light, Kit.RIGHT)
 	Kit.carved(top_text, Kit.bold, o + Vector2(1004, 86), Kit.clock(state.left if state.left >= 0. else state.time), 20, skin.light, Kit.RIGHT)
+	var taken: int = state.get("taken", -1)
+	if taken >= 0: # the objective once a keep has fallen
+		var them := 1 - taken
+		var say := "Kill the last defenders: %d left" % state.alive[them] if taken == 0 else "Our keep is lost: fight to the last"
+		Kit.carved(top_text, Kit.title, o + Vector2(519, 122), say, 22, Color("ffe9d0"), Kit.CENTER)
 
 
 func _draw_slain() -> void:

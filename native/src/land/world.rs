@@ -45,6 +45,8 @@ pub struct Terrain {
     pub blocked: Vec<bool>,
     /// What a step from every cell to each of its eight neighbours costs, SHUT or OUTSIDE. All flow fields share it.
     pub paths: [Vec<u8>; 3],
+    /// Cells of the roads, see land/roads.rs.
+    pub road: Vec<bool>,
     /// Round obstacles (x, z, radius) by cell, see `add_trunk`.
     pub trunks: Vec<Vec<[f32; 3]>>,
     /// Trunks and crowns that stop arrows, as the trees are drawn.
@@ -237,7 +239,7 @@ impl Map {
                 });
             }
         });
-        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
+        let mut terrain = Terrain { size, n, h, blocked: vec![], paths: Default::default(), road: vec![], trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
         let own = |p: &(f32, f32)| castles.iter().any(|s| s.at == *p);
         let flats: Vec<_> = (bases.iter().filter(|b| !own(b)).map(|b| (b.0, b.1, 34.0)))
             .chain(flags.iter().filter(|f| !own(f)).map(|f| (f.0, f.1, 19.0)))
@@ -469,7 +471,7 @@ impl Terrain {
                 h[iz * (n + 1) + ix] = y;
             }
         }
-        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
+        let mut t = Terrain { size, n, h, blocked: vec![], paths: Default::default(), road: vec![], trunks: vec![vec![]; n * n], woods: Default::default(), built: vec![false; n * n], works: Works::default(), closed: vec![], wild: Wild::default(), stand: 0.0 };
         t.rebuild_blocked();
         t
     }
@@ -535,6 +537,14 @@ impl Terrain {
 
     pub fn rebuild_blocked(&mut self) {
         self.find_blocked();
+        self.repath();
+    }
+
+    /// The costs of the ways anew, once the cells are known.
+    pub(super) fn repath(&mut self) {
+        if self.closed.is_empty() {
+            return;
+        }
         let t = &*self;
         self.paths = std::thread::scope(|s| [Climber::Man, Climber::Horse, Climber::Beast].map(|class| s.spawn(move || t.costs(class))).map(|h| h.join().unwrap()));
     }
@@ -577,7 +587,11 @@ impl Terrain {
                 } else if shut(x, z) || dx * dz != 0 && (shut(x, cz) || shut(cx, z)) {
                     SHUT // never cut a blocked corner
                 } else {
-                    self.toll((z * n + x) as usize, c as usize, class).map_or(SHUT, |t| (if dx * dz != 0 { 14 } else { 10 } + t).min(253) as u8)
+                    self.toll((z * n + x) as usize, c as usize, class).map_or(SHUT, |t| {
+                        let step = if dx * dz != 0 { 14 } else { 10 };
+                        let paved = self.road.get(c as usize) == Some(&true) && self.road.get((z * n + x) as usize) == Some(&true);
+                        (if paved { step * 2 / 3 } else { step } + t).min(253) as u8
+                    })
                 });
             }
         }
