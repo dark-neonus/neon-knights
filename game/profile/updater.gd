@@ -1,6 +1,6 @@
 extends Node
 ## The game updates itself from the latest release on GitHub (autoload "Updater"; see docs/RELEASING.md).
-## An installed copy is <root>/neon-knights.sh, <root>/current and <root>/versions/<x.y.z>/. A new version is put beside the old one,
+## An installed copy is <root>/neon-knights.sh (.bat on Windows), <root>/current and <root>/versions/<x.y.z>/. A new version is put beside the old one,
 ## checked, and only then named in `current`; the launcher goes back to `previous` if the new one never reaches the menu.
 ## Tests only: `-- update-url=http://127.0.0.1:port update-root=<folder> update-as=<x.y.z> update-test`.
 
@@ -59,11 +59,13 @@ func _prove() -> void:
 
 
 ## All that differs between systems. `install`: "folder" swaps version folders.
-## Windows: same folders, a .bat launcher; a running .exe cannot be overwritten but may be renamed, and nothing here overwrites.
+## Windows: same folders, a .bat launcher; a running .exe or .dll cannot be overwritten, and nothing here overwrites one:
+## the new version is written beside, and the launcher takes it at the next start.
 ## Android: download the APK and hand it to the system installer; it must be signed with the same key, and the player consents.
 ## Web: the server has the new build, reload the page.
 static func platform() -> Dictionary:
 	if OS.get_name() == "Linux" and Engine.get_architecture_name() == "x86_64": return {"key": "linux-x86_64", "install": "folder", "bin": "neon-knights.x86_64"}
+	if OS.get_name() == "Windows" and Engine.get_architecture_name() == "x86_64": return {"key": "windows-x86_64", "install": "folder", "bin": "neon-knights.exe"}
 	return {"key": "", "install": ""}
 
 
@@ -195,14 +197,14 @@ func install() -> bool:
 		if not same: right = await _off(func() -> bool: return FileAccess.get_size(to) == int(f.size) and FileAccess.get_sha256(to) == f.sha256)
 		if run != _run: return false
 		if not right: return _fail("The downloaded files are damaged.")
-		if f.name == platform().bin: FileAccess.set_unix_permissions(to, 0x1ed) # rwxr-xr-x
+		if f.name == platform().bin and OS.get_name() != "Windows": FileAccess.set_unix_permissions(to, 0x1ed) # rwxr-xr-x
 		got += int(f.size)
 		done = got
 	_write(part.path_join("files.json"), JSON.stringify(_files))
 	var was := old.get_file()
 	if fresh == old: return _fail("This version is already here.")
 	_remove(fresh)
-	if DirAccess.rename_absolute(part, fresh) != OK: return _fail("Cannot write into the game folder.")
+	if not await _rename(part, fresh): return _fail("Cannot write into the game folder.")
 	_write(root.path_join("previous"), was)
 	DirAccess.remove_absolute(root.path_join("tried"))
 	_write(root.path_join("unproven"), version)
@@ -238,6 +240,14 @@ func _fail(why: String) -> bool:
 static func _write(file: String, text: String) -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	if f: f.store_string(text)
+
+
+## On Windows a virus scanner may hold the freshly written files for a moment.
+func _rename(from: String, to: String) -> bool:
+	for i in 10:
+		if DirAccess.rename_absolute(from, to) == OK: return true
+		await get_tree().create_timer(0.5).timeout
+	return false
 
 
 ## A version folder holds plain files only.
