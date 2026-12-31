@@ -271,6 +271,7 @@ class Bear(Elephant):
         b, legs = four_legs((V(.24, .96, .44), V(.27, .54, .435), V(.28, .15, .48)), (V(.21, .94, -.55), V(.26, .55, -.46), V(.27, .15, -.59)))
         self.deck = (.30, 1.50, .28, -.20)
         self.tower = (0, -.45, 0, -.59, 2.02, .095)
+        self.basket = (.64, -.05, .52, .09)
         Giant.__init__(self, rig, bones + b, legs, {"hl": 0, "fl": .25, "hr": .5, "fr": .75}, .30, .64, .13, 80)
 
     def base(self, body=(0, 0, 0), pitch=0.0, yaw=0.0, roll=0.0, head=0.0, hyaw=0.0, trunk=None, side=0.0, ears=0.0, tail=0.0):

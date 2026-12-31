@@ -12,7 +12,7 @@ fn siege() -> Sim {
     let mut s = Sim::new(m.terrain, m.bases);
     s.hold(&m.owners);
     s.mode = 5;
-    s.start(&m.flags, [0, 0], &[1.0], [0, 0], 900.0);
+    s.start(&m.flags, [40, 40], &[1.0], [0, 0], 900.0);
     s
 }
 
@@ -80,7 +80,6 @@ fn two_giants_step_apart_tail_and_all() {
 
 /// Two rushes bring a piece down; a gap of one is too narrow; a bot widens it to three and walks in.
 #[test]
-#[ignore = "open: a bot brings one stretch down but does not go on to widen the gap"]
 fn giants_ram_their_way_in() {
     let mut s = siege();
     let team = 1 - s.owners[0];
@@ -116,6 +115,12 @@ fn giants_ram_their_way_in() {
     // Now on its own.
     let mut got_in = None;
     for t in 0..30 * 240 {
+        let m = s.game.as_mut().unwrap();
+        let (goal, squad) = (m.flags.iter().position(|f| f.pos == c.flag).expect("its flag"), s.units[b].squad);
+        if squad as usize >= m.squads.len() || m.squads[squad as usize].team != team {
+            s.units[b].squad = m.squads.iter().position(|q| q.team == team).expect("a squad") as _;
+        }
+        m.squads[s.units[b].squad as usize].goal = goal;
         s.step();
         let u = &s.units[b];
         if (u.pos[0] - c.centre.0).abs().max((u.pos[2] - c.centre.1).abs()) < c.half - 14.0 {

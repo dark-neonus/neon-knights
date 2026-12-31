@@ -34,8 +34,14 @@ func run(args: Array) -> void:
 	print("BEAST %s lookout %.1f m over the deck" % [race, high - lib.meta.units["%s-U11" % lib.letter].deck[1] * 15.0 / 7.0]); if s.perch < 1.0: bad += 1; print("BEAST not up")
 	b.player.pitch = 0.0; await _wait(.8); await _shot(out, race + "_top")
 	b.player.pitch = -.75; await _wait(.4); await _shot(out, race + "_down")
-	if not await _seat_to(Vector2(t[2], t[3] + t[5] - .35), 3): bad += 1; print("BEAST no way down")
-	await _press(4, .1); b.bot.keys = 0; await _wait(1.4); if b.sim.player_state(1).perch > 0.0: bad += 1; print("BEAST not down")
+	# From the lookout E goes on to the next station: the reins, by way of a basket where there are baskets.
+	for n in 3:
+		var hand: int = b.sim.player_state(1).at_hand
+		if hand == 5 or hand == 10: break
+		if not hand in [9, 11]: bad += 1; print("BEAST no way down, at hand %d" % hand); break
+		await _press(4, .1); b.bot.keys = 0; await _wait(1.4)
+	s = b.sim.player_state(1); if s.perch > 0.0 or not s.reins: bad += 1; print("BEAST not down")
+	await _press(64, .2); b.bot.keys = 0
 	var bk: Array = lib.meta.units["%s-U11" % lib.letter].get("basket", []).map(func(v): return v * 15.0 / 7.0)
 	if bk: bad += await _baskets(out, race, bk)
 	await _seat_to(Vector2(0, t[1] + 4.0), 5)
