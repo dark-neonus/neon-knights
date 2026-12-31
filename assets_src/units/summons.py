@@ -197,7 +197,7 @@ def n19():
     ps += [keep(rod([(x, .99, z), (x * 1.04, .76, z + .03)], [.020, .024], "bone", 5, "pelvis")) for x, z in ((-.13, .150), (.11, .160))]  # bones at the belt
     ps += P.cloak("cloth_d", "rag", .24, top=.23, wide=.38, z0=-.22, z1=-.38, tear=.22, seed=224, y1=1.46)
     ps += M.helm([(.001, .215), (.060, .185), (.138, .100), (.157, -.01), (.145, -.11), (.185, -.20)], "rag", 1.14, (0, .008, -.024), arc=(.82, 2 * np.pi - .82), caps=(False, False))
-    ps.append(diamond((0, 1.10, .200), .11, .030, "glow", "spine_02"))
+    ps.append(diamond((0, 1.10, .200), .11, .030, "wax", "spine_02"))
     st = [gnarled(-.82, .84, "wood", .021)]
     st.append(keep(K.ball((0, .93, 0), .092, .100, .095, "bone", K.n(10, 8, 6), K.n(6, 5, 3), w="hand_r")))
     st.append(K.ball((0, .855, .050), .050, .042, .045, "bone_d", K.n(8, 6, 4), 4, w="hand_r"))
@@ -215,7 +215,7 @@ def n21():
     for x, y in ((.10, 1.66), (.17, 1.63), (.21, 1.56)):
         ps.append(keep(rod([(.11, 1.47, -.17), (x, y, -.17)], [.012, .022], "bone", 5, "spine_03")))
     for x, y, z, w in ((0, 1.30, .085, "spine_03"), (.11, .36, .045, "calf_l"), (-.11, .36, .045, "calf_r"), (.58, 1.45, .025, "lowerarm_l"), (-.58, 1.45, .025, "lowerarm_r")):
-        ps.append(diamond((x, y, z), .15, .024, "glow", w))  # the pale marks of the one who raised it
+        ps.append(diamond((x, y, z), .15, .024, "wax", w))  # the pale marks of the one who raised it
     dart = [rod([(0, -.14, 0), (0, .24, 0)], [.022, .018], "bone", 6), orb((0, -.14, 0), .034, "bone", "hand_r", 6), keep(rod([(0, .22, 0), (0, .29, 0), (0, .46, 0)], [.018, .042, .002], "bone_d", 4))]
     return ps + [weapon(merge(dart))]
 
@@ -376,7 +376,7 @@ def spider():
         ps.append(K.tube([(0, y - .08 + r * .9, z), (0, y + r * .95, z - .06)], [.030, .002], "bone", K.n(5, 4, 3), w="spine_01", caps=(False, False)))
     ps.append(K.tube([(0, .46, -.02), (0, .48, -.10)], [.11, .12], "cloth_t", K.n(8, 6, 5), w="spine_01", up=(0, 1, 0), caps=(False, False)))  # a rag of the side's colour
     ps.append(keep(K.ball((0, .46, .34), .135, .115, .125, "bone", K.n(10, 7, 5), K.n(6, 4, 3), w="pelvis")))  # a little skull
-    ps.append(keep(lit(K.tube([(0, .69, -.22), (0, .735, -.37), (0, .70, -.52)], [.002, .040, .002], "glow", 4, w="spine_01", flat=.45, caps=(False, False)), .55)))
+    ps.append(keep(lit(K.tube([(0, .69, -.22), (0, .735, -.37), (0, .70, -.52)], [.002, .040, .002], "wax", 4, w="spine_01", flat=.45, caps=(False, False)), .55)))
     for q in (-1, 1):
         ps.append(K.tube([(q * .055, .42, .42), (q * .075, .31, .50), (q * .030, .20, .48)], [.036, .024, .002], "bone_d", K.n(5, 4, 3), w="pelvis"))
         for x, y, r in ((.048, .495, .032), (.100, .462, .018)):
