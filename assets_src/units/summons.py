@@ -180,7 +180,7 @@ def e21():
     ps.append(keep(rod([HEAD + p for p in ((0, .155, -.015), (0, .27, -.05), (0, .33, -.13), (0, .32, -.20))], [.100, .055, .025, .004], "cloth_g", 8, "Head")))
     ps += E.helm([(.152, .030), (.148, -.07), (.175, -.17)], "cloth_g", 1.08, (0, .010, -.022), arc=(1.05, 2 * np.pi - 1.05), caps=(False, False))
     ps += leaf((0, 1.27, .200), .17)
-    return ps + [weapon(orb((0, .015, .02), .085, "stone", "hand_r", 6))]
+    return ps + [weapon(orb((0, .015, .02), .085, "bone", "hand_r", 6))]
 
 
 # --- the dead: the necromancer and his bone thrower ---------------------------------------------------------------------------

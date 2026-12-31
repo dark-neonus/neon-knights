@@ -3111,9 +3111,9 @@
    "name": "Priest",
    "race": "Human",
    "tris": [
-    6734,
-    1878,
-    444
+    6160,
+    1873,
+    445
    ],
    "clips": [
     "u19_staff_idle",
@@ -3158,9 +3158,9 @@
    "name": "Believer",
    "race": "Human",
    "tris": [
-    2475,
-    1076,
-    393
+    2484,
+    1082,
+    350
    ],
    "clips": [
     "u20_sword_idle",
@@ -3205,9 +3205,9 @@
    "name": "Stone Thrower",
    "race": "Human",
    "tris": [
-    2477,
-    1072,
-    386
+    2486,
+    1081,
+    338
    ],
    "clips": [
     "u21_fist_idle",
