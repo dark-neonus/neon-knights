@@ -195,6 +195,7 @@ impl Sim {
         }
         if self.tick % 30 == 7 {
             self.flank(&mut m);
+            self.war(&mut m);
         }
         self.step_places(&mut m);
         if self.tick % 6 == 0 {
