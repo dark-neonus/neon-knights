@@ -17,6 +17,8 @@ mod last_stand;
 mod torches;
 pub mod mind;
 pub mod brain;
+#[cfg(test)]
+mod brain_duel;
 pub mod magic;
 use mind::{Hole, Scheme};
 use siege::{Breach, Ladder, Spot};

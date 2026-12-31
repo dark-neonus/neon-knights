@@ -389,7 +389,6 @@ impl Sim {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::land::world::Map;
 
     fn brain() -> Brain {
         Brain { foe: vec![[0.0; 5]; N * N], own: vec![[0.0; 5]; N * N], weight: [1.0; 8], flank: [1.0; 3], ..Default::default() }
@@ -404,50 +403,5 @@ mod tests {
         let before = b.versus(0, 4);
         b.lost[0][4] = 40.0;
         assert!(b.versus(0, 4) < before * 0.7);
-    }
-
-    /// The new mind against the old commander, equal armies, both sides. DUEL_SECONDS, DUEL_MEN.
-    #[test]
-    #[ignore]
-    fn duel() {
-        let num = |k: &str, d: u32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        let (seconds, army) = (num("DUEL_SECONDS", 420), num("DUEL_MEN", 200));
-        let mut games = vec![];
-        for map in ["L01", "L02", "L04"] {
-            for seed in [3, 7, 11, 19] {
-                for new in [0usize, 1] {
-                    games.push((map, seed, new));
-                }
-            }
-        }
-        let next = std::sync::atomic::AtomicUsize::new(0);
-        let result = std::sync::Mutex::new((0, 0, 0));
-        std::thread::scope(|scope| for _ in 0..num("DUEL_JOBS", 4) {
-            scope.spawn(|| while let Some(&(map, seed, new)) = games.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                let m = Map::of(map, seed, [0, 0]);
-                let mut s = Sim::new(m.terrain, m.bases);
-                s.hold(&m.owners);
-                (s.mode, s.level) = (1, 3);
-                s.rng = seed * 7919 + 1;
-                s.lay_places(&m.flags);
-                s.old_mind = [new != 0, new != 1];
-                s.start(&m.flags, [army; 2], &[0.27, 0.18, 0.15, 0.08, 0.10, 0.05, 0.03, 0.07, 0.02, 0.02, 0.005], [army as i32; 2], 400.0);
-                s.settle_people();
-                while s.tick < 30 * seconds && s.game.as_ref().unwrap().winner < 0 {
-                    s.step();
-                    s.events.clear();
-                }
-                let g = s.game.as_ref().unwrap();
-                // Undecided: by score, then by who has lost fewer.
-                let lead = if g.winner >= 0 { if g.winner as usize == new { 1.0 } else { -1.0 } } else {
-                    let points = g.score[new] - g.score[1 - new];
-                    if points.abs() > 1.0 { points } else { s.kills[new] as f32 - s.kills[1 - new] as f32 }
-                };
-                println!("{map} seed {seed} new {new}: {} at {} s, score {:.0} to {:.0}, killed {} to {}", if lead > 0.0 { "WON" } else { "lost" }, s.tick / 30, g.score[new], g.score[1 - new], s.kills[new], s.kills[1 - new]);
-                let mut r = result.lock().unwrap();
-                if lead > 0.0 { r.0 += 1 } else if lead < 0.0 { r.1 += 1 } else { r.2 += 1 }
-            });
-        });
-        println!("new mind: won, lost, drawn {:?} of {}", *result.lock().unwrap(), games.len());
     }
 }
