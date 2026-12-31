@@ -44,7 +44,7 @@ pub const ACTIVES: usize = 21;
 /// Skills that are used: seconds until the same one can be used again, and mana.
 pub const ACTIVE: [(usize, f32, f32); ACTIVES] = [(LEAP, 3.0, 15.0), (SPLIT, 4.0, 25.0), (GIANT, 30.0, 45.0), (BANNER, 20.0, 40.0), (BOLT, 2.0, 20.0), (NOVA, 6.0, 30.0), (RAIN, 8.0, 50.0),
     (TORNADO, 6.0, 40.0), (ARCHERS, 10.0, 35.0), (MIRE, 5.0, 25.0), (THORNS, 4.0, 20.0), (CHARGE, 8.0, 45.0), (GUARDIAN, 20.0, 60.0), (BLINK, 1.0, 12.0), (DRAIN, 3.0, 25.0), (MIRROR, 12.0, 30.0),
-    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (HEAL, 15.0, 35.0), (HASTE, 12.0, 20.0), (WINGS, 1.5, 0.0)]; // the wings stay last
+    (FOG, 8.0, 25.0), (RAISE, 8.0, 40.0), (HEAL, 15.0, 35.0), (HASTE, 12.0, 20.0), (WINGS, 0.5, 0.0)]; // the wings stay last
 /// Mana: at most, per second, per enemy slain, and what kills can give per second in the long run.
 const MANA: f32 = 100.0;
 const RETURN: f32 = 1.0;
@@ -363,6 +363,17 @@ impl Sim {
         v
     }
 
+    /// Foes around him, and around the ground below him if he is up on wings.
+    fn reach(&self, team: u8, at: [f32; 3], low: [f32; 3], r: f32) -> Vec<(f32, usize)> {
+        let mut v = self.foes(team, at, r);
+        if at != low {
+            let more: Vec<_> = self.foes(team, low, r).into_iter().filter(|e| v.iter().all(|f| f.1 != e.1)).collect();
+            v.extend(more);
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
+        v
+    }
+
     /// Before all soldiers move: what the heroes do and what magic does to the field.
     pub(super) fn step_magic(&mut self) {
         if self.magic.heroes[0].id != self.player.id {
@@ -405,7 +416,7 @@ impl Sim {
             hero.mana = hero.most();
         }
         let spent = hero.winged && u.chill > 0.0;
-        if hero.soft && !hero.winged && (!mine || self.player.air <= 0.0) && hero.wait[ACTIVES - 1] < 1.2 {
+        if hero.soft && !hero.winged && (!mine || self.player.air <= 0.0) && hero.wait[ACTIVES - 1] < 0.2 {
             hero.soft = false;
         }
         if spent {
@@ -415,9 +426,9 @@ impl Sim {
         if let Some((k, (skill, wait, mana))) = cast.checked_sub(1).and_then(|c| Some((c, *ACTIVE.get(c)?))) {
             let hero = &self.magic.heroes[h];
             let paid = hero.mana >= mana || skill == WINGS && hero.winged;
-            // With wings he only changes back.
             // On a giant he casts too, all but what would take him off its back or make him larger.
-            let free = !seated && !(u.mount != 0 && matches!(skill, WINGS | LEAP | BLINK | CHARGE | GIANT)) && u.chill <= 0.0 && (skill == WINGS || skill == HASTE || !hero.winged);
+            // On wings every skill but the leap, which needs ground under his feet.
+            let free = !seated && !(u.mount != 0 && matches!(skill, WINGS | LEAP | BLINK | CHARGE | GIANT)) && u.chill <= 0.0 && (skill != LEAP || !hero.winged);
             if free && paid && hero.ranks[skill] > 0 && hero.wait[k] <= 0.0 && self.conjure(h, skill) {
                 self.flare(h);
                 let hero = &mut self.magic.heroes[h];
@@ -466,7 +477,9 @@ impl Sim {
         let id = self.magic.heroes[h].id;
         let u = self.units[id as usize];
         let (team, mine, [yaw, _]) = (u.team, id == self.player.id, self.magic.heroes[h].aim);
-        let ahead = |l: f32| [u.pos[0] + yaw.sin() * l, u.pos[1], u.pos[2] + yaw.cos() * l];
+        // What needs ground works from the ground below one on wings.
+        let low = if self.magic.heroes[h].winged { [u.pos[0], self.under(&u.pos), u.pos[2]] } else { u.pos };
+        let ahead = |l: f32| [low[0] + yaw.sin() * l, low[1], low[2] + yaw.cos() * l];
         let mut told = u.pos;
         let zone = Zone { skill: skill as u8, team, by: id, at: u.pos, yaw, age: 0.0, left: 1.0, size: 1.0, number: 0 };
         let fire = 1.0 + 0.12 * self.magic.heroes[h].ranks[EMBER] as f32;
@@ -494,7 +507,8 @@ impl Sim {
             }
             BOLT => return self.lightning(h, 170.0 * fire),
             NOVA => {
-                for (_, j) in self.foes(team, u.pos, 14.0) {
+                told = low;
+                for (_, j) in self.reach(team, u.pos, low, 14.0) {
                     let o = &mut self.units[j];
                     o.slow = 7.0;
                     if o.kind != BEAST {
@@ -535,7 +549,7 @@ impl Sim {
             CHARGE => {
                 for k in 0..10 {
                     let (l, back) = ((k % 5) as f32 * 2.4 - 4.8, 3.0 + (k / 5) as f32 * 3.4);
-                    let p = [u.pos[0] + yaw.cos() * l - yaw.sin() * back, u.pos[1], u.pos[2] - yaw.sin() * l - yaw.cos() * back];
+                    let p = [low[0] + yaw.cos() * l - yaw.sin() * back, low[1], low[2] - yaw.sin() * l - yaw.cos() * back];
                     let g = self.summon(h, RIDER, p, yaw, Task::Charge, 5.5, 1.0, 1.0, true);
                     self.units[g as usize].pass = 9.0;
                 }
@@ -548,7 +562,15 @@ impl Sim {
             }
             BLINK => {
                 let mut p = u.pos;
-                for _ in 0..20 {
+                let winged = self.magic.heroes[h].winged;
+                if winged {
+                    // Through the air, where he looks, up to whatever bars the way.
+                    let pitch = self.magic.heroes[h].aim[1];
+                    let end = self.terrain.size - 3.0;
+                    p = self.fly(&self.terrain, p, [yaw.sin() * pitch.cos() * 20.0, pitch.sin() * 20.0, yaw.cos() * pitch.cos() * 20.0]);
+                    p = [p[0].clamp(3.0, end), p[1].max(self.under(&[p[0].clamp(3.0, end), p[1], p[2].clamp(3.0, end)]) + 0.4), p[2].clamp(3.0, end)];
+                }
+                for _ in 0..if winged { 0 } else { 20 } {
                     let (x, z) = (p[0] + yaw.sin(), p[2] + yaw.cos());
                     let y = self.terrain.floor(x, z, p[1] + 0.8);
                     if self.terrain.is_blocked(x, z) || (y - p[1]).abs() > 2.0 {
@@ -564,7 +586,7 @@ impl Sim {
                 self.tell(What::Skill, p, BLINK as f32, 1.0);
             }
             DRAIN => {
-                let near: Vec<usize> = self.foes(team, u.pos, 15.0).into_iter().take(8).map(|e| e.1).collect();
+                let near: Vec<usize> = self.reach(team, u.pos, low, 15.0).into_iter().take(8).map(|e| e.1).collect();
                 if near.is_empty() {
                     return false;
                 }
@@ -580,7 +602,7 @@ impl Sim {
                 self.magic.heroes[h].unseen = 6.0;
                 for k in 0..3 {
                     let a = yaw + (k as f32 - 1.0) * 1.1;
-                    self.summon(h, HERO, [u.pos[0] + a.sin() * 2.4, u.pos[1], u.pos[2] + a.cos() * 2.4], yaw, Task::Follow, 14.0, 1.0, 0.5, true);
+                    self.summon(h, HERO, [low[0] + a.sin() * 2.4, low[1], low[2] + a.cos() * 2.4], yaw, Task::Follow, 14.0, 1.0, 0.5, true);
                 }
             }
             FOG => {
@@ -744,7 +766,7 @@ impl Sim {
         let hero = &mut self.magic.heroes[0];
         hero.dash_wait -= DT;
         hero.wait[ACTIVES - 1] -= DT;
-        if hero.soft && !hero.winged && self.player.air <= 0.0 && hero.wait[ACTIVES - 1] < 1.2 {
+        if hero.soft && !hero.winged && self.player.air <= 0.0 && hero.wait[ACTIVES - 1] < 0.2 {
             hero.soft = false;
         }
         if hero.winged && (u.chill > 0.0 || key) {
@@ -788,7 +810,8 @@ impl Sim {
         hero.rise += (up - hero.rise) * k;
         let rise = hero.rise;
         let end = self.terrain.size - 3.0;
-        u.pos = self.fly(&self.terrain, u.pos, [(u.vel[0] + u.shove[0]) * DT, rise * DT, (u.vel[1] + u.shove[1]) * DT]);
+        let off = if self.magic.heroes[h].dash > 0.0 { [0.0; 3] } else { self.air_push(self.magic.heroes[h].id as usize, &u.pos) };
+        u.pos = self.fly(&self.terrain, u.pos, [(u.vel[0] + u.shove[0] + off[0]) * DT, (rise + off[1]) * DT, (u.vel[1] + u.shove[1] + off[2]) * DT]);
         (u.pos[0], u.pos[2]) = (u.pos[0].clamp(3.0, end), u.pos[2].clamp(3.0, end));
         let floor = self.under(&u.pos);
         u.pos[1] = u.pos[1].max(floor + 0.4).min(self.terrain.height(u.pos[0], u.pos[2]) + HIGHEST);
@@ -1067,7 +1090,8 @@ impl Sim {
     fn lightning(&mut self, h: usize, damage: f32) -> bool {
         let id = self.magic.heroes[h].id;
         let (u, yaw) = (self.units[id as usize], self.magic.heroes[h].aim[0]);
-        let first = self.foes(u.team, u.pos, 45.0).into_iter().filter_map(|(l, j)| {
+        let low = if self.magic.heroes[h].winged { [u.pos[0], self.under(&u.pos), u.pos[2]] } else { u.pos };
+        let first = self.reach(u.team, u.pos, low, 45.0).into_iter().filter_map(|(l, j)| {
             let o = &self.units[j];
             let ahead = ((o.pos[0] - u.pos[0]) * yaw.sin() + (o.pos[2] - u.pos[2]) * yaw.cos()) / dist2(&o.pos, &u.pos).sqrt().max(0.1);
             (ahead > 0.8).then_some((l * (2.0 - ahead), j))
