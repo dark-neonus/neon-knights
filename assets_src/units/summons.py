@@ -1,6 +1,6 @@
 """Summoners and their summons (U19..U21 of each people) on the kit. No cell on kit_shade.png (so the cells of the other units stay
 where they are): scripts/summon_units.sh [ids]. The wolf and the spider have their own movements on the bones of a man, see Animal."""
-import json, os, sys
+import copy, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import importlib
@@ -12,7 +12,7 @@ from kit import build, bake
 UIDS = [a for a in sys.argv[sys.argv.index("--") + 3:] if a != "join"]
 RACE = {"H": "human", "E": "elf", "N": "necropolis"}[UIDS[0][0]]
 R = importlib.import_module("kit_" + RACE)  # the builder of the people: its kit, parts and rig
-from kit.core import merge, unit
+from kit.core import merge, unit, draped
 from more import lit
 K = R.K
 M = getattr(R, "M", None) or R.E
@@ -50,124 +50,174 @@ def satchel(x, y, z, size, mat="leather", w="pelvis"):
     return K.ball((x, y, z), size[0], size[1], size[2], mat, K.n(10, 7, 5), K.n(6, 4, 3), w=w)
 
 
-# --- humans: the priest and his poor believers ------------------------------------------------------------------------------
+# --- shapes of the three drawings (worktrees.local/tmp/r15/models/draw_*.jpg): jagged mantles and hems, one calm mark ------------
+def jagged(y1, y0, r0, r1, tear, seed, n, ts, z):
+    """Rings from (y1, r0) down to (y0, r1) whose last one is torn into points. Radii are (x, z)."""
+    rng = np.random.default_rng(seed)
+    a = np.arange(n) * 2 * np.pi / n
+    rows = []
+    for t in ts:
+        rx, rz = (r0[k] + (r1[k] - r0[k]) * t ** .7 for k in (0, 1))
+        wave = 1 + .06 * t * np.where(np.arange(n) % 2, 1, -1)
+        y = np.full(n, y1 + (y0 - y1) * t)
+        if t == 1:
+            y = y - tear * np.where(np.arange(n) % 2, rng.uniform(.6, 1.3, n), rng.uniform(-.3, 0, n))
+        rows.append(np.stack([np.sin(a) * rx * wave, y, np.cos(a) * rz * wave - .025], 1))
+    return rows
+
+
+def hem(y0, mat, r1, tear=.08, seed=3, y1=1.03, r0=(.168, .135), most=.8):
+    """A long torn robe or a short loincloth that the legs carry along."""
+    p = K.grid(jagged(y1, y0, r0, r1, tear, seed, K.n(22, 14, 8), K.n((0, .3, .65, 1), (0, .5, 1), (0, 1)), .0), mat, smooth=40)
+    return [keep(draped(p, y0, 1.0, most))]
+
+
+def mantle(mat, y0, r, y1=1.55, tear=.06, seed=4):
+    """A torn mantle round the neck and over the shoulders: the mark of a summoner from afar."""
+    rows = jagged(y1, y0, (.075, .075), r, tear, seed, K.n(22, 14, 8), K.n((0, .35, .7, 1), (0, .5, 1), (0, 1)), .0)
+    p = K.grid(rows, mat, w=K.weights(np.concatenate(rows), "spine_03"), smooth=30)
+    return [keep(merge([p, {**p, "v": p["v"] - (0, .006, 0), "f": p["f"][:, ::-1], "uv": p["uv"][:, ::-1]}]))]
+
+
+def diamond(c, long, wide, mat, w, lean=0.0, k=.55):
+    """A small four-sided glint: the point of a sun, a leaf, a crystal."""
+    c, d = np.asarray(c, float), np.array((np.sin(lean), np.cos(lean), 0)) * long / 2
+    return keep(lit(K.tube([c - d, c, c + d], [.001, wide, .001], mat, 4, w=w, flat=.45, caps=(False, False)), k))
+
+
+def sun(c, r, w="Head"):
+    return [diamond(c, r * 2, r * .42, "fire", w, a) for a in ((0, np.pi / 2) if K.lod < 2 else (0,))]
+
+
+def leaf(c, long, w="spine_03"):
+    return [diamond(c, long, long * .27, "teal", w, .5)]
+
+
+def gnarled(y0, y1, mat, r=.022):
+    """A crooked staff of wood."""
+    ys = np.linspace(y0, y1, K.n(7, 5, 3))
+    return rod([(.018 * np.sin(y * 7.3), y, .008 * np.cos(y * 5.1)) for y in ys], list(np.linspace(r * .8, r * 1.25, len(ys))), mat, 6)
+
+
+# --- humans: the hooded priest and his gaunt zealots ------------------------------------------------------------------------------
 def h19():
-    ps = M.face() + both(M.boot, "leather", .36) + both(M.legging, "dark", .30, .99, .006)
-    ps += both(M.sleeve, "linen", .14, .68, .020) + both(M.hands, "skin")
+    ps = M.face() + both(M.boot, "leather", .30) + both(M.legging, "dark", .26, .99, .006) + both(M.hands, "skin")
     for s, q in R.SIDES:
-        ps += M.sleeve(s, "linen", .50, .68, 0, rows=[(.50, .028), (.60, .044), (.68, .056)])
-    ps += M.torso("linen", .026) + R.skirt(.09, "linen", r0=(.172, .14), r1=(.275, .255), folds=.08, most=.85)
-    ps += [hung(.30, "red", q * .035, q * .105, .200) for q in (-1, 1)] + [hung(.34, "wool", -.14, .14, .19, -1, 6)]
-    ps += M.patch("sun_w", -.045, .045, 1.24, 1.33, .046, 1) + R.collar("wool", 1.40, 1.57, .03) + M.belt(1.03, .050, "leather")
-    ps.append(satchel(-.215, .93, .12, (.045, .085, .065)))  # the book at the belt
-    ps.append(satchel(-.226, .93, .125, (.040, .068, .050), "wax"))
-    o = (0, .045, -.008)  # the mitre
-    ps += M.helm([(.001, .275), (.050, .225), (.096, .150), (.116, .075), (.114, .040)], "linen", .80, o, caps=(False, False))
-    ps += M.arch("gold", .112, .122, .075, .020, 0, 2 * np.pi - 1e-3, n=14)
-    ps += M.helm([(.114, .030), (.122, -.03), (.108, -.10), (.150, -.19)], "wool", 1.08, (0, .004, -.020), arc=(.95, 2 * np.pi - .95), caps=(False, False))
-    st = [rod([(0, -.85, 0), (0, .80, 0)], [.020, .022], "leather")]
-    a = np.linspace(0, 2 * np.pi, K.n(15, 9, 7))
-    st.append(rod(np.stack([np.sin(a) * .11, .95 + np.cos(a) * .11, a * 0], 1), [.018] * len(a), "gold", 6, caps=(False, False)))
-    st += [rod([(0, .78, 0), (0, 1.17, 0)], [.016, .012], "gold", 5), rod([(-.17, .95, 0), (.17, .95, 0)], [.012, .012], "gold", 5)]
-    st.append(lit(orb((0, .95, 0), .048, "fire", "hand_r"), .7))
+        ps += M.sleeve(s, "feather", .14, .66, .022) + M.sleeve(s, "feather", .48, .68, 0, rows=[(.48, .030), (.60, .052), (.68, .072)])
+    ps += M.torso("feather", .028) + hem(.13, "feather", (.285, .255), .09, 5)
+    ps.append(hung(.34, "wool", -.045, .045, .205))  # the stole in the side's colour
+    ps += mantle("dark", 1.30, (.29, .20), 1.56, .08, 7) + M.belt(1.02, .052, "leather")
+    ps += [satchel(q * .20, .92, .12, (.055, .08, .06)) for q in (-1, 1)]
+    ps += M.helm([(.001, .245), (.050, .205), (.108, .140), (.145, .040), (.142, -.05), (.128, -.12), (.175, -.20)], "feather", 1.14, (0, .008, -.020), arc=(.80, 2 * np.pi - .80), caps=(False, False))
+    ps += sun((0, 1.20, .215), .040, "spine_02")
+    st = [gnarled(-.84, .90, "leather")]
+    st += [keep(rod([(0, .86, 0), (q * .085, .98, 0), (q * .070, 1.11, 0), (q * .030, 1.17, 0)], [.024, .018, .012, .003], "leather", 5)) for q in (-1, 1)]
+    st.append(diamond((0, 1.02, 0), .17, .046, "fire", "hand_r", 0, .5))
     return ps + [weapon(merge(st))]
 
 
-def poor(seed):
-    """The poor folk: sackcloth, a rope for a belt, bare shins, rags on the feet."""
-    ps = M.face() + both(M.boot, "leather", .18) + both(M.legging, "skin", .14, .55, .0) + both(M.legging, "dark", .46, .99, .008)
-    ps += both(M.sleeve, "quilt", .14, .46, .014) + both(M.sleeve, "skin", .44, .70, .002) + both(M.hands, "skin")
-    ps += M.torso("quilt", .022) + R.skirt(.62, "quilt", r1=(.205, .175), folds=.08, tear=.07, seed=seed) + M.belt(1.02, .040, "wax", .03, buckle=None)
-    ps.append(rod([(.05, 1.02, .175), (.06, .90, .20), (.05, .80, .21)], [.012, .010, .014], "wax", 5, "pelvis"))
+def zealot(seed):
+    """The summoned: bald, gaunt and barefoot in a torn vest and loincloth, a small sun burning on the brow."""
+    ps = M.face() + both(M.legging, "skin", .08, .99, .0) + both(M.sleeve, "skin", .14, .70, .0) + both(M.hands, "skin")
+    for s, q in R.SIDES:
+        ps += M.legging(s, "dark", .09, .17, .012) + M.sleeve(s, "dark", .60, .68, .010)
+    ps += M.torso("skin", .006) + M.torso("leather", .020, 1.13, 1.48) + M.strap(1, .030)
+    ps += hem(.64, "quilt", (.215, .185), .09, seed, 1.04, (.165, .13), .85) + M.belt(1.02, .040, "wool", .045, buckle=None)
+    ps += sun(HEAD + (0, .070, .142), .046)
     return ps
 
 
 def h20():
-    ps = poor(21) + R.collar("wool", 1.42, 1.56, .025)
-    o = (0, .03, -.006)
-    ps += M.helm([(.001, .128), (.075, .112), (.112, .060), (.120, .015)], "leather", 1.12, o, caps=(False, False))
-    st = [rod([(0, -.22, 0), (.012, .20, 0), (0, .55, .012), (0, .80, 0)], [.024, .030, .046, .056], "lionfur", 8)]
-    st.append(orb((0, .80, 0), .056, "lionfur", "hand_r"))
-    return ps + [weapon(merge(st))]
+    st = [keep(rod([(0, -.20, 0), (.010, .22, 0), (0, .50, .01), (0, .74, 0)], [.022, .028, .048, .062], "leather", 7))]
+    st += [rod([(0, y, 0), (np.sin(a) * .115, y + .05, np.cos(a) * .115)], [.022, .002], "leather", 4) for y, a in ((.55, .3), (.62, 2.4), (.68, 4.4))]
+    return zealot(21) + [weapon(merge(st))]
 
 
 def h21():
-    ps = poor(31) + M.strap(1, .040)
-    ps.append(satchel(.215, .93, .08, (.085, .12, .11), "leather"))
-    ps += [orb((.215 + x, 1.045, .08 + z), .042, "stone", "pelvis") for x, z in ((0, .04), (.01, -.05))]
-    o = (0, .005, -.012)
-    ps += M.helm([(.001, .136), (.075, .122), (.114, .060), (.122, -.005), (.112, -.09), (.160, -.19)], "wool", 1.08, o, arc=(.95, 2 * np.pi - .95), caps=(False, False))
-    return ps + [weapon(orb((0, .015, .015), .062, "stone", "hand_r"))]
+    ps = zealot(31)
+    ps.append(keep(orb((.80, 1.43, .03), .070, "stone", "hand_l", 6)))  # the next stone, in the other hand
+    return ps + [weapon(orb((0, .015, .015), .075, "stone", "hand_r", 6))]
 
 
-# --- elves: the beast druid and the gnome ------------------------------------------------------------------------------------
+# --- elves: the antlered beast druid and the gnome -----------------------------------------------------------------------------
+def elf_head():
+    return R.bare_head(K.lod, False, True) + R.eyes(K, R.HE["v"], R.HE["f"], iris="leather", brow="wood", white="white")
+
+
 def e19():
-    ps = R.old_face() + R.full_beard() + E.neck("leather")
-    ps += R.robe([(1.04, .165, .140), (.75, .195, .172), (.45, .225, .205), (.10, .285, .260)], "coat_d", "band_root") + E.torso("coat", .026)
+    ps = elf_head() + E.neck("skin")
+    ps += E.torso("cloth_g", .030) + hem(.20, "cloth_g", (.265, .24), .11, 9) + hem(.52, "wood", (.215, .185), .06, 11)
     for s, q in R.SIDES:
-        ps += E.legging(s, "wood", .08, .60, .010) + E.foot_shell(s, "leather", .014, .05)
-        ps += E.sleeve(s, "coat", .14, .70, .016) + E.hands(s, "skin") + E.cuff(s, "fur", .034, .62)
-    ps += E.belt(1.03, .045, "leather", .06, "bronze") + [satchel(.21, .92, .09, (.06, .08, .07))]
-    ps += E.cloak("fur", "leather", .34, hem=None, top=(.21, -.17), wide=.38, back=-.33, tear=.14, y1=1.50)
-    for q in (-1, 1):  # the thick fur on the shoulders
-        ps.append(K.ball((q * .17, 1.475, -.035), .135, .075, .125, "fur", K.n(10, 7, 5), K.n(6, 4, 3), w="spine_03"))
-    ps += E.helm([(.001, .150), (.080, .132), (.128, .070), (.138, -.01), (.128, -.09), (.165, -.20)], "fur", 1.10, (0, .012, -.016), arc=(.90, 2 * np.pi - .90), caps=(False, False))
-    for q in (-1, 1):  # antlers of the hood
-        a = HEAD + (q * .085, .125, -.02)
-        m, t = a + (q * .11, .12, -.02), a + (q * .15, .30, .01)
-        ps.append(rod([a, m, t], [.024, .018, .004], "bone", 6, "Head"))
-        ps.append(rod([m, m + (q * .14, .04, .03)], [.015, .003], "bone", 5, "Head"))
-        ps.append(rod([(m + t) / 2, (m + t) / 2 + (-q * .02, .13, .05)], [.012, .002], "bone", 5, "Head"))
-    st = [rod([(0, -.80, 0), (.03, -.30, 0), (-.02, .25, .01), (.01, .66, 0), (.09, .86, 0), (.07, 1.02, 0), (-.03, 1.05, 0)], [.019, .024, .026, .030, .024, .018, .008], "wood", 7)]
-    st.append(lit(orb((.005, .925, 0), .058, "glow", "hand_r", 10), .75))
+        ps += E.legging(s, "wood", .08, .60, .010) + E.foot_shell(s, "leather", .014, .05) + E.leather_boot(s, .42, "leather", .022)
+        ps += E.sleeve(s, "cloth_g", .14, .66, .018) + E.sleeve(s, "leather", .50, .69, .026) + E.hands(s, "skin")
+    ps += E.belt(1.03, .050, "leather", .07, "bronze") + [satchel(.21, .92, .09, (.06, .08, .07))]
+    ps.append(hung(.55, "cloth_b", -.050, .050, .200))  # the sash of the side
+    ps += mantle("fur", 1.33, (.31, .20), 1.56, .08, 13)
+    ps += E.cloak("cloth_g", "leather", .40, hem=None, top=(.19, -.18), wide=.32, back=-.31, tear=.10, y1=1.48)
+    ps += E.helm([(.001, .140), (.070, .128), (.118, .075), (.128, .000), (.118, -.10), (.135, -.22)], "wood", 1.08, (0, .006, -.022), arc=(1.05, 2 * np.pi - 1.05), caps=(False, False))  # long brown hair
+    for q in (-1, 1):  # antlers
+        a = HEAD + (q * .070, .115, .01)
+        m, t = a + (q * .12, .13, -.01), a + (q * .13, .31, .02)
+        ps.append(keep(rod([a, m, t], [.026, .019, .004], "bone", 5, "Head")))
+        ps.append(keep(rod([m, m + (q * .15, .07, .02)], [.016, .003], "bone", 4, "Head")))
+        ps.append(keep(rod([(a + m) / 2, (a + m) / 2 + (-q * .01, .13, .06)], [.013, .002], "bone", 4, "Head")))
+    ps += leaf((.045, 1.35, .215), .15)
+    st = [gnarled(-.82, .80, "wood", .024)]
+    st += [keep(rod(path, [.028, .018, .004], "wood", 5)) for path in (((0, .76, 0), (-.10, .94, 0), (-.09, 1.14, 0)), ((0, .78, 0), (.07, .98, 0), (.15, 1.10, 0)), ((-.09, .96, 0), (-.17, 1.02, 0), (-.20, 1.12, 0)))]
+    st.append(diamond((0, .92, 0), .12, .036, "teal", "hand_r", .5, .6))
     return ps + [weapon(merge(st))]
 
 
 def e21():
-    ps = R.old_face() + R.full_beard()
-    ps += E.torso("coat", .034) + E.belt(1.02, .055, "leather", .075, "bronze")
-    ps += E.leaf_skirt(("coat_d",), 1.03, .34, 9, (.19, .165), .17, .22, seed=3)
+    ps = elf_head()
+    ps.append(keep(K.tube([HEAD + p for p in ((0, -.045, .095), (0, -.12, .135), (0, -.23, .150), (0, -.34, .135))], [.072, .105, .070, .006], "leather", K.n(8, 6, 4), w="Head", flat=.55, smooth=20)))  # the beard
+    ps += E.torso("cloth_g", .034) + E.belt(1.02, .055, "leather", .075, "bronze") + hem(.68, "cloth_g", (.225, .195), .09, 3, 1.04)
     for s, q in R.SIDES:
         ps += E.legging(s, "wood", .20, .99, .016) + E.leather_boot(s, .40, "leather", .032)
-        ps += E.sleeve(s, "coat_d", .14, .66, .024) + E.hands(s, "skin") + E.cuff(s, "leather", .030, .62)
-    o = (0, .035, -.008)  # the tall cap, bent a little back
-    ps += E.helm([(.150, .020), (.132, .060), (.098, .140)], "robe_red", 1.05, o, caps=(False, False))
-    ps.append(rod([HEAD + p for p in ((0, .160, -.01), (0, .29, -.025), (0, .40, -.07), (0, .46, -.15))], [.105, .062, .030, .004], "robe_red", 10, "Head"))
-    ham = [rod([(0, -.12, 0), (0, .30, 0)], [.020, .024], "wood"), rod([(0, .31, -.11), (0, .31, .11)], [.062, .062], "iron", 8), rod([(0, .31, -.03), (0, .31, .03)], [.072, .072], "bronze", 8)]
-    return ps + [weapon(merge(ham))]
+        ps += E.sleeve(s, "cloth_g", .14, .60, .024) + E.hands(s, "skin") + E.cuff(s, "leather", .030, .62)
+    ps += mantle("cloth_g", 1.34, (.28, .19), 1.55, .06, 17) + E.strap(1, .036, "cloth_b", .050)
+    ps += E.helm([(.148, .030), (.135, .085), (.090, .140)], "cloth_g", 1.08, (0, .020, -.012), caps=(False, False))  # the hood with its point
+    ps.append(keep(rod([HEAD + p for p in ((0, .155, -.015), (0, .27, -.05), (0, .33, -.13), (0, .32, -.20))], [.100, .055, .025, .004], "cloth_g", 8, "Head")))
+    ps += E.helm([(.152, .030), (.148, -.07), (.175, -.17)], "cloth_g", 1.08, (0, .010, -.022), arc=(1.05, 2 * np.pi - 1.05), caps=(False, False))
+    ps += leaf((0, 1.27, .200), .17)
+    return ps + [weapon(orb((0, .015, .02), .085, "stone", "hand_r", 6))]
 
 
 # --- the dead: the necromancer and his bone thrower ---------------------------------------------------------------------------
 def n19():
     P = R.P
-    ps = P.skeleton(glow=False, head=False, thighs="", shins="lr", feet="lr", upper="", chest=K.lod < 1)
-    ps += P.part(P.skull(k=1.10))
+    ps = P.skeleton(glow=False, head=False, thighs="", shins="lr", feet="lr", upper="", chest=False)
+    ps += P.part(P.skull(k=1.12))
     ps += M.torso("cloth_d", 0, rows=[(.98, .028), (1.15, .024), (1.33, .038), (1.45, .040), (1.51, .014)])
     for s, _ in R.SIDES:
-        ps += M.sleeve(s, "cloth_d", .12, .68, 0, rows=[(.12, .022), (.3, .026), (.5, .036), (.68, .062)])
-    ps += [P.panel(a0, a1, 1.04, .12, (.17, .15), (.29, .27), "cloth_d", .16, 221 + i, most=.75, folds=.030) for i, (a0, a1) in enumerate(((-.9, .9), (.8, 2.4), (2.3, 3.98), (3.88, 5.5)))]
-    ps += M.belt(1.02, .045, "leather", .06, "iron") + P.capelet("rag", 1.34, .27, .12, seed=223, y1=1.55)
+        ps += M.sleeve(s, "rag", .12, .68, 0, rows=[(.12, .024), (.3, .028), (.5, .040), (.68, .082)])
+    ps += hem(.14, "rag", (.30, .265), .15, 221) + hem(.55, "cloth_d", (.235, .205), .14, 222)
+    ps += [K.tube([(q * .012, y, .178), (q * .060, y - .012, .172), (q * .092, y - .050, .150)], [.011, .010, .006], "bone", 4, w="spine_03") for y in (1.33, 1.27, 1.21) for q in (-1, 1) if K.lod < 2]  # the ribs in the open robe
+    ps += M.belt(1.02, .045, "leather", .06, "iron") + mantle("cloth_d", 1.33, (.32, .21), 1.56, .12, 223)
+    ps += [keep(rod([(x, .99, z), (x * 1.04, .76, z + .03)], [.020, .024], "bone", 5, "pelvis")) for x, z in ((-.13, .150), (.11, .160))]  # bones at the belt
     ps += P.cloak("cloth_d", "rag", .24, top=.23, wide=.38, z0=-.22, z1=-.38, tear=.22, seed=224, y1=1.46)
-    ps += M.helm([(.001, .175), (.070, .160), (.135, .085), (.148, -.02), (.135, -.10), (.170, -.20)], "cloth_d", 1.12, (0, .005, -.022), arc=(.85, 2 * np.pi - .85), caps=(False, False))
-    st = [rod([(0, -.82, 0), (.02, -.2, 0), (-.01, .40, 0), (0, .80, 0)], [.018, .022, .022, .020], "wood", 7)]
-    st.append(K.ball((0, .90, 0), .082, .090, .085, "bone", K.n(12, 8, 6), K.n(7, 5, 3), w="hand_r"))
-    st.append(K.ball((0, .835, .045), .045, .032, .040, "bone_d", K.n(8, 6, 4), 4, w="hand_r"))
-    st += [P.orb((q * .032, .912, .074), .022, "hand_r", 6) for q in (-1, 1)]
-    st += [rod([(q * .03, .80, 0), (q * .13, .92, 0), (q * .09, 1.07, 0)], [.018, .012, .002], "iron", 5) for q in (-1, 1)]
+    ps += M.helm([(.001, .215), (.060, .185), (.138, .100), (.157, -.01), (.145, -.11), (.185, -.20)], "rag", 1.14, (0, .008, -.024), arc=(.82, 2 * np.pi - .82), caps=(False, False))
+    ps.append(diamond((0, 1.10, .200), .11, .030, "glow", "spine_02"))
+    st = [gnarled(-.82, .84, "wood", .021)]
+    st.append(keep(K.ball((0, .93, 0), .092, .100, .095, "bone", K.n(10, 8, 6), K.n(6, 5, 3), w="hand_r")))
+    st.append(K.ball((0, .855, .050), .050, .042, .045, "bone_d", K.n(8, 6, 4), 4, w="hand_r"))
+    st += [P.orb((q * .036, .945, .086), .027, "hand_r", 6) for q in (-1, 1)]
+    st += [keep(rod([(q * .06, .99, 0), (q * .17, 1.07, 0), (q * .23, .99, 0), (q * .20, .89, 0), (q * .135, .90, 0)], [.040, .032, .024, .015, .004], "bone_d", 5)) for q in (-1, 1)]  # ram horns
     return ps + [weapon(merge(st))]
 
 
 def n21():
     P = R.P
-    ps = P.skeleton(glow=False) + P.rags(.74, seed=31) + P.cord(1.0, .17, .135)
-    ps.append(satchel(-.19, .94, .08, (.07, .10, .08), "rag"))
-
-    def bone(a, b, r, w):
-        a, b = np.array(a, float), np.array(b, float)
-        side = unit(np.cross(b - a, (0, 0, 1))) * r * .8
-        return [rod([a, (a + b) / 2, b], [r, r * .65, r], "bone", 6, w)] + [orb(e + side * q, r * 1.2, "bone", w, 6) for e in (a, b) for q in (-1, 1)]
-    ps += bone((-.20, 1.00, .06), (-.25, 1.19, .10), .018, "pelvis")
-    return ps + [weapon(merge(bone((0, -.13, 0), (0, .24, 0), .026, "hand_r")))]
+    ps = P.skeleton(glow=False) + hem(.66, "rag", (.20, .17), .13, 31, 1.03, (.155, .12), .85) + P.cord(1.0, .17, .135)
+    ps += mantle("cloth_d", 1.36, (.27, .17), 1.53, .10, 41)
+    ps += M.strap(-1, .034) + M.belt(1.02, .030, "cloth_t", .045, buckle=None)
+    ps.append(keep(rod([(-.10, 1.12, -.16), (.13, 1.52, -.17)], [.045, .060], "leather", 6, "spine_03")))  # the quiver of bones
+    for x, y in ((.10, 1.66), (.17, 1.63), (.21, 1.56)):
+        ps.append(keep(rod([(.11, 1.47, -.17), (x, y, -.17)], [.012, .022], "bone", 5, "spine_03")))
+    for x, y, z, w in ((0, 1.30, .085, "spine_03"), (.11, .36, .045, "calf_l"), (-.11, .36, .045, "calf_r"), (.58, 1.45, .025, "lowerarm_l"), (-.58, 1.45, .025, "lowerarm_r")):
+        ps.append(diamond((x, y, z), .15, .024, "glow", w))  # the pale marks of the one who raised it
+    dart = [rod([(0, -.14, 0), (0, .24, 0)], [.022, .018], "bone", 6), orb((0, -.14, 0), .034, "bone", "hand_r", 6), keep(rod([(0, .22, 0), (0, .29, 0), (0, .46, 0)], [.018, .042, .002], "bone_d", 4))]
+    return ps + [weapon(merge(dart))]
 
 
 # --- animals: their own movements on the bones of a man -----------------------------------------------------------------------
@@ -242,7 +292,7 @@ def wolf():
     ps = []
     ring = K.n(12, 8, 6)
     body = lambda path, radii, mat, **kw: K.tube(path, radii, mat, ring, w="pelvis", up=(0, 1, 0), **kw)
-    ps.append(body([(0, .66, -.50), (0, .69, -.36), (0, .66, -.10), (0, .66, .18), (0, .70, .36), (0, .70, .46)], [.07, .16, .145, .19, .17, .09], "coat_d"))
+    ps.append(body([(0, .66, -.50), (0, .69, -.36), (0, .69, -.10), (0, .65, .18), (0, .69, .36), (0, .70, .46)], [.06, .135, .105, .185, .165, .09], "coat_d"))
     ps.append(body([(0, .76, -.40), (0, .76, -.05), (0, .82, .30), (0, .80, .42)], [.04, .09, .12, .05], "fur"))
     neck = [(0, .72, .38), (0, .84, .52), (0, .91, .60)]
     ps.append(K.tube(neck, [.15, .115, .095], "coat_d", ring, w="Head", up=(0, 1, 0)))
@@ -250,6 +300,11 @@ def wolf():
     ps.append(K.tube([(0, .93, .68), (0, .90, .78), (0, .895, .87)], [.078, .050, .034], "fur", K.n(8, 6, 4), w="Head", up=(0, 1, 0)))
     ps.append(K.tube([(0, .865, .66), (0, .845, .76), (0, .85, .83)], [.048, .032, .018], "coat_d", K.n(7, 5, 3), w="Head", up=(0, 1, 0)))
     ps.append(K.ball((0, .905, .885), .026, .022, .022, "black", 6, 3, w="Head"))
+    hackles = [((0, .76, .30), (0, .99, .20), "pelvis"), ((0, .76, .08), (0, .95, -.05), "pelvis"), ((0, .76, -.14), (0, .90, -.27), "pelvis"),
+               ((0, .88, .52), (0, 1.07, .42), "Head")] + [((q * .10, .76, .40), (q * .25, .83, .24), "Head") for q in (-1, 1)]
+    ps += [keep(K.tube([a, b], [.052, .002], "fur", K.n(5, 4, 3), w=w, flat=.5, smooth=10, caps=(False, False))) for a, b, w in hackles]
+    for q in (-1, 1):  # the leaf of the druid on the flank and shoulder
+        ps.append(keep(lit(K.tube([(q * .190, .60, .12), (q * .200, .70, .20), (q * .165, .81, .29)], [.002, .045, .002], "teal", 4, w="pelvis", flat=.4, caps=(False, False)), .55)))
     for q in (-1, 1):
         ps.append(K.tube([(q * .065, 1.00, .59), (q * .082, 1.08, .565), (q * .095, 1.15, .55)], [.052, .030, .002], "fur", K.n(6, 4, 3), w="Head", flat=.45))
         if K.lod < 2:
@@ -314,21 +369,24 @@ def spider_joints(side, i):
 
 
 def spider():
-    ps = [K.ball((0, .42, .10), .20, .15, .24, "chitin", K.n(12, 8, 6), K.n(7, 5, 4), w="pelvis")]
-    ps.append(K.ball((0, .52, -.37), .32, .27, .40, "chitin", K.n(14, 10, 7), K.n(9, 6, 4), w="spine_01"))
-    ps.append(K.ball((0, .735, -.40), .14, .085, .22, "bone_d", K.n(8, 6, 4), K.n(5, 4, 3), w="spine_01"))  # the pale mark on its back
-    ps.append(K.tube([(0, .46, -.05), (0, .49, -.14)], [.11, .12], "cloth_t", K.n(10, 8, 6), w="spine_01", up=(0, 1, 0), caps=(False, False)))  # a rag of the side's colour
-    ps.append(K.ball((0, .42, .33), .12, .10, .11, "chitin", K.n(10, 7, 5), K.n(6, 4, 3), w="pelvis"))
+    ps = [K.ball((0, .42, .10), .17, .13, .22, "bone_d", K.n(10, 7, 5), K.n(6, 4, 3), w="pelvis")]
+    ps.append(K.ball((0, .48, -.35), .21, .17, .33, "black", K.n(10, 8, 6), K.n(6, 5, 3), w="spine_01"))  # the dark hollow under the ribs
+    for z, r, y in ((-.14, .22, .48), (-.30, .27, .50), (-.47, .25, .50), (-.62, .17, .48))[::K.n(1, 1, 2)]:
+        ps.append(keep(K.tube([(np.sin(a) * r, y - .08 + np.cos(a) * r * .95, z) for a in np.linspace(-2.1, 2.1, K.n(7, 5, 3))], K.n([.008, .022, .028, .032, .028, .022, .008], [.008, .026, .032, .026, .008], [.012, .034, .012]), "bone", K.n(5, 4, 3), w="spine_01", caps=(False, False))))
+        ps.append(K.tube([(0, y - .08 + r * .9, z), (0, y + r * .95, z - .06)], [.030, .002], "bone", K.n(5, 4, 3), w="spine_01", caps=(False, False)))
+    ps.append(K.tube([(0, .46, -.02), (0, .48, -.10)], [.11, .12], "cloth_t", K.n(8, 6, 5), w="spine_01", up=(0, 1, 0), caps=(False, False)))  # a rag of the side's colour
+    ps.append(keep(K.ball((0, .46, .34), .135, .115, .125, "bone", K.n(10, 7, 5), K.n(6, 4, 3), w="pelvis")))  # a little skull
+    ps.append(keep(lit(K.tube([(0, .69, -.22), (0, .735, -.37), (0, .70, -.52)], [.002, .040, .002], "glow", 4, w="spine_01", flat=.45, caps=(False, False)), .55)))
     for q in (-1, 1):
-        ps.append(K.tube([(q * .055, .40, .39), (q * .065, .30, .46), (q * .035, .19, .45)], [.040, .028, .002], "black", K.n(6, 4, 3), w="pelvis"))
-        for x, y, r in ((.038, .465, .026), (.088, .448, .017)):
+        ps.append(K.tube([(q * .055, .42, .42), (q * .075, .31, .50), (q * .030, .20, .48)], [.036, .024, .002], "bone_d", K.n(5, 4, 3), w="pelvis"))
+        for x, y, r in ((.048, .495, .032), (.100, .462, .018)):
             if K.lod < 2 or r > .02:
-                ps.append(R.P.orb((q * x, y, .428 - x * .25), r, "pelvis", 6))
+                ps.append(R.P.orb((q * x, y, .462 - x * .35), r, "pelvis", 5))
     for upper, lower, side, i in SPIDER_LEGS:
         a, b, c, d = spider_joints(side, i)
-        n = K.n(6, 4, 3)
-        ps.append(K.tube([a - d * .03, (a + b) / 2 + (0, .03, 0), b], [.052, .044, .036], "chitin", n, w=upper))
-        ps.append(K.tube([b, (b + c) / 2 + d * .09 + (0, .03, 0), c], [.038, .028, .006], "chitin", n, w=lower))
+        n = K.n(5, 4, 3)
+        ps.append(K.tube([a - d * .03, (a + b) / 2 + (0, .03, 0), b], [.045, .026, .040], "bone", n, w=upper, smooth=10))
+        ps.append(K.tube([b, (b + c) / 2 + d * .09 + (0, .03, 0), c], [.036, .022, .004], "bone", n, w=lower, smooth=10))
     return ps
 
 
@@ -392,6 +450,15 @@ FORMS["E-U21"] = forms.Form(hips=(.95, .62, .95), belly=(1.05, .62, 1.10), chest
 FORMS["N-U19"] = forms.Form(belly=(.88, 1.06, .88), chest=(.95, 1.08, .95), arm=(1.1, .92), hunch=.16, neck=.8, speed=2.3, swing=.62, lean=.08)
 
 
+GAUNT = copy.copy(FORMS["H-U15"])  # the summoned zealot: the peasant's bones, thin and bent
+GAUNT.__dict__.pop("p0", None)
+GAUNT.s = GAUNT.s.copy()
+for bones, k in ((("spine_01", "spine_02"), (.82, 1, .80)), (("spine_03",), (.90, 1, .86)), (("upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r"), (1, .82, .82)),
+                 (("thigh_l", "calf_l", "thigh_r", "calf_r"), (.82, 1, .82))):
+    for bone in bones:
+        GAUNT.s[IDX[bone]] *= k
+
+
 def maker(fn):
     def make(lod):
         K.lod, K.count = lod, 0
@@ -426,7 +493,7 @@ if __name__ == "__main__":
         def entry(uid):
             name, fn, like = MEN[uid]
             if like:
-                FORMS[uid] = FORMS[like]
+                FORMS[uid] = GAUNT if uid in ("H-U20", "H-U21") else FORMS[like]
             states = STAFF if uid[2:] == "U19" else STICK if uid == "H-U20" else THROW
             budget = (7000, 1900, 460) if uid[2:] == "U19" else (2500, 1100, 420)
             return dict(name=name, make=maker(fn), states=states, budget=budget, extra={"kit": True}, source=SOURCE, pack=lambda made, lod: U.pack(made))
