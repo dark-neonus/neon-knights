@@ -118,7 +118,7 @@ XDG_DATA_HOME="$PWD/$dist/xdg" timeout 60 "$root/neon-knights.sh" --headless --a
 	|| { tail -20 "$dist/smoke.log"; die "the packed game did not start"; }
 if grep -E "SCRIPT ERROR|Parse Error|GDExtension|^ERROR: (Failed|Can't|Cannot|No loader)" "$dist/smoke.log" | head; then die "errors at start, see $dist/smoke.log"; fi
 if command -v wine > /dev/null; then # the same for Windows, if Wine is there
-	WINEPREFIX=${WINEPREFIX:-$PWD/build/wine} WINEDEBUG=-all timeout 160 wine cmd /c "$winroot/neon-knights.bat" --headless --audio-driver Dummy --quit-after 300 -- update-url=http://127.0.0.1:9 > "$dist/smoke_windows.log" 2>&1 \
+	WINEPREFIX=${WINEPREFIX:-$PWD/build/wine} WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" timeout 160 wine cmd /c "$winroot/neon-knights.bat" --headless --audio-driver Dummy --quit-after 300 -- update-url=http://127.0.0.1:9 > "$dist/smoke_windows.log" 2>&1 \
 		|| { tail -20 "$dist/smoke_windows.log"; die "the packed Windows game did not start"; }
 	if grep -E "SCRIPT ERROR|Parse Error|GDExtension|^ERROR: (Failed|Can't|Cannot|No loader)" "$dist/smoke_windows.log" | head; then die "errors at start, see $dist/smoke_windows.log"; fi
 fi
