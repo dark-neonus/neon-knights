@@ -2,6 +2,41 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
+## Unreleased
+
+### Added
+- Everything in a castle can be broken: side walls, gatehouses, towers and the bridges on the fields. A bridge falls span by span, and whoever stands on it dies.
+- Giants are heavy: they gain speed slowly, crush small houses, break a wall by rushing it, and stomp on men under them (F).
+- Focus: when enemies are near, the rest of the picture grows a little calmer and quieter. It can be switched off.
+- Every spell in the wheel shows what it does, with its numbers.
+- The weather and the hour of a battle are chosen apart, and the picture of the battlefield follows both.
+- The map in the corner can hide the enemies, the friends, or both.
+- Kings, liches and other heroes cast spells while flying and while riding a giant.
+- Catapults and ballistas stand on open battlefields too.
+- Fire on grass and trees lights up its surroundings.
+- New summoners and summoned creatures for all three peoples.
+
+### Changed
+- Hordes: a fight has a front two to three times wider, three or four men go for one enemy, lines push, break and gather again, archers shoot in volleys.
+- Soldiers fight more boldly: some break through the lines, small groups go around for the flags further away.
+- After the keep of a castle is taken, the battle goes on until the last defenders are found.
+- Summoners call twice as fast and three times as many creatures, which die from one blow. Summoned fighters climb walls.
+- Flying soldiers land and fight on foot, take flags, no longer get stuck at walls and keep apart from each other.
+- Soldiers jump aside from missiles that come at them, and take about 15 % less damage from them.
+- Peasants keep away from the fight, and strike back only when they are attacked.
+- Horses are faster on roads and carry their weight into a turn. Riding a giant: W and S set the pace, A and D turn it, the mouse only looks around. Roads make everyone faster than before.
+- Blows are felt more: a short stop, dust, deeper sounds, a push of the view that never moves your aim. A slider sets how strong.
+- Mountains have flat faces, sharp crests and snow on top.
+- Lamps and torches light three times as far; the enemy sees no better in the dark than you do.
+- Softer light: a gentle glow around fires, light thrown back from the ground, glittering snow, lower sun as the usual hour.
+- Paladins are half as large again.
+- A soldier who is hit darkens towards red for a moment, instead of turning pink all over.
+- Changing shape is ready again sooner.
+
+### Fixed
+- A crash when a squad still aimed at an enemy who had already vanished.
+- Towers and riders of giants no longer stand inside each other.
+
 ## 0.10.1 (2026-12-30)
 
 ### Changed
