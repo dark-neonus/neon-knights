@@ -32,11 +32,14 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Torches burn in the colour of their people: orange for humans, blue for elves, green for the undead.
 - The bear of the elves and the elephant of the humans carry baskets at their sides.
 - One text file for each unit, and scripts that set up new units, objects and peoples (docs/NEW_CONTENT.md).
+- A dial beside your health shows how fast you move: on foot, riding, flying and falling. Each people has its own.
+- While battles are recorded, the page after the battle is saved beside the record as a picture, and its content in the record.
 - New summoners and summoned creatures for all three peoples.
 - The page after a battle tells more: your kills with each weapon and spell, what felled you and from how far, your way drawn on the map, and one piece of advice. While battles are recorded it also asks "How was it?".
 - Peasants and women flee: when their army is nearly gone and the enemy has far more men, they run to the edge of the land and are gone. Neither side gains or loses anything by it.
 
 ### Changed
+- M only changes between the small and the large map. The small one can be switched off in the settings ("Map: Shown").
 - Soldiers fight soldiers and leave peasants and women alone, unless these strike. Killing them brings no kills, mana or health, and they no longer count as enemies left.
 - The last enemies are marked earlier, and through the fog: from 100 men on the largest maps down to 10 on the smallest. Marks stand for groups, with the number of men and the distance.
 - Records also hold the use of wings, what felled you and from how far, spells that failed and why, how far your targets were and how many men obey an order.

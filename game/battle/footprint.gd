@@ -88,10 +88,22 @@ func refuse(skill: int, why: int) -> void: note("refused", {"skill": skill, "why
 
 
 ## How the player liked the battle, 0 to 2, asked on the page after it.
-static func verdict(to: String, fun: int) -> void:
+static func verdict(to: String, fun: int) -> void: _add(to, {"k": "verdict", "fun": fun})
+
+
+## What the page after the battle told, as numbers, and the page itself as a picture beside the record: same name, .jpg.
+static func page(to: String, told: Dictionary) -> void: _add(to, {"k": "page"}.merged(told))
+static func picture(to: String, img: Image) -> void:
+	WorkerThreadPool.add_task(func() -> void:
+		var bad := img.save_jpg(to.get_basename() + ".jpg", .9)
+		if bad: push_warning("Page not saved: " + error_string(bad)))
+
+
+## One more line after the record is closed.
+static func _add(to: String, line: Dictionary) -> void:
 	var f := FileAccess.open(to, FileAccess.READ_WRITE)
 	if not f: push_warning("Not written down: " + error_string(FileAccess.get_open_error())); return
-	f.seek_end(); f.store_buffer((JSON.stringify({"k": "verdict", "fun": fun}) + "\n").to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+	f.seek_end(); f.store_buffer((JSON.stringify(line) + "\n").to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
 
 
 ## Once a picture, with the events of this picture.

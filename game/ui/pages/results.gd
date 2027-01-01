@@ -4,6 +4,7 @@ extends "veil.gd"
 signal again
 signal menu
 
+const Footprint := preload("res://battle/footprint.gd")
 const FUN := ["Not fun", "So so", "Great fun"]
 
 
@@ -44,8 +45,20 @@ func open(r: Dictionary) -> void:
 	_advice(story)
 	var first := _button("sign", "Fight again", Rect2(530, 850, 420, 140), func() -> void: again.emit(), 34)
 	_button("sign", "Main menu", Rect2(970, 850, 420, 140), func() -> void: menu.emit(), 34)
-	if story.get("record", "") != "": _ask(story.record)
 	_focus(first)
+	if story.get("record", "") == "": return
+	_ask(story.record)
+	Footprint.page(story.record, {"won": won, "draw": r.get("draw", false), "reason": r.get("reason", ""), "score": [int(r.score.x), int(r.score.y)], "kills": r.kills, "deaths": r.deaths, "time": roundi(r.time), "xp": r.get("xp", 0), "tip": story.get("tip", ""),
+		"weapons": story.get("deeds", []).map(func(d: Dictionary) -> Dictionary: return {"name": d.name, "kills": int(d.kills), "harm": roundi(d.harm)}),
+		"falls": story.get("falls", []).map(func(d: Dictionary) -> Dictionary: return {"t": roundi(d.t), "who": d.who, "far": roundi(d.far), "at": [roundi(d.at.x), roundi(d.at.y)]})})
+	_keep(story.record)
+
+
+## The page as a picture beside the record.
+func _keep(file: String) -> void:
+	for i in 3: await get_tree().process_frame # the page is laid out and drawn
+	await RenderingServer.frame_post_draw
+	if is_inside_tree() and is_visible_in_tree() and DisplayServer.get_name() != "headless": Footprint.picture(file, get_viewport().get_texture().get_image())
 
 
 func _head(on: Control, text: String) -> void:
@@ -124,12 +137,12 @@ func _advice(story: Dictionary) -> void:
 ## Only while battles are recorded: one click that goes into the record.
 func _ask(file: String) -> void:
 	var c := Control.new(); var given := {"n": -1}; c.mouse_filter = MOUSE_FILTER_IGNORE
-	c.draw.connect(func() -> void: Kit.text(c, Kit.bold, Vector2.ZERO, "How was it?" if given.n < 0 else "Thank you, written down.", 26, Color("ffe9c4"), Kit.LEFT if given.n < 0 else Kit.CENTER, 6))
+	c.draw.connect(func() -> void: Kit.text(c, Kit.bold, Vector2.ZERO, "How was it?" if given.n < 0 else "How was it?  %s. Written down." % FUN[given.n], 26, Color("ffe9c4"), Kit.LEFT if given.n < 0 else Kit.CENTER, 6))
 	_put(c, Vector2(560, 1040))
 	var all: Array[Button] = []
 	for n in FUN.size():
 		all.append(_button("token", FUN[n], Rect2(750 + n * 210, 1008, 200, 50), func() -> void:
 			if given.n >= 0: return
-			given.n = n; preload("res://battle/footprint.gd").verdict(file, n)
+			given.n = n; Footprint.verdict(file, n)
 			for b in all: b.hide()
-			c.position.x = 960; c.queue_redraw(), 26))
+			c.position.x = 960; c.queue_redraw(); _keep(file), 26))

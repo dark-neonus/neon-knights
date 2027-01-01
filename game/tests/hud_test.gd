@@ -82,9 +82,20 @@ func _run() -> void:
 	await _shot(out + "_clear")
 	Settings.map_fog = true
 	await _press(KEY_M)
-	_check("M hides the map", not b.hud.chart.visible)
+	_check("M brings the small map back", b.hud.chart.mode == 1 and b.hud.chart.visible)
+	Settings.map_small = false; await create_timer(.2).timeout
+	_check("the settings hide the small map", not b.hud.chart.visible)
 	await _press(KEY_M)
-	_check("M brings it back", b.hud.chart.mode == 1)
+	_check("M opens the large map also then", b.hud.chart.mode == 2 and b.hud.chart.visible)
+	await _press(KEY_M)
+	_check("and closes it", not b.hud.chart.visible)
+	Settings.map_small = true; await create_timer(.2).timeout
+	_check("the small map is back", b.hud.chart.mode == 1 and b.hud.chart.visible)
+	var quiet: RefCounted = b.bot; b.bot = Walker.new(); await create_timer(2.).timeout
+	var least := INF; var most := 0.; var real := 0.
+	for i in 40: await process_frame; least = minf(least, b.hud.speed.pace); most = maxf(most, b.hud.speed.pace); real = b.player.state.vel.length() * 3.6
+	_check("the dial shows the speed: %.1f to %.1f, really %.1f km/h" % [least, most, real], real > 5. and absf(least - real) < 3. and absf(most - real) < 3.)
+	await _shot(out + "_speed"); b.bot = quiet
 	var told: Dictionary = b.hud.book.TOLD
 	_check("every spell of the wheel is explained", Skills.ACTIVE.keys().all(func(i: int) -> bool: return i == Skills.WINGS or told.has(i)))
 	if "wheel" in args: # unit=U12: the spell chooser with one spell pointed at
@@ -157,3 +168,9 @@ func _press(key: Key) -> void:
 func _shot(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(file + ".png")
+
+
+## Runs straight on.
+class Walker extends RefCounted:
+	func play(x: Node, dt: float) -> void:
+		x.player.state = x.sim.player_state(x._acc / x.TICK); x.player.order(dt, Vector2(0, 1), 0, true)

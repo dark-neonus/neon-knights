@@ -41,6 +41,10 @@ func _page(race: String, out: String, id: String) -> void:
 	for c: Node in p.find_children("*", "Button", true, false):
 		if c.caption == "Great fun": c.pressed.emit()
 	await _wait(.3); _check(file == "" or FileAccess.get_file_as_bytes(file).size() > 0, "the answer is written")
+	if file != "":
+		await _wait(.7); var pic := Image.load_from_file(file.get_basename() + ".jpg")
+		_check(pic != null and pic.get_width() == get_viewport().get_texture().get_width(), "the page is saved beside the record")
+	told.record = ""
 	p.queue_free(); p = (load("res://ui/pages/results.tscn") as PackedScene).instantiate(); add_child(p)
 	var side: float = told.world; var way := PackedVector2Array() # a way with two deaths, and more weapons than fit
 	for i in 300: way.append(Vector2.INF if i in [120, 210] else Vector2(side * (.2 + .0019 * i), side * (.5 + .12 * sin(i * .05 + int(i > 120) + int(i > 210)))))

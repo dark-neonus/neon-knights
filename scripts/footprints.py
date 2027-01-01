@@ -79,7 +79,7 @@ def sum_up(path):
         "reach_m": {means(m[1]): m[5:7] for m in of["sums"][-1]["mine"] if len(m) > 6} if of["sums"] else {},
         "killed_by": [f"{'nobody' if d['killer'] < 0 else 'kind %d' % d['killer']}, {means(d['by'])}, {d['far']} m, {d['near'][0]} friends and {d['near'][1]} enemies near" for d in of["died"]],
         "refused": dict(collections.Counter(f"{SKILLS[d['skill']]}: {WHY.get(d['why'], d['why'])}" for d in of["do"] if d["what"] == "refused")),
-        "followed": [d["men"] for d in of["do"] if d["what"] == "followed"], "wings_s": round(sum(bool(m.get("wings")) for m in live) * step), "fun": {0: "no", 1: "so so", 2: "yes"}.get(of["verdict"][-1]["fun"]) if of["verdict"] else None,
+        "followed": [d["men"] for d in of["do"] if d["what"] == "followed"], "wings_s": round(sum(bool(m.get("wings")) for m in live) * step), "tip": of["page"][-1]["tip"] if of["page"] else None, "fun": {0: "no", 1: "so so", 2: "yes"}.get(of["verdict"][-1]["fun"]) if of["verdict"] else None,
         "events": dict(told), "fps": round(sum(fps) / len(fps)), "worst_ms": round(max((s["worst"] for s in of["state"][1:-1]), default=0)),
         "plans": [collections.Counter(PLANS[s["plans"][i]] for s in of["state"] if len(s["plans"]) > i).most_common(3) for i in (0, 3)],
     }

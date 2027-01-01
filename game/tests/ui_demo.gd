@@ -56,6 +56,7 @@ func _hud_state(mode: String) -> void:
 			{"name": "C", "owner": -1, "progress": -.4, "pos": Vector2(110, 140), "contested": false},
 			{"name": "D", "owner": 1, "progress": -1., "pos": Vector2(60, -160), "contested": false}],
 		"yaw": .25, "pos": Vector2(0, -20), "mode": 1, "left": -1., "beast": .6 if mode == "beast" else 0., "blocking": false, "race": opt.get("race", "human")}
+	s.at = Vector3.ZERO
 	if mode == "few": s.merge({"alive": Vector2i(120, 5), "pool": Vector2i(80, 0)}, true)
 	for f: Dictionary in s.flags: f.pos += Vector2(256, 256)
 	s.pos += Vector2(256, 256)
@@ -87,6 +88,7 @@ func _process(delta: float) -> void:
 			host.hit(int(time / .8) % 2 == 0)
 			host.hurt(-1.9 if opt.has("shot") else randf_range(-PI, PI))
 			if not opt.has("shot"): host.feed("Swordsman", "Archer", randi() % 2)
+		if s.has("at"): s.at.x += delta * float(opt.get("speed", "12")) / 3.6
 		host.update(s)
 	if opt.has("shot") and time > float(opt.get("at", "1.2")):
 		var file: String = opt.shot

@@ -228,7 +228,9 @@ HUD: health, score bars, flag states, items with their key, crosshair, hit marke
 
 **Peasants and women:** soldiers leave them alone unless they strike. When their side has 30 % of its greatest strength or less and the enemy at least twice as many men, they run to the edge of the land and are gone, without gain or loss for either side.
 
-**Map:** in the upper left corner, north at the top: ground, water, castles, camps, flags, all soldiers of both sides, the player and where he looks. M switches small, large, off; the choice is kept.
+**Map:** in the upper left corner, north at the top: ground, water, castles, camps, flags, all soldiers of both sides, the player and where he looks. M opens the large map and goes back to the small one; the small map can be switched off in the settings.
+
+**Speed:** a dial beside the health shows km/h, in the style of each people.
 
 **Beast and engine:** while riding, a second bar shows the beast's health and an item the reins (C). At a siege engine the ring shows the loading time.
 

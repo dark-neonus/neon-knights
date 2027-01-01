@@ -231,9 +231,10 @@ func _settings(at: Vector2, back: Callable) -> void:
 		tape.caption = "On" if on else "Off"
 		Cfg.write("record", on))
 	y += 53.
-	sheet.write("On map", Vector2(80, y + 10), 27, Kit.bold)
-	for r: Array in [["map_own", "Ours", 185, 115], ["map_foes", "Enemies", 305, 155], ["map_hero", "Enemy hero", 465, 185], ["map_fog", "Fog of war", 655, 175]]:
+	sheet.write("Map", Vector2(80, y + 10), 27, Kit.bold)
+	for r: Array in [["map_small", "Shown", 145, 130], ["map_own", "Ours", 278, 112], ["map_foes", "Enemies", 393, 150], ["map_hero", "Enemy hero", 546, 182], ["map_fog", "Fog", 736, 100]]:
 		var t: Button = load("res://ui/pages/setup/tick.gd").make(race, r[1], Cfg.read(r[0]), r[3])
+		if r[0] == "map_small": t.tooltip_text = "The small map in the corner. Without it, M still opens the large one"
 		_put(t, Vector2(r[2], y + 4), sheet)
 		t.toggled.connect(func(on: bool) -> void: Cfg.write(r[0], on))
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)

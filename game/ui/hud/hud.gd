@@ -46,6 +46,7 @@ var beast_frame: Control
 var signs := Marks.new()              # over the soldiers' heads, in the world
 var order_line: Control            # the commanders' last word
 var book := preload("res://ui/hud/spellbook.gd").new()
+var speed := preload("res://ui/hud/speed.gd").new() # how fast the player moves
 var mana_text: Control
 var mana_key := 0
 var aim: ColorRect                 # crosshair, hit marker, damage direction
@@ -61,6 +62,7 @@ var foes := PackedVector3Array()
 var last := PackedVector4Array()   # the last enemies in groups, w: how many
 var seen := PackedVector4Array()   # the same, moving smoothly
 var few := false
+var map_was := -1
 var looked := Vector3.INF   # place and direction for which the marks were last laid out
 var settled := 0.
 var told := false
@@ -117,6 +119,7 @@ func _ready() -> void:
 	add_child(book)
 	book.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(chart)
+	add_child(speed)
 	add_child(signs)
 	foes_layer = _layer(_draw_foes)
 	order_line = _layer(_draw_order)
@@ -146,6 +149,7 @@ func set_race(new_race: String) -> void:
 	_dye(fills.beast, [Color("4a2c08"), Color("d99a3c")], 3)
 	_dye(fills.mana, [Color("0b1a66"), Color("4f9dff")], skin.kind)
 	chart.race = race
+	speed.race = race; speed.queue_redraw()
 	for team in 2: _dye(fills["score%d" % team], [Kit.DYE[team].darkened(.6), Kit.DYE[team].lightened(.25)], 3)
 	fills.score0.material.set_shader_parameter("flip", 1.)
 	aim.material.set_shader_parameter("blood", HARM) # red for every people: green marks said nothing
@@ -232,8 +236,9 @@ func _place() -> void:
 		_fit(fills["score%d" % team], Rect2(_top_at() + r.position, r.size).grow(1))
 	strip.position = _top_at() + WINDOW.position - Vector2(2, 2)
 	strip.size = WINDOW.size + Vector2(4, 4)
+	speed.position = Vector2(_vitals_at().x + VITALS.x + 62, size.y - 72)
 	aim.position = size * .5 - aim.size * .5
-	chart.place(Cfg.map, size)
+	map_was = _map_mode(); chart.place(map_was, size)
 	for c: Control in [frames, bars_text, items, top_text, beast_frame, mana_text, order_line, slain, log_box, cloth, cloth_text, clock]: c.queue_redraw()
 
 
@@ -243,9 +248,14 @@ func _fit(on: ColorRect, r: Rect2) -> void:
 	on.material.set_shader_parameter("aspect", r.size.x / r.size.y)
 
 
+## What the map shows now: 0 nothing, 1 small, 2 large.
+func _map_mode() -> int: return 0 if Cfg.map == 1 and not Cfg.map_small else Cfg.map
+
+
 ## Called every frame with the battle state.
 func update(s: Dictionary) -> void:
 	state = s
+	if _map_mode() != map_was: map_was = _map_mode(); chart.place(map_was, size) # M, or the settings in the pause
 	set_race(s.get("race", "human"))
 	var share: float = clampf(s.hp / maxf(s.hp_max, 1.), 0., 1.)
 	trail = maxf(share, trail - get_process_delta_time() * .45)
@@ -258,6 +268,8 @@ func update(s: Dictionary) -> void:
 	mat.set_shader_parameter("charge", s.charge)
 	mat.set_shader_parameter("blocking", 1. if s.blocking else 0.)
 	book.show_state(s)
+	speed.visible = s.hp > 0. and s.has("at")
+	speed.follow(s.at if speed.visible else Vector3.INF, s.get("air", false), get_process_delta_time())
 	var magic := s.has("mana")
 	if magic != mana_text.visible or mana_key == 0:
 		mana_key = 1
@@ -332,9 +344,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	match e.physical_keycode:
 		KEY_M:
-			Cfg.write("map", (Cfg.map + 1) % 3)
+			Cfg.write("map", 3 - clampi(Cfg.map, 1, 2))
 			_remember()
-			chart.place(Cfg.map, size)
 		KEY_F1: help = true
 
 
