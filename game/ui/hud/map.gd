@@ -3,6 +3,7 @@ extends Control
 
 const Kit := preload("res://ui/kit/kit.gd")
 var bands := preload("res://ui/hud/bands.gd").new() # our groups
+var mist := preload("res://ui/hud/mist.gd").new() # the fog of war
 const SMALL := 272.
 const LARGE := 900.
 const VIEW := 560.            # metres shown by the small map
@@ -166,6 +167,7 @@ func _draw_land() -> void:
 	if not _ground: return
 	var k := _ground.get_width() / _world
 	_land.draw_texture_rect_region(_ground, _inner(), Rect2(_win.position * k, _win.size * k))
+	mist.draw(_land, _inner(), _win)
 	var r := _inner() # the frame throws its shadow on the map
 	for i in 7:
 		var c := Color(0, 0, 0, .34 * (1. - i / 7.))

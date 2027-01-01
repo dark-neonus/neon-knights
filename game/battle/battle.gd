@@ -305,7 +305,9 @@ func _look() -> void:
 	if _match.taken >= 0 and not _keep_told: # the keep is taken, the battle is not over: see sim/mop.rs
 		_keep_told = true; hud.announce("The keep is ours! Kill the last defenders" if _match.taken == 0 else "Our keep is lost! Fight to the last", _match.taken)
 	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces(), "painted": world._maps.get("path_map") if world is WorldView else null})
-	hud.survey(sim.soldiers(0), sim.soldiers(1))
+	var fog := Settings.map_fog
+	hud.survey(sim.soldiers(0), sim.spotted(1) if fog else sim.soldiers(1))
+	if hud.chart.visible: hud.chart.mist.take(sim if fog else null)
 	_banded -= 1
 	if _banded <= 0 and hud.chart.visible and Settings.map_own: _banded = 3; hud.chart.bands.take(sim.bands(0))
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
@@ -331,7 +333,7 @@ var _banded := 0 # looks until the groups on the map are found anew
 
 ## The hero of the enemy has a mark of his own on the map.
 func _look_for_hero() -> void:
-	var h := sim.hero_at(1); var lives := h.w > 0.0
+	var h := sim.hero_at(1); var lives := h.w > 0.0 and (not Settings.map_fog or sim.sees(0, h.x, h.z))
 	hud.chart.hero = Vector2(h.x, h.z) if lives else Vector2.INF; hud.chart.hero_race = options.enemy_race
 
 ## How far soldiers see: the air of the weather, and apart from it how dark it is and where lamps burn.

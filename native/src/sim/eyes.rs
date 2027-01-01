@@ -2,13 +2,18 @@
 use super::*;
 
 /// Side of one plot of the field in the commander's memory, and how far men make out enemies in clear weather, in metres.
-pub(super) const PLOT: f32 = 48.0;
+pub const PLOT: f32 = 48.0;
 pub(super) const VIEW: f32 = 170.0;
 /// Seconds an enemy out of sight is remembered, by level.
 const MEMORY: [u32; 5] = [15, 25, 40, 55, 70];
+/// Ticks for which a look counts as now; they look every second.
+const LATE: u32 = 45;
 /// Ticks until an ordered way is known, and most ways kept.
 const SEARCH: u32 = 45;
 const WAYS: usize = 72;
+/// Metres around the wall of its castle, and around its camp, in which a side misses nothing.
+const WATCHED: f32 = 60.0;
+const CAMP: f32 = 110.0;
 
 /// Enemies seen in one plot.
 #[derive(Clone, Copy, Default, Serialize, Deserialize)]
@@ -114,6 +119,25 @@ impl Sim {
         Some(e.sights.iter().filter(|s| s.seen + 60 > self.tick).map(|s| s.plot as usize).collect())
     }
 
+    /// The fog of war: plot by plot (rows from the north, `PLOT` metres each) whether a side sees it now. The same that its commander
+    /// gets to know. Empty outside a match: everything is seen.
+    pub fn clear(&self, team: usize) -> Vec<bool> {
+        let Some(e) = self.game.as_ref().and_then(|g| g.eyes.get(team)).filter(|e| !e.looked.is_empty()) else { return vec![] };
+        let n = (self.terrain.size / PLOT).ceil() as usize;
+        let mut v: Vec<bool> = e.looked.iter().map(|t| *t != 0 && t + LATE > self.tick).collect();
+        v.resize(n * n, false);
+        // And where the country people saw the last men.
+        for s in e.sights.iter().filter(|s| s.seen + LATE > self.tick) {
+            v[s.plot as usize] = true;
+        }
+        v
+    }
+
+    /// Is a place clear of fog in what `clear` gave?
+    pub fn in_clear(&self, clear: &[bool], p: &[f32; 3]) -> bool {
+        clear.is_empty() || clear.get(self.plot(p[0], p[2])).copied().unwrap_or(false)
+    }
+
     /// Is the line between two places above land and walls?
     pub(super) fn overland(&self, a: [f32; 3], b: (f32, f32)) -> bool {
         let y = self.terrain.height(b.0, b.1) + 2.5;
@@ -168,6 +192,11 @@ impl Sim {
             let far = places::LOOKOUT.min(self.murk() * 2.0);
             each((p.pos[0], p.pos[2]), far, &|o, to| off((p.pos[0], p.pos[2]), to) < far.min(shown(o, to) * (2.0 - self.light.dark)) && self.watched(team as u8, to.0, to.1));
         }
+        // At home the whole people look out.
+        for (castle, _) in self.terrain.works.castles.iter().zip(&self.owners).filter(|c| *c.1 as usize == team) {
+            each(castle.centre, castle.half + WATCHED, &|_, to| off(to, castle.centre) < castle.half + WATCHED);
+        }
+        each(self.base[team], CAMP, &|_, to| off(to, self.base[team]) < CAMP);
         let keep = MEMORY[self.wits(team) - 1] * 30;
         eyes.sights.retain(|s| eyes.looked[s.plot as usize] != now && s.seen + keep > now);
         for (c, (k, v, _)) in foes.into_iter().filter(|f| eyes.looked[f.0] == now) {
@@ -319,5 +348,40 @@ impl Sim {
     /// The gate or breach that a squad attacks through or guards.
     pub(super) fn entry(&self, s: &Squad) -> Option<&Hole> {
         self.holes.get((s.entry as usize).checked_sub(1)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Fog of war: near men, the player and home it is clear; enemies elsewhere are unknown to the map and to the commander alike.
+    #[test]
+    fn a_side_sees_only_near_its_men_and_home() {
+        let m = crate::land::world::Map::load("L09", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.start_counts(&m.flags, [vec![12], vec![12]], [0, 0], 1e9);
+        let (home, far) = (s.base[0], s.base[1]);
+        for u in s.units.iter_mut() {
+            let b = if u.team == 0 { home } else { far };
+            u.pos = [b.0, s.terrain.height(b.0, b.1), b.1];
+        }
+        let seen = |s: &Sim, p: (f32, f32)| {
+            let mut e = Eyes::default();
+            s.look(&mut e, 0, false);
+            let clear = e.looked[s.plot(p.0, p.1)] != 0;
+            assert_eq!(clear, e.near(p, 60.0) > 0 || p != far, "the map and the commander know the same");
+            clear
+        };
+        assert!(seen(&s, home));
+        assert!(!seen(&s, far));
+        // One single man as a scout is enough.
+        let spy = s.units.iter().position(|u| u.team == 0).unwrap();
+        s.units[spy].pos = [far.0 + 30.0, s.terrain.height(far.0 + 30.0, far.1), far.1];
+        assert!(seen(&s, far));
+        // Home stays clear with nobody there.
+        for u in s.units.iter_mut().filter(|u| u.team == 0) { u.alive = false; }
+        assert!(seen(&s, home));
+        assert!(!seen(&s, far));
     }
 }

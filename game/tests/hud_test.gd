@@ -68,7 +68,19 @@ func _run() -> void:
 	b.sim.bands(0); var found := Time.get_ticks_usec() - t; t = Time.get_ticks_usec(); b.hud.chart.bands.take(bands); b.hud.chart.bands.join(1.2, 1.)
 	print("groups on the map: %d in %d outlines; found in %d us, joined in %d us" % [bands.size(), b.hud.chart.bands._lots.size(), found, Time.get_ticks_usec() - t])
 	_check("many names are written short", b.hud.chart.bands._rows(["S3", "A1", "S1", "S2", "P4", "P5", "S9"]) == PackedStringArray(["S1-3 9", "A1", "P4 5"]))
+	var all: PackedVector3Array = b.sim.soldiers(1)
+	var known: PackedVector3Array = b.sim.spotted(1)
+	t = Time.get_ticks_usec(); b.hud.chart.mist._plots = PackedByteArray(); b.hud.chart.mist.take(b.sim); var veil := Time.get_ticks_usec() - t
+	t = Time.get_ticks_usec(); b.sim.spotted(1)
+	print("fog of war: %d of %d enemies seen; veil %d us, enemies %d us" % [known.size(), all.size(), veil, Time.get_ticks_usec() - t])
+	_check("the map knows only enemies whom our side sees", Array(known).all(func(p: Vector3) -> bool: return b.sim.sees(0, p.x, p.z)) and Array(b.hud.chart.foes).size() <= all.size())
+	_check("our own place is clear", b.sim.sees(0, b.player.state.pos.x, b.player.state.pos.z))
 	await _shot(out + "_map")
+	Settings.map_fog = false
+	await create_timer(.4).timeout
+	_check("without fog all enemies are on the map", b.hud.chart.foes.size() >= b.sim.soldiers(1).size() * .9)
+	await _shot(out + "_clear")
+	Settings.map_fog = true
 	await _press(KEY_M)
 	_check("M hides the map", not b.hud.chart.visible)
 	await _press(KEY_M)

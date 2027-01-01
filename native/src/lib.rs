@@ -145,6 +145,55 @@ impl BattleSim {
         all.into()
     }
 
+    /// Those of `soldiers` whom the other side sees now: the map under the fog of war.
+    #[func]
+    fn spotted(&self, team: u8) -> PackedVector3Array {
+        let Some(s) = self.sim.as_ref() else { return PackedVector3Array::new() };
+        let clear = s.clear(1 - team as usize);
+        self.soldiers(team).as_slice().iter().copied().filter(|p| s.in_clear(&clear, &p.to_array())).collect()
+    }
+
+    /// Does a side see this place now?
+    #[func]
+    fn sees(&self, team: u8, x: f32, z: f32) -> bool {
+        self.sim.as_ref().is_none_or(|s| s.in_clear(&s.clear(team as usize), &[x, 0.0, z]))
+    }
+
+    /// The fog of war of a side, 0 clear to 255 for every plot of `fog_plot` metres. `old`: the last one, which goes over to the new by `step`.
+    #[func]
+    fn fog(&self, team: u8, old: PackedByteArray, step: u8) -> PackedByteArray {
+        let Some(s) = self.sim.as_ref() else { return PackedByteArray::new() };
+        let old = old.as_slice();
+        s.clear(team as usize).iter().enumerate().map(|(k, c)| {
+            let to = if *c { 0 } else { 255u8 };
+            old.get(k).map_or(to, |o| if to > *o { o.saturating_add(step) } else { o.saturating_sub(step) })
+        }).collect()
+    }
+
+    /// That fog as a picture, grey and alpha, `fine` dots a plot each way with soft edges.
+    #[func]
+    fn veil(fog: PackedByteArray, fine: i32) -> PackedByteArray {
+        let (fog, fine) = (fog.as_slice(), fine.max(1) as usize);
+        let n = fog.len().isqrt();
+        let ease: Vec<(usize, usize, f32)> = (0..n * fine).map(|i| {
+            let x = ((i as f32 + 0.5) / fine as f32 - 0.5).clamp(0.0, n as f32 - 1.0);
+            let t = x.fract();
+            (x as usize, (x as usize + 1).min(n - 1), t * t * (3.0 - 2.0 * t))
+        }).collect();
+        let mut out = Vec::with_capacity(2 * ease.len() * ease.len());
+        for (z, z2, v) in &ease {
+            for (x, x2, u) in &ease {
+                let at = |x: &usize, z: &usize| fog[z * n + x] as f32;
+                let (a, b) = (at(x, z) + (at(x2, z) - at(x, z)) * u, at(x, z2) + (at(x2, z2) - at(x, z2)) * u);
+                out.extend([255, (a + (b - a) * v) as u8]);
+            }
+        }
+        out.as_slice().into()
+    }
+
+    #[func]
+    fn fog_plot() -> f32 { sim::eyes::PLOT }
+
     /// The groups of a team that hold together, see sim/bands.rs: name, men, at (x, z), hull (convex, x and z).
     #[func]
     fn bands(&self, team: u8) -> Array<VarDictionary> {

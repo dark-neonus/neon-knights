@@ -623,7 +623,7 @@ func _update_foes(s: Dictionary) -> void:
 	if not few:
 		if foes_layer.visible: foes_layer.hide()
 		return
-	if not told:
+	if not told and foes: # under the fog of war: as soon as one is seen
 		told = true
 		announce("The last enemies are marked", -1)
 	if seen.size() != foes.size(): seen = foes.duplicate()
