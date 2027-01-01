@@ -39,7 +39,7 @@ install() { # a fresh 0.9.0
 	echo 0.9.0 > "$T/nk/current"; cp "$here/scripts/launcher.sh" "$T/nk/neon-knights.sh"; chmod +x "$T/nk/neon-knights.sh"
 }
 run() {
-	XDG_DATA_HOME="$T/xdg" timeout 40 "$here/tools/godot/godot" --headless --audio-driver Dummy --path "$here/game" -- \
+	XDG_DATA_HOME="$T/xdg" "$here/scripts/capped.sh" timeout 40 "$here/tools/godot/godot" --headless --audio-driver Dummy --path "$here/game" -- \
 		"update-url=http://127.0.0.1:$port$1" "update-root=$T/nk" update-as=0.9.0 update-test > "$T/log" 2>&1 || fail "game did not end"
 	! grep -q "SCRIPT ERROR" "$T/log" || fail "script error"
 }
