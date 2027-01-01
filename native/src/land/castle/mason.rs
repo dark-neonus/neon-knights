@@ -224,6 +224,7 @@ impl<'a> Mason<'a> {
     fn pave(&mut self, a: P, b: P, w: f32) {
         let (l, lift) = (far(a, b), 0.01 * (self.t.works.streets.len() % 6) as f32);
         if l < 1.0 {
+            self.level_ground(a, w);
             let y = self.over(&[a, (a.0 - w * 0.6, a.1), (a.0 + w * 0.6, a.1), (a.0, a.1 - w * 0.6), (a.0, a.1 + w * 0.6)]) + 0.07;
             return self.put("D16", a, y, 0.0, [w / 8.0, 1.0, w / 8.0]);
         }
@@ -236,6 +237,24 @@ impl<'a> Mason<'a> {
                 let (dx, dz) = ((a.1 - b.1) / l * w * 0.45, (b.0 - a.0) / l * w * 0.45);
                 let top = self.over(&[0.0, 0.25, 0.5, 0.75, 1.0].map(|f| at(f)).iter().flat_map(|p| [*p, (p.0 + dx, p.1 + dz), (p.0 - dx, p.1 - dz)]).collect::<Vec<_>>());
                 self.put(id, at(0.5), top.max(y0.max(y1)) + lift, deg_of(a, b) - 90.0, [l / n / 8.0, 1.0, w / made]);
+            }
+        }
+    }
+
+    /// A court is flat: rolling land under it would come up through one side of the paving.
+    fn level_ground(&mut self, p: P, w: f32) {
+        let (y, c, n) = (self.level + self.ground(p), self.world(p), self.t.n);
+        let reach = w + 14.0;
+        let span = |c: f32| (((c - reach) / CELL).ceil().max(0.0) as usize, ((c + reach) / CELL).floor().min(n as f32) as usize);
+        for j in span(c.1).0..=span(c.1).1 {
+            for i in span(c.0).0..=span(c.0).1 {
+                let d = (i as f32 * CELL - c.0).hypot(j as f32 * CELL - c.1);
+                let k = ((reach - d) / (reach - w - 6.0)).clamp(0.0, 1.0);
+                let h = &mut self.t.h[j * (n + 1) + i];
+                // Steps and rock nearby stay as they are.
+                if (*h - y).abs() < 4.0 {
+                    *h += (y - *h) * k;
+                }
             }
         }
     }

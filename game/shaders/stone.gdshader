@@ -5,6 +5,7 @@ render_mode cull_disabled;
 // Vertex colour: tint, with baked shade; alpha: how much light gets there (0 deep in a cave).
 uniform float layer = 3.0;
 uniform float grain = 13.0; // metres of one picture
+uniform float tone = 1.0; // for stones without a colour of their own
 uniform float mossy = 0.6;
 uniform bool natural = true; // takes the colours of the map's rock
 uniform bool cut = false; // cave: ends where the hill ends
@@ -30,7 +31,7 @@ void fragment() {
 	vec4 sz = texture(ground_tex, vec3(at.x / grain, -y / grain, layer));
 	vec4 sy = texture(ground_tex, vec3(at.xz / (natural ? 5.0 : grain), natural ? 2.0 : layer));
 	vec4 t = sx * w.x + sz * w.z + sy * w.y;
-	vec3 col = COLOR.rgb;
+	vec3 col = COLOR.rgb * tone;
 	if (natural) {
 		float band = texture(noise_map, vec2((at.x + at.z) / 310.0, y / 17.0)).r;
 		float rib = texture(noise_map, vec2((at.x - at.z) / 34.0, at.y / 260.0)).g;

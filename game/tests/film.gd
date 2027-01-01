@@ -5,7 +5,7 @@ extends "res://tests/bot.gd"
 ##   hud      true: interface shown ("marks": true for the signs over the enemies as well); hands  true: weapon in hand shown (only with "view": "eyes")
 ##   view     "eyes": through the player; "free": along "path"
 ##   act      "bot": plays by itself (runs to flags and fights); "still": only what "do" says; "charge": runs at the nearest enemy and strikes
-##   anchor   what the numbers in "path" are measured from, fixed when the shot begins: "flag0".., "base0", "base1", "fight" (thickest fight), "player", "hero0", "hero1", "beast0", "beast1", "castle0", or [x, z].
+##   anchor   what the numbers in "path" are measured from, fixed when the shot begins: "flag0".., "base0", "base1", "fight" (thickest fight), "player", "hero0", "hero1", "beast0", "beast1", "castle0", "cave0", or [x, z].
 ##            y counts from the ground under the anchor, or from the ground under the camera with "ground": true. "follow": true: the anchor is looked up in every picture. "turn": degrees the path is turned about the anchor.
 ##   path     [[second, eye x, y, z, look x, y, z, angle of view], ...], smooth between them; look counts from the anchor
 ##   do       [[second, name, ...], ...]: take n | press | release | cast skill(1..) | cast_at skill dx dz | horse | jump | dash bool | yaw degrees | turn degrees | pitch degrees | walk x y keys | put dx y dz (from the anchor) | aim (at the nearest enemy) |
@@ -50,6 +50,7 @@ func _find(b: Battle, name: Variant) -> Vector3:
 			"hero": var h := s.hero_at(n); return Vector3(h.x, h.y, h.z)
 			"beast": return s.beast_at(n)
 			"castle": v = s.castles()[n].centre
+			"cave": var c: PackedFloat32Array = s.wild(false).caves[n]; v = Vector3(c[0], 0, c[1])
 			"fight": var f: Vector3 = _flat(s.places().flags[mini(2, s.places().flags.size() - 1)]); var e := s.thick(f.x, f.z); return Vector3(e.x, e.y, e.z)
 		var p := _flat(v); at = Vector2(p.x, p.z)
 	return Vector3(at.x, s.height(at.x, at.y), at.y)
