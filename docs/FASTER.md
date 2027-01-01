@@ -39,5 +39,6 @@ and add a line to the log at the end when you find something new, also when it d
 | 2026-12-28 | Unit cards of finished units made while the last units were still being built | Good: they use the graphics card, builds use the processor |
 | 2026-12-27 | Closing Chrome | Not needed: 7 % of one thread |
 | 2026-12-31 | 14 agents at once, started without looking at the token limit | **No.** 6 to 50 % of a session in 24 minutes, three agents paused half done. Read the usage first, start 5 to 6, keep 15 % for merging (dikt: "Mistake of round 15") |
+| 2027-01-01 | Whole battle suite: quicker route maps, lands shared between tests, one thread for each battle | 705 to 647 s (154 tests), only 8 %. What is left are single long battles: summoned_fighters_climb 549 s, sieges_use_ladders 530 s. After a small change run only the tests named like it; the whole suite once at the end |
 
 Not tried yet: baking shade on the graphics card; loading horse and giants only for units that need them; keeping finished movements on disk for all builds.

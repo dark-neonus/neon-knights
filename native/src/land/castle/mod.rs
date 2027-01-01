@@ -502,7 +502,102 @@ impl Terrain {
     }
 
     /// The same for men, riders or beasts: each has cells of his own, and water costs six to eight times the way.
+    /// Most of a siege's computing goes into this: whenever a wall falls, some thirty of them are made anew. `flow_plain` in the tests is
+    /// the same without the haste.
     pub fn flow_for(&self, class: Climber, goal: (f32, f32), most: f32) -> Flow {
+        const FAR: u32 = u32::MAX;
+        let (n, cells) = (self.n, self.n * self.n);
+        let most = if most == f32::MAX { u32::MAX >> 8 } else { (most * 2.5) as u32 };
+        let works = &self.works;
+        // Of every cell and wall top the way to the goal and, in the lowest eight bits, the direction: one look at the memory for both.
+        let mut best = vec![FAR; cells + works.decks.len()];
+        let mut entry: Vec<(u32, u32, u32)> = works.ramps.iter().map(|r| (r.entry, r.exit, (r.rise * 5.6 + 25.0) as u32)).collect();
+        entry.sort();
+        let around = [1, -1, n as isize, -(n as isize), n as isize + 1, 1 - n as isize, n as isize - 1, -1 - n as isize];
+        // Cells with stairs, wall tops or gates on or beside them; all others, nearly the whole land, need no second look.
+        let mut special = vec![false; cells];
+        let mut mark = |c: usize| {
+            special[c] = true;
+            for o in around {
+                if let Some(s) = special.get_mut(c.wrapping_add_signed(o)) { *s = true; }
+            }
+        };
+        for (c, k) in works.cell.iter().enumerate().filter(|k| *k.1 != 0) {
+            let s = &works.sites[*k as usize];
+            if s.deck != NONE || s.gate != NONE { mark(c); }
+        }
+        entry.iter().filter(|e| e.0 != NONE).for_each(|e| mark(e.0 as usize));
+        let g = self.cell(goal.0, goal.1);
+        let mut heap = Buckets::new();
+        best[g] = 0;
+        heap.push(0, g as u32);
+        let code = |from: usize, to: usize| -> u8 {
+            let n = n as i32;
+            let d = (to as i32 % n - from as i32 % n, to as i32 / n - from as i32 / n);
+            NEIGHBOURS.iter().position(|v| *v == d).unwrap() as u8 + 1
+        };
+        let costs = self.paths[class as usize].as_chunks::<8>().0;
+        while let Some((d, c)) = heap.pop() {
+            let c = c as usize;
+            if d > best[c] >> 8 || d > most {
+                continue;
+            }
+            let mut reach = |o: usize, nd: u32, k: u8| {
+                if nd < best[o] >> 8 {
+                    best[o] = nd << 8 | k as u32;
+                    heap.push(nd, o as u32);
+                }
+            };
+            if c >= cells {
+                let k = c - cells;
+                let me = &works.decks[k];
+                for l in &me.links {
+                    reach(cells + *l as usize, d + 10, code(works.decks[*l as usize].cell as usize, me.cell as usize));
+                }
+                for o in &me.ground {
+                    reach(*o as usize, d + 12, 10 + code(*o as usize, me.cell as usize));
+                }
+                for r in entry.iter().filter(|r| r.1 == k as u32) {
+                    reach(r.0 as usize, d + r.2, 9);
+                }
+                continue;
+            }
+            if !special[c] {
+                for i in 0..8 {
+                    let cost = costs[c][i];
+                    if cost < SHUT.min(OUTSIDE) {
+                        reach(c.wrapping_add_signed(around[i]), d + cost as u32, BACK[i]);
+                    }
+                }
+                continue;
+            }
+            for (i, cost) in costs[c].iter().enumerate() {
+                if *cost == OUTSIDE {
+                    continue;
+                }
+                let o = c.wrapping_add_signed(around[i]);
+                if i < 4 {
+                    if let Some(s) = works.site(o).filter(|s| s.deck != NONE && works.decks[s.deck as usize].ground.contains(&(c as u32))) {
+                        reach(cells + s.deck as usize, d + 12, 10 + code(o, c));
+                    }
+                }
+                if *cost != SHUT {
+                    let gate = |c: usize| works.site(c).map_or(NONE, |s| s.gate);
+                    let toll = if works.tolls.is_empty() || gate(o) == NONE || gate(c) != NONE { 0 } else { works.tolls[gate(o) as usize] };
+                    reach(o, d + *cost as u32 + toll, BACK[i]);
+                }
+            }
+            if let Ok(i) = entry.binary_search_by_key(&(c as u32), |e| e.0) {
+                reach(cells + entry[i].1 as usize, d + entry[i].2, 9);
+            }
+        }
+        let way = |b: &u32| if *b == FAR { 0 } else { *b as u8 };
+        Flow { ground: best[..cells].iter().map(way).collect(), deck: best[cells..].iter().map(way).collect() }
+    }
+
+    /// As `flow_for` was first written: what that must give.
+    #[cfg(test)]
+    pub fn flow_plain(&self, class: Climber, goal: (f32, f32), most: f32) -> Flow {
         let (n, cells) = (self.n as i32, self.n * self.n);
         let most = if most == f32::MAX { u32::MAX } else { (most * 2.5) as u32 };
         let paths = &self.paths[class as usize];

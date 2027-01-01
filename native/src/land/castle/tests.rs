@@ -75,3 +75,27 @@ fn castle_plans() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The quick search of ways gives what the plain one does, for men, riders and beasts, on open land, in castles and with tolls at the gates.
+#[test]
+fn quick_ways_are_the_plain_ways() {
+    let mut spent = [0.0f32; 2];
+    for (id, race) in [("L01", 0), ("L03", 1), ("L04", 2)] {
+        let m = Map::of(id, 3, [race; 2]);
+        let mut t = m.terrain.clone();
+        for tolls in [false, true] {
+            if tolls { t.works.tolls = (0..t.works.gates.len() as u32).map(|k| 300 + 40 * k).collect(); }
+            for class in [Climber::Man, Climber::Horse, Climber::Beast] {
+                for (goal, most) in [(m.flags[0], f32::MAX), (m.bases[1], f32::MAX), (*m.flags.last().unwrap(), 400.0)] {
+                    let a = std::time::Instant::now();
+                    let quick = t.flow_for(class, goal, most);
+                    let b = std::time::Instant::now();
+                    let plain = t.flow_plain(class, goal, most);
+                    spent = [spent[0] + (b - a).as_secs_f32(), spent[1] + b.elapsed().as_secs_f32()];
+                    assert!(quick.ground == plain.ground && quick.deck == plain.deck, "{id} race {race} to {goal:?}");
+                }
+            }
+        }
+    }
+    println!("quick {:.2} s, plain {:.2} s", spent[0], spent[1]);
+}

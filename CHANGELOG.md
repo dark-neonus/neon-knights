@@ -69,6 +69,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- Attackers on a castle wall no longer turn round on its stairs for ever.
+- Less work for the processor when a wall falls or a commander looks for a way round: the same ways are found 1.5 times quicker.
 - The battlements stand open again where a wall tower or a bridge joins the wall: the way into the wall towers was shut.
 - Bowstrings bend to the archer's hand when he draws.
 - The elf woman: no gap under her neck, and her skirt falls over her knees when she sits. Fire on the unit cards is orange, not pink.

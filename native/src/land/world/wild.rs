@@ -695,7 +695,7 @@ mod tests {
     /// Who falls into a hollow, for example under a waterfall, walks out of it again.
     #[test]
     fn no_basin_holds_a_man() {
-        for id in ["L01", "L02", "L03", "L04"] {
+        crate::land::world::each(&["L04", "L03", "L02", "L01"], |&id| {
             for seed in 0..if id >= "L03" { 6 } else { 16 } {
                 let m = Map::load(id, seed);
                 let left = m.terrain.basins(m.flags[0]).into_iter().filter(|b| m.terrain.works.castles.iter().all(|c| { let p = m.terrain.cell_middle(b[0]); (p.0 - c.centre.0).hypot(p.1 - c.centre.1) > 420.0 })).collect::<Vec<_>>();
@@ -704,7 +704,7 @@ mod tests {
                 let edge = |c: &usize| { let (n, x, z) = (m.terrain.n, c % m.terrain.n, c / m.terrain.n); x < 8 || z < 8 || x > n - 9 || z > n - 9 };
                 assert!(left.iter().all(|b| b.iter().all(edge)), "{id} {seed}: {at:?}");
             }
-        }
+        });
     }
 
     #[test]

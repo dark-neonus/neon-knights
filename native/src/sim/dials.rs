@@ -94,5 +94,15 @@ pub fn set_solo() {
     SOLO.store(true, Ordering::Relaxed);
 }
 pub(super) fn solo() -> bool {
+    // Many tests fight at once: a crew for each small battle costs more in waiting than it saves.
+    #[cfg(test)]
+    if !CREWED.get() {
+        return true;
+    }
     SOLO.load(Ordering::Relaxed)
+}
+#[cfg(test)]
+thread_local! {
+    /// Set by a test whose battles shall be shared among the crew as in the game.
+    pub static CREWED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }

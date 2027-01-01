@@ -125,6 +125,16 @@ impl Terrain {
 }
 
 #[cfg(test)]
+impl Terrain {
+    /// Copies of a land share the strength of its towers and bridges; this one gets its own, for another battle.
+    pub fn part_from_copies(&mut self) {
+        for hp in self.wild.towers.iter_mut().map(|t| &mut t.hp).chain(self.wild.spans.iter_mut().flat_map(|s| &mut s.hp)) {
+            *hp = Arc::new(AtomicI32::new(hp.load(Relaxed)));
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::land::world::Map;

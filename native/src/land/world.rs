@@ -79,6 +79,7 @@ struct Site {
 }
 
 /// A battlefield with its key places.
+#[derive(Clone)]
 pub struct Map {
     pub terrain: Terrain,
     pub bases: [(f32, f32); 2],
@@ -212,8 +213,32 @@ impl Map {
         Self::of(id, seed, [0; 2])
     }
 
-    /// `races` of both teams (0 Human, 1 Elf, 2 Necropolis) decide what their castles look like.
+    /// The tests ask for the same few lands again and again: the last ones are kept for all of them.
+    #[cfg(test)]
     pub fn of(id: &str, seed: u32, races: [u32; 2]) -> Self {
+        use std::sync::{Arc, Mutex, OnceLock};
+        type Kept = ((String, u32, [u32; 2]), Arc<OnceLock<Map>>);
+        static KEPT: Mutex<Vec<Kept>> = Mutex::new(vec![]);
+        let key = (id.to_string(), seed, races);
+        let map = {
+            let mut kept = KEPT.lock().unwrap();
+            let one = kept.iter().position(|k| k.0 == key).map(|k| kept.remove(k)).unwrap_or_else(|| (key, Default::default()));
+            kept.push(one.clone());
+            if kept.len() > 16 { kept.remove(0); }
+            one.1
+        };
+        let mut map = map.get_or_init(|| Self::make(id, seed, races)).clone();
+        map.terrain.part_from_copies();
+        map
+    }
+
+    #[cfg(not(test))]
+    pub fn of(id: &str, seed: u32, races: [u32; 2]) -> Self {
+        Self::make(id, seed, races)
+    }
+
+    /// `races` of both teams (0 Human, 1 Elf, 2 Necropolis) decide what their castles look like.
+    pub fn make(id: &str, seed: u32, races: [u32; 2]) -> Self {
         // The same castle with the player inside.
         let held = |mut m: Self| {
             m.bases.swap(0, 1);
@@ -678,6 +703,15 @@ pub const OUTSIDE: u8 = 255;
 pub const BACK: [u8; 8] = [2, 1, 4, 3, 8, 7, 6, 5];
 pub const NEIGHBOURS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
+/// For tests: the same for each of many lands, four at a time. A failure in one fails the test.
+#[cfg(test)]
+pub fn each<T: Sync>(all: &[T], work: impl Fn(&T) + Sync) {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(one) = all.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) { work(one) });
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -722,7 +756,7 @@ mod tests {
     /// From the court of the castle to the middle flag every people walks about equally long.
     #[test]
     fn castles_are_left_in_equal_time() {
-        for seed in [3, 7, 11] {
+        each(&[3, 7, 11], |&seed| {
             let all = [0, 1, 2].map(|race| {
                 let m = Map::of("L04", seed, [race; 2]);
                 m.bases.map(|b| way(&m.terrain, b, m.flags[0]).unwrap())
@@ -730,13 +764,13 @@ mod tests {
             println!("seed {seed}: {all:.0?}");
             let ends = all.iter().flatten().fold((f32::MAX, 0.0f32), |a, l| (a.0.min(*l), a.1.max(*l)));
             assert!(ends.1 < ends.0 * 1.1, "seed {seed}: {all:.0?}");
-        }
+        });
     }
 
     /// The new castles, every people inside: camps for the besiegers, a way from each to the flag, engines on dry land.
     #[test]
     fn new_castles_can_be_stormed() {
-        for id in ["L05", "L06", "L05D", "L06D"] {
+        each(&["L05", "L06", "L05D", "L06D"], |&id| {
             for race in 0..3 {
                 for seed in [3, 7] {
                     let m = Map::of(id, seed, [race; 2]);
@@ -759,17 +793,17 @@ mod tests {
                     }
                 }
             }
-        }
+        });
     }
 
     #[test]
     fn maps_are_fair() {
-        for id in ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10"] {
+        each(&["L04", "L03", "L10", "L09", "L08", "L07", "L06", "L05", "L02", "L01"], |&id| {
             let mut worst = 0.0f32;
             for seed in 0..if id >= "L03" { 6 - 3 * (id > "L04") as u32 } else { 24 } {
                 let m = Map::load(id, seed);
                 let t = &m.terrain;
-                assert!(t.h == Map::load(id, seed).terrain.h, "{id} {seed} differs");
+                assert!(t.h == Map::make(id, seed, [0; 2]).terrain.h, "{id} {seed} differs");
                 let court = |p: &(f32, f32)| t.works.castles.iter().any(|c| c.flag == *p);
                 for (p, r) in m.bases.iter().map(|p| (p, if court(p) { 6.0 } else { 30.0f32 })).chain(m.flags.iter().map(|p| (p, if court(p) { 6.0 } else { 16.0 }))) {
                     let level = t.height(p.0, p.1);
@@ -796,6 +830,6 @@ mod tests {
             }
             println!("{id}: worst difference to the middle flag {:.1}%", worst * 100.0);
             assert!(worst < 0.15, "{id} unfair: {worst}");
-        }
+        });
     }
 }

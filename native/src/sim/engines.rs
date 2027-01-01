@@ -561,3 +561,28 @@ mod tests {
         assert!(far > 50.0, "{far}");
     }
 }
+
+#[cfg(test)]
+#[test]
+#[ignore]
+fn where_time_goes() { // `-- where_time_goes --ignored --nocapture`: the parts of a step, in a siege and in the open
+    for (id, mode, race) in [("L03", 5, 0), ("L01", 1, 0)] {
+        let m = crate::land::world::Map::of(id, 7, [0, race]);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.hold(&m.owners);
+        (s.mode, s.level) = (mode, 1);
+        s.start(&m.flags, [150, 150], &[0.28, 0.18, 0.16, 0.08, 0.10, 0.05, 0.03, 0.07, 0.025, 0.02, 0.005], [470, 470], 500.0);
+        s.probe.on = true;
+        let mut steps = vec![];
+        for _ in 0..6000 {
+            let t = std::time::Instant::now();
+            s.step();
+            s.events.clear();
+            steps.push(t.elapsed().as_secs_f32() * 1000.0);
+        }
+        let sum: f32 = steps.iter().sum();
+        steps.sort_by(f32::total_cmp);
+        println!("{id}: {:.2} ms a step, middle {:.2}, one of 100 {:.2}, units {}", sum / 6000.0, steps[3000], steps[5940], s.units.len());
+        for (k, p) in probe::PARTS.iter().enumerate() { println!("   {p}: {:.3} ms", s.probe.spent[k] * 1000.0 / 6000.0); }
+    }
+}

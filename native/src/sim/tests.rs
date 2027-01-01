@@ -196,6 +196,8 @@ fn walls_and_gates(id: &str, race: u32) {
             if taken.is_none() && s.game.as_ref().unwrap().flags.iter().any(|f| f.pos == c.flag && f.owner == 1 - s.owners[0] as i8) {
                 taken = Some(t / 30);
             }
+            // All seen that is asked for below. Two kingdoms need not break in, there ten minutes of war must do.
+            if manned >= 12 && (broken.is_some() && taken.is_some() || id == "L04" && t > 30 * 600) { break; }
         }
         println!("{id} race {race}: {manned} archers on the walls, first way in after {broken:?} s, gates {:?}, walls broken {}, castle taken after {taken:?} s, kills {:?}, pool {:?}", s.gates.iter().map(|g| g.hp as i32).collect::<Vec<_>>(), s.walls.iter().filter(|w| **w <= 0.0).count(), s.kills, s.game.as_ref().unwrap().pool);
         assert!(manned >= 12 && (id == "L04" || broken.is_some()), "{id}: {manned} {broken:?}");
@@ -612,7 +614,9 @@ fn ice_freezes_and_beasts_throw() {
 /// Men think on many threads, walls fall and ways are computed beside the battle: none of it may change how it goes.
 #[test]
 fn same_seed_same_battle() {
-    let run = || {
+    // Once shared among the crew as in the game, once on one thread: nothing may depend on who is quicker.
+    let run = |crewed: bool| {
+        dials::CREWED.set(crewed);
         // The besiegers start close to the walls, so that men fight and fall within the two minutes.
         let mut m = crate::land::world::Map::of("L03", 5, [0; 2]);
         let foe = 1 - m.owners[0] as usize;
@@ -634,7 +638,7 @@ fn same_seed_same_battle() {
         }
         (s.kills, s.save())
     };
-    let (a, b) = (run(), run());
+    let (a, b) = std::thread::scope(|t| [true, false].map(|c| t.spawn(move || run(c))).map(|h| h.join().unwrap())).into();
     assert!(a.0[0] + a.0[1] > 30, "{:?}", a.0);
     assert!(a == b, "{:?} {:?}", a.0, b.0);
 }
