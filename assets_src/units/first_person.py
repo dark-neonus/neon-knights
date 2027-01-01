@@ -282,7 +282,7 @@ def bake(meshes, reach, flat=False):
         me.calc_loop_triangles()
         uv, ti, cn = me.uv_layers["uv"].data, me.uv_layers["tint"].data, me.corner_normals
         fire = bool(me.get("fire", 0))
-        glow = float(me["tile"] == "glow" or fire)
+        glow = max(float(me["tile"] == "glow" or fire), float(me.get("glow", 0.0)))
         for t in me.loop_triangles:
             for l in t.loops:
                 i = me.loops[l].vertex_index

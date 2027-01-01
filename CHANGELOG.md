@@ -28,6 +28,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 
 ### Changed
 - In castles the fire mages stand on the magic towers, the archers on the walls.
+- In your own hands every mage and summoner holds the staff of his kind, kings and queens their own blade, and all weapons have the colours of the soldiers' weapons.
 - Clouds are seen to move, and change their shapes as they pass.
 - Groups you call to follow or charge go over the bridge instead of straight through the river.
 - In a wall of shields the pikemen close up in the middle, the others stand at its ends.

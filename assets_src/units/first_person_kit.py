@@ -1,5 +1,5 @@
 """First-person weapons and shields taken from the kit: the very parts the unit carries, with bevelled edges and a bound grip.
-scripts/first_person.sh runs it, one people at a time: blender -b -P first_person_kit.py -- human|elf|necropolis"""
+scripts/first_person.sh runs it, one people at a time: blender -b -P first_person_kit.py -- human|elf|necropolis [W01 ...]"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -10,13 +10,15 @@ from common import U
 from places import place
 from gltf import GlbWriter
 
-RACE = sys.argv[sys.argv.index("--") + 1]
+RACE, *ONLY = sys.argv[sys.argv.index("--") + 1:]
 K = __import__("kit_" + RACE)
 BEVEL = .0022  # metres, width of the bevel on hard edges
 # Weapon number: the unit that carries it and the bone the parts hang on (lowerarm_l: a shield).
 GEAR = {"W01": ("U01", "hand_r"), "W02": ("U02", "hand_r"), "W03": ("U03", "hand_l"), "W04": ("U04", "hand_r"), "W05": ("U05", "hand_r"),
         "W06": ("U02", "lowerarm_l"), "W07": ("U05", "lowerarm_l"), "W08": ("U06", "hand_r"), "W09": ("U07", "hand_r"), "W10": ("U08", "hand_r"),
-        "W15": ("U17", "hand_r"), "W16": ("U17", "lowerarm_l")}
+        "W15": ("U17", "hand_r"), "W16": ("U17", "lowerarm_l"),
+        "W11": ("U09", "hand_r"), "W12": ("U10", "hand_r"), "W17": ("U19", "hand_r"), "W18": ("U12", "hand_r")}  # staffs of the mages and the summoner, the blade of the king
+NEW = ("W11", "W12", "W17", "W18")
 GRIPS = {"W01": (.085, 9), "W02": (.14, 14), "W05": (.095, 12), "W08": (.15, 18), "W09": (.13, 14), "W10": (.09, 10), "W15": (.16, 16), "W03": (.075, 8)}
 
 
@@ -28,8 +30,10 @@ def caught(rig, uid, arms, spear):
     raise Pikes({"hand_r": [{**p, "raw": True} for p in spear], "lowerarm_l": [{**p, "raw": True} for p, _ in arms]})
 
 
+if RACE == "human":
+    K.human2.RIG.made = K.human2.RIG.all_clips()  # the fire mage holds his staff as in the pose
 if RACE == "necropolis":
-    K.necropolis2.RIG.made = {"pike_idle": None}  # asked only whether the pose is there
+    K.necropolis2.RIG.made = {"pike_idle": ([], True)} | K.necropolis2.RIG.all_clips()  # Dracula holds his blade as in the pose
 pikemen.gear = caught
 pikemen.clips = lambda rig: None
 # The pikemen's shield is posed through `held`: hand it back as it is, in the frame of its plate.
@@ -42,8 +46,12 @@ if hasattr(K, "low_cross"):
 
 def carried(uid):
     """The parts of a unit held or strapped on: {bone: parts}."""
+    if uid == "U19":  # the summoner is made in another file
+        me = RACE[0].upper() + "-U19"
+        sys.argv[sys.argv.index("--") + 1:] = ["", "", me]
+        import summons
+        return sorted_(summons.maker(summons.MEN[me][1])(0))
     fn = next(f for i, _, f in K.UNITS_ if i[2:] == uid)
-    out = {}
     try:
         made = K.maker(fn)(0)
         if callable(made):  # a rider: the maker of a mounted man
@@ -54,6 +62,12 @@ def carried(uid):
         made = fn()
     while callable(made):
         made = made(0)
+    return sorted_(made)
+
+
+def sorted_(made):
+    """By the bone that holds them."""
+    out = {}
     for p in made:
         if isinstance(p, dict) and p.get("raw"):
             out.setdefault(p["bone"], []).append(p)
@@ -85,6 +99,16 @@ def local(p, bone):
     return {"v": (p["v"] - m[:3, 3]) @ np.linalg.inv(r).T, "f": f, "uv": uv, "tint": tint, "tile": "kit", "fire": False}
 
 
+def split(p):
+    """What shines apart from the rest: tint above 1.5 means light, as in common.write, not the side's colour."""
+    k = np.clip((p["tint"] - 1.5) * 2, 0, 1)
+    out = []
+    for g in np.unique(k.round(2)):
+        on = k.round(2) == g
+        out.append({**p, "f": p["f"][on], "uv": p["uv"][on], "tint": np.zeros(on.sum()) if g else p["tint"][on], "glow": float(g) * 2.0})
+    return out
+
+
 def bevel(me):
     """A narrow bevel on the hard edges, so that they catch the light."""
     bm = bmesh.new()
@@ -100,10 +124,12 @@ def bevel(me):
 
 for wid, (uid, bone) in GEAR.items():
     out_id = "%s-%s" % (RACE[0].upper(), wid)
-    if not os.path.exists("%s/%s/units/%s.glb" % (F.ASSETS, RACE, out_id)):
+    if ONLY and wid not in ONLY or wid not in NEW and not os.path.exists("%s/%s/units/%s.glb" % (F.ASSETS, RACE, out_id)):
         continue
     try:
         have = carried(uid)
+        if bone not in have and wid in NEW:
+            continue
         have = have if bone in have else carried("U05")  # elven riders: the swordsman's blade
         parts = [local(p, bone) for p in have[bone]]
     except Exception as e:  # the old model stays
@@ -132,9 +158,11 @@ for wid, (uid, bone) in GEAR.items():
     if bone == "lowerarm_l":  # planks, battens and a leather grip on the side the player sees
         parts, back = F.shield_back(parts)
         extra = back
-    meshes = [bevel(F.mesh(p)) for p in parts] + [F.smooth(p, 0, fix=True) for p in extra]
+    parts = [q for p in parts for q in split(p)]
+    soft = wid in ("W11", "W12", "W17")  # round staffs: a bevel would pull their surface across the picture
+    meshes = [F.mesh(p) if soft else bevel(F.mesh(p)) for p in parts] + [F.smooth(p, 0, fix=True) for p in extra]
     for me, p in zip(meshes, parts):
-        me["tile"], me["fire"] = "kit", False
+        me["tile"], me["fire"], me["glow"] = "kit", False, p.get("glow", 0.0)
     tris = F.node(w, "weapon", (0, 0, 0), meshes, .10)
     w.save(place(out_id, "glb", kind="arms"))
     v = np.concatenate([p["v"] for p in parts])

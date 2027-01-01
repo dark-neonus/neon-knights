@@ -16,8 +16,9 @@ const POSES := {
 const SHIELD := {"idle": [Vector3(-.50, -.52, -.62), Vector3(-6, 24, 6)], "block": [Vector3(-.13, -.22, -.60), Vector3(0, 4, 0)], "run": [Vector3(-.60, -.62, -.52), Vector3(10, 36, 14)]}
 # The pikeman's shield is as tall as a man: low at the side on the march, up only to block.
 const TALL := {"idle": [Vector3(-.82, -1.14, -.66), Vector3(-4, 50, 10)], "block": [Vector3(-.30, -.74, -.68), Vector3(0, 10, 0)], "run": [Vector3(-.90, -1.22, -.56), Vector3(12, 60, 18)]}
-const GEAR := {17: ["W15", "W16"], 0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 11: ["W05", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""], 13: ["W05", ""], 14: ["", ""], 24: ["W13", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
-const STAND_IN := {"W04": "W03", "W08": "W05", "W09": "W14", "W10": "W05", "W11": "", "W12": ""} # while a weapon has no model of its own
+const GEAR := {17: ["W15", "W16"], 0: ["W01", ""], 1: ["W02", "W06"], 2: ["W03", ""], 3: ["W04", ""], 4: ["W05", "W07"], 5: ["W08", ""], 6: ["W09", ""], 7: ["W10", ""], 8: ["W11", ""], 9: ["W12", ""], 18: ["W17", ""], 11: ["W18", ""], 21: ["W03", ""], 31: ["W14", ""], 41: ["", ""], 13: ["W05", ""], 14: ["", ""], 24: ["W13", ""]} # the hero: 11 sword, 21 bow, 31 hammer, 41 fireball
+const OLD := ["W13", "W14", "X-W01"] # the hoe, the hammers and the arrow are painted from the old picture, all other weapons from that of the kit
+const STAND_IN := {"W04": "W03", "W08": "W05", "W09": "W14", "W10": "W05", "W11": "", "W12": "", "W17": "W12", "W18": "W05"} # while a weapon has no model of its own
 ## Squeezed into the front of the depth range, so that soldiers never cut through the weapon.
 ## The atlas tile says what a surface is made of; grain and small bumps are added by position. COLOR.r: shade, COLOR.g: worn edges (assets_src/units/first_person.py).
 const SHADER := """
@@ -125,14 +126,17 @@ func _ready() -> void:
 			_kit[r[0]] = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json")).units
 
 func equip(k: int) -> void:
+	var own: Array = GEAR.get(k, []) if k == 18 else []
+	if k == 18: k = 9 # the summoner has the hands and movements of the frost mage
 	kind = k; charge = 0.0; _strike = -1.0; _arms.clear()
-	if k == 18: k = 9 # the summoner takes the hands and staff of the frost mage
 	for n in right.get_children() + left.get_children(): n.queue_free()
 	arrow = null; _string.clear(); _tips.clear()
 	var gear: Array = GEAR[k + item * 10 if k == 11 else 14 + item * 10 if k in Player.FOLK else UnitData.LIKE[k]].duplicate()
+	if own: gear = own.duplicate()
+	if gear[0] == "W14" and race == "human": gear[0] = "W09" # the king swings the great hammer of the paladins, not a mallet
 	_spear = k in [1, 17] or k == 13 and race == "elf"; if _spear and k == 13: gear[0] = "W02"
 	_fists = k in Player.FOLK and item == 0
-	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if _exists(UnitGroups.id(k) + "-arms") else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
+	if STAND_IN.has(gear[0]) and not _exists(gear[0]): gear[0] = "" if k != 11 and _exists(UnitGroups.id(k) + "-arms") else STAND_IN[gear[0]] # tree folk and ghosts fight with bare hands
 	_level = gear[0] == "W04"; var bow := _is_bow()
 	# Models look along +Z, the camera along -Z.
 	var r := Node3D.new(); r.rotation.y = PI; right.add_child(r)
@@ -178,7 +182,7 @@ func _model(id: String) -> Node3D:
 	if not ResourceLoader.exists(path): r = UnitLibrary.RACES.human; path = Assets.arms(id if id.begins_with("X-") else "H-" + id)
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	var of := "%s-%s" % [r[1], id.trim_suffix("-arms").trim_suffix("-palm")]
-	var mat: ShaderMaterial = _mats[r[0] + "/kit" if _kit.get(r[0], {}).get(of, {}).get("kit", false) else r[0]]
+	var mat: ShaderMaterial = _mats[r[0] + "/kit" if id.begins_with("W") and id not in OLD or _kit.get(r[0], {}).get(of, {}).get("kit", false) else r[0]]
 	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		mi.set_instance_shader_parameter("blade", 0.0 if id.ends_with("-arms") or id.ends_with("-palm") else 1.0)
 		mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
