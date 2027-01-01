@@ -59,6 +59,8 @@ mod summon;
 mod wreck;
 mod scatter;
 #[cfg(test)]
+mod bridge_tests;
+#[cfg(test)]
 mod paladin_tests;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
 mod mop;
