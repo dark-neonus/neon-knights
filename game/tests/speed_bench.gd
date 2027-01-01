@@ -122,7 +122,10 @@ func _parts() -> Dictionary:
 	var parts := {
 		"soldiers (seen)": hide.call(men), "soldiers' shadows": hide.call(shades), "shadow meshes one level finer (as before)": _finer.bind(shades), "beasts": hide.call([b.army._beasts]),
 		"sun shadows, all": func(on: bool) -> void: w.sun.shadow_enabled = on,
-		"grass": hide.call(w._grass), "trees": hide.call(w._trees.map(func(t: Array) -> Node: return t[0]) + w._shadows),
+		"grass": hide.call(w._grass), "trees": hide.call((w._trees + w._wide).map(func(t: Array) -> Node: return t[0]) + w._shadows),
+		"wide groups of distant trees (small ones instead)": func(on: bool) -> void:
+			if not on: for t in w._wide: t[0].visibility_range_begin = 1e6
+			else: w.set_quality(w.quality),
 		"ground (hidden)": hide.call(ground),
 		"ground shader (flat instead)": func(on: bool) -> void:
 			for i in ground.size(): ground[i].material_override = mats[i] if on else flat,
@@ -158,7 +161,7 @@ func _run() -> void:
 	if _more.has("shot"): get_tree().quit(); return
 	get_tree().process_frame.connect(_mark.bind("start")); RenderingServer.frame_pre_draw.connect(_mark.bind("pre")); RenderingServer.frame_post_draw.connect(_mark.bind("post"))
 	var base := await _measure(); _passes()
-	print("| part | GPU ms without it | cost ms | Mtris | draws |")
+	print("| part | GPU ms without it | cost ms | Mtris | draws | CPU ms without it | cost ms |")
 	print("| whole picture | %.2f | | %.2f | %d | cpu %.1f frame %.1f" % [base.gpu, base.tris, base.draws, base.cpu, base.frame])
 	print("scripts, ms: sim %.1f draw %.1f (men %.1f beasts %.1f)" % [_battle.spent[1] / 1000.0, _battle.spent[3] / 1000.0, _battle.army.spent.x / 1000.0, _battle.army.spent.y / 1000.0])
 	print("main thread, ms: scripts %.1f drawing %.1f waiting %.1f | ran %.1f of frame %.1f | %d FPS" % [base.span[0], base.span[1], base.span[2], base.busy, base.frame, 1000.0 / base.frame])
@@ -170,7 +173,7 @@ func _run() -> void:
 		f.call(false); var off := await _measure()
 		if _folder: get_viewport().get_texture().get_image().save_png("%s/without.png" % _folder)
 		f.call(true); var again := await _measure()
-		print("| %s | %.2f | %.2f | %.2f | %d |" % [name, off.gpu, (base.gpu + again.gpu) / 2 - off.gpu, off.tris, off.draws])
+		print("| %s | %.2f | %.2f | %.2f | %d | %.2f | %.2f |" % [name, off.gpu, (base.gpu + again.gpu) / 2 - off.gpu, off.tris, off.draws, off.busy, (base.busy + again.busy) / 2 - off.busy])
 		base = again
 	get_tree().quit()
 

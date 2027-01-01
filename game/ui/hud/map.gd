@@ -26,6 +26,7 @@ var hero_race := "human"
 var last := false              # few enemies are left: their dots grow
 var mode := 1                 # 0 off, 1 small, 2 large
 var _ground: ImageTexture
+var _work := -1               # the thread that draws it
 var _made := ""               # what the ground was drawn from
 var _world := 512.
 var _land := Control.new()
@@ -67,35 +68,31 @@ func place(to: int, screen: Vector2) -> void:
 
 
 ## Colours by height, light from the upper left, water, then from the painted ground the woods and roads, and the walls and houses
-## of the castles. Takes some tenths of a second, once per battle.
+## of the castles. Made once per battle on a thread of its own: on a large land it takes a while, and the battle does not wait for it.
 func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: String, painted: Texture2D = null) -> void:
 	if key == _made or heights.is_empty(): return
 	_made = key
 	_world = world
+	_finish()
 	var n := int(sqrt(heights.size()))
-	var top := 1.
-	for h in heights: top = maxf(top, minf(h, 60.))
-	var tone: Array = TONES[race]
 	var mask: Image = painted.get_image() if painted else null # red: roads, green: woods
-	if mask: mask.resize(n, n, Image.INTERPOLATE_BILINEAR)
-	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	for z in n:
-		for x in n:
-			var h := heights[z * n + x]
-			var c: Color
-			if h < -.2: c = Color("3d7287").lerp(Color("1c3a52"), clampf(-h / 4., 0., 1.))
-			else:
-				var k := clampf(h / top, 0., 1.)
-				c = (tone[0] as Color).lerp(tone[1], k * 2.) if k < .5 else (tone[1] as Color).lerp(tone[2], k * 2. - 1.)
-				var slope := heights[z * n + mini(x + 1, n - 1)] - heights[z * n + maxi(x - 1, 0)] + heights[mini(z + 1, n - 1) * n + x] - heights[maxi(z - 1, 0) * n + x]
-				if mask:
-					var m := mask.get_pixel(x, z)
-					c = c.lerp(Color("1d2e1f"), clampf(m.g * 1.3, 0., .75)).lerp(Color("c3a772"), clampf(m.r * 1.5, 0., .85))
-				c = c.lightened(clampf(slope * .05, 0., .4)) if slope > 0. else c.darkened(clampf(-slope * .06, 0., .5))
-				if h < .9: c = c.lerp(Color("c9b98a"), .45)
-			img.set_pixel(x, z, c)
-	img.resize(n * 4, n * 4, Image.INTERPOLATE_CUBIC)
-	var k := n * 4 / world
+	if mask: mask.convert(Image.FORMAT_RGBA8); mask.clear_mipmaps(); mask.resize(n, n, Image.INTERPOLATE_BILINEAR)
+	var colours := BattleSim.chart(heights, mask.get_data() if mask else PackedByteArray(), PackedColorArray(TONES[race])) # Rust answers only to the main thread
+	_work = WorkerThreadPool.add_task(_paint.bind(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, colours), world, pieces, race))
+
+
+func _finish() -> void:
+	if _work >= 0: WorkerThreadPool.wait_for_task_completion(_work); _work = -1
+
+
+func _exit_tree() -> void: _finish()
+
+
+func _paint(img: Image, world: float, pieces: Array, people: String) -> void:
+	var n := img.get_width()
+	var fine := clampi(roundi(world / n), 2, 4) # about a dot for each metre
+	img.resize(n * fine, n * fine, Image.INTERPOLATE_CUBIC)
+	var k := n * fine / world
 	for pass_ in 2: # houses first, the walls over them; each dark round a lighter middle
 		for p: Dictionary in pieces:
 			var at := Vector2(p.pos.x, p.pos.z) * k
@@ -104,7 +101,7 @@ func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: Strin
 			if pass_ == 0 and HOUSES.has(p.id):
 				var d: Array = HOUSES[p.id]
 				_bar(img, at, along, d[0] * BOLD * k, d[1] * BOLD * k, Color("1e1916"))
-				_bar(img, at, along, (d[0] * BOLD - 4.) * k, (d[1] * BOLD - 4.) * k, ROOFS[race])
+				_bar(img, at, along, (d[0] * BOLD - 4.) * k, (d[1] * BOLD - 4.) * k, ROOFS[people])
 			elif pass_ == 1 and WALLS.has(p.id):
 				var d: Array = WALLS[p.id]
 				var long: float = d[0] * p.scale.x + 1.
@@ -113,8 +110,13 @@ func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: Strin
 			elif pass_ == 1 and (TOWERS.has(p.id) or p.id in ["B18", "B20"]):
 				var r: float = TOWERS.get(p.id, 16. if p.id == "B18" else 11.) * k
 				_disc(img, at, r, Color("191614"))
-				_disc(img, at, r * .6, ROOFS[race].lightened(.25))
+				_disc(img, at, r * .6, ROOFS[people].lightened(.25))
 	img.generate_mipmaps()
+	_show.call_deferred(img)
+
+
+func _show(img: Image) -> void:
+	_finish()
 	_ground = ImageTexture.create_from_image(img)
 
 

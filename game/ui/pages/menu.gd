@@ -109,6 +109,7 @@ func _open(new_page: String) -> void:
 		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
 		"skills": _skills(_open.bind("title"))
 		"controls": _controls(_open.bind("title"))
+		"guide": _guide(_open.bind("title"))
 		"settings": _settings(Vector2(510, 50), _open.bind("title"))
 
 
@@ -141,7 +142,7 @@ func _title_page() -> void:
 	var y := 330.
 	var first: Button
 	var last := Saves.newest()
-	var list: Array = [["Battle", _open.bind("setup")], ["Hero's skills", _open.bind("skills")], ["Gallery", _open.bind("gallery")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
+	var list: Array = [["Battle", _open.bind("setup")], ["How to play", _open.bind("guide")], ["Hero's skills", _open.bind("skills")], ["Gallery", _open.bind("gallery")], ["Settings", _open.bind("settings")], ["Controls", _open.bind("controls")], ["Quit", func() -> void: get_tree().quit()]]
 	if last: # goes on where the player stopped
 		list.insert(1, ["Load a battle", _open.bind("saves")])
 		list.push_front(["Continue", func() -> void: load_file.emit(last)])

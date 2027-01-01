@@ -103,9 +103,15 @@ func _gallery(all: bool) -> void:
 	await _click("Stop"); await _wait(.3); _check("and stops", not page.bar.player.playing and not _main._scene.tune.stream_paused)
 	await _click("Back"); await _wait(.5); _check("back to the title page", _main._scene.page == "title" and not is_instance_valid(page))
 
+## The page that tells how a battle works, and back.
+func _guide() -> void:
+	await _click("How to play"); await _wait(.8); _check("the explanation opens", _main._scene.page == "guide"); await _shot("guide")
+	await _click("Back"); await _wait(.5)
+
 ## The new pages in the skin of one people, for looking at them.
 func _tour(people: String) -> void:
 	_main._scene.demo("", people); await _wait(.8); await _shot("title")
+	await _guide()
 	await _gallery(true)
 	await _click("Battle"); await _wait(.8); await _shot("setup")
 	await _click("200 against 200"); await _wait(.8); await _shot("armies")

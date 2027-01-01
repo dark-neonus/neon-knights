@@ -1,5 +1,6 @@
 //! Godot binding for the battle simulation.
 mod beast_bones;
+mod chart;
 mod crowd;
 mod fires;
 mod hold;
@@ -845,6 +846,13 @@ impl BattleSim {
     #[func]
     fn kills(&self) -> Vector2i {
         self.sim.as_ref().map_or(Vector2i::ZERO, |s| Vector2i::new(s.kills[0] as i32, s.kills[1] as i32))
+    }
+
+    /// Colours of the land for the small map, see chart.rs. Needs no battle.
+    #[func]
+    fn chart(heights: PackedFloat32Array, mask: PackedByteArray, tones: PackedColorArray) -> PackedByteArray {
+        let t: Vec<[f32; 3]> = tones.as_slice().iter().map(|c| [c.r, c.g, c.b]).collect();
+        PackedByteArray::from(chart::paint(heights.as_slice(), mask.as_slice(), [t[0], t[1], t[2]]))
     }
 
     #[func]

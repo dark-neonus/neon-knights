@@ -1064,7 +1064,7 @@ fn darkness_hides_men_from_men() {
         let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (300.0, 256.0)]);
         s.set_sight(sight);
         for team in 0..2u8 {
-            for k in 0..24 {
+            for _ in 0..24 {
                 s.spawn(team, 2, 230.0 + 70.0 * team as f32, 256.0, 4.0);
             }
         }

@@ -249,6 +249,14 @@ func _skills(back: Callable) -> void:
 	_focus(_button("sign", "Back", Rect2(1590, 880, 290, 130), back, 32))
 
 
+## How a battle works, see guide.gd. Used by the main menu and the pause.
+func _guide(back: Callable) -> void:
+	var g: Control = preload("res://ui/pages/guide.gd").new()
+	g.race = race; g.size = Vector2(1760, 900)
+	_put(g, Vector2(80, 20))
+	_focus(_button("sign", "Back", Rect2(800, 930, 320, 107), back, 32))
+
+
 func _controls(back: Callable) -> void:
 	var sheet := _board(Rect2(210, 30, 1500, 890))
 	sheet.write("Controls", Vector2(80, 44), 46, Kit.title)

@@ -17,6 +17,7 @@ var _maps := {}
 var _mask: PackedByteArray # RGB: path, woods, camp
 var _mask_n := 512
 var _trees: Array = [] # [node, level]
+var _wide: Array = [] # [node of many groups of distant trees, side of one group]
 var _shadows: Array[MultiMeshInstance3D] = []
 var _grass: Array[MultiMeshInstance3D] = []
 var _water: MeshInstance3D
@@ -172,6 +173,9 @@ func set_quality(q: int) -> void:
 		var n: GeometryInstance3D = t[0]; var r: Array = RANGES[quality].map(func(x: float) -> float: return x + (0. if _size < 700 else (18. if _size < 1500 else 30.)))
 		n.visibility_range_begin = 0. if t[1] == 0 else r[t[1] - 1]
 		n.visibility_range_end = r[t[1]] if t[1] < 2 else 0.
+	for w in _wide: # only where every tree of it is past the second level
+		var n: MultiMeshInstance3D = w[0]; var half := n.multimesh.get_aabb().size * .5
+		n.visibility_range_begin = RANGES[quality][1] + 30.0 + Vector2(half.x, half.z).length() + w[1] * .75
 	for n in _shadows: n.visibility_range_end = [70., 120., 170.][quality]
 	for g in _grass: g.multimesh.visible_instance_count = int(g.multimesh.instance_count * [.3, .65, 1.][quality])
 	_env.ssao_enabled = quality == 2 and classic
@@ -697,14 +701,18 @@ func _scatter(id: String, all: Array, far := false, crown := false) -> void:
 		var key := Vector2i(floori(t.origin.x / side), floori(t.origin.z / side))
 		if not chunks.has(key): chunks[key] = []
 		chunks[key].append(t)
+	# Far away one group stands for 4 by 4 of them: the same trees in far fewer draws. Near by it gives way to its parts.
+	var wide := {}; var big := side * 4
+	if levels.size() == 3 and not far and _size > 700:
+		for t: Transform3D in all: wide.get_or_add(Vector2i(floori(t.origin.x / big), floori(t.origin.z / big)), []).append(t)
+		for key in wide:
+			var at := Vector3((key.x + .5) * big, 0, (key.y + .5) * big); var n := _group(levels[2], wide[key], at)
+			_wide.append([n, side]); wide[key] = n
 	for key in chunks:
 		var at := Vector3((key.x + .5) * side, 0, (key.y + .5) * side)
 		for lod in levels.size():
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = levels[lod]; mm.instance_count = chunks[key].size()
-			for i in mm.instance_count: mm.set_instance_transform(i, (chunks[key][i] as Transform3D).translated(-at))
-			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = at
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(n)
+			var n := _group(levels[lod], chunks[key], at)
+			if wide and lod == 2: n.visibility_parent = n.get_path_to(wide[Vector2i(floori(key.x / 4.0), floori(key.y / 4.0))])
 			if levels.size() == 3:
 				_trees.append([n, lod])
 				if lod == 1:
@@ -713,6 +721,13 @@ func _scatter(id: String, all: Array, far := false, crown := false) -> void:
 			elif not far:
 				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else (200.0 if id == "X-P06" else (600.0 if id == DEAD else 320.0))
 				if id != "X-P09": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+func _group(mesh: Mesh, all: Array, at: Vector3) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = all.size()
+	for i in mm.instance_count: mm.set_instance_transform(i, (all[i] as Transform3D).translated(-at))
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = at; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return n
 
 # --- Castles ---
 

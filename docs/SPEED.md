@@ -49,6 +49,17 @@ A frozen fight of 3000 at noon, 1920x1080 (`ALONE=1 scripts/speed_bench.sh 3000 
 At midnight the same fight: 71 FPS, GPU 13.5 ms (not measured before the change).
 `deep=1` measures each kind of effect and scenery by itself. The largest left: sun shadows 1.3, ground 1.3, MSAA 1.3, grass .8, props .7 ms.
 
+## A quiet computer, later on 1 January 2027
+
+Bot battles on L04, 1920x1080, `NK_SPIKES=90`, skip 170: the audit's numbers (78 FPS, 1 % low 28) were taken with other work running.
+- First picture of a battle 3.1 s -> 0.75 s: the small map was painted in GDScript (2.3 s on L04). Now chart.rs (52 ms) and a thread.
+  The Rust library answers only to the main thread; only the work on the Image may leave it.
+- Distant trees: 4 by 4 groups in one (visibility_parent), 2036 -> 1221 draws in the frozen fight. Measured in turns, twice each:
+  day 3000 men 102, 103 -> 110, 109 FPS, 1 % low 30, 37 -> 43, 48; night 2000 men 98, 94 -> 101, 100.
+- Slow frames (over 13 ms) are mostly drawing on the processor's main thread: 11 of 16 ms. The graphics card is not the limit there.
+- `--render-thread separate`: 113 FPS in one day battle, but it crashed on leaving, and Godot calls it experimental. Not used.
+- Freezes of 900 ms in a bot run are its own screenshots.
+
 ## Next
 
 Particles and smoke overdraw; instance upload off the main thread;

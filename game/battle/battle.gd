@@ -131,6 +131,7 @@ func _ready() -> void:
 	if not sim.enter(KINDS[options.unit], int(options.get("point", 0))): sim.enter(KINDS[options.unit], 0)
 	player.spawned(); _capture(true)
 	sounds.own("horn", -6.0)
+	hud.announce(["Hold the flags: %d points win" % int(options.limit), "Leave no enemy standing", "Five minutes: slay more than they do", "Hold our keep until their last life", "Take their keep", "Take their castle before they take ours"][clampi(mode, 1, 6) - 1], 0)
 
 ## Soldiers of every kind for each team, as the setup page gave them or in the usual mix. An enemy hero counts as one more.
 static func armies(o: Dictionary) -> Array[PackedInt32Array]:
