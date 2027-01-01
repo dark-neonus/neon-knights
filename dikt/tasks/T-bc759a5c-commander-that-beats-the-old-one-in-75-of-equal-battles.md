@@ -7,7 +7,7 @@ author: Nazar Pasichnyk
 tags:
 - combat
 created: "2026-12-31T22:55:04.241156+02:00"
-updated: "2026-12-31T22:55:04.241156+02:00"
+updated: "2027-01-01T11:38:31.310972+02:00"
 links:
   jira: []
   mr: []
@@ -27,3 +27,4 @@ New mind won 8 of 24, with gather-and-strike 9; men walk 71 % of the time and fi
 
 ## Log
 - 2026-12-31T22:55:04.241249+02:00 [created] Commander that beats the old one in 75 % of equal battles
+- 2027-01-01T11:38:31.315182+02:00 [note] Thalassar II (waves, help, weighing odds, small parties to empty flags) beat the old commander 99 to 33, on unseen lands 35 to 13. Tournament of five, 30 battles a pair: Thalassar II 75-45, Ozymar 74-46, Kragmar 63-57, Thalassar 49-71, Malachar (old) 39-81. First and second are nearly equal. Default since commit 3d381a6d.
