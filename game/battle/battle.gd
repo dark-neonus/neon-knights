@@ -284,8 +284,21 @@ func _won() -> float:
 	var foes: float = _match.alive.y + maxi(_match.pool.y, 0); _foes = maxf(_foes, foes)
 	return maxf(1.0 - foes / maxf(_foes, 1.0), float(_match.score.x) / _match.limit if _match.limit > 0 and _match.mode < 2 else 0.0)
 
+## The rules failed and the battle has gone back a few seconds. Written down, so that it can be put right.
+func _faults(all: PackedStringArray) -> void:
+	var file := "user://faults.log"
+	var f := FileAccess.open(file, FileAccess.READ_WRITE if FileAccess.file_exists(file) else FileAccess.WRITE)
+	if f:
+		f.seek_end()
+		for s in all: f.store_line("%s  %s  %s %s seed %s, %s against %s: %s" % [Time.get_datetime_string_from_system(), ProjectSettings.get_setting("application/config/version"), options.map, options.mode, options.seed, options.race, options.enemy_race, s])
+	hud.announce("A fault in the game: a few seconds are lost", 1)
+	if sim.is_stuck() and bot == null: # the last save by itself is offered in the menu
+		_ended = true; _capture(false); left.emit.call_deferred()
+
 ## Ten times a second is enough for what the interface and the music need to know.
 func _look() -> void:
+	var faults := sim.take_faults()
+	if faults: _faults(faults)
 	_match = sim.match_state()
 	army.show_flags(_match.flags); gates.update(_match)
 	if _match.taken >= 0 and not _keep_told: # the keep is taken, the battle is not over: see sim/mop.rs

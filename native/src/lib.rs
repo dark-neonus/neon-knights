@@ -453,6 +453,26 @@ impl BattleSim {
         self.saving = Some(rx);
     }
 
+    /// What went wrong in the rules since it was last asked; the battle has gone back a few seconds each time, see sim/spare.rs.
+    #[func]
+    fn take_faults(&mut self) -> PackedStringArray {
+        self.sim.as_mut().map_or(PackedStringArray::new(), |s| s.spare.faults.drain(..).map(|f| GString::from(&f)).collect())
+    }
+
+    /// The rules fail again and again: time stands still for good.
+    #[func]
+    fn is_stuck(&self) -> bool {
+        self.sim.as_ref().is_some_and(|s| s.spare.over)
+    }
+
+    /// For tests: makes the next tick fail.
+    #[func]
+    fn spoil(&mut self) {
+        if let Some(s) = self.sim.as_mut() {
+            s.spoil();
+        }
+    }
+
     /// What `begin_save` began, once; empty as long as it is not ready.
     #[func]
     fn take_save(&mut self) -> PackedByteArray {

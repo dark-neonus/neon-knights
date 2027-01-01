@@ -55,6 +55,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- An error in the rules of the battle no longer ends the game: the battle goes back a few seconds and goes on.
 - A battle on a large map starts up to two seconds sooner: the small map is drawn beside the game.
 - The gallery shows its maps again.
 - The game no longer stops for a moment when a bridge, a watchtower or a castle wall falls on a large map.

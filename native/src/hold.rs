@@ -53,7 +53,7 @@ impl Hold {
 
     pub fn step(&mut self) {
         let from = Instant::now();
-        self.as_mut().expect("setup first").step();
+        self.as_mut().expect("setup first").careful_step();
         self.note(from.elapsed().as_secs_f32() * 1000.0);
     }
 
@@ -64,7 +64,7 @@ impl Hold {
         let (tx, rx) = channel();
         crew().spawn(move || {
             let from = Instant::now();
-            sim.step();
+            sim.careful_step();
             let _ = tx.send((sim, from.elapsed().as_secs_f32() * 1000.0));
         });
         self.away.set(Some(rx));

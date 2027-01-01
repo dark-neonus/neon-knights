@@ -34,6 +34,11 @@ pub struct Saved {
 }
 
 impl Saved {
+    /// Where the flags stand.
+    pub fn flags(&self) -> Vec<(f32, f32)> {
+        self.game.iter().flat_map(|m| &m.flags).map(|f| f.pos).collect()
+    }
+
     pub fn text(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }

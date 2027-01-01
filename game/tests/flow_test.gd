@@ -65,6 +65,8 @@ func run(main: Node, folder: String) -> void:
 	await _click("Elven Archer"); await _click(b.respawn.go.caption, b.respawn.go); await _wait(5.0)
 	_check("back as an archer", b.player.state.get("alive", false) and b.player.state.get("kind", -1) == 2); await _shot("again")
 	await _autosaves(b)
+	var clock: float = b.sim.match_state().time; b.sim.spoil(); await _wait(2.5)
+	_check("a fault in the rules does not end the battle", _main._scene == b and not b.sim.is_stuck() and FileAccess.file_exists("user://faults.log") and b.sim.match_state().time < clock + 2.4); await _shot("fault")
 	b.sim.end_match(0); await _wait(4.5)
 	_check("no way back into a battle that is over", not Saves.newest().begins_with("slot_")); for s in Saves.list(): if s.slot: Saves.remove(s.file)
 	_check("results open", not _main._scene is Battle); await _shot("results")

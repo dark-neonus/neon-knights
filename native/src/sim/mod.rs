@@ -53,6 +53,7 @@ mod player;
 pub mod places;
 mod rules;
 mod save;
+mod spare;
 mod sight;
 mod summon;
 mod wreck;
@@ -875,6 +876,7 @@ pub struct Sim {
     pub rings: Vec<ember::Gate>,
     /// Torches by night (torches.rs) and the last stands of both sides (last_stand.rs).
     pub torches: torches::Torches,
+    pub spare: spare::Spare,
     pub stands: [last_stand::Stand; 2],
     /// Share of clear sight, see sight.rs.
     sight: f32,
@@ -988,6 +990,7 @@ impl Sim {
             places: vec![],
             rings: vec![],
             torches: Default::default(),
+            spare: Default::default(),
             stands: Default::default(),
             sight: 1.0,
             light: Default::default(),
