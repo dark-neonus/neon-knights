@@ -30,6 +30,10 @@
    "thalassar": [
     20,
     10
+   ],
+   "thalassar2": [
+    14,
+    16
    ]
   },
   "kragmar": {
@@ -40,6 +44,14 @@
    "ozymar": [
     12,
     18
+   ],
+   "thalassar": [
+    19,
+    11
+   ],
+   "thalassar2": [
+    10,
+    20
    ]
   },
   "thalassar": {
@@ -50,12 +62,32 @@
    "ozymar": [
     10,
     20
+   ],
+   "kragmar": [
+    11,
+    19
+   ],
+   "thalassar2": [
+    12,
+    18
    ]
   },
   "thalassar2": {
    "malachar": [
     21,
     9
+   ],
+   "ozymar": [
+    16,
+    14
+   ],
+   "kragmar": [
+    20,
+    10
+   ],
+   "thalassar": [
+    18,
+    12
    ]
   }
  }

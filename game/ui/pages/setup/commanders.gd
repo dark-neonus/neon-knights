@@ -2,7 +2,7 @@ extends RefCounted
 ## What is told about the commanders of native/src/sim/commanders.rs. The numbers of their duels are measured by
 ## scripts/cup.py and kept in commanders.json. The names are the same for every people, the faces are not.
 
-const FIRST := "malachar"
+const FIRST := "thalassar2" # the strongest in the tournament
 const SKILLS := ["Uses many plans", "Forecasts fights", "Learns in battle", "Gathers first", "Sends men in waves", "Weighs the odds", "Helps the hard-pressed", "Takes empty flags"]
 const ALL := {
 	"malachar": {"name": "Malachar the Deceiver", "short": "Malachar", "skills": [0],
@@ -16,7 +16,7 @@ const ALL := {
 		"good": "Terrible when his whole army arrives.", "bad": "While he gathers, the flags are yours."},
 	"thalassar": {"name": "Thalassar the Endless Tide", "short": "Thalassar", "skills": [0, 4, 5, 6],
 		"about": "His men come like the sea, wave after wave. Nobody walks into a crowd he cannot match, and whoever is free helps in the nearest fight.",
-		"good": "Wins the fights, above all on small lands.", "bad": "Follows the fight and forgets far flags."},
+		"good": "Nobody of his fights alone for long.", "bad": "Follows the fight and forgets far flags."},
 	"thalassar2": {"name": "Thalassar the Endless Tide II", "short": "Thalassar II", "skills": [0, 4, 5, 6, 7],
 		"about": "Older and wiser. The same waves, but small parties slip away to flags that nobody guards.",
 		"good": "Fights together and still takes the land.", "bad": "His small parties are easy prey."},
