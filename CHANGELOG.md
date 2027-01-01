@@ -66,6 +66,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- The battlements stand open again where a wall tower or a bridge joins the wall: the way into the wall towers was shut.
 - Bowstrings bend to the archer's hand when he draws.
 - The elf woman: no gap under her neck, and her skirt falls over her knees when she sits. Fire on the unit cards is orange, not pink.
 - Two names over the items at the lower right no longer run into each other.

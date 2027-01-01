@@ -275,10 +275,10 @@ def crossing():
 
 def wall_open():
     """Wall of a terrace with an opening in its battlements, 6 m wide, for a bridge."""
-    from walls import body, brackets
+    from walls import BREAST, body, brackets
     ps = [p for p in [body(-4, 4, -12)]]
     keep = ps[0]
-    keep.v = np.where((np.abs(keep.v[:, 1:2] - 16.05) < .01) & (keep.v[:, 2:3] > 3), np.c_[keep.v[:, 0], np.full(len(keep.v), 15.02), keep.v[:, 2]], keep.v)
+    keep.v = np.where((np.abs(keep.v[:, 1:2] - BREAST) < .01) & (keep.v[:, 2:3] > 3), np.c_[keep.v[:, 0], np.full(len(keep.v), 15.02), keep.v[:, 2]], keep.v)
     ps += [box(s * 3.55 - .5, s * 3.55 + .5, 14.4, 18.0, 3.0, 4.6, "stone") for s in (-1, 1)] + [box(s * 3.55 - .62, s * 3.55 + .62, 18.0, 18.35, 2.9, 4.7, "trim", core="trim") for s in (-1, 1)] + brackets(-4, 4) + [lathe([(.4, 0), (.5, .5), (0, 1.2)], 6, "accent", smooth=0).move(s * 3.55, 18.35, 3.8) for s in (-1, 1)]
     return dict(parts=ps, whole=True, **rest("wall", 1e6, [8, 18, 12], []))
 
