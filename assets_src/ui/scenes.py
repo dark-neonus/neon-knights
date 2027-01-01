@@ -186,7 +186,7 @@ KNOWN = RACE in ("human", "elf", "necropolis")      # the tables here are fitted
 if not KNOWN:
     CLIP = {}
 # Riders and giants: size, point to look at (ahead, above the ground), turn.
-BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"elf": (.083, 3.15, 8.0, 40), "necropolis": (.052, 0, 8.2, 24)}.get(RACE, (.083, 3.15, 8.0, 40))} if KNOWN else {}
+BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"elf": (.083, 3.15, 8.0, 40), "necropolis": (.052, 0, 8.2, 24)}.get(RACE, (.083, 3.15, 8.0, 40)), **({"U11": (.066, 1.6, 6.6, 55)} if RACE == "human" else {})} if KNOWN else {}  # the human elephant: its side basket shows
 reset(); setup(96); world(strength=.35)
 bpy.context.scene.render.film_transparent = False
 m = soldier_mat()
