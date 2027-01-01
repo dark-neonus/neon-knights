@@ -7,7 +7,7 @@ author: Nazar Pasichnyk
 tags:
 - combat
 created: "2026-12-31T21:01:33.809605+02:00"
-updated: "2027-01-01T17:51:59.317068+02:00"
+updated: "2027-01-01T20:30:10.560547+02:00"
 links:
   jira: []
   mr: []
@@ -24,3 +24,4 @@ For later (player). A common soldier rises; survivors, rank and skills carry ove
 ## Log
 - 2026-12-31T21:01:33.809695+02:00 [created] Campaign 'The Ember': ten levels, draft of 31 Dec 2026
 - 2027-01-01T17:51:59.317106+02:00 [note] 2027-01-01: player: not for now.
+- 2027-01-01T20:30:10.560598+02:00 [note] 2027-01-01: draft written out in docs/CAMPAIGN.md (story, what carries over, ten battles, what is missing, order of work, three questions). Nothing built.
