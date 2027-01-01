@@ -154,6 +154,12 @@ impl BattleSim {
         }).collect()
     }
 
+    /// The groups an order of the commander calls by name, see sim/bands.rs: one lot, or left and right.
+    #[func]
+    fn called(&self, team: u8, order: u8) -> Array<PackedStringArray> {
+        self.sim.iter().flat_map(|s| s.called(team, order)).map(|l| l.iter().map(GString::from).collect::<PackedStringArray>()).collect()
+    }
+
     /// Where the hero of a team is, the player excepted; w: 1 if he lives.
     #[func]
     fn hero_at(&self, team: u8) -> Vector4 {

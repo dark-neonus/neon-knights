@@ -27,7 +27,7 @@ const PARTIES: f32 = 0.18;
 /// Order texts beyond the plans, see battle.gd.
 const FALL_BACK: u32 = 13;
 const PUSH: u32 = 14;
-const BANDS: u32 = 15;
+pub const BANDS: u32 = 15;
 
 pub(super) fn class(kind: u8) -> usize {
     match kind {

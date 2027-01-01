@@ -434,11 +434,20 @@ func _hud() -> void:
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.
 const ORDERS := ["", "All to flag %s!", "Take flag %s from three sides!", "Feint! The others to flag %s!", "Hold flag %s!", "Riders behind their lines, all others to flag %s!", "Form up at the engines, they break the wall!", "Storm the castle!", "Back to the engines, wait for fresh men!", "Riders out, burn their engines!", "Back to the keep!", "Stand together at flag %s!", "They are beaten, hunt them down at flag %s!", "Fall back, we try flag %s!", "They give way, push on to flag %s!", "Small bands, secure the ground toward flag %s!"]
 const NEWS := {4: "The enemy digs in", 6: "The enemy brings up his engines", 7: "The enemy storms our castle!", 8: "The enemy falls back to his engines", 9: "The enemy rides out against our engines!", 10: "The enemy falls back to his keep", 11: "The last enemies stand together", 12: "The enemy hunts our last men"}
+## The same to certain groups, by the names they have on the map.
+const CALLS := {2: "%s from the left; %s from the right; all others straight to flag %%s!", 3: "%s: feint! The others to flag %%s!", 5: "%s: behind their lines! All others to flag %%s!", 9: "%s: out, burn their engines!", 15: "%s: secure the ground toward flag %%s!"}
+const CALLED := 4 # names at most, then "and 3 more"
 func _order(kind: int, flag: int, team: int) -> void:
 	var text: String = ORDERS[kind] if team == 0 else NEWS.get(kind, "")
+	if team == 0 and CALLS.has(kind):
+		var lots := Array(sim.called(0, kind)).slice(0, 2 if kind == 2 else 1)
+		if lots.all(func(l: PackedStringArray) -> bool: return not l.is_empty()): text = CALLS[kind] % lots.map(_names)
 	if text.contains("%s"): text = text % (_match.flags[flag].name if _match else "ABCDEFG"[flag])
 	if text and hud.has_method("order"): hud.order(text, team)
 	if team == 0 or text: sounds.own("horn", -13.0 if team == 0 else -17.0)
+
+static func _names(l: PackedStringArray) -> String:
+	return ", ".join(l) if l.size() <= CALLED + 1 else "%s and %d more" % [", ".join(l.slice(0, CALLED)), l.size() - CALLED]
 
 ## What the player's hit looks, sounds and feels like. grade: 0 weak, 1 good, 2 perfect or third, 3 stopped, 4 head.
 const HITS := [["flesh", -14.0, 1.25], ["flesh", -9.0, 1.0], ["flesh", -5.0, .8], ["block", -8.0, 1.15], ["flesh", -6.0, 1.35]]

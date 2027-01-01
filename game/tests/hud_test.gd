@@ -20,7 +20,11 @@ func _run() -> void:
 	var few: bool = b._match.alive.y + b._match.pool.y < 10
 	_check("last enemies are marked only when few are left", b.hud.few == few)
 	_check("castles stand on the compass", b.hud.marks.filter(func(m: Dictionary) -> bool: return m.has("castle") or m.has("keep")).size() == b.sim.castles().size())
-	b.hud.order("Take flag B and hold it", 0)
+	for kind: int in b.ORDERS.size(): # every order can be called, by names where groups have such a task
+		if kind == 0: continue
+		b._order(kind, 1, 0)
+		_check("order %d: %s" % [kind, b.hud.order_text], not b.hud.order_text.contains("%"))
+	b._order(2, 1, 0)
 	await create_timer(.5).timeout
 	if "close" in args: # behind the own man who is nearest to an enemy, looking his way
 		var own: PackedVector3Array = b.sim.soldiers(0)
@@ -63,6 +67,7 @@ func _run() -> void:
 	var bands: Array = b.sim.bands(0); var t := Time.get_ticks_usec()
 	b.sim.bands(0); var found := Time.get_ticks_usec() - t; t = Time.get_ticks_usec(); b.hud.chart.bands.take(bands); b.hud.chart.bands.join(1.2, 1.)
 	print("groups on the map: %d in %d outlines; found in %d us, joined in %d us" % [bands.size(), b.hud.chart.bands._lots.size(), found, Time.get_ticks_usec() - t])
+	_check("many names are written short", b.hud.chart.bands._rows(["S3", "A1", "S1", "S2", "P4", "P5", "S9"]) == PackedStringArray(["S1-3 9", "A1", "P4 5"]))
 	await _shot(out + "_map")
 	await _press(KEY_M)
 	_check("M hides the map", not b.hud.chart.visible)
@@ -85,6 +90,9 @@ func _run() -> void:
 	await create_timer(.4).timeout
 	_check("F1 opens the controls and pauses", paused and b.pause.visible and b.pause.page == "controls")
 	await _shot(out + "_controls")
+	b.pause._open_settings()
+	await create_timer(.4).timeout
+	await _shot(out + "_settings")
 	await _press(KEY_ESCAPE)
 	await _press(KEY_ESCAPE)
 	_check("Escape twice returns to the battle", not paused and not b.pause.visible)

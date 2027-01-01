@@ -10,6 +10,7 @@ const SHARE: f32 = 0.5;
 const ROOM: f32 = 6.0;
 
 pub struct Band {
+    squad: usize,
     pub name: String,
     pub men: usize,
     pub at: (f32, f32),
@@ -88,9 +89,27 @@ impl Sim {
             let n = lot.len() as f32;
             let at = lot.iter().fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
             let round = lot.iter().flat_map(|p| (0..8).map(move |a| { let (s, c) = (a as f32 * std::f32::consts::FRAC_PI_4).sin_cos(); (p.0 + s * ROOM, p.1 + c * ROOM) })).collect();
-            out.push(Band { name: format!("{l}{}", count[l as usize]), men: lot.len(), at, hull: hull(round) });
+            out.push(Band { squad: k, name: format!("{l}{}", count[l as usize]), men: lot.len(), at, hull: hull(round) });
         }
         out
+    }
+
+    /// Whom an order of the commander calls by name, the largest groups first: one lot, or for a pincer the left and the right.
+    /// Empty: the order is for all, or nobody who holds together has such a task.
+    pub fn called(&self, team: u8, order: u8) -> [Vec<String>; 2] {
+        let Some((m, plan)) = self.game.as_ref().and_then(|m| Some((m, m.schemes.get(team as usize)?))) else { return Default::default() };
+        let mut bands = self.bands(team);
+        bands.sort_by_key(|b| std::cmp::Reverse(b.men));
+        let those = |fits: &dyn Fn(&Squad) -> bool| -> Vec<String> { bands.iter().filter(|b| fits(&m.squads[b.squad])).map(|b| b.name.clone()).collect() };
+        let wing = |s: &Squad, w: u8| s.job == mind::ATTACK && s.goal == plan.goal && s.wing == w;
+        match order {
+            mind::PINCER => [those(&|s| wing(s, 1)), those(&|s| wing(s, 2))],
+            mind::FEINT => [those(&|s| s.job == mind::ATTACK && s.goal == plan.other && s.goal != plan.goal), vec![]],
+            mind::RAID => [bands.iter().filter(|b| b.name.starts_with('R') && !wing(&m.squads[b.squad], 0) && m.squads[b.squad].job == mind::ATTACK).map(|b| b.name.clone()).collect(), vec![]],
+            mind::SALLY => [those(&|s| s.sally), vec![]],
+            o if o as u32 == brain::BANDS => [those(&|s| matches!(s.job, mind::FETCH | mind::GRAB)), vec![]],
+            _ => Default::default(),
+        }
     }
 }
 
@@ -122,5 +141,25 @@ mod tests {
         let names: Vec<String> = s.bands(0).into_iter().map(|b| b.name).collect();
         assert!(!names.contains(&"C1".into()) && names.contains(&"C2".into()), "{names:?}");
         assert!(s.bands(1).iter().all(|b| b.name.starts_with('S')));
+    }
+
+    #[test]
+    fn orders_call_the_groups_that_have_the_task() {
+        let m = crate::land::world::Map::load("L01", 3);
+        let mut s = Sim::new(m.terrain, m.bases);
+        s.start_counts(&m.flags, [vec![80], vec![30]], [0, 0], 1e9);
+        let names: Vec<(usize, String)> = s.bands(0).into_iter().map(|b| (b.squad, b.name)).collect();
+        assert!(names.len() >= 4, "{names:?}");
+        let g = s.game.as_mut().unwrap();
+        g.schemes.resize(2, Default::default());
+        g.schemes[0].goal = 0;
+        for q in g.squads.iter_mut().filter(|q| q.team == 0) { (q.job, q.goal, q.wing) = (mind::ATTACK, 0, 0); }
+        g.squads[names[0].0].wing = 1;
+        g.squads[names[1].0].wing = 2;
+        g.squads[names[2].0].job = mind::GRAB;
+        assert_eq!(s.called(0, mind::PINCER), [vec![names[0].1.clone()], vec![names[1].1.clone()]]);
+        assert_eq!(s.called(0, brain::BANDS as u8), [vec![names[2].1.clone()], vec![]]);
+        // For all: nobody by name.
+        assert_eq!(s.called(0, mind::MASS), [Vec::<String>::new(), vec![]]);
     }
 }

@@ -5,6 +5,8 @@ extends RefCounted
 const Kit := preload("res://ui/kit/kit.gd")
 const TONE := Color(.66, .84, 1.)
 const ROW := 3 # names side by side before a new row begins
+const MANY := 6 # more names than these in one outline are written short: a row for every kind, "A1-8"
+const WIDE := 15 # letters in such a row
 const LEAST := 11. # dots from the men to the outline: on a map of a great land it stands further off, and groups join sooner
 const ROOM := 6. # metres of the same that the hulls have already
 
@@ -25,14 +27,14 @@ func join(metres: float, k: float) -> void:
 		var hull: PackedVector2Array = g.hull
 		if more > 0.: hull = Geometry2D.offset_polygon(hull, more)[0]
 		var lot := {"outline": hull, "box": _box(hull), "names": [g.name], "men": g.men, "at": g.at}
-		var k := 0
-		while k < _lots.size():
-			var o: Dictionary = _lots[k]
+		var n := 0
+		while n < _lots.size():
+			var o: Dictionary = _lots[n]
 			var one := _one(lot.outline, o.outline) if lot.box.intersects(o.box) else PackedVector2Array()
-			if one.is_empty(): k += 1; continue
+			if one.is_empty(): n += 1; continue
 			var men: int = lot.men + o.men
 			lot = {"outline": one, "box": _box(one), "names": o.names + lot.names, "men": men, "at": (lot.at * lot.men + o.at * o.men) / men}
-			_lots.remove_at(k); k = 0 # the greater one may touch those before
+			_lots.remove_at(n); n = 0 # the greater one may touch those before
 		_lots.append(lot)
 
 
@@ -61,14 +63,37 @@ func draw(on: Control, place: Callable, inner: Rect2, k: float) -> void:
 			if line.size() > 1: on.draw_polyline(line, Color(.03, .05, .09, .55), 3. * k, true); on.draw_polyline(line, Color(TONE, .9), 1.3 * k, true)
 
 
+static func _rows(names: Array) -> PackedStringArray:
+	var rows := PackedStringArray()
+	if names.size() <= MANY:
+		for i in range(0, names.size(), ROW): rows.append(" ".join(PackedStringArray(names.slice(i, i + ROW))))
+		return rows
+	var kinds := {}
+	for n: String in names: kinds.get_or_add(n[0], []).append(int(n.substr(1)))
+	for kind: String in kinds:
+		var all: Array = kinds[kind]
+		all.sort()
+		var row := kind
+		var i := 0
+		while i < all.size():
+			var last := i
+			while last + 1 < all.size() and all[last + 1] == all[last] + 1: last += 1
+			if last == i + 1: last = i # two in a row are no shorter with a dash
+			var part := str(all[i]) if last == i else "%d-%d" % [all[i], all[last]]
+			if row.length() + part.length() >= WIDE: rows.append(row); row = kind
+			row += part if row == kind else " " + part
+			i = last + 1
+		rows.append(row)
+	return rows
+
+
 ## Names in the middle of their groups; `taken`: places on the map where something else stands.
 func write(on: Control, place: Callable, inner: Rect2, k: float, taken: Array) -> void:
 	var tall := int(12.5 * k)
 	for l: Dictionary in _lots:
 		var at: Vector2 = place.call(l.at)
 		if not inner.has_point(at): continue
-		var rows := PackedStringArray()
-		for i in range(0, l.names.size(), ROW): rows.append(" ".join(PackedStringArray(l.names.slice(i, i + ROW))))
+		var rows := _rows(l.names)
 		var wide := 0.
 		for r in rows: wide = maxf(wide, Kit.bold.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x)
 		var size := Vector2(wide, tall * rows.size())
