@@ -26,6 +26,7 @@ func _map(dir: String, map: String, race: String, weathers: PackedStringArray) -
 		if map.begins_with("L05") or map.begins_with("L06"): at = c.centre + o * (h + 470) + l * 330 + Vector3(0, 330, 0); to = c.centre + o * 90 # from high up: the rock or the lake is the point
 		at.y = maxf(at.y, sim.height(at.x, at.z) + 9)
 	elif map == "L07": at = mid + Vector3(-s * .50, 190, s * .30); to = mid + Vector3(0, 0, 0) # into the gorge
+	elif map == "L10": at = mid + Vector3(85, 75, 150); to = mid + Vector3(-10, 0, -20) # the ruins in their clearing
 	else:
 		at = mid + (Vector3(s * .10, s * .12, s * .46) if map == "L01" else Vector3(s * .16, s * .13, s * .56)); to = mid + Vector3(0, 8, -s * (.05 if map == "L01" else .02))
 	cam.position = at; cam.look_at(to)

@@ -8,7 +8,7 @@ export XDG_DATA_HOME="${XDG_DATA_HOME:-$(mktemp -d)}" # never the player's own s
 import() { timeout 170 tools/godot/godot --audio-driver Dummy --path game --headless --import >/dev/null 2>&1; }
 import; stamp=$(mktemp); want=0
 export all=${WEATHERS:-W01,W02,W16,W03,W09,W18,W04,W05,W19,W07,W12,W20,W15}
-for m in ${MAPS:-L01 L02 L07 L08 L09 L03 L03D L04 L05 L05D L06 L06D}; do
+for m in ${MAPS:-L01 L02 L07 L08 L09 L10 L03 L03D L04 L05 L05D L06 L06D}; do
 	case $m in L03*|L04|L05*|L06*) races="human elf necropolis" ;; *) races=human ;; esac
 	for r in $races; do echo "$m $r"; done
 done > "$stamp.jobs"

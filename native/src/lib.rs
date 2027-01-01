@@ -915,7 +915,10 @@ impl BattleSim {
         }
         let list = |v: Vec<Vec<f32>>| v.iter().map(|q| PackedFloat32Array::from(q.as_slice())).collect::<Array<PackedFloat32Array>>();
         let [bridges, caves, stands, falls] = t.wild_numbers().map(list);
-        vdict! { "strength" => &towers, "bridges" => &bridges, "caves" => &caves, "towers" => &stands, "falls" => &falls, "ground" => &PackedFloat32Array::from(t.ground_numbers().as_slice()) }
+        let forest = &t.wild.forest;
+        let paths = list(forest.paths.iter().map(|p| p.concat()).collect());
+        let [trees, ruins] = [&forest.trees, &forest.ruins].map(|v| PackedFloat32Array::from(v.concat().as_slice()));
+        vdict! { "trees" => &trees, "ruins" => &ruins, "paths" => &paths, "strength" => &towers, "bridges" => &bridges, "caves" => &caves, "towers" => &stands, "falls" => &falls, "ground" => &PackedFloat32Array::from(t.ground_numbers().as_slice()) }
     }
 
     #[func]
