@@ -38,7 +38,7 @@ pub struct Torch {
     pub team: u8,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Torches {
     pub placed: VecDeque<Torch>,

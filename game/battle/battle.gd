@@ -42,6 +42,7 @@ var _near_far := Vector2i.ZERO
 var _keep_told := false
 var focus := FocusView.new()
 var _match := {}
+var autosave: Autosave
 var _down := -1.0 # seconds since the player died
 const Commanders := preload("res://ui/pages/setup/commanders.gd")
 var _ended := false
@@ -110,6 +111,7 @@ func _ready() -> void:
 	Settings.load(); Skills.load(); _apply()
 	magic.battle = self; add_child(magic)
 	_match = sim.match_state(); record = preload("res://battle/footprint.gd").of(self)
+	if bot == null: autosave = Autosave.new(self); add_child(autosave)
 	if record:
 		add_child(record)
 		player.ordered.connect(func(order: int, men: int) -> void: record.note("order", {"order": order, "men": men}))
@@ -187,15 +189,18 @@ func _capture(on: bool) -> void:
 ## Writes the battle as it is now. `auto`: the one file that is kept on leaving.
 func save(view: Image = null, auto := false) -> String:
 	if _ended or _match.is_empty(): return ""
+	return Saves.write(about(), view if view else get_viewport().get_texture().get_image(), options, sim.save_battle(), Vector2(player.yaw, player.pitch), Saves.AUTO if auto else "")
+
+## What the list of saves tells of this battle.
+func about() -> Dictionary:
 	var pages: GDScript = load("res://ui/pages/menu.gd")
 	var name_in := func(all: Array, id: String) -> String:
 		for e: Array in all:
 			if e[0] == id: return e[1]
 		return id
 	var s := sim.player_state(1.0); var m := sim.match_state()
-	var about := {"title": name_in.call(pages.MAPS, options.map), "sides": "%s against %s, %s" % [name_in.call(pages.RACES, options.race), name_in.call(pages.RACES, options.enemy_race), name_in.call(pages.WEATHERS, options.weather).to_lower()],
+	return {"title": name_in.call(pages.MAPS, options.map), "sides": "%s against %s, %s" % [name_in.call(pages.RACES, options.race), name_in.call(pages.RACES, options.enemy_race), name_in.call(pages.WEATHERS, options.weather).to_lower()],
 		"state": "Score %d : %d,  %d and %d soldiers stand,  %d min fought%s" % [m.score.x, m.score.y, m.alive.x, m.alive.y, int(m.time / 60), ",  as " + libs[0].name_of(s.kind) if s.alive else ""]}
-	return Saves.write(about, view if view else get_viewport().get_texture().get_image(), options, sim.save_battle(), Vector2(player.yaw, player.pitch), auto)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and bot == null and is_node_ready(): save(_view if pause.visible else null, true)
@@ -207,7 +212,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			else: hud.announce("The battle could not be saved", 1)
 			return
 		if e.physical_keycode == KEY_F9:
-			var file := Saves.newest()
+			var file := Saves.newest(true)
 			if file: load_file.emit(file)
 			else: hud.announce("No saved battle yet", 1)
 			return
@@ -296,6 +301,7 @@ func _look() -> void:
 	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
 	if _match.winner >= 0 and not _ended:
 		_ended = true; _capture(false); respawn.visible = false
+		if bot == null: Saves.finished()
 		if record: record.close(["won", "lost", "draw"][_match.winner], {"by_score": _match.by_score, "mode": _match.mode, "deaths": sim.player_state(1.0).deaths, "kills": sim.player_state(1.0).kills})
 		sounds.own("flag", -3.0); hud.announce(["Victory", "Defeat", "A draw"][_match.winner], _match.winner)
 		var s := player.state

@@ -4,7 +4,7 @@ use super::*;
 /// A battle in the middle of the fight. The land is not in it: it is built again from the map and its seed.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Saved {
+pub struct Saved {
     land: u64,
     units: Vec<Unit>,
     arrows: Vec<Arrow>,
@@ -33,6 +33,12 @@ struct Saved {
     blaze: fire::Blaze,
 }
 
+impl Saved {
+    pub fn text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+}
+
 impl Sim {
     /// Tells one land from another, in case a map was changed after a battle had been saved.
     pub(super) fn land(&self) -> u64 {
@@ -45,17 +51,16 @@ impl Sim {
     }
 
     /// The whole battle as text.
-    pub fn save(&mut self) -> String {
-        let game = self.game.take();
-        let mut saved = Saved {
+    pub fn save(&self) -> String {
+        self.copy().text()
+    }
+
+    /// The battle as it stands now. Quick; turning it into text takes much longer and can be done on another thread.
+    pub fn copy(&self) -> Saved {
+        Saved {
             land: self.land(), units: self.units.clone(), arrows: self.arrows.clone(), kills: self.kills, tick: self.tick, free: self.free.clone(), corpses: self.corpses.clone(),
-            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game, player: self.player.clone(), walls: self.walls.clone(), spans: self.terrain.span_hp(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), blaze: self.blaze.clone(), torches: std::mem::take(&mut self.torches), stands: self.stands.clone(), ways: std::mem::take(&mut self.ways),
-        };
-        let text = serde_json::to_string(&saved).unwrap_or_default();
-        self.game = saved.game.take();
-        self.ways = saved.ways;
-        self.torches = saved.torches;
-        text
+            towers: self.terrain.tower_hp(), posts: self.posts.clone(), gates: self.gates.clone(), rng: self.rng, game: self.game.clone(), player: self.player.clone(), walls: self.walls.clone(), spans: self.terrain.span_hp(), ladders: self.ladders.clone(), engines: self.engines.clone(), stones: self.stones.clone(), magic: self.magic.clone(), places: self.places.clone(), blaze: self.blaze.clone(), torches: self.torches.clone(), stands: self.stands.clone(), ways: self.ways.clone(),
+        }
     }
 
     /// Goes on with a saved battle, instead of `start`. `flags` are the places of the flags on this land. False if the text is damaged.

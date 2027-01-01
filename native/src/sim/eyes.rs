@@ -85,6 +85,13 @@ pub struct Way {
     rx: Option<Mutex<Receiver<Vec<Flow>>>>,
 }
 
+/// For saving: what is searched again after loading is left out, as in the file.
+impl Clone for Way {
+    fn clone(&self) -> Self {
+        Way { flow: vec![], rx: None, ..*self }
+    }
+}
+
 #[cfg(test)]
 impl Way {
     pub fn due(&self) -> u32 { self.due }

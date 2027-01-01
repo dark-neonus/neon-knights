@@ -64,7 +64,9 @@ func run(main: Node, folder: String) -> void:
 	await _press(KEY_R); await _wait(2.5); _check("R kills and the respawn page opens", b.respawn.visible); await _shot("respawn")
 	await _click("Elven Archer"); await _click(b.respawn.go.caption, b.respawn.go); await _wait(5.0)
 	_check("back as an archer", b.player.state.get("alive", false) and b.player.state.get("kind", -1) == 2); await _shot("again")
+	await _autosaves(b)
 	b.sim.end_match(0); await _wait(4.5)
+	_check("no way back into a battle that is over", not Saves.newest().begins_with("slot_")); for s in Saves.list(): if s.slot: Saves.remove(s.file)
 	_check("results open", not _main._scene is Battle); await _shot("results")
 	await _click("Fight again"); await _wait(4.0); _check("fight again starts a battle", _main._scene is Battle)
 	await _press(KEY_ESCAPE); await _wait(.5); await _click("Leave the battle"); await _wait(1.0)
@@ -76,6 +78,22 @@ func run(main: Node, folder: String) -> void:
 	_check("a save can be deleted", Saves.list().size() == 3)
 	for s in Saves.list(): Saves.remove(s.file)
 	_end()
+
+## Twelve battles saved by themselves leave ten files, the newest of them can be gone on with, and F5's own save is not touched.
+func _autosaves(b: Battle) -> void:
+	var before := Saves.list().size(); var own := Saves.newest(true); var slow := 0
+	_check("a battle is saved by itself every three minutes", Settings.autosave == 180 and b.autosave != null)
+	Settings.autosave = 1; await _wait(1.5); Settings.autosave = 180 # the clock starts the first
+	for i in 12:
+		while b.autosave._busy: await get_tree().process_frame
+		var t := Time.get_ticks_usec(); b.autosave.start(); slow = maxi(slow, Time.get_ticks_usec() - t)
+	while b.autosave._busy: await get_tree().process_frame
+	var all := Saves.list(); var slots := all.filter(func(s: Dictionary) -> bool: return s.slot)
+	_check("the last ten are kept", slots.size() == Saves.SLOTS and all.size() == before + Saves.SLOTS)
+	_check("with a picture each", slots.all(func(s: Dictionary) -> bool: return s.has("picture")))
+	_check("the newest save is one of them, the newest own one is the same", Saves.newest().begins_with("slot_") and Saves.newest(true) == own)
+	_check("it can be read", Saves.read(Saves.newest()).saved.sim.size() > 1000)
+	print("flow: the game waits at most %.1f ms for a battle saved by itself" % (slow / 1000.0))
 
 ## The gallery: one unit with a movement, one building, one sound, and back. With `all` also the other kinds of model.
 func _gallery(all: bool) -> void:

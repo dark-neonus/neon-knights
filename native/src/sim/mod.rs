@@ -451,6 +451,13 @@ pub struct Flag {
     flow: Flow,
 }
 
+/// For saving: the way to it, which is large, is left out as in the file.
+impl Clone for Flag {
+    fn clone(&self) -> Self {
+        Flag { flow: Flow::default(), ..*self }
+    }
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Gate {
@@ -460,7 +467,7 @@ pub struct Gate {
     pub open: bool,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Squad {
     team: u8,
@@ -545,7 +552,7 @@ const STORM: u8 = 2;
 const MUSTER: f32 = 46.0;
 
 /// Conquest: flags give points, the dead return from a shared pool.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Match {
     /// Number of the fallen of both sides, and since which tick nobody has fallen.

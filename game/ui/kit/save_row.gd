@@ -51,4 +51,5 @@ func _draw() -> void:
 	Kit.carved(self, Kit.bold, Vector2(x, 74), about.get("sides", ""), 23, skin.light)
 	Kit.carved(self, Kit.body, Vector2(x, 104), about.get("state", ""), 23, skin.light)
 	Kit.carved(self, Kit.bold, Vector2(size.x - 26, 42), when(about.at), 23, skin.accent, Kit.RIGHT)
+	if about.get("slot", false): Kit.carved(self, Kit.body, Vector2(size.x - 26, 74), "Saved by itself", 21, skin.light, Kit.RIGHT)
 	if about.get("auto", false): Kit.carved(self, Kit.body, Vector2(size.x - 26, 74), "Saved on leaving", 21, skin.light, Kit.RIGHT)

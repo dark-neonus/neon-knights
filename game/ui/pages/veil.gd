@@ -117,22 +117,23 @@ func _settings(at: Vector2, back: Callable) -> void:
 	var sheet := _board(Rect2(at, Vector2(900, 860)))
 	sheet.write("Settings", Vector2(80, 48), 46, Kit.title)
 	var rows := [["sensitivity", "Mouse speed", .05], ["fov", "Field of view", 1.], ["master", "All sound", .01], ["music", "Music", .01],
-		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Impact", .01]]
-	var y := 112.
+		["effects", "Battle sounds", .01], ["voices", "Voices", .01], ["shake", "Impact", .01], ["autosave", "Save by itself", 30.]]
+	var y := 106.
 	var first: Control
 	for r: Array in rows:
 		sheet.write(r[1], Vector2(80, y), 27, Kit.bold)
 		var lim: Array = Cfg.LIMITS[r[0]]
 		var s := _rail(Rect2(330, y - 4, 390, 44), lim[0], lim[1], r[2], Cfg.read(r[0]), sheet)
 		var shown: Label = sheet.write("", Vector2(740, y), 27, Kit.bold)
-		var show_value := func(v: float) -> void: shown.text = "%.2f" % v if r[0] == "sensitivity" else "%d°" % v if r[0] == "fov" else "%d%%" % roundi(v * 100.)
+		var show_value := func(v: float) -> void: shown.text = "%.2f" % v if r[0] == "sensitivity" else "%d°" % v if r[0] == "fov" else ("Never" if v < 1. else "30 s" if v < 60. else "%d min" % int(v / 60.) if int(v) % 60 == 0 else "%.1f min" % (v / 60.)) if r[0] == "autosave" else "%d%%" % roundi(v * 100.)
 		show_value.call(s.value)
 		s.value_changed.connect(func(v: float) -> void:
 			Cfg.write(r[0], v)
 			show_value.call(v)
 			Cfg.apply())
+		if r[0] == "autosave": s.tooltip_text = "How often a battle is saved without your doing. The last ten are kept. Far left: never"
 		if not first: first = s
-		y += 40.
+		y += 36.
 	sheet.write("Enemy", Vector2(80, y + 10), 27, Kit.bold)
 	var foes := ButtonGroup.new()
 	for q in 5:

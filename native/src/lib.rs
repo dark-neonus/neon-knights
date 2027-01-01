@@ -33,6 +33,7 @@ struct BattleSim {
     flags: Vec<(f32, f32)>,
     owners: Vec<u8>,
     shapes: std::collections::HashMap<String, Vec<[f32; 3]>>,
+    saving: Option<std::sync::mpsc::Receiver<String>>,
 }
 
 #[godot_api]
@@ -441,6 +442,23 @@ impl BattleSim {
     #[func]
     fn save_battle(&mut self) -> PackedByteArray {
         self.sim.as_mut().map_or(PackedByteArray::new(), |s| PackedByteArray::from(s.save().into_bytes()))
+    }
+
+    /// Copies the battle; another thread turns the copy into what `save_battle` gives, for `take_save`.
+    #[func]
+    fn begin_save(&mut self) {
+        let Some(copy) = self.sim.as_ref().map(|s| s.copy()) else { return };
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(copy.text()));
+        self.saving = Some(rx);
+    }
+
+    /// What `begin_save` began, once; empty as long as it is not ready.
+    #[func]
+    fn take_save(&mut self) -> PackedByteArray {
+        let Some(text) = self.saving.as_ref().and_then(|rx| rx.try_recv().ok()) else { return PackedByteArray::new() };
+        self.saving = None;
+        PackedByteArray::from(text.into_bytes())
     }
 
     /// Goes on with a saved battle. Call instead of `start`, after `set_races` and all obstacles.
