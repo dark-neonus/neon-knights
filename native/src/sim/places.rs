@@ -111,6 +111,11 @@ impl Sim {
         for (k, p) in all.iter_mut().filter(|p| p.kind == RELIC).enumerate() {
             p.boon = ((luck % 5 + k * (1 + luck / 5 % 4)) % 5) as u8;
         }
+        // No trees stand on them in a forest.
+        if !self.terrain.wild.forest.trees.is_empty() {
+            let open: Vec<[f32; 3]> = all.iter().map(|p| [p.pos[0], p.pos[2], p.radius + 5.0]).collect();
+            Arc::make_mut(&mut self.terrain).clear_wood(&open);
+        }
         self.places = all;
     }
 
@@ -215,7 +220,7 @@ fn aside(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
 #[cfg(test)]
 #[test]
 fn every_land_has_fair_places_that_can_be_taken() {
-    for id in ["L01", "L02", "L03", "L03D", "L04"] {
+    for id in ["L01", "L02", "L03", "L03D", "L04", "L10"] {
         let m = crate::land::world::Map::load(id, 7);
         let mut s = Sim::new(m.terrain, m.bases);
         s.hold(&m.owners);

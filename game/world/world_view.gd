@@ -82,6 +82,7 @@ const LANDS := {
 	"L07": {grass_low = Color(.058, .068, .040), grass_high = Color(.110, .112, .060), grass_dry = Color(.220, .175, .095), earth_low = Color(.105, .076, .058), earth_high = Color(.250, .180, .130), rock_low = Color(.085, .070, .068), rock_high = Color(.300, .245, .215)},
 	"L08": {grass_low = Color(.030, .052, .034), grass_high = Color(.074, .100, .048), grass_dry = Color(.160, .148, .074), earth_low = Color(.048, .040, .032), earth_high = Color(.120, .100, .072)},
 	"L09": {grass_low = Color(.105, .112, .032), grass_high = Color(.215, .190, .056), grass_dry = Color(.390, .300, .105), earth_low = Color(.140, .100, .060), earth_high = Color(.310, .230, .140)},
+	"L10": {grass_low = Color(.026, .044, .022), grass_high = Color(.060, .080, .034), grass_dry = Color(.120, .110, .052), earth_low = Color(.046, .036, .026), earth_high = Color(.130, .100, .066), rock_low = Color(.070, .076, .062), rock_high = Color(.250, .255, .220)},
 }
 
 func build(sim: BattleSim, opts: Dictionary) -> void:
@@ -397,6 +398,11 @@ func _paths(h: PackedFloat32Array, places: Dictionary) -> void:
 			var at := Vector2i(x, z)
 			if _in_castle(Vector2(x + .5, z + .5) * CELL, 50) and _sim.blocked((x + .5) * CELL, (z + .5) * CELL) or up > 4.2 or lo < -1.1 or x < 3 or z < 3 or x > n - 4 or z > n - 4: g.set_point_solid(at)
 			else: g.set_point_weight_scale(at, 1.5 + up * 2.0 + (4.0 if lo < .4 else 0.0))
+	if not wild.get("paths", []).is_empty(): # the winding paths of a forest, not straight ones
+		for line: PackedFloat32Array in wild.paths:
+			for i in range(2, line.size(), 2):
+				for t in [0., .5]: _stamp(Vector2(line[i - 2], line[i - 1]).lerp(Vector2(line[i], line[i + 1]), t), FOREST_ROAD, 0)
+		return
 	var ways := [] # from, to
 	for f: Vector3 in places.flags:
 		for b: Vector3 in places.bases:
@@ -564,6 +570,7 @@ func _built(p: Vector2, floor_y: float) -> bool:
 	var w := int(_size / CELL) + 1; var q := (p / CELL).clamp(Vector2.ZERO, Vector2.ONE * (w - 1.001)); var i := Vector2i(q); var f := q - Vector2(i); var k := i.y * w + i.x
 	return absf(lerpf(lerpf(heights[k], heights[k + 1], f.x), lerpf(heights[k + w], heights[k + w + 1], f.x), f.y) - floor_y) > .6
 
+const FOREST_ROAD := 3.6 # half width of a path in a forest
 const WOODS := {"L05": .35, "L06": .6, "L07": .2, "L08": .45, "L09": .02} # how much of the usual wood grows there
 
 func _plants(places: Dictionary) -> void:
@@ -578,6 +585,8 @@ func _plants(places: Dictionary) -> void:
 	var gap := 4.9 if _size < 700 else (7.0 if _size < 1500 else 9.0)
 	var mid := Vector2.ONE * _size / 2
 	var n := int(_size / gap)
+	if not wild.get("trees", PackedFloat32Array()).is_empty(): # a forest has its own places for all of it
+		Forest.plant(self, _sim, put); Forest.ruins(self, _sim); n = 0
 	for iz in n:
 		for ix in n:
 			var p := Vector2(ix + rng.randf(), iz + rng.randf()) * gap
@@ -731,8 +740,8 @@ func _scatter(id: String, all: Array, far := false, crown := false) -> void:
 					var s := n.duplicate() as MultiMeshInstance3D; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 					add_child(s); _shadows.append(s)
 			elif not far:
-				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else (200.0 if id == "X-P06" else (600.0 if id == DEAD else 320.0))
-				if id != "X-P09": n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else ((110.0 if wild.get("trees", []) else 200.0) if id == "X-P06" else (600.0 if id == DEAD else 320.0))
+				if id != "X-P09" and not (id == "X-P06" and wild.get("trees", [])): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON # a forest has too many bushes for shadows
 
 func _group(mesh: Mesh, all: Array, at: Vector3) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = all.size()

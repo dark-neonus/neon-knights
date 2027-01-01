@@ -7,6 +7,7 @@ uniform float glow_strength = 2.0;
 uniform float wet = 0.0;
 uniform float snow = 0.0;
 instance uniform float loose = 0.0; // broken stone in the open: the shade baked inside the building no longer holds
+uniform vec3 tint : source_color = vec3(1.0); // old stone of ruins in a forest
 instance uniform vec3 team : source_color = vec3(0.15, 0.35, 0.82);
 
 #include "res://shaders/cloud.gdshaderinc"
@@ -17,7 +18,7 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(atlas, UV);
 	float l = dot(t.rgb, vec3(0.3, 0.59, 0.11));
-	ALBEDO = mix(t.rgb, team * (0.35 + 1.5 * l), (1.0 - t.a) / 0.8) * mix(COLOR.rgb, vec3(0.92), loose);
+	ALBEDO = mix(t.rgb, team * (0.35 + 1.5 * l), (1.0 - t.a) / 0.8) * mix(COLOR.rgb, vec3(0.92), loose) * tint;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	ALBEDO *= 1.0 - 0.35 * wet;
 	ALBEDO = mix(ALBEDO, vec3(0.80, 0.85, 0.92), snow * smoothstep(0.35, 0.75, up + 0.25 * l) * COLOR.g);
