@@ -13,12 +13,12 @@ case "$*" in
 		if [ "$ALONE" ]; then
 			exec 9> "$locks/.turn.lock" 8> "$locks/.film.lock"
 			flock 9; flock 8
-			exec nice -n 5 timeout ${LIMIT:-170} "$@"
+			exec "$here/capped.sh" nice -n 5 timeout ${LIMIT:-170} "$@"
 		fi
 		while :; do
 			for lane in .film.lock .turn.lock; do
 				exec 9> "$locks/$lane"
-				flock -n 9 && exec nice -n 10 timeout ${LIMIT:-170} "$@"
+				flock -n 9 && exec "$here/capped.sh" nice -n 10 timeout ${LIMIT:-170} "$@"
 			done
 			sleep .5
 		done;;
@@ -28,7 +28,7 @@ flock 8
 while :; do
 	for lane in 1 2 3; do
 		exec 9> "$locks/.build.$lane.lock"
-		flock -n 9 && exec nice -n 10 timeout ${LIMIT:-170} "$@"
+		flock -n 9 && exec "$here/capped.sh" nice -n 10 timeout ${LIMIT:-170} "$@"
 	done
 	sleep 1
 done

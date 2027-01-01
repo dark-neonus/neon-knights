@@ -14,7 +14,9 @@ var _from := Vector3.ZERO
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() > 0: _men = int(args[0])
+	if args.size() > 0:
+		if not args[0].is_valid_int() or int(args[0]) < 2 or int(args[0]) > 12000: push_error("The first argument is the number of men, 2 to 12000, not: " + args[0]); get_tree().quit(2); return
+		_men = int(args[0])
 	if args.size() > 1: _folder = args[1]
 	for a: String in args.slice(2): var v := a.get_slice("=", 1); _more[a.get_slice("=", 0)] = int(v) if v.is_valid_int() else v
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
