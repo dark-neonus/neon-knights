@@ -126,6 +126,10 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	_id = opts.get("weather", "W01"); set_weather(_id)
 	if opts.get("classic", false): set_classic(true)
 
+signal struck # lightning, seen just now
+## The look of this hour.
+func look() -> Dictionary: return _lit if _lit else _now
+
 ## Is the sun down, by the hour of the day?
 func is_night() -> bool: return WeatherPresets.night_at(hour) > .5
 
@@ -315,7 +319,7 @@ func _process(dt: float) -> void:
 	_bolt -= dt
 	var f := 0.0
 	if _bolt < 0: f = maxf(0, sin(_bolt * 34.0)) * (1.0 + _bolt / .45)
-	if _bolt < -.45: _bolt = randf_range(9, 24)
+	if _bolt < -.45: _bolt = randf_range(9, 24); struck.emit()
 	var far: bool = _to.get("far", false) # a storm on the horizon lights the whole land
 	sun.light_energy = _sun_energy + (3.2 if far else 2.2) * f
 	_env.background_energy_multiplier = 1.0 + (1.6 * f if far else 0.0)
@@ -629,11 +633,13 @@ func _plants(places: Dictionary) -> void:
 	_far_woods(rng, woods)
 
 ## The trunk and crown of a plant for the arrows, where they are drawn.
-func _cover(id: String, t: Transform3D) -> void:
+func _cover(id: String, t: Transform3D, only_leaves := false) -> void:
 	if not _sim.has_method("add_cover"): return
 	if not _shapes.has(id): _shapes[id] = _shape_of(id)
 	var size := t.basis.get_scale().x
-	for s: Array in _shapes[id]: _sim.add_cover(t * (s[0] as Vector3), s[1] * size, s[2] * size, s[3])
+	for s: Array in _shapes[id]:
+		if only_leaves and not s[3]: continue
+		_sim.add_cover(t * (s[0] as Vector3), s[1] * size, s[2] * size, s[3])
 
 ## Rounds of a plant in its own measure: [middle, radius, half height, is it leaves]. The trunk is cut at three heights, a little inside the leaves' box.
 func _shape_of(id: String) -> Array:
@@ -759,6 +765,7 @@ func _castle(_places: Dictionary) -> void:
 	_crowns(rng)
 	for p: Dictionary in _sim.castle_pieces():
 		var turn := Basis(Vector3.UP, deg_to_rad(p.yaw))
+		if p.id == "B17" and _keeps[p.castle].race == 2: _cover(DEAD, Transform3D(turn * Basis.from_scale(p.scale), p.pos))
 		if p.id in ["B11", "B12", "B18", "B20"]: _stamp(Vector2(p.pos.x, p.pos.z), 5.5, 3, .55)
 		if p.gate >= 0: # fires on both sides of every gate
 			for s in [-1, 1]:
@@ -779,6 +786,7 @@ func _crowns(rng: RandomNumberGenerator) -> void:
 			if not put.has(id): put[id] = []
 			var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-.25, .25))
 			put[id].append(Transform3D(b.scaled(Vector3(s, s * .8, s)), t * Vector3(tip[0], tip[1], tip[2]) - Vector3(0, s * 3.2, 0)))
+			_cover(id, put[id][-1], true)
 	for id in put: _scatter(id, put[id], false, true)
 
 ## Low mist of a colour around a castle, or lights in the air (smoke 0), in one draw call.

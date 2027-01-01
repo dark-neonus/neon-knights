@@ -94,6 +94,7 @@ func _ready() -> void:
 	player.sim = sim; player.hands.race = options.race; add_child(player)
 	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); torches.races = engines.races; add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
 	if world is WorldView:
+		add_child(WeatherSound.new(world))
 		for n: Node3D in sites.tents: world.strikable(n)
 	player.stepped.connect(func(): sounds.own("hoof" if player.state.horse else "plate" if player.state.kind in [1, 4, 5, 6, 11, 17] else "step", -15.0))
 	player.taken.connect(func(): sounds.own("draw", -12.0))

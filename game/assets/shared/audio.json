@@ -4003,5 +4003,45 @@
   "seconds": 148.09,
   "units": [],
   "source": "Own composition, LMMS project assets_src/audio/lmms; instruments: VSCO 2 Community Edition (CC0)"
+ },
+ "X-F110": {
+  "name": "Wind",
+  "kind": "Weather",
+  "file": "X-F110.ogg",
+  "seconds": 17.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F111": {
+  "name": "Sand in the wind",
+  "kind": "Weather",
+  "file": "X-F111.ogg",
+  "seconds": 13.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F112": {
+  "name": "Rain",
+  "kind": "Weather",
+  "file": "X-F112.ogg",
+  "seconds": 11.0,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F113": {
+  "name": "Thunder 1",
+  "kind": "Weather",
+  "file": "X-F113.ogg",
+  "seconds": 9.72,
+  "units": [],
+  "source": "Generated"
+ },
+ "X-F114": {
+  "name": "Thunder 2",
+  "kind": "Weather",
+  "file": "X-F114.ogg",
+  "seconds": 9.72,
+  "units": [],
+  "source": "Generated"
  }
 }

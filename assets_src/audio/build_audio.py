@@ -426,6 +426,57 @@ def capture():
     return reverb(np.concatenate([brass(62, .16), brass(66, .16), brass(69, .8)]), 1.2, .3)
 
 
+# --- weather: loops without a seam, played all the time (game/battle/view/weather_sound.gd) ------------------------------------------
+def looped(f, d, over=2.0):
+    """Two channels of f(seconds) whose end runs into their beginning."""
+    n, m, out = int(d * SR), int(over * SR), []
+    for _ in range(2):
+        x, k = f(d + over), np.linspace(0, 1, m)
+        x[:m] = x[:m] * np.sqrt(k) + x[n:n + m] * np.sqrt(1 - k)
+        out.append(x[:n])
+    return np.stack(out, 1)
+
+
+def slow(d, hz_, lo=0.0):
+    """A curve that wanders between lo and 1."""
+    x = filt(noise(d), None, hz_, 3)
+    x = (x - x.min()) / (x.max() - x.min())
+    return lo + (1 - lo) * x
+
+
+def air(d):
+    """Wind over open land: a low roar that swells, and a hollow whistle on the strongest gusts."""
+    g = slow(d, .35, .25)
+    return filt(noise(d), 60, 420, 2) * g + .5 * filt(noise(d), 380, 900, 2, [(620, 3, .18)]) * g ** 3
+
+
+def sand(d):
+    """Grains that hiss past the ears in waves, and tick on iron."""
+    g = slow(d, .8, .2)
+    x = .55 * filt(noise(d), 2600, 9000, 2) * g ** 1.6 + .8 * filt(noise(d), 90, 500, 2) * slow(d, .4, .4)
+    ticks = np.zeros(len(x))
+    at = rng.integers(0, len(x) - 400, int(d * 55))
+    for i in at: ticks[i:i + 160] += rng.uniform(.1, 1) ** 2 * np.exp(-np.arange(160) / 22) * rng.standard_normal(160)
+    return x + .5 * filt(ticks, 3000) * g
+
+
+def rain(d):
+    """Steady rain on grass with single drops near by."""
+    x = .5 * filt(noise(d), 900, 7000, 1) * slow(d, .3, .8) + .25 * filt(noise(d), 200, 900, 1)
+    for i in rng.integers(0, len(x) - 900, int(d * 34)):
+        f = rng.uniform(900, 2600); t = np.arange(900) / SR
+        x[i:i + 900] += rng.uniform(.15, 1.1) * np.sin(2 * np.pi * f * t * (1 + 6 * t)) * np.exp(-t * 260)
+    return x
+
+
+def thunder(k):
+    """A crack and the long roll after it, from far off."""
+    d = 6.5; t = T(d)
+    roll = filt(noise(d), 25, 170, 2) * slow(d, 2.2, .1) * np.exp(-t * .62) * np.minimum(t / (.05 + .5 * (k > 0)), 1)
+    crack = filt(noise(d), 150, 1600, 1) * np.exp(-t * (7 if k == 0 else 3)) * (.35 if k == 0 else .05)
+    return reverb(2.4 * roll + crack, 3.2, .4, 900)
+
+
 # --- catalogue: id -> (name, kind, function, units that use it) --------------------------------------------------------------
 ALL = ["H-U01", "H-U02", "H-U03", "H-U05"]
 CAT = {
@@ -435,6 +486,8 @@ CAT = {
     "E-F01": ("Elven horn", "Effects", horn_elf, []), "N-F01": ("Horn of the dead", "Effects", horn_dead, []), "X-F90": ("Ghost horse", "Effects", neigh, []),
     **{f"X-F{91 + k}": (f"Hoof {k + 1}", "Effects", (hoof, k), []) for k in range(4)}, **{f"E-F{11 + k}": (f"Bark hit {k + 1}", "Effects", (bark, k), []) for k in range(3)}, **{f"N-F{11 + k}": (f"Bone hit {k + 1}", "Effects", (bones, k), []) for k in range(3)},
     "X-F20": ("Battle horn", "Effects", horn, []), "X-F21": ("Flag captured", "Effects", capture, []), "X-F22": ("Interface click", "Effects", ui, []),
+    "X-F110": ("Wind", "Weather", (looped, air, 17.0), []), "X-F111": ("Sand in the wind", "Weather", (looped, sand, 13.0), []), "X-F112": ("Rain", "Weather", (looped, rain, 11.0), []),
+    "X-F113": ("Thunder 1", "Weather", (thunder, 0), []), "X-F114": ("Thunder 2", "Weather", (thunder, 1), []),
 }
 
 
@@ -445,10 +498,13 @@ def make(job):
     name, kind, fn, units = CAT[i]
     x = fn[0](*fn[1:]) if isinstance(fn, tuple) else fn()
     x = np.nan_to_num(x if x.ndim == 2 else np.stack([x, x], 1))
-    if kind != "Music":
+    if kind == "Weather":
+        x *= .09 / np.sqrt((x ** 2).mean()) if "Thunder" not in name else .8 / np.abs(x).max()
+        x = np.tanh(x)
+    elif kind != "Music":
         loud = np.abs(x).max(1) > np.abs(x).max() * .003
         x = x[:len(x) - loud[::-1].argmax()]
-    x = sound.level(x[:, 0]) if kind != "Music" else x * 10 ** ((sound.MUSIC_LUFS - sound.lufs(x)) / 20)
+    x = x if kind == "Weather" else sound.level(x[:, 0]) if kind != "Music" else x * 10 ** ((sound.MUSIC_LUFS - sound.lufs(x)) / 20)
     sound.write(x, place(i, "ogg", out))
     return i, {"name": name, "kind": kind, "file": i + ".ogg", "seconds": round(len(x) / SR, 2), "units": units, "source": "Generated"}
 
@@ -460,5 +516,5 @@ if __name__ == "__main__":
     meta = json.load(open(f)) if os.path.exists(f) else {}
     with ProcessPoolExecutor(6) as ex:
         meta.update(ex.map(make, [(i, out) for i in CAT if i.startswith(tuple(pre.split(",")))]))
-    json.dump({k: v for k, v in meta.items() if k in CAT or not v["source"] == "Generated"}, open(f, "w"), indent=1)
+    json.dump(meta, open(f, "w"), indent=1)
     print(len(meta), "sounds,", sum(m["seconds"] for m in meta.values()), "seconds")

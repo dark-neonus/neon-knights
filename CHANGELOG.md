@@ -8,6 +8,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Look at the enemy's king, lich or other hero and give the order to shoot (9): all archers near you shoot at him for 25 seconds, and groups too far away come into reach.
 - Choose who leads each side: five commanders with their own ways of fighting, what they can do, and how often each of them beat the others (Battle, beside the armies). Each has his own banner in the way of every people, and his crest flies on the flags of his side and on the backs of its captains.
 - Battles are saved by themselves every three minutes, without a pause in the game; the last ten are kept. How often, from 30 seconds to 10 minutes or never, is set in the settings. After a crash "Continue" goes on from the last of them. F9 still loads your own newest save.
+- The weather is heard: wind as strong as the clouds are fast, rain, the hiss of a sandstorm, and thunder some seconds after the lightning.
 - How to play: a page that explains the bar above, how to win and what is worth a detour (main menu and pause). Every battle opens with a line that says how to win it.
 - Battles can be recorded for study: the land, the men, what the hero did (Settings, off by default; docs/FOOTPRINTS.md).
 - Everything in a castle can be broken: side walls, gatehouses, towers and the bridges on the fields. A bridge falls span by span, and whoever stands on it dies.
@@ -29,6 +30,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ### Changed
 - In castles the fire mages stand on the magic towers, the archers on the walls.
 - In your own hands every mage and summoner holds the staff of his kind, kings and queens their own blade, and all weapons have the colours of the soldiers' weapons.
+- The crowns of the elves' giant trees and the dead trees in the castles of the undead stop arrows.
 - Clouds are seen to move, and change their shapes as they pass.
 - Groups you call to follow or charge go over the bridge instead of straight through the river.
 - In a wall of shields the pikemen close up in the middle, the others stand at its ends.
