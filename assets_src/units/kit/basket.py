@@ -13,6 +13,9 @@ def baskets(K, b, w, floor, bar, rope, rich=2):
         at = lambda px, py, pz: np.array((s * px, py, pz))
         root, bend, end = at(deck_x, deck_y, deck_z), at(deck_x + .07, deck_y + .16, z), at(x, top, z)
         tube = lambda a, c, t, m: K.tube([a, c], t, m, n, w=w, caps=(False, False))
+        if K.lod == 2 and rich == 1:  # far away: one box on one rope
+            ps += [tube(root, end, .020, bar), tube(end, at(x, rim, z), .008, rope), slab(K, w, *sorted((s * (x - r), s * (x + r))), y - .016, rim, z - r, z + r, floor)]
+            continue
         # the boom: forward along the shell, then out between the second and third leg
         ps += [tube(root, bend, .022, bar), tube(bend, end, .016, bar)]
         corners = [(x + i * r, z + j * r) for i in (-1, 1) for j in (-1, 1)]

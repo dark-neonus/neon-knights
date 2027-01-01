@@ -9,7 +9,7 @@ tags:
 - combat
 - units
 created: "2026-12-28T13:31:58.686603+02:00"
-updated: "2026-12-28T13:31:58.686603+02:00"
+updated: "2027-01-01T18:46:03.916260+02:00"
 links:
   jira: []
   mr: []
@@ -29,3 +29,4 @@ Seen with the pikemen shield wall. Open on 2026-12-28; round 12 runs now, check 
 
 ## Log
 - 2026-12-28T13:31:58.686648+02:00 [created] Shield walls have gaps at their ends
+- 2027-01-01T18:46:03.916331+02:00 [note] 2027-01-01: pikemen now stand in the middle of the wall, others at both ends.

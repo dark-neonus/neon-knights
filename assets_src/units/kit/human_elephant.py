@@ -8,6 +8,7 @@ from giants import around, elephant as old_elephant
 from elephant import ElephantBody
 from .core import unit
 from .beast_pack import opened
+from .basket import baskets
 from .lookout import lookout
 
 SIDES = (("l", 1), ("r", -1))
@@ -343,7 +344,7 @@ def chapel(K, b):
     kx, back, front = .28, z0 - .34, z0 - .02  # the keep
     top = y + .42
     wx = x + .045  # the middle of the side walls
-    step = K.n(.095, .17, .28)
+    step = K.n(.095, .20, .8)
     ps = []
     # The balcony: floor, a thick wooden edge and slanted beams under it.
     ps.append(box(K, -x - .09, x + .09, y - .055, y, back - .03, z1 + .09, "timber"))
@@ -383,7 +384,7 @@ def chapel(K, b):
         ps += crenels(K, (s * wx, z0 + hz + .03), (s * wx, z1), y + .125, .034, step)
     ps.append(box(K, -wx, wx, y, y + .125, z1 + .028, z1 + .062))
     ps += crenels(K, (-wx + .05, z1 + .045), (wx - .05, z1 + .045), y + .125, .034, step)
-    if K.lod < 2:  # flying buttresses and their bells
+    if K.lod < 1:  # flying buttresses and their bells
         for s in (-1, 1):
             px = s * (wx + .016)
             line = [(px, y + .50, front - .02), (px, y + .47, front + .10), (px, y + .40, z0 + hz * .62), (px, y + .30, z0 + hz * .98)]
@@ -418,7 +419,7 @@ def banners(K, b):
 
 
 def dressed(K, b, driver):
-    ps = [body(K, b)] + ears(K, b) + tusks(K, b) + mask(K, b) + opened(cloth_of(K, b, -.56, .20, .66), .85) + opened(saddle(K, b), .7) + plates(K, b) + legs(K, b) + nails(K, b) + opened(chapel(K, b)) + opened(banners(K, b))
+    ps = [body(K, b)] + ears(K, b) + tusks(K, b) + mask(K, b) + opened(cloth_of(K, b, -.56, .20, .66), .85) + opened(saddle(K, b), .7) + plates(K, b) + legs(K, b) + nails(K, b) + opened(chapel(K, b)) + baskets(K, b, "spine_03", "timber", "timber", "leather", rich=1) + opened(banners(K, b))
     if K.lod < 2:
         ps += opened([flank(K, b, s, -.34, -.02, .70, 1.10, "ramp_w") for s in (-1, 1)], .85)
     return [{**p, "keep": True} for p in ps] + b.driver(driver, K.lod)

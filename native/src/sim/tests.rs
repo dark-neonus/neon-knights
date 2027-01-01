@@ -1035,6 +1035,31 @@ fn a_group_told_to_follow_takes_the_bridge() {
     assert!(new.0 * 2 < old.0 && new.2 < 20.0);
 }
 
+/// Mages of a garrison go up their towers, bowmen stay on the walls.
+#[test]
+fn mages_stand_on_the_magic_towers() {
+    std::thread::scope(|t| {
+        for race in 0..3u32 {
+            t.spawn(move || {
+                let m = crate::land::world::Map::of("L03D", 5, [race; 2]);
+                let mut s = Sim::new(m.terrain, m.bases);
+                s.hold(&m.owners);
+                s.set_sides([race; 2], 1.0);
+                let mut own = vec![0u32; KINDS];
+                (own[0], own[2], own[8], own[9], own[12]) = (30, 60, 9, 6, 3);
+                let sides = if s.owners.first() == Some(&1) { [vec![220], own] } else { [own, vec![220]] };
+                s.start_counts(&m.flags, sides, [0, 0], 1e9);
+                for _ in 0..30 * 50 { s.step(); s.events.clear(); }
+                let posts = |mage: bool| s.terrain.works.castles[0].posts.iter().filter(|p| p.mage == mage).count();
+                let at = |mage: bool, kinds: &[u8]| s.units.iter().filter(|u| u.alive && u.post != NONE && kinds.contains(&groups::named(u.kind)) && s.terrain.works.castles[u.post as usize / 4096].posts[u.post as usize % 4096].mage == mage).count();
+                let up = s.units.iter().filter(|u| u.alive && u.post != NONE && u.deck != NONE && matches!(u.kind, 8 | 9)).count();
+                println!("race {race}: {} places for mages, {} others; mages there {}, on the walls {}, {up} of them up; bowmen on towers {}, on walls {}", posts(true), posts(false), at(true, &[8, 9]), at(false, &[8, 9]), at(true, &[2]), at(false, &[2]));
+                assert!(posts(true) < 3 || at(true, &[8]) >= 3 && at(true, &[2]) == 0);
+            });
+        }
+    });
+}
+
 /// An even number from 0 to 1 for each seed.
 fn luck_of(k: u32) -> f32 {
     (k.wrapping_mul(2_654_435_761) >> 8) as f32 / 16_777_216.0

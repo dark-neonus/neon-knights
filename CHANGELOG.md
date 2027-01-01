@@ -22,11 +22,12 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - The game runs on Windows 10 and 11 (64 bit): unpack the zip and run neon-knights.bat.
 - By night you can stick a torch into the ground (Tab), a new one every 30 seconds.
 - Torches burn in the colour of their people: orange for humans, blue for elves, green for the undead.
-- The bear of the elves carries baskets at its sides.
+- The bear of the elves and the elephant of the humans carry baskets at their sides.
 - One text file for each unit, and scripts that set up new units, objects and peoples (docs/NEW_CONTENT.md).
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
+- In castles the fire mages stand on the magic towers, the archers on the walls.
 - Clouds are seen to move, and change their shapes as they pass.
 - Groups you call to follow or charge go over the bridge instead of straight through the river.
 - In a wall of shields the pikemen close up in the middle, the others stand at its ends.

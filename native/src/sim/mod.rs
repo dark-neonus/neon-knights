@@ -1124,6 +1124,8 @@ impl Sim {
             let threat = if n > 0.0 { (at.0 / n, at.1 / n) } else { (castle.centre.0 + castle.turn.0 * 200.0, castle.centre.1 + castle.turn.1 * 200.0) };
             let far = |k: usize| (castle.posts[k].at.0 - threat.0).hypot(castle.posts[k].at.1 - threat.1);
             let shooter = |u: &Unit| u.alive && u.team == team && u.squad != NONE && u.kind != SUMMONER && DEFS[u.kind as usize].ranged;
+            // The magic towers behind the walls are for fire mages, whose spells carry that far; the others stand on the walls while there is room.
+            let strange = |k: usize, u: &Unit| if castle.posts[k].mage == (groups::named(u.kind) == FIRE_MAGE) { 0.0 } else { 70.0 };
             let all = self.units.iter().filter(|u| shooter(u)).count();
             let mut wanted = (all as f32 * share) as usize;
             if self.game.as_ref().is_some_and(|m| m.schemes.get(team as usize).is_some_and(|s| s.kind == mind::HUNT)) {
@@ -1147,9 +1149,9 @@ impl Sim {
                     let p = castle.posts[k].at;
                     let j = foe(p);
                     let d = self.units.get(j as usize).map(|t| (t.pos[0] - p.0).hypot(t.pos[2] - p.1));
-                    d.map(|d| d + 0.3 * (p.0 - u.pos[0]).hypot(p.1 - u.pos[2]) + ((k * 37 + i * 11) % 24) as f32)
+                    d.map(|d| d + strange(k, &u) + 0.3 * (p.0 - u.pos[0]).hypot(p.1 - u.pos[2]) + ((k * 37 + i * 11) % 24) as f32)
                 };
-                let best = (0..castle.posts.len()).step_by(3).filter(|k| self.posts[c][*k] == NONE && castle.posts[*k].deck != NONE && !terrain.works.decks[castle.posts[*k].deck as usize].dead)
+                let best = (0..castle.posts.len()).filter(|k| *k % 3 == 0 || castle.posts[*k].mage).filter(|k| self.posts[c][*k] == NONE && castle.posts[*k].deck != NONE && !terrain.works.decks[castle.posts[*k].deck as usize].dead)
                     .filter_map(|k| score(k).map(|s| (s, k))).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((_, k)) = best {
                     idle -= 1;
@@ -1158,7 +1160,13 @@ impl Sim {
                     (self.units[i].post, self.units[i].cooldown) = ((c * 4096 + k) as u32, 0.0);
                 }
             }
-            for i in 0..self.units.len() {
+            // Fire mages choose first, the same share of them as of the bowmen.
+            let mages: Vec<usize> = (0..self.units.len()).filter(|i| groups::named(self.units[*i].kind) == FIRE_MAGE && shooter(&self.units[*i])).collect();
+            let up = mages.iter().filter(|i| self.units[**i].post != NONE).count();
+            let first = ((mages.len() as f32 * share).ceil() as usize).saturating_sub(up);
+            let free = mages.iter().copied().filter(|i| self.units[*i].post == NONE).take(first);
+            let others = (0..self.units.len()).filter(|i| groups::named(self.units[*i].kind) != FIRE_MAGE);
+            for i in free.chain(others).collect::<Vec<_>>() {
                 let u = &self.units[i];
                 if !shooter(u) || i as u32 == self.player.id || u.mount != 0 || near(&u.pos) > castle.half + 50.0 {
                     continue;
@@ -1169,7 +1177,7 @@ impl Sim {
                 }
                 let jitter = |k: usize| (k * 37 + i * 11) % 24;
                 let best = (0..castle.posts.len()).filter(|k| self.posts[c][*k] == NONE && castle.posts[*k].deck != NONE && !terrain.works.decks[castle.posts[*k].deck as usize].dead)
-                    .map(|k| (far(k) + jitter(k) as f32 + 0.25 * (castle.posts[k].at.0 - p[0]).hypot(castle.posts[k].at.1 - p[2]), k)).min_by(|a, b| a.0.total_cmp(&b.0));
+                    .map(|k| (far(k) + strange(k, u) + jitter(k) as f32 + 0.25 * (castle.posts[k].at.0 - p[0]).hypot(castle.posts[k].at.1 - p[2]), k)).min_by(|a, b| a.0.total_cmp(&b.0));
                 let Some((_, k)) = best else { break };
                 wanted -= 1;
                 self.posts[c][k] = i as u32;
