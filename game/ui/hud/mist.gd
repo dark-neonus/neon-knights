@@ -3,7 +3,7 @@ extends RefCounted
 ## commander goes by. Ground, flags, castles and places stay readable under it; enemies there are not drawn at all.
 
 const TONE := Color(.05, .065, .10, .62)
-const STEP := 64 # of 255, ten times a second: how quickly it lifts and falls
+const STEP := 26 # of 255, ten times a second: it lifts and falls within a second
 const FINE := 4  # the plots are large; drawn finer, their edges are soft
 
 var _plots := PackedByteArray()

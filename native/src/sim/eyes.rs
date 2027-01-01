@@ -6,8 +6,8 @@ pub const PLOT: f32 = 48.0;
 pub(super) const VIEW: f32 = 170.0;
 /// Seconds an enemy out of sight is remembered, by level.
 const MEMORY: [u32; 5] = [15, 25, 40, 55, 70];
-/// Ticks for which a look counts as now; they look every second.
-const LATE: u32 = 45;
+/// Ticks for which a plot stays clear after a look. They look every second, but at the edge of sight now this way, now that: with less the fog would flicker there.
+const LATE: u32 = 120;
 /// Ticks until an ordered way is known, and most ways kept.
 const SEARCH: u32 = 45;
 const WAYS: usize = 72;
