@@ -1,6 +1,6 @@
 extends Node
 ## What each part of a picture costs: a fight frozen at one moment, seen from one place at eye height; parts are switched off one at a time (A/B/A).
-## ALONE=1 scripts/speed_bench.sh [men] [folder] [key=value ...]; only=a,b picks parts, shot=1 just saves the picture, deep=1 takes effects and the world apart, from=dx,dz,dx,dz puts the eye elsewhere, live=1 measures the running fight at the limit.
+## ALONE=1 scripts/speed_bench.sh [men] [folder] [key=value ...]; only=a,b picks parts, shot=1 just saves the picture, deep=1 takes effects and the world apart, from=dx,dz,dx,dz puts the eye elsewhere, wall=1 puts it at a castle's wall, mown=1 takes the grass away, live=1 measures the running fight at the limit.
 const SETTLE := 24 # frames thrown away after a switch
 const COUNT := 60  # frames averaged
 var _men := 4000
@@ -30,6 +30,10 @@ func _ready() -> void:
 	_battle.sim.take_events()
 	var flag: Vector3 = _battle.sim.places().flags[2]
 	var e: Vector4 = _battle.sim.thick(flag.x, flag.z); _at = Vector3(e.x, e.y, e.z)
+	if _more.has("wall"): # the eye at the foot of the last castle's front wall
+		var c: Dictionary = _battle.sim.castles()[-1]; var o := Vector3(c.front.x, 0, c.front.y); var l := Vector3(o.z, 0, -o.x)
+		_from = c.centre + o * (c.half + 14) + l * 16; _from.y = _battle.sim.height(_from.x, _from.z) + 2.2; _at = c.centre + o * c.half + l * 44; _at.y = _from.y
+	if _more.has("mown"): for g: Node3D in _battle.world._grass: g.hide()
 	if _more.has("from"): # from=dx,dz,dx,dz: eye and look counted from the first flag
 		var d := str(_more.from).split_floats(","); var o: Vector3 = _battle.sim.places().flags[0]
 		_from = Vector3(o.x + d[0], maxf(_battle.sim.height(o.x + d[0], o.z + d[1]), 0.0) + 2.2, o.z + d[1]); _at = Vector3(o.x + d[2], 0, o.z + d[3])
@@ -149,6 +153,9 @@ func _parts() -> Dictionary:
 		"lamps and torches": hide.call([b.lamps, b.torches]),
 		"particles, smoke, effects": hide.call(every.filter(func(n: Node) -> bool: return n is GPUParticles3D or n == b.effects or n == b.flames or n == b.blaze)),
 		"everything else of the world": hide.call([w]),
+		"spots under the men": hide.call([b.army.spots]), "small things round boulders": hide.call(w.litter), "dust in the air": hide.call([w._fall] if w._fall else []),
+		"earth and moss on walls": func(on: bool) -> void:
+			for m: ShaderMaterial in CastleView._mats.values(): m.set_shader_parameter("grime", float(on)),
 		"trees in the water": _mirrors.bind(every),
 		"render scale 0.5": func(on: bool) -> void: view.scaling_3d_scale = 1.0 if on else 0.5,
 	}

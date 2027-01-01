@@ -2,6 +2,7 @@ class_name CastleView extends Node3D
 ## Reference loader: places the pieces of a layout, switches their state and throws their chunks.
 static var _scenes := {}
 static var _mats := {}
+static var _ground := {} # what the foot of the walls needs to know of the land; empty: clean walls
 static var _meta := {}
 var pieces: Array[Dictionary] = []  # {id, node, state}
 var team := Color(0.15, 0.35, 0.82)
@@ -18,8 +19,19 @@ static func material(race: String) -> ShaderMaterial:
 		m.shader = load("res://shaders/building.gdshader")
 		for k in [["atlas", "atlas_"], ["bumps", "normal_"], ["glow", "glow_"]]:
 			m.set_shader_parameter(k[0], load(Assets.dir(race + "-B") + k[1] + race + ".png"))
-		_mats[race] = m
+		_mats[race] = m; _soil(race)
 	return _mats[race]
+
+## Earth and moss at the foot of all walls, by the land they stand on. Empty: none.
+static func stand_on(ground: Dictionary) -> void:
+	_ground = ground
+	for race: String in _mats: _soil(race)
+
+static func _soil(race: String) -> void:
+	var m: ShaderMaterial = _mats[race]
+	for k: String in _ground: m.set_shader_parameter(k, _ground[k])
+	m.set_shader_parameter("grime", 1.0 if _ground else 0.0); m.set_shader_parameter("green", 0.0 if race == "N" else 1.0)
+	if not _ground: m.set_shader_parameter("height_map", null); m.set_shader_parameter("noise_map", null)
 
 ## race "" keeps the layout's own race; "H", "N" or "E" rebuilds the same castle in another style.
 func load_layout(path: String, race := "") -> void:

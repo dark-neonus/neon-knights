@@ -1026,6 +1026,12 @@ impl BattleSim {
         self.crowd.set_arrows(mm);
     }
 
+    /// The dark spots under the men close by.
+    #[func]
+    fn set_spots(&mut self, mm: Gd<godot::classes::MultiMesh>) {
+        self.crowd.set_spots(mm);
+    }
+
     /// The mesh of what summoners and throwers send, `look` 1 to 4.
     #[func]
     fn set_missile(&mut self, look: i32, mm: Gd<godot::classes::MultiMesh>) {

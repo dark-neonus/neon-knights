@@ -26,12 +26,14 @@ const BASE := {
 	# 1: the preset itself is the look of its night, or of its evening (set by `by_day`); night: how much night it is (set by `at_hour`)
 	night_own = 0.0, dusk_own = 0.0, night = 0.0,
 }
+## Dust and pollen in the sunlight of dry, clear days: few, small, slow.
+const DUST := {dust = true, count = 700, box = Vector3(24, 10, 24), fall = Vector3(.35, -.05, .15), card = Vector2(.016, .016), swirl = .45, mixed = 1.0, colour = Color(1.25, 1.10, .80, .55)}
 const WEATHER := {
 	# Sunny: bright, warm, colourful.
 	"W01": {sun = Color(1, .77, .49), sun_energy = 2.35, sun_height = 29.0, ambient = .40, zenith = Color(.075, .19, .40), horizon = Color(.66, .64, .58),
 		cover = .72, crisp = .11, cloud_light = Color(1.35, 1.22, 1.04), cloud_dark = Color(.36, .42, .52), glow = Color(1.1, .72, .36), disc = Color(1.8, 1.4, .9, .8),
 		fog = Color("8fa6bd"), air = Vector2(.0019, 50), most = .62, fog_sky = .30, sun_fog = Color(.23, .145, .065), mist = Vector2(.0035, 7), mist_noise = .8,
-		saturation = .88, contrast = 1.14, vignette = .20, cool = Color(.93, .98, 1.09), warm = Color(1.06, 1.0, .92), tips = .8, sparkle = 1.0, shade = .50, smoke = .16},
+		saturation = .88, contrast = 1.14, vignette = .20, cool = Color(.93, .98, 1.09), warm = Color(1.06, 1.0, .92), tips = .8, sparkle = 1.0, shade = .50, smoke = .16, fall = DUST},
 	# Gloomy: mist in front of the hills, campfires visible.
 	"W02": {wind = 3.0, sight = 0.8, sun = Color(.90, .88, .84), sun_energy = .80, sun_height = 40.0, ambient = .72, zenith = Color(.235, .265, .30), horizon = Color(.46, .48, .49),
 		cloud_light = Color(.66, .67, .66), cloud_dark = Color(.16, .18, .205), cover = .95, crisp = .16, glow = Color(.10, .10, .09), shade = .12,
@@ -116,12 +118,12 @@ const WEATHER := {
 	# Racing clouds: a bright day, a strong wind, shadows that run over the land.
 	"W16": {sun = Color(1, .86, .66), sun_energy = 2.15, ambient = .50, zenith = Color(.06, .21, .50), horizon = Color(.52, .66, .76),
 		cover = .66, crisp = .05, cloud_light = Color(1.30, 1.30, 1.30), cloud_dark = Color(.25, .32, .46), glow = Color(.8, .62, .40), disc = Color(1.9, 1.6, 1.1, .9),
-		fog = Color("9fbad6"), air = Vector2(.0010, 60), most = .30, gust = .5, wind = 26.0, patch = .5, dusk = 1.0, saturation = .96, vignette = .12, tips = .6},
+		fog = Color("9fbad6"), air = Vector2(.0010, 60), most = .30, gust = .5, wind = 26.0, patch = .5, dusk = 1.0, saturation = .96, vignette = .12, tips = .6, fall = DUST},
 	# Far storm: dry here, a black wall on the horizon, lightning lights the land.
 	"W17": {sight = 0.85, sun = Color(1, .84, .62), sun_energy = 1.05, ambient = .60, zenith = Color(.10, .17, .30), horizon = Color(.13, .15, .21),
 		cloud_light = Color(.62, .60, .60), cloud_dark = Color(.035, .045, .075), cover = .80, crisp = .14, glow = Color(.30, .24, .20),
 		fog = Color("495166"), air = Vector2(.0026, 60), most = .60, fog_sky = .35, mist = Vector2(.004, 5), mist_noise = .5, wind = 11.0, patch = .55, dusk = .45,
-		saturation = .72, contrast = 1.16, vignette = .28, lamps = .4, halo = .5, storm = true, far = true},
+		saturation = .72, contrast = 1.16, vignette = .28, lamps = .4, halo = .5, storm = true, far = true, fall = DUST},
 	# Morning fog: thick before the sun is high, gone by noon.
 	"W18": {sight = 0.14, sun = Color(1, .90, .74), sun_energy = 1.3, ambient = .66, zenith = Color(.19, .28, .46), horizon = Color(.62, .64, .66),
 		cover = .42, cloud_light = Color(.95, .93, .90), cloud_dark = Color(.42, .46, .54), glow = Color(.5, .34, .20),

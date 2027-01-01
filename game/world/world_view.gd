@@ -22,6 +22,7 @@ var _shadows: Array[MultiMeshInstance3D] = []
 var _grass: Array[MultiMeshInstance3D] = []
 var _water: MeshInstance3D
 var _fall: MultiMeshInstance3D
+var litter: Array[Node3D] = [] # small stones and plants round the boulders
 var _sun_energy := 1.0
 var _bolt := 8.0
 var _rock: ShaderMaterial
@@ -105,6 +106,10 @@ func build(sim: BattleSim, opts: Dictionary) -> void:
 	var facts := Image.create_from_data(w, w, false, Image.FORMAT_RGBAF, (wild.ground as PackedFloat32Array).to_byte_array()); facts.convert(Image.FORMAT_RGBAH)
 	_maps.ground_map = ImageTexture.create_from_image(facts)
 	_maps.height_map = ImageTexture.create_from_image(Image.create_from_data(w, w, false, Image.FORMAT_RF, h.to_byte_array()))
+	var land: Dictionary = LANDS.get(String(opts.get("map", "L01")).left(3), {}); var foot := {height_map = _maps.height_map, noise_map = _maps.noise_map, map_size = _size}
+	for k: Array in [["soil", "earth_low", Color(.110, .074, .044)], ["moss", "grass_low", Color(.060, .098, .026)]]:
+		var c: Color = land.get(k[1], k[2]); foot[k[0]] = Vector3(c.r, c.g, c.b)
+	CastleView.stand_on(foot)
 	_paths(h, places)
 	for k: Dictionary in _keeps: # bare ground in the streets of men
 		if k.race != 0: continue
@@ -200,7 +205,8 @@ func set_mud(k: float) -> void:
 	for m in _ground: m.set_shader_parameter("mud", k)
 
 ## No clouds over the menu and the gallery, which share the shaders.
-func _exit_tree() -> void: RenderingServer.global_shader_parameter_set("world_clouds", Vector4(0, 0, .001, 0))
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("world_clouds", Vector4(0, 0, .001, 0)); CastleView.stand_on({})
 
 ## Changes the weather, within `blend_time` seconds if the world is already on show.
 func set_weather(id: String) -> void:
@@ -278,6 +284,7 @@ func _look(w: Dictionary, lights := false) -> void:
 	_share(air, mist, fog, above)
 	if _fall and _to.has("fall"): # flakes and drops have no light of their own
 		var c: Color = _to.fall.colour; var k := lerpf(1.0, .35, w.night * (1.0 - w.night_own))
+		if _to.fall.get("dust", false): c.a *= 1.0 - clampf(w.night * 1.5, 0.0, 1.0) # seen only in the light of the day
 		if _to.get("own", {}).has("fall"): c = c.lerp(_to.own.fall.colour, w.night) # the night look's own flakes and drops
 		_fall.material_override.set_shader_parameter("colour", Color(c.r * k, c.g * k, c.b * k, c.a))
 	_halo.set_shader_parameter("strength", w.halo); _smoke.set_shader_parameter("strength", w.smoke)
@@ -640,7 +647,27 @@ func _plants(places: Dictionary) -> void:
 				if what in ["X-P01", "X-P02", "X-P03", "X-P04"]: _stamp(q, 2.6 * size, 3, .95)
 				elif solid > .5: _stamp(q, 1.5 * solid, 3, .7)
 	for kind in put: _scatter(kind, put[kind])
+	_litter(put)
 	_far_woods(rng, woods)
+
+## Broken stones and low plants in the lee of every boulder, to look at only: nobody stumbles over them.
+func _litter(put: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 23
+	var bits := {"X-P08": [], "X-P09": []}
+	for id: String in ["X-P07", "X-P08"]:
+		for t: Transform3D in put.get(id, []):
+			var size := t.basis.get_scale().x
+			if size < .55: continue
+			var lee := rng.randf() * TAU # most of it lies on one side
+			for i in rng.randi_range(3, 7):
+				var stone := i < 4; var a := lee + rng.randfn(0.0, .8); var far := size * rng.randf_range(1.3, 1.7) + absf(rng.randfn(0.0, .9))
+				var p := Vector2(t.origin.x + cos(a) * far, t.origin.z + sin(a) * far)
+				if p.x < 2 or p.y < 2 or p.x > _size - 2 or p.y > _size - 2: continue
+				var y := _sim.height(p.x, p.y)
+				if y < (.3 if stone else 2.2) or _masked(p, 0) > .2 or _in_castle(p, 3) or _built(p, y) or not stone and _is_dead(p, 1.0): continue
+				var s := rng.randf_range(.13, .42) * minf(size, 1.3) if stone else rng.randf_range(.6, 1.1)
+				bits["X-P08" if stone else "X-P09"].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * (.8 if stone else 1.0), s)), Vector3(p.x, y - .04, p.y)))
+	for id: String in bits: _scatter(id, bits[id], false, false, 70.0)
 
 ## The trunk and crown of a plant for the arrows, where they are drawn.
 func _cover(id: String, t: Transform3D, only_leaves := false) -> void:
@@ -711,7 +738,7 @@ func _beyond(noise: Image, p: Vector2, d: float) -> float:
 	return smoothstep(0, 160, d) * (10 + .04 * d) + smoothstep(30, 320, d) * lerpf(150, 240, smoothstep(600, 3000, _size)) * (massif * a * a * a * (.35 + .8 * b * b) + .09 * c * a)
 
 ## Puts one kind of plant in chunks, each with its detail levels.
-func _scatter(id: String, all: Array, far := false, crown := false) -> void:
+func _scatter(id: String, all: Array, far := false, crown := false, close := 0.0) -> void:
 	var levels := _kit.dead_tree() if id == DEAD else (_kit.crowns(id) if crown else _kit.levels(id)); var side := 256.0 if far else (64.0 if _size < 700 else (96.0 if _size < 1500 else 128.0))
 	if far: levels = [levels[-1]]
 	if id in ["X-P07", "X-P08"]: # boulders are of the rock of this land, like the cliffs
@@ -740,6 +767,7 @@ func _scatter(id: String, all: Array, far := false, crown := false) -> void:
 					var s := n.duplicate() as MultiMeshInstance3D; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 					add_child(s); _shadows.append(s)
 			elif not far:
+				if close > 0.0: n.visibility_range_end = close + side / 2; litter.append(n); continue
 				n.visibility_range_end = 90.0 + side / 2 if id == "X-P09" else ((110.0 if wild.get("trees", []) else 200.0) if id == "X-P06" else (600.0 if id == DEAD else 320.0))
 				if id != "X-P09" and not (id == "X-P06" and wild.get("trees", [])): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON # a forest has too many bushes for shadows
 

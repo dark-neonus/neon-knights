@@ -64,3 +64,16 @@ Bot battles on L04, 1920x1080, `NK_SPIKES=90`, skip 170: the audit's numbers (78
 
 Particles and smoke overdraw; instance upload off the main thread;
 measure the live fight at the frame limit (`live=1 limit=60`), not done yet.
+
+## Small beauties, 2027-01-01
+
+GTX 1070, 1920x1080, each part switched off and on in a frozen picture. Differences below .1 ms are within the noise.
+
+| Part | Battle of 4000 on L01, whole picture 10.9 ms | Castle wall on L04, whole picture 7.7 ms |
+|---|---|---|
+| dark spots under the men | .03 to .13 | .03 |
+| small things round boulders | .08 to .11 | 0 |
+| dust in the air | 0 to .09 | 0 |
+| earth and moss on walls | 0 | 0 |
+
+`wall=1` puts the eye of speed_bench at a castle's wall, `mown=1` takes the grass away.

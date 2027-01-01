@@ -27,6 +27,7 @@ var spent := Vector2i.ZERO # microseconds of the last frame: men, beasts
 var _beasts := BeastView.new()
 var _libs: Array[UnitLibrary]
 var _arrows := MultiMesh.new()
+var spots: MultiMeshInstance3D # the soft dark under those close by
 var _fire: Array[Fireball] = []
 var _flags: Array = [] # [cloth material, ring material, banner node]
 
@@ -56,7 +57,7 @@ func build(s: BattleSim, libs: Array[UnitLibrary]) -> void:
 	_arrows.mesh = st.commit(); sim.set_arrows(_arrows)
 	var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/human/units/atlas.png")
 	_show(_arrows, m, false, size)
-	_missiles(size)
+	_missiles(size); _spots(size)
 	for p: Vector3 in sim.places().flags: _flag(p)
 
 ## What throwers and summoners send, in the order of `Arrow.look` from 1: a stone, a hammer, a bone and a bolt of light. Small and built here.
@@ -79,6 +80,12 @@ func _missiles(size: float) -> void:
 		var mat := StandardMaterial3D.new(); mat.albedo_color = looks[i][1]; mat.roughness = 1.0
 		if i == 3: mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_show(mm, mat, false, size)
+
+func _spots(size: float) -> void:
+	var card := PlaneMesh.new(); card.size = Vector2(2, 2)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = card; sim.set_spots(mm)
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/spot.gdshader"); mat.render_priority = -10 # before water, smoke and fire
+	_show(mm, mat, false, size); spots = get_child(-1)
 
 func _show(mm: MultiMesh, mat: Material, shadow: bool, size: float, glow := 1.0) -> void:
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat; n.set_instance_shader_parameter("shine", glow)

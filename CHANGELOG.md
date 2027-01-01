@@ -5,6 +5,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased
 
 ### Added
+- A soft dark spot under every soldier, rider and giant close by, so that they stand on the ground also under grey skies.
+- Earth and moss at the foot of castle walls, small stones and ferns round the boulders, and a little dust in the air on dry, clear days.
 - New map Old Forest: a wood of twelve thousand trees with clearings, ruins and winding paths. Bows do little there, sight is short, and ambushes work.
 - Trees, bridges and banks are mirrored in the water.
 - Look at the enemy's king, lich or other hero and give the order to shoot (9): all archers near you shoot at him for 25 seconds, and groups too far away come into reach.

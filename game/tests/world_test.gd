@@ -48,10 +48,22 @@ func _ready() -> void:
 	if wild.bridges.size() > 0:
 		var q: PackedFloat32Array = wild.bridges[0]; var at := Vector3((q[0] + q[1]) / 2, 0, q[3])
 		views.merge({"span": [eye.call(at + Vector3(-q[1] / 2 + q[0] / 2 - 4, 0, 30), 1.8), at + Vector3(4, 2, 0)], "onspan": [Vector3(q[0] - 8, q[4] + 1.8, (q[2] + q[3]) / 2 + 2), Vector3(q[1], q[5] + 2.5, (q[2] + q[3]) / 2)]})
+	if a.has("bare"): # without the earth on walls, the litter and the dust
+		CastleView.stand_on({}); view.litter.map(func(n: Node3D) -> void: n.hide())
+	if view.litter: # the boulder on gentle, short-grown ground with most small things round it
+		var all: Array[Vector3] = []; var best := Vector3.ZERO; var most := 0
+		for n: MultiMeshInstance3D in view.litter:
+			for i in n.multimesh.instance_count: all.append(n.position + n.multimesh.get_instance_transform(i).origin)
+		for at in all.filter(func(q: Vector3) -> bool: return q.y > 4.0 and absf(sim.height(q.x + 3, q.z + 3) - q.y) < 1.2 and wild.ground[(int(q.z / 4) * (int(s / 4) + 1) + int(q.x / 4)) * 4 + 1] < .1).slice(0, 400):
+			var near := all.filter(func(q: Vector3) -> bool: return q.distance_squared_to(at) < 9.0).size()
+			if near > most: most = near; best = at
+		print("%d small things round boulders, %d in the picture" % [all.size(), most])
+		views.merge({"stones": [eye.call(best + Vector3(5, 0, 4), 2.6), best]})
 	var forts: Array = sim.castles()
 	if forts:
 		var c: Vector3 = forts[-1].centre; var o := Vector3(forts[-1].front.x, 0, forts[-1].front.y); var l := Vector3(o.z, 0, -o.x); var h: float = forts[-1].half
 		views.merge({
+			"base": [eye.call(c + o * (h + 11) + l * 16, 1.7), eye.call(c + o * (h + 2) + l * 34, 3.0)],
 			"castle": [eye.call(c + o * (h + 110) + l * 95, 16.0), c + Vector3(0, 16, 0)],
 			"foot": [eye.call(c + o * (h + 50) + l * 9, 1.7), c + o * h + Vector3(0, 11, 0)],
 			"wall": [c + o * (h - 2) + l * 34 + Vector3(0, 22.0, 0), c + o * 30 - l * 30 + Vector3(0, 9, 0)],

@@ -18,6 +18,8 @@ const SHADE_DIST: f32 = 115.0;
 /// Beasts have bones of their own up to this distance.
 pub const BEAST_DIST: f32 = 150.0;
 const STRIDE: usize = 16;
+/// The soft dark spot under a body is drawn up to here, and fades over the last third.
+const SPOT_DIST: f32 = 42.0;
 /// The run clips step at the speed of before version 0.7.0; everybody is that much faster now.
 const RUN_PACE: f32 = 1.5;
 
@@ -61,6 +63,8 @@ pub struct Crowd {
     pub far_beasts: bool,
     meshes: Vec<Option<Gd<MultiMesh>>>,
     arrows: Option<Gd<MultiMesh>>,
+    /// Flat cards on the ground under the men close by, which darken it.
+    spots: Option<Gd<MultiMesh>>,
     /// What summoners and their throwers send: stone, hammer, bone, bolt (`Arrow::look` 1 to 4).
     missiles: [Option<Gd<MultiMesh>>; 4],
 }
@@ -112,7 +116,42 @@ fn write(clips: &Clips, u: &Unit, swell: f32, ghost: bool, eye: &Eye, out: &mut 
     }
 }
 
+/// The spot under one body: it lies on the slope, is as long as a horse is, and fades when he leaves the ground.
+fn spot(s: &Sim, u: &Unit, eye: &Eye, out: &mut Vec<f32>) {
+    let l = |k: usize| u.prev[k] + (u.pos[k] - u.prev[k]) * eye.f;
+    let (x, y, z) = (l(0), l(1), l(2));
+    let to = Vector3::new(x, y, z) - eye.at;
+    let dist = to.length();
+    if dist > SPOT_DIST || dist > 8.0 && to.dot(eye.forward) < 0.0 {
+        return;
+    }
+    let ground = s.terrain.ground_at(x, z, y);
+    let gap = y - ground;
+    let lies = (ANIM_DEATH..ANIM_GUARD).contains(&u.anim);
+    let dark = ((SPOT_DIST - dist) / (SPOT_DIST / 3.0)).min(1.0) * (1.0 - gap.max(0.0) / 4.0) * if lies { 0.7 } else { 1.0 };
+    if dark <= 0.02 {
+        return;
+    }
+    let floor = if gap > 0.3 { ground } else { y };
+    // Only open land slopes; floors, bridges and stairs are laid flat.
+    let hill = |x: f32, z: f32| s.terrain.hill(x, z);
+    let (sx, sz) = if (hill(x, z) - floor).abs() < 0.3 { ((hill(x + 0.7, z) - hill(x - 0.7, z)) / 1.4, (hill(x, z + 0.7) - hill(x, z - 0.7)) / 1.4) } else { (0.0, 0.0) };
+    let d = &s.defs[u.team as usize][u.kind as usize];
+    let (a, b) = if lies { (0.9, 1.3) } else { (d.wide + 0.5, d.wide + d.long + 0.5) };
+    let (sin, cos) = (u.prev_yaw + angle_delta(u.prev_yaw, u.yaw) * eye.f).sin_cos();
+    out.extend_from_slice(&[
+        cos * a, 0.0, sin * b, x, //
+        (cos * sx - sin * sz) * a, 1.0, (sin * sx + cos * sz) * b, floor, //
+        -sin * a, 0.0, cos * b, z, //
+        dark, 0.0, 0.0, 0.0,
+    ]);
+}
+
 impl Crowd {
+    pub fn set_spots(&mut self, mm: Gd<MultiMesh>) {
+        self.spots = Some(mm);
+    }
+
     pub fn set_mesh(&mut self, team: usize, kind: usize, lod: usize, mm: Gd<MultiMesh>) {
         self.meshes.resize(2 * LOOKS * LODS, None);
         self.meshes[slot(team, kind, lod)] = Some(mm);
@@ -163,6 +202,11 @@ impl Crowd {
             }
         }
         self.rows = parts;
+        if let Some(mm) = &mut self.spots {
+            let mut rows = vec![];
+            s.units.iter().enumerate().filter(|(i, u)| u.kind != u8::MAX && *i != own).for_each(|(_, u)| spot(s, u, eye, &mut rows));
+            send(&[&rows], STRIDE, mm);
+        }
         for (look, mm) in std::iter::once(&mut self.arrows).chain(self.missiles.iter_mut()).enumerate() {
             let Some(mm) = mm else { continue };
             let mut rows = vec![];
