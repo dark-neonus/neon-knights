@@ -346,6 +346,15 @@ impl Sim {
                     (u.target, open) = (at, true);
                 }
             }
+            // The enemy's hero, pointed out to them, before all others.
+            let hunted = if def.ranged && u.team == 0 { self.hunted() } else { NONE };
+            let prey = Some(hunted).filter(|k| def.ranged && *k != NONE && u.team == 0 && (squad.is_some_and(|s| s.prey != 0) || self.units.get(self.player.id as usize).is_some_and(|h| dist2(&u.pos, &h.pos) < groups::HEARD.powi(2)))).filter(|k| {
+                let t = &self.units[*k as usize];
+                t.alive && t.team != u.team && (t.pos[0] - u.pos[0]).hypot(t.pos[2] - u.pos[2]) < far && self.sees(terrain, &u, t, &def, u.kind)
+            });
+            if let Some(k) = prey {
+                (u.target, open) = (k, true);
+            }
             if !open && def.ranged && !self.solid.is_empty() {
                 // The nearest is hidden: perhaps one who stands elsewhere is not. From a wall he tries harder.
                 let mut hidden = vec![self.units[u.target as usize].pos];
@@ -361,7 +370,7 @@ impl Sim {
                 }
             }
             // Better one with no tree in the way; if all stand in the woods, he shoots into them all the same.
-            if open && def.ranged && u.target != NONE && !self.wood_free(&u, &self.units[u.target as usize], &def) {
+            if open && prey.is_none() && def.ranged && u.target != NONE && !self.wood_free(&u, &self.units[u.target as usize], &def) {
                 let other = self.find_target(i, &u, far, false, wing, wary, &[self.units[u.target as usize].pos]);
                 if other != NONE && self.wood_free(&u, &self.units[other as usize], &def) && self.sees(terrain, &u, &self.units[other as usize], &def, u.kind) {
                     u.target = other;

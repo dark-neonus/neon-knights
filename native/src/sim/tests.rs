@@ -925,6 +925,121 @@ fn a_group_follows_the_hero() {
     assert!(away < 16.0, "the captain is {away} m off");
 }
 
+/// Bowmen of a captain before some men of the enemy and, behind them, his hero: who is shot at after the order.
+#[test]
+fn bowmen_shoot_at_the_hero_pointed_out() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    let mut own = vec![0u32; KINDS];
+    (own[2], own[12]) = (24, 1);
+    s.start_counts(&m.flags, [own, vec![10]], [0, 0], 1e9);
+    for _ in 0..30 * 3 { s.step(); }
+    assert!(s.enter(HERO, 0));
+    let me = s.player.id as usize;
+    let c = s.units.iter().position(|u| u.team == 0 && groups::named(u.kind) == 12).unwrap();
+    let foe = s.spawn(1, HERO, 0.0, 0.0, 0.0);
+    s.crown(foe);
+    // On the plainest ground: bowmen, 35 m before them the men, 45 m before them the hero.
+    let n = s.units.len();
+    let (x, z) = (0..400).map(|k| (150.0 + (k % 20) as f32 * 10.0, 150.0 + (k / 20) as f32 * 10.0)).find(|p| (0..14).all(|d| (-2..3).all(|a| {
+        let q = (p.0 + a as f32 * 5.0, p.1 + d as f32 * 5.0);
+        !s.terrain.shut_for(0, q.0, q.1) && !s.terrain.wading(q.0, q.1) && (s.terrain.height(q.0, q.1) - s.terrain.height(p.0, p.1)).abs() < 1.5
+    }))).expect("open ground");
+    let put = |s: &mut Sim, i: usize, x: f32, z: f32| { let p = [x, s.terrain.height(x, z), z]; (s.units[i].pos, s.units[i].prev, s.units[i].deck) = (p, p, NONE); };
+    for i in 0..n {
+        let u = s.units[i];
+        let a = (i % 12) as f32 * 1.5 - 8.0;
+        if i == foe as usize { put(&mut s, i, x, z + 48.0) } else if i == me { put(&mut s, i, x, z - 3.0) } else if i == c { put(&mut s, i, x + 1.0, z) } else if u.team == 0 { put(&mut s, i, x + a, z - 1.0 - (i / 12 % 2) as f32 * 2.0) } else { put(&mut s, i, x + a, z + 38.0) }
+    }
+    s.player.input.yaw = 0.0;
+    s.units[me].yaw = 0.0;
+    for _ in 0..2 { s.step(); }
+    let p = s.units[foe as usize].pos;
+    let h = s.units[me].pos;
+    s.units[me].yaw = (p[0] - h[0]).atan2(p[2] - h[2]);
+    s.player.input.pitch = ((p[1] - h[1] - 0.6) / (p[2] - h[2])).atan();
+    let aimed = |s: &Sim| s.units.iter().filter(|u| u.alive && u.team == 0 && u.kind == 2 && u.target == foe).count();
+    let before = aimed(&s);
+    assert!(s.hero_order(4) > 0);
+    assert!(s.hunted() != NONE);
+    // The most at one time: he runs and kills.
+    let mut after = 0;
+    for _ in 0..30 {
+        s.step();
+        after = after.max(aimed(&s));
+    }
+    println!("{before} bowmen aimed at him before the order, {after} after it");
+    assert!(after >= 16 && after > before * 2);
+    s.units[foe as usize].alive = false;
+    for _ in 0..40 { s.step(); }
+    assert!(s.hunted() == NONE, "it is over once he falls");
+}
+
+#[test]
+fn a_group_told_to_follow_takes_the_bridge() {
+    let m = crate::land::world::Map::load("L01", 3);
+    let mut s = Sim::new(m.terrain, m.bases);
+    // Two dry places with water between them, and a way round it that is not too long.
+    let wet = |s: &Sim, a: (f32, f32), b: (f32, f32)| (0..=20).filter(|k| { let f = *k as f32 / 20.0; s.terrain.wading(a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f) }).count();
+    let size = s.terrain.size;
+    let open = |s: &Sim, p: (f32, f32)| (-2..3).all(|x| (-2..3).all(|z| { let q = (p.0 + x as f32 * 4.0, p.1 + z as f32 * 4.0); !s.terrain.wading(q.0, q.1) && !s.terrain.shut_for(0, q.0, q.1) }));
+    let walk = |s: &Sim, a: (f32, f32), b: (f32, f32)| {
+        let (f, mut p, mut waded, mut far) = (s.terrain.flow_field(b, 300.0), a, 0, 0.0);
+        while eyes::off(p, b) > 6.0 && far < 220.0 {
+            let v = s.terrain.follow(&f, &[p.0, s.terrain.height(p.0, p.1), p.1]);
+            p = (p.0 + v[0], p.1 + v[1]);
+            far += 1.0;
+            waded += s.terrain.wading(p.0, p.1) as u32;
+        }
+        far < 220.0 && waded == 0
+    };
+    let mut found = None;
+    for k in 0..4000u32 {
+        let a = (60.0 + luck_of(k) * (size - 160.0), 60.0 + luck_of(k + 7777) * (size - 160.0));
+        let b = (a.0 + 40.0, a.1);
+        if open(&s, a) && open(&s, b) && wet(&s, a, b) >= 3 && walk(&s, a, b) { found = Some((a, b)); break; }
+    }
+    let Some((a, b)) = found else { panic!("no such place on L01") };
+    let mut own = vec![0u32; KINDS];
+    (own[0], own[12]) = (10, 1);
+    s.start_counts(&m.flags, [own, vec![1]], [0, 0], 1e9);
+    for _ in 0..30 { s.step(); }
+    assert!(s.enter(HERO, 0));
+    let me = s.player.id as usize;
+    for i in 0..s.units.len() {
+        let p = if i == me { b } else if s.units[i].team == 0 { (a.0 + (i % 4) as f32, a.1 + (i / 4) as f32) } else { continue };
+        let p = [p.0, s.terrain.height(p.0, p.1), p.1];
+        (s.units[i].pos, s.units[i].prev, s.units[i].deck) = (p, p, NONE);
+    }
+    s.step();
+    assert_eq!(s.hero_order(1), 1);
+    let c = s.units.iter().position(|u| u.team == 0 && groups::named(u.kind) == 12).unwrap();
+    // First as if there were no ways, then with them.
+    let start = s.copy().text();
+    let go = |s: &mut Sim, ways: bool| {
+        let (mut waded, mut men) = (0, 0);
+        for _ in 0..30 * 40 {
+            if !ways { if let Some(m) = s.game.as_mut() { m.roads = [None, None]; } }
+            s.step();
+            s.events.clear();
+            waded += s.terrain.wading(s.units[c].pos[0], s.units[c].pos[2]) as u32;
+            men += s.units.iter().filter(|u| u.alive && u.team == 0 && s.terrain.wading(u.pos[0], u.pos[2])).count();
+        }
+        (waded, men, dist2(&s.units[c].pos, &s.units[me].pos).sqrt())
+    };
+    let old = go(&mut s, false);
+    let flags: Vec<_> = m.flags.clone();
+    assert!(s.restore(&start, &flags));
+    let new = go(&mut s, true);
+    println!("{a:?} to {b:?}, ticks in the water of the captain and of all men, metres off at the end: without ways {old:?}, with them {new:?}");
+    assert!(new.0 * 2 < old.0 && new.2 < 20.0);
+}
+
+/// An even number from 0 to 1 for each seed.
+fn luck_of(k: u32) -> f32 {
+    (k.wrapping_mul(2_654_435_761) >> 8) as f32 / 16_777_216.0
+}
+
 #[test]
 fn rain_makes_mud_that_slows_riders_most() {
     let mut s = Sim::new(Terrain::generate(256.0, 1), [(40.0, 128.0), (216.0, 128.0)]);

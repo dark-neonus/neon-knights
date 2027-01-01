@@ -5,6 +5,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased
 
 ### Added
+- Look at the enemy's king, lich or other hero and give the order to shoot (9): all archers near you shoot at him for 25 seconds, and groups too far away come into reach.
 - Choose who leads each side: five commanders with their own ways of fighting, what they can do, and how often each of them beat the others (Battle, beside the armies). Each has his own banner in the way of every people, and his crest flies on the flags of his side and on the backs of its captains.
 - Battles are saved by themselves every three minutes, without a pause in the game; the last ten are kept. How often, from 30 seconds to 10 minutes or never, is set in the settings. After a crash "Continue" goes on from the last of them. F9 still loads your own newest save.
 - How to play: a page that explains the bar above, how to win and what is worth a detour (main menu and pause). Every battle opens with a line that says how to win it.
@@ -26,6 +27,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
+- Clouds are seen to move, and change their shapes as they pass.
+- Groups you call to follow or charge go over the bridge instead of straight through the river.
+- In a wall of shields the pikemen close up in the middle, the others stand at its ends.
 - Main page: the menu sits higher, the links to the author and to GitHub stand in the lower right corner.
 - New crests for the three peoples.
 - Blood on the ground is dark red, no longer pink, and a man who is hit is no longer painted red all over.

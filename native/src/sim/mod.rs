@@ -526,6 +526,8 @@ struct Squad {
     bid: u8,
     until: u32,
     mark: (f32, f32),
+    /// The enemy's hero, from 1, when the bowmen are told to shoot at him wherever he goes.
+    prey: u32,
     /// Its part in the battle, see front.rs.
     war: front::War,
 }
@@ -558,6 +560,11 @@ const MUSTER: f32 = 46.0;
 pub struct Match {
     /// Number of the fallen of both sides, and since which tick nobody has fallen.
     blood: (u32, u32),
+    /// Ways round water and walls to where the hero wants them: to follow him, to charge. And where they lead.
+    #[serde(skip)]
+    roads: [Option<(Arc<Flow>, (f32, f32))>; 2],
+    /// The enemy's hero, from 1, whom all bowmen near the player shoot at, and until when.
+    prey: (u32, u32),
     pub flags: Vec<Flag>,
     pub score: [f32; 2],
     pub limit: f32,

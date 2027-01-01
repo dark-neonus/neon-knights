@@ -7,7 +7,7 @@ author: Nazar Pasichnyk
 tags:
 - combat
 created: "2027-01-01T17:52:04.835249+02:00"
-updated: "2027-01-01T18:02:45.983506+02:00"
+updated: "2027-01-01T18:04:05.735934+02:00"
 links:
   jira: []
   mr: []
@@ -28,3 +28,4 @@ Player's answers: balance with Thalassar II yes; FPS yes; jams at bridges, order
 ## Log
 - 2027-01-01T17:52:04.835347+02:00 [created] Approved on 1 January 2027: balance, FPS, soldiers' behaviour, small flaws, proven templates, Old Forest, reflections, clouds
 - 2027-01-01T18:02:45.983587+02:00 [note] Further answers: elephant side baskets yes (make room in the model); plain open map dropped; progress between battles and more peoples later; clouds clearly visible; king: only the order to archers to shoot at a marked hero (no tired king, no guards first); spider: baskets not tried yet by the player. While away: do as much as possible, then new maps, campaign draft or something of my own.
+- 2027-01-01T18:04:05.736059+02:00 [note] Standing permission of 2027-01-01 while the player is away: push dev to GitHub from time to time, because power and wifi may fail. Not main, no release.

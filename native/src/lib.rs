@@ -650,6 +650,12 @@ impl BattleSim {
         };
     }
 
+    /// Do the bowmen shoot at the enemy's hero by order?
+    #[func]
+    fn hunted(&self) -> bool {
+        self.sim.as_ref().is_some_and(|s| s.hunted() != sim::NONE)
+    }
+
     /// The hero's order to the groups around him, see groups.rs. How many heard him.
     #[func]
     fn hero_order(&mut self, bid: u8) -> u32 {

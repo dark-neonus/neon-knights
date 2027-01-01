@@ -10,15 +10,13 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 
 uniform float rise = 1.0; // light of the sun or moon on the sides of the clouds
 
-#ifndef WIND_SEEN
-#define WIND_SEEN
-global uniform vec4 world_clouds; // the wind: the same that moves the shadows
-#endif
+global uniform vec2 sky_wind; // how far the wind has carried the clouds, see world_view.gd _drift
 
 float cloud_mass(vec2 p, bool fine) {
-	p -= world_clouds.xy / 150.0; // the sky is drawn as if the clouds were that high
-	float m = textureLod(noise_map, p * 0.085, 0.0).r * 0.56 + textureLod(noise_map, p * 0.27 + 0.3, 0.0).r * 0.25;
-	if (fine) m += textureLod(noise_map, p * 0.71, 0.0).r * 0.16 + textureLod(noise_map, p * 1.9 + 0.7, 0.0).g * 0.08;
+	// Small parts go faster than the large ones, so the clouds change their shapes as they pass.
+	vec2 w = sky_wind, a = vec2(-w.y, w.x);
+	float m = textureLod(noise_map, (p - w) * 0.085, 0.0).r * 0.56 + textureLod(noise_map, (p - w * 1.25 - a * 0.10) * 0.27 + 0.3, 0.0).r * 0.25;
+	if (fine) m += textureLod(noise_map, (p - w * 1.45 + a * 0.15) * 0.71, 0.0).r * 0.16 + textureLod(noise_map, (p - w * 1.6) * 1.9 + 0.7, 0.0).g * 0.08;
 	else m += 0.12;
 	return m;
 }

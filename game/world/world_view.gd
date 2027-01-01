@@ -68,6 +68,7 @@ var _cloud_order: PackedByteArray # the same, sorted, to know where an edge lies
 var _clouds: PackedByteArray
 var _cloud_tex: ImageTexture
 var _cloud_at := Vector2.ZERO
+var _sky_at := Vector2.ZERO
 var _sim_tick := 0.0
 ## Colours of each map, see world.gdshaderinc: green valley, chalk island, red canyon, dark moor.
 const LANDS := {
@@ -156,7 +157,8 @@ func _cloud_picture(w: Dictionary) -> void:
 func _drift(dt: float) -> void:
 	var w: Dictionary = _lit if _lit else _now
 	if w.is_empty() or _clouds.is_empty(): return
-	_cloud_at = (_cloud_at + WIND * w.wind * dt).posmod(CLOUD_METRES)
+	_cloud_at = (_cloud_at + WIND * maxf(w.wind * 1.4, 5.0) * dt).posmod(CLOUD_METRES)
+	_sky_at += WIND * (.035 + w.wind * .0055) * dt; RenderingServer.global_shader_parameter_set("sky_wind", _sky_at) # seen to move even in a light wind
 	var strength := lerpf(CLOUD_DAY, CLOUD_NIGHT, w.night)
 	RenderingServer.global_shader_parameter_set("world_clouds", Vector4(_cloud_at.x, _cloud_at.y, 1.0 / CLOUD_METRES, strength))
 	_sim_tick -= dt

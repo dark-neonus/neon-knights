@@ -100,7 +100,7 @@ func _ready() -> void:
 	player.mounted.connect(func(): sounds.own("neigh", -5.0))
 	player.ordered.connect(func(order: int, heard: int):
 		if heard == 0: hud.order("No captain hears you", 0); return
-		hud.announce(["Follow me!", "Hold the line here!", "Charge!", "Volley!"][order - 1], 0); sounds.own("horn", -9.0))
+		hud.announce("All bows at the enemy's %s!" % libs[1].name_of(HERO) if order == 4 and sim.hunted() else ["Follow me!", "Hold the line here!", "Charge!", "Volley!"][order - 1], 0); sounds.own("horn", -9.0))
 	player.charged.connect(func(): hud.glint(); sounds.own("draw", -19.0, 1.8))
 	hud = _ui("hud"); respawn = _ui("respawn"); pause = _ui("pause")
 	respawn.visible = false; pause.visible = false; pause.process_mode = Node.PROCESS_MODE_ALWAYS

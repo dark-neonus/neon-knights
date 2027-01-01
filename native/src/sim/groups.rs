@@ -49,8 +49,13 @@ const RIDE_REST: u32 = 22 * 30;
 const FOLLOW_ME: u8 = 1;
 const CHARGE: u8 = 3;
 pub(super) const VOLLEY: u8 = 4;
-const HEARD: f32 = 60.0;
+pub(super) const HEARD: f32 = 60.0;
 const BID: [u32; 4] = [60, 60, 15, 15];
+/// Seconds the bowmen shoot at the enemy's hero once he is pointed out, and how far off the view may be, in radians and metres.
+const HUNT: u32 = 25;
+const POINT: (f32, f32) = (0.05, 2.0);
+/// Metres from him to which their captain leads them, and beyond which he does.
+const NEAR: (f32, f32) = (38.0, 45.0);
 
 /// Metres between pikemen in a closed wall: the drawn width of their shields (people, elves, dead), so that the edges touch.
 pub(super) const PIKE_GAP: [f32; 3] = [0.85, 0.62, 0.7];
@@ -255,6 +260,10 @@ impl Sim {
             let full = wide.min(all - line * wide);
             // A line that begins with pikemen closes its shields.
             let close = if s.form == WALL && line * wide < tally[k].2[0] { PIKE_GAP[self.races[s.team as usize] as usize % 3] } else { gap[0] };
+            // Pikemen close up in the middle of the wall, the others stand at both its ends.
+            let pikes = tally[k].2[0].saturating_sub(line * wide).min(full);
+            let flank = (full - pikes) / 2;
+            let at = if s.form != WALL || pikes == 0 || at >= pikes + flank { at } else if at < pikes { at + flank } else { at - pikes };
             let mut across = (at as f32 - (full - 1) as f32 * 0.5) * close;
             let ranks = matches!(s.form, WALL | LINE);
             if line == 2 && ranks {
@@ -289,6 +298,10 @@ impl Sim {
                 break;
             }
         }
+        let prey = if bid == VOLLEY { self.pointed(&h, pitch) } else { NONE };
+        if prey != NONE {
+            mark = (self.units[prey as usize].pos[0], self.units[prey as usize].pos[2]);
+        }
         let near: Vec<usize> = (0..m.squads.len()).filter(|k| {
             let s = &m.squads[*k];
             s.team == 0 && s.lead != 0 && s.lead - 1 != self.player.id && dist2(&self.units[s.lead as usize - 1].pos, &h.pos) < HEARD * HEARD
@@ -300,22 +313,64 @@ impl Sim {
             let x = (n as f32 - (near.len() - 1) as f32 * 0.5) * 14.0;
             s.spot = if bid == VOLLEY { (c[0], c[2]) } else { (h.pos[0] + h.yaw.cos() * x, h.pos[2] - h.yaw.sin() * x) };
             (s.bid, s.until, s.mark, s.face, s.charge) = (bid, self.tick + BID[bid as usize - 1] * 30, mark, (h.yaw.sin(), h.yaw.cos()), 0);
+            s.prey = 0;
+            if prey != NONE {
+                (s.prey, s.until) = (prey + 1, self.tick + HUNT * 30);
+            }
             self.tell(What::Cry, c, -1.0, 0.0);
         }
+        m.prey = if prey == NONE { (0, 0) } else { (prey + 1, self.tick + HUNT * 30) };
         self.obey(&mut m);
         self.game = Some(m);
-        near.len() as u32
+        let alone = self.units.iter().filter(|u| prey != NONE && u.alive && u.team == 0 && DEFS[u.kind as usize].ranged && dist2(&u.pos, &h.pos) < HEARD * HEARD).count();
+        near.len().max(alone) as u32
+    }
+
+    /// The enemy's hero, if the player looks at him.
+    fn pointed(&self, h: &Unit, pitch: f32) -> u32 {
+        let id = self.magic.heroes[1].id;
+        let Some(t) = self.units.get(id as usize).filter(|t| t.alive && self.champion(id as usize)) else { return NONE };
+        let (dx, dy, dz) = (t.pos[0] - h.pos[0], t.pos[1] - h.pos[1] - 0.6, t.pos[2] - h.pos[2]);
+        let l = dx.hypot(dz).max(0.1);
+        let aside = (dx * h.yaw.cos() - dz * h.yaw.sin()).abs();
+        let over = (dy - pitch.tan() * l).abs();
+        let most = POINT.1 + POINT.0 * l;
+        if dx * h.yaw.sin() + dz * h.yaw.cos() > 0.0 && aside < most && over < most && self.sees(&self.terrain, h, t, &DEFS[HERO as usize], HERO) { id } else { NONE }
+    }
+
+    /// The enemy's hero while the bowmen are told to shoot at him, or NONE.
+    pub fn hunted(&self) -> u32 {
+        let Some(m) = self.game.as_ref().filter(|m| m.prey.0 != 0 && self.tick < m.prey.1) else { return NONE };
+        let k = m.prey.0 - 1;
+        let hears = self.units.get(self.player.id as usize).is_some_and(|h| h.alive && h.kind == HERO);
+        if hears && self.units.get(k as usize).is_some_and(|t| t.alive) && self.champion(k as usize) { k } else { NONE }
     }
 
     /// Keeps the groups to the hero's orders until they run out or he falls, then their captains decide again.
     fn obey(&self, m: &mut Match) {
         let hero = self.units.get(self.player.id as usize).filter(|h| h.kind == HERO);
-        let mut n = 0;
+        let (mut n, mut lost) = (0, [None; 2]);
         for s in m.squads.iter_mut().filter(|s| s.bid != 0) {
             let Some(h) = hero.filter(|_| s.lead != 0 && self.tick < s.until) else {
-                (s.bid, s.spot, s.charge) = (0, (0.0, 0.0), 0);
+                (s.bid, s.prey, s.spot, s.charge) = (0, 0, (0.0, 0.0), 0);
                 continue;
             };
+            if s.prey != 0 {
+                // They keep aiming at him as he goes; once he falls it is over.
+                match self.units.get(s.prey as usize - 1).filter(|t| t.alive && self.champion(s.prey as usize - 1)) {
+                    Some(t) => {
+                        s.mark = (t.pos[0], t.pos[2]);
+                        // Too far for their bows: they come nearer, no more than they must.
+                        let c = self.units[s.lead as usize - 1].pos;
+                        let d = (c[0] - s.mark.0, c[2] - s.mark.1);
+                        let l = d.0.hypot(d.1);
+                        if l > NEAR.1 {
+                            s.spot = self.dry((s.mark.0 + d.0 / l * NEAR.0, s.mark.1 + d.1 / l * NEAR.0), (c[0], c[2]));
+                        }
+                    }
+                    None => (s.prey, s.until) = (0, self.tick),
+                }
+            }
             (s.line, s.lined, s.press, s.split, s.halt) = (false, 0, 0, false, false);
             (s.charge, s.pace) = (if s.bid == CHARGE { s.until } else { 0 }, 9.0);
             s.form = match s.bid { FOLLOW_ME => CROWD, CHARGE => OPEN, _ => WALL };
@@ -325,6 +380,19 @@ impl Sim {
                 let x = if n % 2 == 0 { n as f32 } else { -(n as f32 + 1.0) } * 6.0;
                 (s.face, s.spot) = ((sin, cos), (h.pos[0] - sin * 8.0 + cos * x, h.pos[2] - cos * 8.0 - sin * x));
                 n += 1;
+            }
+            if let (k @ (FOLLOW_ME | CHARGE), Some(c)) = (s.bid, self.units.get(s.lead as usize - 1)) {
+                let to = if k == CHARGE { s.mark } else { s.spot };
+                if self.straight(c, to, f32::MAX).is_none() {
+                    lost[(k == CHARGE) as usize] = Some(if k == CHARGE { to } else { (h.pos[0], h.pos[2]) });
+                }
+            }
+        }
+        // Somebody cannot go straight there: the way for all of them, a new one once the hero is elsewhere.
+        for (road, to) in m.roads.iter_mut().zip(lost) {
+            let Some(to) = to else { continue };
+            if road.as_ref().is_none_or(|r| eyes::off(r.1, to) > 12.0) {
+                *road = Some((Arc::new(self.terrain.flow_field(to, 300.0)), to));
             }
         }
     }
@@ -337,7 +405,11 @@ impl Sim {
         if l < 5.0 {
             return Some([0.0; 2]);
         }
-        Some(self.straight(u, to, f32::MAX).unwrap_or([dx / l, dz / l]))
+        let road = || {
+            let (flow, end) = self.game.as_ref()?.roads[(s.bid == CHARGE) as usize].as_ref()?;
+            Some(self.terrain.follow(flow, &u.pos)).filter(|v| *v != [0.0; 2] && eyes::off(*end, to) < 30.0)
+        };
+        Some(self.straight(u, to, f32::MAX).or_else(road).unwrap_or([dx / l, dz / l]))
     }
 
     /// Groups near each other before an enemy become one line: each captain gets his place in it, the line goes on once it is straight.
