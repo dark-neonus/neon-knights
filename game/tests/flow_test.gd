@@ -1,6 +1,9 @@
 extends Node
 ## Clicks through the whole game with a real mouse: menu, battle, pause, settings, death, respawn, results, again. `-- flow <folder>`
 const Muster := preload("res://ui/pages/setup/muster.gd")
+const Who := preload("res://ui/pages/setup/commanders.gd")
+const OTHER := "ozymar" # chosen for the enemy by the test
+var LEADERS: String = "%s against %s" % [Who.ALL[Who.FIRST].short, Who.ALL[Who.FIRST].short]
 var _main: Node
 var _folder: String
 var _n := 0
@@ -106,7 +109,7 @@ func _tour(people: String) -> void:
 	await _gallery(true)
 	await _click("Battle"); await _wait(.8); await _shot("setup")
 	await _click("200 against 200"); await _wait(.8); await _shot("armies")
-	await _click("Back"); await _wait(.5); await _click("Malachar against Malachar"); await _wait(.8); await _shot("commanders")
+	await _click("Back"); await _wait(.5); await _click(LEADERS); await _wait(.8); await _shot("commanders")
 	_end()
 
 ## Chooses a kind, searches for the ID and clicks its row.
@@ -143,12 +146,12 @@ func _armies() -> void:
 	var again := Muster.new(); again.load({}, {})
 	_check("and read again", again.counts == m.counts and again.on == m.on and again.heroes == m.heroes and not again.equal)
 	await _click("Default mix"); await _click("Back"); await _wait(.5)
-	await _click("Malachar against Malachar"); await _wait(.5)
+	await _click(LEADERS); await _wait(.5)
 	var led: Control = _main._scene.stage.find_children("*", "Control", false, false).filter(func(c: Control) -> bool: return c.get_script() == _main._scene.Command)[0]
-	await _click("", led._sheets[1].get_node("thalassar21")); await _wait(.3)
-	_check("the enemy gets another commander, we do not", led.chosen[1] == "thalassar2" and led.chosen[0] == "malachar")
+	await _click("", led._sheets[1].get_node(OTHER + "1")); await _wait(.3)
+	_check("the enemy gets another commander, we do not", led.chosen[1] == OTHER and led.chosen[0] == Who.FIRST)
 	await _shot("commanders"); await _click("Back"); await _wait(.5)
-	_check("and he is kept", _main._scene.options.enemy_commander == "thalassar2" and _main._scene.options.commander == "malachar")
+	_check("and he is kept", _main._scene.options.enemy_commander == OTHER and _main._scene.options.commander == Who.FIRST)
 
 func _type(field: LineEdit, text: String) -> void:
 	field.grab_focus(); field.text = text; field.text_submitted.emit(text); field.release_focus(); await _wait(.1)

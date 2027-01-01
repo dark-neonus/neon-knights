@@ -144,7 +144,7 @@ def wood(n, a=(.055, .024, .011), b=(.21, .105, .047), along="x", moss=0.0, glos
 
 
 @material
-def cloth(n, color=(.5, .5, .5), stain=.5, weave=1.0):
+def cloth(n, color=(.5, .5, .5), stain=.5, weave=1.0, thread=.01):
     wx = n("TexWave", {"Vector": n.co, "Scale": 9 * weave, "Distortion": .5}, bands_direction="X").outputs["Fac"]
     wy = n("TexWave", {"Vector": n.co, "Scale": 9 * weave, "Distortion": .5}, bands_direction="Y").outputs["Fac"]
     w = n.math("MULTIPLY", wx, wy)
@@ -152,7 +152,7 @@ def cloth(n, color=(.5, .5, .5), stain=.5, weave=1.0):
     c = n.mix(n.math("MULTIPLY", n.ramp(blot, .45, .75), stain), color, tuple(x * .45 for x in color))
     c = n.mix(n.math("MULTIPLY", n.ramp(w, .5, .0), .22), c, tuple(x * .5 for x in color))
     c = n.mix(n.math("MULTIPLY", n.dirt(.3), .6), c, tuple(x * .2 for x in color))
-    return n.done(Base_Color=c, Roughness=.95, Sheen_Weight=.25, Normal=n.bump(n.noise(5, 5), .25, .05, n.bump(w, .2, .01)))
+    return n.done(Base_Color=c, Roughness=.95, Sheen_Weight=.25, Normal=n.bump(n.noise(5, 5), .25, .05, n.bump(w, .2, thread)))
 
 
 @material
@@ -215,10 +215,18 @@ def oval(x, y, rx, ry=None, k=40, a0=0.0, a1=360.0):
     return [(x + rx * math.cos(math.radians(a0 + (a1 - a0) * i / k)), y + ry * math.sin(math.radians(a0 + (a1 - a0) * i / k))) for i in range(k)]
 
 
+def turned(points, left):
+    """The outline running to the left or to the right: openings must run against the outer edge, or their bevel grows outwards."""
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1]))
+    return points if (area > 0) == left else points[::-1]
+
+
 def plate(outlines, m, z=0.0, thick=8.0, bevel=2.5, round_=False):
     """Flat piece from one outline, or from an outline and its holes."""
     if isinstance(outlines[0][0], (int, float)):
         outlines = [outlines]
+    if len(outlines) > 1:
+        outlines = [turned(list(o), k == 0) for k, o in enumerate(outlines)]
     cu = bpy.data.curves.new("p", "CURVE")
     cu.dimensions, cu.fill_mode = "2D", "BOTH"
     cu.bevel_depth, cu.bevel_resolution = bevel / U, 3
@@ -432,7 +440,7 @@ def run(pieces, light=None):
         reset(); setup(); world()
         light() if light else sun()
         f()
-        shoot(f"{out}/{name}.png", w, h, float(scale) * k)
+        shoot(f"{out}/{name}.png", w, h, float(scale) * k, not name.endswith("_mark"))
         print("DONE", name, flush=True)
 
 
@@ -581,3 +589,51 @@ def skull(x, y, r, m, z=10, glow=None):
         if glow:
             ball(x + .38 * s * r, y + .06 * r, h + r * .06, r * .115, plain(glow, .4, 0, 1.6), .5)
     plate([(x, y + .27 * r), (x + .11 * r, y + .47 * r), (x + .02 * r, y + .44 * r), (x - .02 * r, y + .44 * r), (x - .11 * r, y + .47 * r)], hollow, nose, r * .05, r * .01)
+
+
+def surface(x, y, other=0.0):
+    """Height of what lies at this place, in pixels."""
+    hit = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), Vector((x / U, -y / U, 15)), Vector((0, 0, -1)))
+    return hit[1].z * U if hit[0] else other
+
+
+def grim_skull(x, y, r, m, z=10, glow=None):
+    """An old skull that looks out from under its brows: slanting sockets, hollow cheeks, long teeth."""
+    mb = bpy.data.metaballs.new("g")
+    mb.resolution = mb.render_resolution = r / U / 16
+    mb.threshold = .35
+    def add(px, py, pz, rad, neg=False, sx=1, sy=1, sz=1):
+        e = mb.elements.new(type="ELLIPSOID")
+        e.co, e.radius, e.use_negative = (px * r / U, -py * r / U, pz * r / U), rad * r / U * 1.35, neg
+        e.size_x, e.size_y, e.size_z = sx, sy, sz
+    add(0, -.42, .25, .86, sy=.98)
+    add(0, -.1, .45, .6)
+    add(0, .42, .5, .44, sy=1.15)
+    add(0, .86, .36, .34, sx=1.15, sy=.7)
+    for s in (-1, 1):
+        add(.34 * s, -.1, .92, .2, sx=1.5, sy=.5)     # brow
+        add(.52 * s, .26, .52, .27, sx=1.1, sy=.7)    # cheekbone
+        add(.44 * s, .62, .62, .24, True)             # hollow cheek
+        add(.34 * s, .12, 1.14, .3, True, sx=1.1)     # socket
+        add(.74 * s, -.1, .5, .22, True)              # temple
+    ob = bpy.data.objects.new("g", mb)
+    link(ob)
+    ob.location = (x / U, -y / U, z / U)
+    mb.materials.append(m)
+    dark = plain((.006, .004, .004), .95)
+    for s in (-1, 1):
+        pts = [(.09, .2), (.14, .04), (.34, -.06), (.56, -.1), (.62, .06), (.5, .25), (.26, .32)]
+        h = surface(x + .36 * s * r, y + .1 * r, z + r)
+        plate([(x + s * px * r, y + py * r) for px, py in pts], dark, h - r * .02, r * .07, r * .02)
+        if glow:
+            ball(x + .33 * s * r, y + .12 * r, h + r * .05, r * .062, plain(glow, .4, 0, 3.0), .5)
+    h = surface(x, y + .44 * r, z + r)
+    plate([(x, y + .3 * r), (x + .12 * r, y + .52 * r), (x + .03 * r, y + .5 * r), (x, y + .44 * r), (x - .03 * r, y + .5 * r), (x - .12 * r, y + .52 * r)], dark, h - r * .02, r * .06, r * .01)
+    h = surface(x, y + .8 * r, z + r * .7)
+    plate([(x + px * r, y + py * r) for px, py in [(-.4, .66), (.4, .66), (.34, .98), (-.34, .98)]], dark, h - r * .06, r * .1, r * .02)
+    for row, (top, low) in enumerate(((.66, .84), (.85, 1.0))):
+        for i in range(-3, 4):
+            w = r * (.052 if abs(i) < 3 else .04); cx = x + i * r * .108; drop = (.02 if abs(i) == 2 and not row else 0) * r
+            plate([(cx - w, y + top * r), (cx + w, y + top * r), (cx + w * .7, y + low * r + drop), (cx - w * .7, y + low * r + drop)], m, h - r * .03 - abs(i) * r * .03, r * .14, r * .02)
+    crack = [(.12, -1.2), (.06, -.98), (.17, -.82), (.1, -.62), (.2, -.5), (.16, -.34)]
+    tube([(x + px * r, y + py * r, surface(x + px * r, y + py * r, z) + .2) for px, py in crack], dark, r * .018, [1, 1, 1.3, 1, .7, .2], smooth=False)

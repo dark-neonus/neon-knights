@@ -155,16 +155,24 @@ def frame_off(): frame(0)
 def frame_on(): frame(1)
 
 
-def crest():
+def hang():
+    """Cloth on a branch, for the arms of the people and of its commanders."""
     n = lambda a, b: noise.noise(Vector((a, b, 4)))
     tail = lambda u, v: v < .72 + .265 * (1 - abs(2 * u - 1)) ** .8 and .01 < u < .99
     fold = lambda u, v: (5 * math.sin(u * 13 + v * 1.5 + n(u * 2, v * 2) * 2) + 3 * n(u * 5, v * 5)) * min(1, v * 2.5) + 7
-    sheet(20, 20, 130, 208, cloth(CLOTH, .5, .8), fold, tail, 120, 180, 3)
+    sheet(20, 20, 130, 208, cloth((.012, .042, .02), .7, 5, .003), fold, tail, 330, 540, 3)
     for s in (-1, 1):
-        tube([(75 + s * 50, 26, 18), (75 + s * 50, 100, 18), (75 + s * 46, 152, 18), (75, 192, 20)], gold(), 1.8)
-    tree(75, 100, 32, 20, gold())
-    vine([(2, 20), (50, 15), (100, 20), (148, 14)], branch(), 6.5, 2, 1.2, 18, .5)
-    spray(8, 18, 120, 30, 2); spray(142, 16, 50, 30, 3)
+        tube([(75 + s * 50, 26, 18), (75 + s * 50, 100, 18), (75 + s * 46, 152, 18), (75, 192, 20)], gold(), 1.5)
+    vine([(2, 20), (50, 15), (100, 20), (148, 14)], branch(), 5.6, 2, 1.2, 18, .5)
+    spray(8, 18, 120, 24, 2); spray(142, 16, 50, 24, 3)
+
+
+def crest():
+    hang()
+    tree(75, 100, 34, 20, gold(), 3.8)
+    for s in (-1, 1):
+        for x, y, a in ((27, -26, 60), (33, -6, 30), (14, -35, 80)):
+            leaf(75 + s * x * .8, 102 + y * .8, a if s > 0 else 180 - a, 12, young() if x != 33 else green(), 24)
 
 
 def trough():

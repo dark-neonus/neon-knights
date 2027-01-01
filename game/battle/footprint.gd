@@ -14,7 +14,7 @@ var battle: Battle
 var file := ""
 var _lines := PackedStringArray()
 var _task := -1
-var _wait := {"p": 0., "s": 0., "u": 0., "w": WRITE_EVERY}
+var _wait := {"p": 0., "s": 0., "u": 0., "w": 5.}
 var _frames := 0
 var _worst := 0.
 var _clock := 0.

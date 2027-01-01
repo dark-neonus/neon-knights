@@ -67,12 +67,12 @@ func _picture(side: int, key: String) -> Texture2D:
 
 func _tell(side: int, sheet: Control) -> void:
 	var key := chosen[side]; var who: Dictionary = Who.ALL[key]; var ink: Color = Kit.skin(race).ink
-	var big := Control.new(); big.size = Vector2(256, 320); big.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var big := Control.new(); big.size = Vector2(262, 336); big.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var pic := _picture(side, key)
-	big.draw.connect(func() -> void:
-		var r := Rect2(Vector2.ZERO, big.size)
-		big.draw_rect(r, Color(.035, .03, .032)); big.draw_texture_rect_region(pic, r.grow(-3), Plaque.cover(pic, r.grow(-3).size)); big.draw_rect(r, Color(ink, .85), false, 3))
-	_add(big, Vector2(64, 296), sheet)
+	big.draw.connect(func() -> void: # the whole banner hangs on the parchment
+		var t := pic.get_size() * minf(big.size.x / pic.get_width(), big.size.y / pic.get_height())
+		big.draw_texture_rect(pic, Rect2((big.size - t) * .5, t), false))
+	_add(big, Vector2(62, 288), sheet)
 	sheet.write(who.name, Vector2(342, 292), 34, Kit.title)
 	_words(who.about, Rect2(342, 342, 520, 128), 23, sheet)
 	_words("Strong: " + who.good, Rect2(342, 478, 520, 62), 22, sheet)

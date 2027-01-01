@@ -207,19 +207,32 @@ def frame_off(): frame(0)
 def frame_on(): frame(1)
 
 
-def crest():
-    """Cloth with the arms of the race, for choosing it."""
+def hang():
+    """Cloth on its rod, for the arms of the people and of its commanders."""
     n = lambda a, b: noise.noise(Vector((a, b, 4)))
-    tail = lambda u, v: v < .985 - .17 * (1 - abs(2 * u - 1)) + .012 * n(u * 16, 0) and .012 * n(0, v * 14) + .01 < u < .99 + .012 * n(5, v * 14)
+    tail = lambda u, v: v < .985 - .17 * (1 - abs(2 * u - 1)) + .012 * n(u * 16, 0) + .004 * n(u * 60, 2) and .012 * n(0, v * 14) + .01 < u < .99 + .012 * n(5, v * 14)
     fold = lambda u, v: (5 * math.sin(u * 13 + v * 1.5 + n(u * 2, v * 2) * 2) + 3 * n(u * 5, v * 5)) * min(1, v * 2.5) + 7
-    sheet(20, 20, 130, 205, cloth(BLUE, .5, .8), fold, tail, 120, 180, 3)
-    sheet(62, 21, 88, 176, cloth((.62, .6, .55), .5, .8), lambda u, v: fold(.38 + .24 * u, v * .84) + 3, None, 40, 150, 2)
-    lion_cross(75, 98, 42, 18, brass())
-    tube([(6, 18, 18), (144, 18, 18)], oak(), 6)
-    for x in (6, 144):
-        ball(x, 18, 18, 10, brass())
+    sheet(20, 20, 130, 205, cloth((.007, .024, .115), .7, 5, .003), fold, tail, 330, 540, 3)
+    for s in (-1, 1):  # a brass thread along the hems
+        tube([(75 + s * 49, 30 + k * 9.6, 11 + fold(.5 + s * .445, (10 + k * 9.6) / 185)) for k in range(16)], brass(), 1.1)
+    tube([(6, 18, 18), (144, 18, 18)], oak(a=(.03, .014, .007), b=(.12, .06, .028)), 5.4)
+    for x, s in ((8, -1), (142, 1)):
+        plate([(x - s * 6, 10), (x + s * 1, 11), (x + s * 8, 18), (x + s * 1, 25), (x - s * 6, 26)], brass(), 11, 13, 4)
     for x in (28, 52, 98, 122):
-        tube([(x, 30, 12), (x - 1, 17, 28), (x + 1, 8, 16)], brass(), 2.4)
+        tube([(x, 30, 12), (x - 1, 17, 27), (x + 1, 8, 16)], metal(), 2.2)
+
+
+def crest():
+    """The arms of the people, for choosing it: a shield with the cross before two swords."""
+    hang()
+    for s in (-1, 1):
+        p = lambda t, o=0.0: (75 - s * 46 + s * 92 * t + 84 * o, 148 - 100 * t + s * 92 * o)
+        plate([p(.3, .03), p(.92, .026), p(1), p(.92, -.026), p(.3, -.03)], steel(), 16, 5, 1.6)
+        tube([(*p(.04), 19), (*p(.26), 19)], dark(), 2.6); tube([(*p(.28, .11), 20), (*p(.28, -.11), 20)], brass(), 2.4)
+        ball(*p(.0), 19, 4.2, brass())
+    plate(heater(75, 98, 38), steel(), 19, 9, 3.4)
+    plate(heater(75, 98, 32), enamel((.01, .035, .17)), 24, 6, 1.5)
+    lion_cross(75, 96, 27, 29, brass())
 
 
 def trough():

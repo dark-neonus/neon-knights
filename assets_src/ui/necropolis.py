@@ -138,15 +138,31 @@ def frame_off(): frame(0)
 def frame_on(): frame(1)
 
 
-def crest():
+worn = lambda: bone(color=(.42, .34, .21), dark=(.07, .04, .02))
+
+
+def hang():
+    """A rag on a backbone with iron points, for the arms of the people and of its commanders."""
     n = lambda a, b: noise.noise(Vector((a, b, 4)))
-    tail = lambda u, v: v < .88 + .1 * n(u * 7, 0) + .08 * n(u * 23, 1) and .03 + .04 * n(0, v * 9) < u < .97 + .04 * n(5, v * 9) and not (v > .6 and n(u * 6 + 3, v * 9) < -.4)
+    tail = lambda u, v: v < .88 + .1 * n(u * 7, 0) + .08 * n(u * 23, 1) + .02 * n(u * 80, 3) and .03 + .04 * n(0, v * 9) + .008 * n(1, v * 60) < u < .97 + .04 * n(5, v * 9) + .008 * n(2, v * 60) and not (v > .6 and n(u * 6 + 3, v * 9) < -.4)
     fold = lambda u, v: (5 * math.sin(u * 13 + v * 1.5 + n(u * 2, v * 2) * 2) + 3 * n(u * 5, v * 5)) * min(1, v * 2.5) + 7
-    sheet(18, 20, 132, 210, cloth(PURPLE, .5, .8), fold, tail, 130, 190, 3)
-    for s in (-1, 1):
-        long_bone(75 - s * 34, 76, 75 + s * 34, 134, 5, old(), 18)
-    skull(75, 98, 32, pale(), 16, SOUL)
-    long_bone(12, 18, 138, 18, 8, old(), 18)
+    sheet(18, 20, 132, 210, cloth((.026, .007, .042), .85, 5, .003), fold, tail, 340, 560, 3)
+    tube([(12, 18, 14), (138, 18, 14)], iron(), 3)
+    spine([(16, 18), (136, 18)], worn(), 6.6, 19)
+    for x, s in ((14, -1), (136, 1)):
+        plate([(x - s * 3, 10), (x + s * 2, 13), (x + s * 13, 18), (x + s * 2, 23), (x - s * 3, 26)], iron(), 14, 9, 2.4)
+    for x in (30, 75, 120):
+        tube([(x, 31, 13), (x - 1, 18, 30), (x + 1, 7, 16)], iron(), 1.9)
+
+
+def crest():
+    hang()
+    for s in (-1, 1):  # two sickles behind the skull
+        tube([(75 - s * 30, 146, 17), (75 + s * 30, 66, 17)], worn(), 2.6)
+        a = [(75 + s * (30 + 26 * math.sin(t * 2.0) - 8 * t), 66 - 16 * math.sin(t * 1.3) + 34 * t * t) for t in [k / 14 for k in range(15)]]
+        b = [(x - s * 17 * math.sin(math.pi * min(1, k / 14 + .12)) ** .7 * (1 - k / 15), y + 12 * (1 - k / 14)) for k, (x, y) in enumerate(a)]
+        plate(a + b[::-1], iron(), 16, 4, 1)
+    grim_skull(75, 102, 33, worn(), 18, SOUL)
 
 
 def trough():

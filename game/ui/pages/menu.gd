@@ -145,9 +145,9 @@ func _title_page() -> void:
 	if last: # goes on where the player stopped
 		list.insert(1, ["Load a battle", _open.bind("saves")])
 		list.push_front(["Continue", func() -> void: load_file.emit(last)])
-	var high := minf(128., 735. / list.size() - 4.)
+	var high := minf(104., 620. / list.size() - 4.) # the last one keeps clear of the lower edge
 	for e: Array in list:
-		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], mini(36, int(high * .33)))
+		var b := _button("sign", e[0], Rect2(260, y, 460, high), e[1], mini(34, int(high * .36)))
 		if not first: first = b
 		y += high + 4.
 	_focus(first)
@@ -160,23 +160,23 @@ func _title_page() -> void:
 	_put(version, Vector2(1490, 1034))
 	var offer := func() -> void:
 		if page != "title" or Updater.state == "quiet" or stage.has_node("Offer"): return
-		_button("sign", "Version %s is ready" % Updater.version, Rect2(1390, 900, 500, 120), UpdateSheet.open.bind(self), 30).name = "Offer"
+		_button("sign", "Version %s is ready" % Updater.version, Rect2(1390, 800, 500, 120), UpdateSheet.open.bind(self), 30).name = "Offer"
 	if _offer and Updater.changed.is_connected(_offer): Updater.changed.disconnect(_offer) # one for each page
 	_offer = offer
 	Updater.changed.connect(offer)
 	offer.call()
 
 
-## The author's logo and the game's page, in the lower left corner, which nothing else takes.
+## The author's logo and the game's page, in the lower right corner above the version.
 func _links() -> void:
-	_put(Link.make(race, AUTHOR_URL, true, Vector2(68, 68), "The author"), Vector2(24, 964)).name = "Author"
+	_put(Link.make(race, AUTHOR_URL, true, Vector2(68, 68), "The author"), Vector2(1810, 924)).name = "Author"
 	var name_of := Kit.label("dark-neonus", 19, Kit.skin(race).light, Kit.bold)
 	name_of.add_theme_constant_override("outline_size", 6)
 	name_of.add_theme_color_override("font_outline_color", Kit.INK)
 	name_of.size = Vector2(120, 26)
 	name_of.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_put(name_of, Vector2(-2, 1040))
-	_put(Link.make(race, GAME_URL, false, Vector2(134, 56), "The game on GitHub"), Vector2(108, 970)).name = "Source"
+	_put(name_of, Vector2(1784, 998))
+	_put(Link.make(race, GAME_URL, false, Vector2(134, 56), "The game on GitHub"), Vector2(1654, 930)).name = "Source"
 
 
 ## A row of choices of which one is taken.

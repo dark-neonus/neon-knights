@@ -28,7 +28,7 @@ static var _record := {}
 
 ## His banner in the way of a people; drawn by assets_src/ui/commanders.py.
 static func face(people: String, key: String) -> Texture2D:
-	var file := "res://ui/art/commanders/%s_%s.svg" % [people, key]
+	var file := "res://ui/art/commanders/%s_%s.png" % [people, key]
 	return load(file) if ResourceLoader.exists(file) else null
 
 

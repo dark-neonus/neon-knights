@@ -8,18 +8,54 @@
    "kragmar": [
     8,
     22
+   ],
+   "thalassar": [
+    14,
+    16
+   ],
+   "thalassar2": [
+    9,
+    21
    ]
   },
   "ozymar": {
    "malachar": [
     22,
     8
+   ],
+   "kragmar": [
+    18,
+    12
+   ],
+   "thalassar": [
+    20,
+    10
    ]
   },
   "kragmar": {
    "malachar": [
     22,
     8
+   ],
+   "ozymar": [
+    12,
+    18
+   ]
+  },
+  "thalassar": {
+   "malachar": [
+    16,
+    14
+   ],
+   "ozymar": [
+    10,
+    20
+   ]
+  },
+  "thalassar2": {
+   "malachar": [
+    21,
+    9
    ]
   }
  }

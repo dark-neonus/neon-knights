@@ -1,0 +1,37 @@
+# Records of battles
+
+The game can write down how a battle went, to look at it later: how long fights last, where the player dies, which units, spells and orders are used, which plans win, where the frame rate drops.
+
+- **Off by default.** Settings, "Record battles". The files go to `battles` in the game's user folder.
+- **Always on** when a folder `analytics.local` lies in or above the folder of the project or the program. The files go to `analytics.local/battles`. Git leaves out every `*.local` folder, so the records never get into the repository.
+- **Nothing is sent anywhere.** A record holds no names and no paths; it does hold the kind of processor and graphics card.
+- Tests do not record, unless `NK_RECORD=FOLDER` is set.
+
+About 1 MB for twenty minutes with 800 men. Packing and writing happen beside the game, every 20 seconds.
+
+## Reading them
+
+```
+scripts/footprints.py                 every battle in a line, and sums
+scripts/footprints.py FILE            one battle
+scripts/footprints.py FILE --map OUT  picture: where men stood (blue ours, red theirs), the player's way (yellow), his deaths (crosses)
+scripts/footprints.py --json          one line of JSON for each battle
+```
+
+`--map` needs PIL: `tools/voice/env/bin/python scripts/footprints.py ...`. In Python, `read(path)` gives all lines and `men(line)` the soldiers of a snapshot.
+
+## What is in a file
+
+`DATE_MAP_OURS_THEIRS.nkb`: gzip parts in a row (`zcat` reads it), lines of JSON. `k` is the kind of line, `t` the second of the battle.
+
+| `k` | When | What |
+|---|---|---|
+| `head` | at the start | version, all choices of the battle, settings, size of the land, flags, computer |
+| `me` | 4 times a second | place, speed, look, health, unit, weapon, kills, deaths, blows, enemies and friends within 22 and 60 m, riding, flying, frozen; `dead` while waiting to return |
+| `do` | when it happens | `enter` (unit, place, seconds waited), `order` (which, how many heard it), `spell` (which, where) |
+| `ev` | when it happens | hits, harm, deaths, flags, gates, walls, blasts, skills, orders of the commanders |
+| `state` | every 5 s | score, men alive and waiting, kills, every flag (holder, progress, contested), plans of both commanders, frames a second, longest frame in ms |
+| `units` | every 10 s | every soldier in 8 bytes, base64; see `footprint` in `native/src/lib.rs` |
+| `end` | at the end | won, lost, draw or left, kills, deaths |
+
+`format` in the head goes up when the meaning of a line changes.

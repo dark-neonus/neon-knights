@@ -73,7 +73,7 @@ func _ready() -> void:
 	var forts: Array = sim.castles()
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
 	var mode := int(str(options.get("mode", "M01")).right(1)); sim.set_rules(Settings.difficulty, mode)
-	sim.set_commanders(str(options.get("commander", "malachar")), str(options.get("enemy_commander", "malachar")))
+	sim.set_commanders(str(options.get("commander", Commanders.FIRST)), str(options.get("enemy_commander", Commanders.FIRST)))
 	if mode == 2: pools = Vector2i.ZERO
 	if mode in [4, 5]: # lives instead of a clock: half of the defender's fight at the start, as many of the attacker, who has twice the lives
 		var lives := maxi(int(options.get("lives", 2 * maxi(sides.x, sides.y))), 20); var keeper := 0 if mode == 4 else 1

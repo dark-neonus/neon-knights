@@ -5,7 +5,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased
 
 ### Added
-- Choose who leads each side: five commanders with their own ways of fighting, what they can do, and how often each of them beat the others (Battle, beside the armies).
+- Choose who leads each side: five commanders with their own ways of fighting, what they can do, and how often each of them beat the others (Battle, beside the armies). Each has his own banner in the way of every people, and his crest flies on the flags of his side and on the backs of its captains.
+- Battles can be recorded for study: the land, the men, what the hero did (Settings, off by default; docs/FOOTPRINTS.md).
 - Everything in a castle can be broken: side walls, gatehouses, towers and the bridges on the fields. A bridge falls span by span, and whoever stands on it dies.
 - Giants are heavy: they gain speed slowly, crush small houses, break a wall by rushing it, and stomp on men under them (F).
 - Focus: when enemies are near, the rest of the picture grows a little calmer and quieter. It can be switched off.
@@ -23,6 +24,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
+- Main page: the menu sits higher, the links to the author and to GitHub stand in the lower right corner.
+- New crests for the three peoples.
 - Blood on the ground is dark red, no longer pink, and a man who is hit is no longer painted red all over.
 - Big battles by day run up to a third faster: soldiers change to simpler models by their size on the screen, fewer fires shine on their surroundings in sunlight.
 - A gatehouse, tower or wall that falls now leans and sinks into a cloud of dust, instead of vanishing at once.
@@ -49,6 +52,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- The gallery shows its maps again.
 - The game no longer stops for a moment when a bridge, a watchtower or a castle wall falls on a large map.
 - A crash when a squad still aimed at an enemy who had already vanished.
 - Towers and riders of giants no longer stand inside each other.
