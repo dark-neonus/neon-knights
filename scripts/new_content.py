@@ -37,6 +37,7 @@ def unit(a):
     text = re.sub(r'^name = .*$', lambda m: f"name = {name}", text, flags=re.M)
     open(f"{ROOT}/{path}", "w").write(f"# {a.name}. One source for this unit; after a change: scripts/units.py, then ./build.sh\n" + text)
     stub = f"assets_src/units/stubs/{race['letter']}-{a.id}.py"
+    os.makedirs(os.path.dirname(f"{ROOT}/{stub}"), exist_ok=True) # git keeps no empty folder
     open(f"{ROOT}/{stub}", "w").write(
         f'"""The shape of {a.name}; starts as {race["letter"]}-{base}."""\n'
         f'BASE = "{race["letter"]}-{base}"\nNAME = {name}\n\n\n'
@@ -55,7 +56,7 @@ It is kind {len(units)} of all three peoples and wears the model of {base} until
 Left to do by hand:
   1. {path}: numbers, 'about', names of the other peoples, shares (mix, army_mix)
   2. ./build.sh, then: timeout 100 tools/godot/godot --headless --audio-driver Dummy --path game --import
-  3. own model: edit {stub}, scripts/kit_units.sh {race['key']} {race['letter']}-{n}, scripts/first_person.sh, scripts/unit_cards.sh {race['key']}
+  3. own model: edit {stub}, scripts/kit_units.sh {race['key']} {race['letter']}-{n}, scripts/first_person.sh, scripts/unit_cards.sh {race['key']}, then import again as in 2
   4. own sounds: 'sound' in the data file (game/assets/shared/audio.json)
 Saves of games made before cannot be loaded (the lists by kind grew).
 Powers tied to a kind number (pike stop of U17, size of the human U07) are not copied.
@@ -68,13 +69,14 @@ def obj(a):
     if not m or m[2] not in "BDP" or not re.fullmatch(rf"{m[1]}-[{m[2]}]\d\d", a.id):
         sys.exit("ids look like H-B25 -> H-B40 or X-P11 -> X-P30 (same letters before the number)")
     folder = os.path.dirname(next(iter(glob.glob(f"{ROOT}/game/assets/*/*/{a.src}.glb")), "")) or sys.exit(f"no {a.src}.glb")
-    with open(f"{folder}/meta.json") as f:
+    listed = f"{ROOT}/game/assets/shared/buildings.json" if folder.endswith("/buildings") else f"{folder}/meta.json"
+    with open(listed) as f:
         meta = json.load(f)
     if a.id in meta or os.path.exists(f"{folder}/{a.id}.glb"):
         sys.exit(f"{a.id} is taken")
     shutil.copy(f"{folder}/{a.src}.glb", f"{folder}/{a.id}.glb")
     meta[a.id] = dict(meta[a.src], name=a.name)
-    with open(f"{folder}/meta.json", "w") as f:
+    with open(listed, "w") as f:
         json.dump(meta, f, indent=1)
     path = f"{ROOT}/assets_src/objects.json"
     copies = json.load(open(path)) if os.path.exists(path) else {}
@@ -83,7 +85,7 @@ def obj(a):
         json.dump(copies, f, indent=1)
     where = "game/world/world_view.gd (TREES and the scatter)" if m[1] == "X" else "native/src/land/castle/ (the layouts name pieces by number)"
     print(f"""
-made: {os.path.relpath(folder, ROOT)}/{a.id}.glb, its meta.json line, assets_src/objects.json
+made: {os.path.relpath(folder, ROOT)}/{a.id}.glb, its line in {os.path.relpath(listed, ROOT)}, assets_src/objects.json
 The next build of the models keeps it: the recipe of {a.src} is used until you give it its own.
 Left to do by hand:
   1. import: timeout 100 tools/godot/godot --headless --audio-driver Dummy --path game --import

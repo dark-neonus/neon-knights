@@ -387,7 +387,7 @@ var _lived := false
 var _held: Variant = 0
 ## What the player has at hand; every fourth picture is enough for the clocks on it.
 func _things(s: Dictionary, alive: bool) -> Array:
-	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike", "Staff"][s.kind], "ammo": -1, "active": true, "key": ""}]
+	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike", "Staff"][UnitData.LIKE[s.kind]], "ammo": -1, "active": true, "key": ""}]
 	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
 		item.clear()

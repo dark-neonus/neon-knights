@@ -16,6 +16,7 @@ It is on the army page and fights, with the model, cards and sounds of its sourc
 Sources: U01 to U10 and U17 (heroes, giants, flyers, folk and summoners live by their number).
 Own model, built from `assets_src/units/stubs/H-U18.py`:
     scripts/kit_units.sh human H-U18 && scripts/first_person.sh && scripts/unit_cards.sh human
+    timeout 100 tools/godot/godot --headless --audio-driver Dummy --path game --import   # or the battle has no model for it
 Riders and giants keep the mesh of their source: give those a function of their own in `kit_<people>.py`.
 Old saves cannot be loaded after a unit is added. At most 32 kinds.
 
@@ -30,3 +31,6 @@ Placing it in battles is by hand: castle layouts in `native/src/land/castle/`, s
 Writes its names into every unit file, `data/races.toml` (with `off = true`, so the game does not offer it yet)
 and `data/missing/dwarf.txt` (models to make), and prints the places of the code that name the three peoples.
 The game is not yet ready for a fourth people by itself: factors, magic, menus, sounds and castles are by hand.
+
+All three scripts were proven on 2027-01-01: a unit fought in a played battle with its source's model and with its own,
+and a building, a prop and a people were made without errors.
