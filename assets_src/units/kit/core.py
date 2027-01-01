@@ -1,7 +1,7 @@
 """Shells of the body, cloth and clean shapes with even texture density. Knows no people: it gets a Kit with a body and a picture.
 A piece is the dict of shapes.py (v, f, uv, w, tint, smooth). Body frame: y up, +z front, +x the left side, T pose."""
 import numpy as np
-from common import IDX, BONES, legs_follow, shrink
+from common import U, S, IDX, BONES, legs_follow, shrink
 from .layout import CELL, DENSITY, STRIP_W
 
 AXES = {"x": (np.array((0, 0, 1.0)), np.array((0, 1.0, 0))), "y": (np.array((0, 0, 1.0)), np.array((1.0, 0, 0))), "z": (np.array((0, 1.0, 0)), np.array((1.0, 0, 0)))}
@@ -277,6 +277,31 @@ class Kit:
         b = self.piece(a["v"] - unit(nn) * gap, a["f"][:, ::-1], lining or mat, None if lining is None else self.box_local(a["v"], a["f"][:, ::-1]),
                        None, a["w"], tint, smooth) if lining else {**a, "v": a["v"] - unit(nn) * gap, "f": a["f"][:, ::-1], "uv": a["uv"][:, ::-1]}
         return merge([a, b])
+
+
+def bowstring(a, b, r=.0035):
+    """The string of a bow from tip to tip, on the left hand. Its middle is marked (a trace of the right hand in its
+    weights): soldier.gdshader takes it into the drawing hand while that hand is behind the bow."""
+    a, b = np.array(a, float), np.array(b, float)
+    d = unit(b - a)
+    x = unit(np.cross(d, (0, 0, 1.0)))
+    z, t = np.cross(x, d), np.arange(3) * 2 * np.pi / 3
+    p = S.place(S.grid([[c + r * (np.sin(q) * x + np.cos(q) * z) for q in t] for c in (a, (a + b) / 2, b)], "white", smooth=60), U.GL, "hand_l")
+    p["w"][3:6, IDX["hand_l"]], p["w"][3:6, IDX["hand_r"]] = .996, .004
+    return p
+
+
+def shins(ps, knee=.55, fall=.18):
+    """A long skirt bends at the knee: below it the cloth goes from the thighs to the shins (else it sits as a shelf)."""
+    for p in ps:
+        t = np.clip((knee - p["v"][:, 1]) / fall, 0, 1)
+        w = p["w"].copy()
+        for s in "lr":
+            move_ = w[:, IDX["thigh_" + s]] * t
+            w[:, IDX["thigh_" + s]] -= move_
+            w[:, IDX["calf_" + s]] += move_
+        p["w"] = w
+    return ps
 
 
 def merge(ps):

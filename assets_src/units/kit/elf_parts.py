@@ -306,14 +306,14 @@ def spear(k, length=2.6, grip=.42):
     return merge(ps)
 
 
-def bow(k, h=.86):
+def bow(k, h=.86, string=True):
     """A branch bent to a bow, in blossom."""
     t = np.linspace(-1, 1, k.n(17, 9, 5))
     a = np.abs(t)
     z = -.24 * np.sin(np.clip(a / .74, 0, 1) * np.pi / 2) ** 2 + 1.15 * np.maximum(a - .74, 0) ** 1.25
     c = np.stack([0 * t, t * h, z], 1)
     r = .026 * (1 - .62 * a) + .005
-    ps = [k.tube(c, r, "wood", k.n(6, 4, 3), w="hand_l"), k.tube([c[0], c[-1]], .0035, "white", 3, w="hand_l", caps=(False, False)),
+    ps = [k.tube(c, r, "wood", k.n(6, 4, 3), w="hand_l"), *([k.tube([c[0], c[-1]], .0035, "white", 3, w="hand_l", caps=(False, False))] if string else []),
           k.tube([(0, -.08, 0), (0, .08, 0)], .030, "leather", k.n(8, 5, 3), w="hand_l")]
     if k.lod < 2:
         for i, s in enumerate((-.88, -.62, -.34, .28, .55, .80, .96)):

@@ -178,12 +178,12 @@ def spear(length=2.5, grip=0.42):
                   rod((0, lo - 0.06, 0), (0, lo, 0), 0.004, 0.02, "darksteel")])
 
 
-def bow(h=0.78):
+def bow(h=0.78, string=True):
     t = np.linspace(-1, 1, 13)
     z = 0.10 - 0.30 * t ** 2 + 0.16 * np.maximum(np.abs(t) - 0.72, 0) * 3
     c = np.stack([0 * t, t * h, z - z[6]], 1)
     rows = [[(0.012 * k, p[1], p[2]), (0, p[1], p[2] + 0.017 * k), (-0.012 * k, p[1], p[2]), (0, p[1], p[2] - 0.014 * k)] for p, k in zip(c, 1.25 - 0.75 * np.abs(t))]
-    return merge([grid(rows, "wood", cap=(True, True), smooth=50), rod(c[0], c[-1], 0.003, 0.003, "white", 3), rod((0, -0.07, 0), (0, 0.07, 0), 0.02, 0.02, "leather")])
+    return merge([grid(rows, "wood", cap=(True, True), smooth=50), *([rod(c[0], c[-1], 0.003, 0.003, "white", 3)] if string else []), rod((0, -0.07, 0), (0, 0.07, 0), 0.02, 0.02, "leather")])
 
 
 def arrow():

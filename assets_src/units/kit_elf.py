@@ -10,7 +10,7 @@ from body import body_of
 from more import man_segs
 from kit import build
 from kit import stubs
-from kit.core import Kit, merge, move, facing, draped, unit
+from kit.core import Kit, bowstring, shins, merge, move, facing, draped, unit
 import heroes, pikemen
 from elf import HE, SHE, FIT_SHE, hands as bare_hands
 from kit import heads
@@ -286,7 +286,7 @@ def u03():
     ps += E.cloak("cloth_b", None, .26, top=(.20, -.19), wide=.36, back=-.33, tear=.06)
     ps += cloak_tips()
     ps += E.quiver((-.13, 1.28, -.26), (-.55, 1, -.05)) + E.quiver((-.21, .92, -.08), (-.25, 1, -.40), "pelvis")
-    return ps + [weapon(bow(K), "l")]
+    return ps + [weapon(bow(K, string=False), "l"), free(keep(bowstring((0, -.86, -.026), (0, .86, -.026))))]
 
 
 # --- U04 Ranger -----------------------------------------------------------------------------------------------------------
@@ -1563,10 +1563,11 @@ def u16():
     K2.lod = K.lod
     ps = robe([(1.03, .130, .114), (.90, .172, .150), (.74, .196, .170), (.54, .222, .198), (.30, .256, .232), (.06, .305, .278)], "cloth_b", "band_leaf", k=K2, folds=.13)
     ps += robe([(.22, .252, .228), (.030, .288, .262)], "bone", k=K2, folds=.10) if K.lod < 2 else []
+    ps = shins(ps)
     front = lambda y: float(np.interp(y, (.06, .30, .54, .74, .90, 1.03), (.292, .245, .212, .178, .150, .114))) + .006
     ys = (1.02, .86, .70, .52, .34) if K.lod < 2 else (1.02, .34)
     apron = K.cloth([[(x * (1 + (1.02 - y) * .6), y - (.06 * (1 - abs(x) / .11) if y < .4 else 0), front(y) - x * x + .012 * np.sin(x * 90) * (y < .9)) for x in (-.11, -.055, 0, .055, .11)] for y in ys], "bone", out=(0, 0, 1))
-    ps.append(keep(draped(apron, .02, 1.0, .80)))
+    ps += shins([keep(draped(apron, .02, 1.0, .85))])
     ps += E2.torso("cloth_b", .008, .98, 1.40) + E2.torso("leather", .018, 1.0, 1.27) + E2.belt(1.03, .028, "wood", .04, "bronze")
     if K.lod == 0:  # laced in front
         lace = lambda x, y: (x, y, float(np.interp(y, (1.04, 1.10, 1.18, 1.25), (.126, .116, .134, .160))))
@@ -1578,6 +1579,7 @@ def u16():
         ps.append(kept(K.tube([x(.13), x(.22), x(.34), x(.44), x(.47)], [.052, .082, .066, .056, .040], "bone", K.n(12, 8, 5), w="body", caps=(False, False), up=(0, 1, 0))))
         ps += E2.sleeve(s, "skin", .45, .70, .0) + E2.cuff(s, "leather", .016, .64)
     ps += bare_hands(K.lod, True) + E2.neck("skin")
+    ps.append(K.tube([(0, 1.375, -.035), (0, 1.43, -.038), (0, 1.488, -.032)], [.13, .115, .064], "skin", K.n(12, 8, 6), w="spine_03", flat=.7, caps=(False, False)))  # her breast under the neck
     face = bare_head(K.lod, True, tris=(640, 210, 46))
     low = lambda p: {**p, "v": p["v"] - (0, DROP, 0)}  # her head sits lower: the neck was long
     for i, x in enumerate(face):
