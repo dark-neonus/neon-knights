@@ -71,6 +71,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- The war elephant has its wrinkled skin and worn armour again; it had lost them when it got its baskets.
+- The stones of the magic gates are weathered rock with moss instead of plain grey.
 - Attackers on a castle wall no longer turn round on its stairs for ever.
 - Less work for the processor when a wall falls or a commander looks for a way round: the same ways are found 1.5 times quicker.
 - The battlements stand open again where a wall tower or a bridge joins the wall: the way into the wall towers was shut.

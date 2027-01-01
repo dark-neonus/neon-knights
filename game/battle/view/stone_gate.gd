@@ -59,7 +59,8 @@ func raise(ground: Callable, size: float, colour: Color, marks := 41) -> void:
 		var w: Vector3 = transform * Vector3(sx, 0, sz)
 		var y: float = float(ground.call(w.x, w.z)) - position.y if ground.is_valid() else 0.0
 		stones.append_from(_rock(Vector3(big * 1.5, big * .7, big), rng), 0, Transform3D(Basis.from_euler(Vector3(rng.randf_range(-.3, .3), rng.randf() * TAU, rng.randf_range(-.3, .3))), Vector3(sx, y + big * .12, sz)))
-	var stone := StandardMaterial3D.new(); stone.vertex_color_use_as_albedo = true; stone.vertex_color_is_srgb = true; stone.roughness = 1.0; stone.metallic_specular = .1
+	var stone := ShaderMaterial.new(); stone.shader = load("res://shaders/gate_stone.gdshader"); stone.set_shader_parameter("ground_tex", load("res://assets/shared/props/X-P20_ground.webp"))
+	stone.set_shader_parameter("near_tex", load("res://assets/shared/props/X-P21_near.webp")); stone.set_shader_parameter("noise_map", _noise())
 	_rune = StandardMaterial3D.new(); _rune.albedo_color = Color(.07, .07, .08); _rune.emission_enabled = true
 	for part: Array in [[stones, stone], [runes, _rune]]:
 		var node := MeshInstance3D.new(); node.mesh = (part[0] as SurfaceTool).commit(); node.material_override = part[1]; add_child(node)
@@ -79,6 +80,13 @@ func raise(ground: Callable, size: float, colour: Color, marks := 41) -> void:
 func paint(c: Color) -> void:
 	_colour = c; _portal.set_shader_parameter("tint", c); _rune.emission = c; _spark.albedo_color = c.lightened(.3)
 	for lamp: OmniLight3D in _lamps: lamp.light_color = c
+
+static var _spots: ImageTexture
+static func _noise() -> ImageTexture:
+	if not _spots:
+		var f := FastNoiseLite.new(); f.seed = 9; f.frequency = .02; f.fractal_octaves = 4
+		var img := f.get_seamless_image(128, 128); img.convert(Image.FORMAT_RGB8); img.generate_mipmaps(); _spots = ImageTexture.create_from_image(img)
+	return _spots
 
 func _rock(dim: Vector3, rng: RandomNumberGenerator) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -102,9 +110,9 @@ func _rock(dim: Vector3, rng: RandomNumberGenerator) -> ArrayMesh:
 						var edge: int = int(absf(v.x) > .49) + int(absf(v.y) > .49) + int(absf(v.z) > .49)
 						q.append((v * (1.0 - .07 * (edge - 1)) + jit * .15) * dim)
 					var order: Array = [0, 1, 2, 0, 2, 3] if sign < 0 else [0, 2, 1, 0, 3, 2]
-					var shade: float = grey * rng.randf_range(.85, 1.12)
+					var shade: float = grey * rng.randf_range(.95, 1.05)
 					var colour := Color(shade, shade, shade * 1.06)
-					if axis == 1 and sign > 0 and rng.randf() < .7 or rng.randf() < .12: colour = Color(shade * .7, shade * .95, shade * .5)
+					if not (axis == 1 and sign > 0 and rng.randf() < .7): rng.randf() # keeps the shapes of the stones; moss is the shader's
 					for k: int in order:
 						st.set_color(colour)
 						st.add_vertex(q[k])

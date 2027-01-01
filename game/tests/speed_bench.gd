@@ -36,7 +36,7 @@ func _ready() -> void:
 	if _more.has("mown"): for g: Node3D in _battle.world._grass: g.hide()
 	if _more.has("from"): # from=dx,dz,dx,dz: eye and look counted from the first flag
 		var d := str(_more.from).split_floats(","); var o: Vector3 = _battle.sim.places().flags[0]
-		_from = Vector3(o.x + d[0], maxf(_battle.sim.height(o.x + d[0], o.z + d[1]), 0.0) + 2.2, o.z + d[1]); _at = Vector3(o.x + d[2], 0, o.z + d[3])
+		_from = Vector3(o.x + d[0], maxf(_battle.sim.height(o.x + d[0], o.z + d[1]), 0.0) + 2.2, o.z + d[1]); _at = Vector3(o.x + d[2], maxf(_battle.sim.height(o.x + d[2], o.z + d[3]), 0.0) + 3.0, o.z + d[3])
 	_run.call_deferred()
 
 ## Called by the battle instead of the player's own hands. The simulation stands still: the same picture for every part.
