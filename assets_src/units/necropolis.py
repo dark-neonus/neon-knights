@@ -364,7 +364,7 @@ def bone_spear(lod=0, length=2.45, grip=.42):
     return S.merge(shaft + [head, wrap] + barb)
 
 
-def bone_bow(lod=0, h=.76):
+def bone_bow(lod=0, h=.76, string=True):
     """Two horns joined at the grip."""
     t = np.linspace(-1, 1, pick(lod, 15, 9, 5))
     a = np.abs(t)
@@ -373,7 +373,7 @@ def bone_bow(lod=0, h=.76):
     r = .027 * (1 - .78 * a ** 1.4)
     n = pick(lod, 6, 4, 3)
     limbs = strip(sweep(c, r, n, "bone", "hand_l", up=(1, 0, 0)))
-    ps = [limbs, S.rod(c[0] * [1, .97, 1], c[-1] * [1, .97, 1], .003, .003, "white", 3), S.rod((0, -.065, 0), (0, .065, 0), .030, .030, "leather", n)]
+    ps = [limbs, *([S.rod(c[0] * [1, .97, 1], c[-1] * [1, .97, 1], .003, .003, "white", 3)] if string else []), S.rod((0, -.065, 0), (0, .065, 0), .030, .030, "leather", n)]
     if lod < 2:
         ps += [strip(spike((0, s * y, z0), (0, s * (y + .06), z0 + .075), .012, "bone", "hand_l", 4)) for s in (-1, 1) for y, z0 in ((.22, .0), (.40, -.035))]
     return S.merge(ps)

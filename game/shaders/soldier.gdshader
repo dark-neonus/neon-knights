@@ -6,6 +6,7 @@ uniform sampler2D bones : filter_nearest, repeat_disable;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D beasts : source_color, filter_linear_mipmap_anisotropic; // creatures with a picture of their own: their UVs lie below the atlas, y from 1 to 3; the last row is the hero's
 uniform sampler2D lent : source_color, filter_linear_mipmap_anisotropic; // the other one of beasts and kit, for a weapon taken over from such a unit: u is 2 higher
+const vec3 FIST_R = vec3(-0.8188, 1.4239, -0.07); // the right fist in the pose the meshes are made in
 uniform bool own_picture = false; // units built from the kit of their people: its picture is in the place of beasts
 uniform float kit_row = 0.25; // height of a row of four cells on a kit picture
 uniform vec2 surface[40]; // roughness and metalness of each of its cells
@@ -40,6 +41,13 @@ void vertex() {
 	mat4 m = bone(int(CUSTOM0.x + 0.5), row) * CUSTOM0.z;
 	if (CUSTOM0.w > 0.0) {
 		m += bone(int(CUSTOM0.y + 0.5), row) * CUSTOM0.w;
+	}
+	if (CUSTOM0.x == 10.0 && CUSTOM0.y == 14.0) { // the middle of a bowstring (kit/core.py): into the right hand while it draws
+		m = bone(10, row);
+		vec3 pull = transpose(mat3(m)) * ((bone(14, row) * vec4(FIST_R, 1.0)).xyz - m[3].xyz) - VERTEX;
+		float back = dot(pull, vec3(-0.9858, -0.0045, 0.1677)); // behind the string, towards the archer
+		float side = abs(dot(pull, vec3(-0.0036, 1.0, 0.0062))), along = abs(dot(pull, vec3(0.1677, -0.0055, 0.9858)) - 0.08);
+		VERTEX += pull * smoothstep(0.0, 0.08, back) * (1.0 - smoothstep(0.6, 0.75, back)) * (1.0 - smoothstep(0.22, 0.34, side)) * (1.0 - smoothstep(0.22, 0.36, along));
 	}
 	VERTEX = (m * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = mat3(m) * NORMAL;

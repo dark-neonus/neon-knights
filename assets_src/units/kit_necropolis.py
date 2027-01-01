@@ -22,7 +22,7 @@ from common import B, skin
 from kit import necropolis_parts as P
 from kit import necropolis_beast, beast_pack
 import giants
-from kit.core import merge, move, facing, draped, unit
+from kit.core import bowstring, merge, move, facing, draped, unit
 from kit.necropolis_parts import SIDES, HEAD
 
 K, M = P.body()
@@ -124,7 +124,8 @@ def u03():
             out = np.array((np.sin(a), .5, np.cos(a)))
             ps.append(P.feather(at, (np.sin(a) * .55, -1, np.cos(a) * .35), out, L * (1.15 if i % 2 else .9), .12 if K.lod == 0 else .2, "feather2" if (i + tier) % 3 == 0 else "feather"))
     ps += quiver((-.12, 1.22, -.28), (-.42, 1, -.08), "spine_03", 6, .54) + quiver((-.24, .93, -.11), (-.35, 1, -.45), "pelvis", 4, .40)
-    bow = P.kitted(S.place(bone_bow(K.lod), U.GL, "hand_l"))
+    bow = P.kitted(S.place(bone_bow(K.lod, string=False), U.GL, "hand_l"))
+    ps.append(P.free(keep(P.kitted(bowstring((0, -.737, -.018), (0, .737, -.018)))), .3))
     arrow = [S.rod((0, 0, -.26), (0, 0, .36), .007, .007, "glow", K.n(5, 4, 3)), S.rod((0, 0, .34), (0, 0, .47), .030, .001, "glow", K.n(5, 4, 3))]
     ps.append(P.free(keep(bow), .3))
     ps += [P.free(keep(S.place(p, U.GL, "hand_l")), .3) for p in arrow]
