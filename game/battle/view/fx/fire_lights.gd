@@ -16,6 +16,7 @@ void fragment() { float k = max(0.0, 1.0 - length(UV * 2.0 - 1.0)); ALBEDO = COL
 ## 0 bright day, 1 night: fire lights more in the dark.
 var dark := 1.
 var _eye := Vector3.ZERO # of the last frame
+var _least := 0. # half the score of the last one looked at then
 var _lights: Array[OmniLight3D] = []
 var _slots: Array = [] # per light: {at, colour, energy, range, level, held}
 var _new: Array = [] # [at, colour, energy, range, score]
@@ -35,7 +36,8 @@ func _ready() -> void:
 
 ## A fire that burns in this frame.
 func add(at: Vector3, colour: Color, energy: float, wide: float, fall := 1.2) -> void:
-	if at.distance_squared_to(_eye) < (FAR + 9.) * (FAR + 9.): _new.append([at, colour, energy, wide, 0., fall])
+	var far := at.distance_squared_to(_eye) # what was far too weak for a light in the last frame is not even sorted
+	if far < (FAR + 9.) * (FAR + 9.) and energy * wide / (100. + far) > _least: _new.append([at, colour, energy, wide, 0., fall])
 ## A burst of light that dies away.
 func flash(at: Vector3, colour: Color, energy: float, wide: float, time: float) -> void: _bursts.append([at, colour, energy, wide, 0., time])
 ## A glow on the ground for one frame, in place of a light.
@@ -65,6 +67,7 @@ func update(dt: float, eye: Vector3) -> void:
 	for c: Array in want:
 		var far: float = eye.distance_to(c[0]); c[4] = -1. if far > FAR else c[2] * c[3] / (100. + far * far) * (3. if c[6] else 1.)
 	want.sort_custom(func(a: Array, b: Array) -> bool: return a[4] > b[4])
+	_least = maxf(want[MOST + 3][4], 0.) * .5 if want.size() > MOST + 3 else 0.
 	# Lights keep their fire while it stays among the strongest; a little more than MOST are looked at, so that two do not change places all the time.
 	var taken := {}; var most := roundi(lerpf(BY_DAY, MOST, clampf(dark * 1.5, 0., 1.)))
 	for s: Dictionary in _slots:

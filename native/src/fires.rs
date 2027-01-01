@@ -16,9 +16,13 @@ fn tongue(out: &mut Vec<f32>, at: Vector3, wide: f32, high: f32) {
 }
 
 /// The MultiMesh keeps its size, what does not fit is left out.
-fn send(mut rows: Vec<f32>, mm: &mut Gd<MultiMesh>) {
-    let most = mm.get_instance_count() as usize * 12;
-    let used = rows.len().min(most) / 12;
+fn send(rows: Vec<f32>, mm: &mut Gd<MultiMesh>) {
+    send_wide(rows, 12, mm);
+}
+
+fn send_wide(mut rows: Vec<f32>, stride: usize, mm: &mut Gd<MultiMesh>) {
+    let most = mm.get_instance_count() as usize * stride;
+    let used = rows.len().min(most) / stride;
     if used > 0 {
         rows.resize(most, 0.0);
         mm.set_buffer(&PackedFloat32Array::from(rows));
@@ -92,4 +96,55 @@ pub fn field(s: &Sim, eye: Vector3, f: f32, time: f32, mm: &mut Gd<MultiMesh>) -
     lights.sort_by(|a, b| a.0.total_cmp(&b.0));
     send(rows, mm);
     lights.into_iter().flat_map(|(_, at, k, reach)| [at.x, at.y, at.z, k, reach]).collect()
+}
+
+/// Metres a torch in the hand is drawn, and one in the ground.
+const HELD_SEEN: f32 = 90.0;
+const PLACED_SEEN: f32 = 220.0;
+/// Size of the brand in the hand against the one in the ground, and where the foot of it is: left of the man, height, forward.
+const SIZE: [f32; 2] = [0.7, 0.42];
+const HAND: [f32; 3] = [0.36, 0.95, 0.22];
+/// Real lights asked for, one for torches this near to each other (m).
+const LIT: usize = 8;
+const APART: f32 = 9.0;
+
+/// Torches: brands, flames of both sides, and glows on the ground in the colours of the sides. Returns who gets a real light: x, y, z, strength, team.
+pub fn torches(s: &Sim, eye: Vector3, f: f32, time: f32, hues: [Color; 2], [brands, ours, theirs, cards]: [&mut Gd<MultiMesh>; 4]) -> Vec<f32> {
+    let (mut wood, mut fire, mut glow, mut lamps) = (vec![], [vec![], vec![]], vec![], Vec::<f32>::new());
+    let mut all: Vec<(f32, Vector3, f32, usize)> = vec![];
+    for (i, t) in s.torches(eye.to_array(), PLACED_SEEN, f).chunks_exact(7).enumerate() {
+        let (mut at, held, k) = (Vector3::new(t[0], t[1], t[2]), t[5] > 0.0, t[4]);
+        let far = at.distance_to(eye);
+        if held && far > HELD_SEEN {
+            continue;
+        }
+        let size = SIZE[held as usize];
+        if held {
+            let (sin, cos) = t[3].sin_cos();
+            at += Vector3::new(cos * HAND[0] + sin * HAND[2], HAND[1], cos * HAND[2] - sin * HAND[0]);
+        }
+        let seed = i as f32 * 7.0;
+        let flick = 1.0 + 0.12 * (time * 13.0 + seed).sin() * (time * 7.3 + seed).sin();
+        let top = at + Vector3::new(0.0, 2.05 * size, 0.0);
+        let k3 = size * 0.9 * flick * (0.3 + 0.7 * k);
+        wood.extend_from_slice(&[size, 0.0, 0.0, at.x, 0.0, size, 0.0, at.y, 0.0, 0.0, size, at.z]);
+        fire[t[6] as usize % 2].extend_from_slice(&[k3, 0.0, 0.0, top.x, 0.0, k3, 0.0, top.y, 0.0, 0.0, k3, top.z]);
+        all.push((far, top, k * flick, t[6] as usize % 2));
+    }
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, top, k, team) in all.into_iter().take(cards.get_instance_count() as usize) {
+        let shared = lamps.chunks_exact(5).any(|l| Vector3::new(l[0], l[1], l[2]).distance_to(top) < APART);
+        let own = !shared && lamps.len() < LIT * 5;
+        if own {
+            lamps.extend_from_slice(&[top.x, top.y, top.z, k, team as f32]);
+        }
+        let (y, c, b) = (s.terrain.floor(top.x, top.z, top.y) + 0.1, hues[team], 0.14 * k * if own || shared { 0.3 } else { 1.0 });
+        glow.extend_from_slice(&[4.0, 0.0, 0.0, top.x, 0.0, 4.0, 0.0, y, 0.0, 0.0, 4.0, top.z, c.r * b, c.g * b, c.b * b, 1.0]);
+    }
+    let [a, b] = fire;
+    send(wood, brands);
+    send(a, ours);
+    send(b, theirs);
+    send_wide(glow, 16, cards);
+    lamps
 }

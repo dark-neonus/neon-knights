@@ -8,6 +8,8 @@ const Preview := preload("res://ui/pages/preview.gd")
 const Muster := preload("res://ui/pages/setup/muster.gd")
 const Tick := preload("res://ui/pages/setup/tick.gd")
 const Armies := preload("res://ui/pages/setup/armies.gd")
+const Command := preload("res://ui/pages/setup/command.gd")
+const Commanders := preload("res://ui/pages/setup/commanders.gd")
 const Gallery := preload("res://ui/pages/gallery.gd")
 const UpdateSheet := preload("res://ui/pages/update.gd")
 const Link := preload("res://ui/kit/link.gd")
@@ -38,7 +40,7 @@ const ABOUT := UnitData.ABOUT
 const MIST := {"human": Color(.86, .66, .46), "elf": Color(.6, .74, .55), "necropolis": Color(.16, .3, .24)}
 const EMBER := {"human": Color(1, .55, .2), "elf": Color(.95, .9, .4), "necropolis": Color(.25, 1, .55)}
 
-var options := {"map": "L01", "weather": "W01", "mode": "M01", "limit": 500, "lives": 1000, "might": 100, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1}
+var options := {"map": "L01", "weather": "W01", "mode": "M01", "limit": 500, "lives": 1000, "might": 100, "race": "human", "enemy_race": "necropolis", "unit": "U01", "seed": 1, "commander": Commanders.FIRST, "enemy_commander": Commanders.FIRST}
 var page := "title"
 var preview: Preview
 var tune := preload("res://ui/pages/tune.gd").new()
@@ -51,7 +53,7 @@ func _start() -> void:
 	Skills.load()
 	muster = Muster.new()
 	muster.load(options, {"race": RACES.map(_first), "enemy_race": RACES.map(_first), "map": MAPS.map(_first), "weather": WEATHERS.map(_first),
-		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "lives": range(100, 5001, 100), "might": range(50, 301, 10), "unit": UnitData.PLAYABLE.keys()})
+		"mode": MODES.map(_first), "limit": range(100, 1001, 50), "lives": range(100, 5001, 100), "might": range(50, 301, 10), "unit": UnitData.PLAYABLE.keys(), "commander": Commanders.ALL.keys(), "enemy_commander": Commanders.ALL.keys()})
 	_fit_map()
 	add_child(tune)
 	_open("title")
@@ -79,12 +81,12 @@ func _to_battle() -> void:
 
 func _remember() -> void:
 	var choice := {}
-	for key: String in ["race", "enemy_race", "map", "weather", "mode", "limit", "lives", "might", "unit"]: choice[key] = options[key]
+	for key: String in ["race", "enemy_race", "map", "weather", "mode", "limit", "lives", "might", "unit", "commander", "enemy_commander"]: choice[key] = options[key]
 	muster.save(choice)
 
 
 func _open(new_page: String) -> void:
-	if page in ["setup", "armies"]: _remember()
+	if page in ["setup", "armies", "command"]: _remember()
 	page = new_page
 	_set_race(options.race)
 	tune.theme(race, "T10") # the town of the chosen people
@@ -102,6 +104,7 @@ func _open(new_page: String) -> void:
 		"title": _title_page()
 		"setup": _setup_page()
 		"armies": _armies_page()
+		"command": _command_page()
 		"gallery": _gallery_page()
 		"saves": _saves(_open.bind("title"), func(file: String) -> void: load_file.emit(file))
 		"skills": _skills(_open.bind("title"))
@@ -270,6 +273,7 @@ func _setup_page() -> void:
 	_sky_ticks(sheet)
 	sheet.write("Armies", Vector2(70, 808), 27, Kit.title)
 	_button("token", ("Mix of soldiers" if options.mode in ["M04", "M05"] else "%d against %d" % [muster.total(0), muster.total(1)]), Rect2(290, 804, 330, 46), _open.bind("armies"), 24, sheet).tooltip_text = "Choose the soldiers of both sides"
+	_button("token", "%s against %s" % [Commanders.ALL[options.commander].short, Commanders.ALL[options.enemy_commander].short], Rect2(630, 804, 330, 46), _open.bind("command"), 24, sheet).tooltip_text = "Choose who leads both sides"
 	if muster.heroes[1]: _slider("might", "Enemy hero", 854, 50, 300, 10, sheet, func(v: float) -> String: return "%d%% strong" % v)
 	if options.mode == "M01": _slider("limit", "Score to win", 904, 100, 1000, 50, sheet, func(v: float) -> String: return "%d points" % v)
 	elif options.mode in ["M04", "M05"]:
@@ -320,6 +324,20 @@ func _armies_page() -> void:
 	_focus(a.go_button)
 
 
+func _command_page() -> void:
+	var c := Command.new()
+	c.race = race
+	c.races = [options.race, options.enemy_race]
+	c.chosen = [options.commander, options.enemy_commander] as Array[String]
+	c.ready_to_go = muster.total(0) > 0 and muster.total(1) > 0
+	var take := func() -> void: options.commander = c.chosen[0]; options.enemy_commander = c.chosen[1]
+	c.back.connect(func() -> void: take.call(); _open.call_deferred("setup"))
+	c.go.connect(func() -> void: take.call(); _to_battle())
+	c.tree_exiting.connect(take)
+	_put(c, Vector2.ZERO)
+	_focus(c.go_button)
+
+
 func _gallery_page() -> void:
 	var g := Gallery.new()
 	g.race = race
@@ -338,7 +356,7 @@ func _head(s: String, at: Vector2, font_size := 32, centred := false) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_visible_in_tree() and page != "title" and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_open("setup" if page == "armies" else "title")
+		_open("setup" if page in ["armies", "command"] else "title")
 
 
 func demo(mode: String, new_race: String) -> void:
@@ -347,5 +365,5 @@ func demo(mode: String, new_race: String) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and muster and page in ["setup", "armies"]: _remember()
+	if what == NOTIFICATION_PREDELETE and muster and page in ["setup", "armies", "command"]: _remember()
 	if what == NOTIFICATION_PREDELETE and preview and not preview.get_parent(): preview.free()

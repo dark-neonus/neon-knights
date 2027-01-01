@@ -13,6 +13,7 @@ uniform sampler2D shade : filter_linear_mipmap, hint_default_white; // baked sha
 uniform bool mapped = false; // baked maps of its own (kit/unit_maps.py): R occlusion, G relief, B colour factor / 2, A roughness
 uniform sampler2D maps : filter_linear_mipmap_anisotropic;
 uniform float relief = 0.05; // metres that the whole range of G stands for, deeper than baked so that it shows from a few steps
+uniform sampler2D crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // of his commander, for the banners on backs: there u is 4 higher (unit_library.gd)
 varying vec2 own_uv; // place on the maps; 0 on the coarse levels, which never read them
 uniform vec3 team_a : source_color = vec3(0.064, 0.116, 0.250); // dark navy
 uniform vec3 team_b : source_color = vec3(0.250, 0.050, 0.042); // wine red
@@ -59,11 +60,14 @@ void fragment() {
 	SPECULAR = 0.5;
 	if (UV2.y > 0.0 && dot(VERTEX, VERTEX) < 0.8) discard; // a neighbour's glowing arrow or eyes right at the player's eye would smear a streak across the view
 	// Team colour covers cloth: UV2.x marks whole parts, atlas alpha marks patterns (1 - 0.8 * tint).
-	bool borrowed = UV.x > 1.5;
+	bool arms = UV.x > 3.0;
+	bool borrowed = UV.x > 1.5 && !arms;
 	vec2 uv = borrowed ? UV - vec2(2.0, 0.0) : UV;
 	vec2 half_uv = vec2(uv.x, (uv.y - 1.0) / 2.0), dx = dFdx(UV) * vec2(1.0, 0.5), dy = dFdy(UV) * vec2(1.0, 0.5);
 	vec4 t;
-	if (uv.y <= 1.0) t = textureGrad(atlas, uv, dFdx(UV), dFdy(UV));
+	vec4 sign_on = vec4(0.0);
+	if (arms) { sign_on = texture(crest, UV - vec2(4.0, 0.0)); uv.y = 0.0; t = vec4(vec3(0.42), 0.2); }
+	else if (uv.y <= 1.0) t = textureGrad(atlas, uv, dFdx(UV), dFdy(UV));
 	else if (borrowed) t = textureGrad(lent, half_uv, dx, dy);
 	else t = textureGrad(beasts, half_uv, dx, dy);
 	float k = max(UV2.x, (1.0 - t.a) / 0.8);
@@ -72,6 +76,7 @@ void fragment() {
 	dyed = mix(dyed, vec3(dot(dyed, vec3(0.3, 0.59, 0.11))) * vec3(1.15, 1.08, 0.95), 0.18 + 0.25 * smoothstep(0.35, 0.8, l));
 	dyed *= mix(1.0, COLOR.a * COLOR.a, 0.8); // the hems of the cloth are dirty
 	vec3 c = mix(t.rgb, dyed, k);
+	c = mix(c, sign_on.rgb * 0.8, sign_on.a);
 	c = mix(c, chill * (0.45 + 1.1 * dot(c, vec3(0.33))), cold * 0.8);
 	bool baked = COLOR.g < 0.99 || COLOR.b < 0.99;
 	float open = baked ? near.x > 0.0 ? textureGrad(shade, near, dFdx(near), dFdy(near)).r : COLOR.r : 1.0;
@@ -94,7 +99,7 @@ void fragment() {
 		bool plate = uv.y > 2.75 && !(uv.x > 0.75 && uv.y > 2.875);
 		ROUGHNESS = plate ? 0.36 : 0.62; METALLIC = plate ? 0.45 : 0.0; SPECULAR = plate ? 0.6 : 0.4;
 	}
-	if (own_picture && !borrowed && uv.y > 1.0) {
+	if (own_picture && !borrowed && !arms && uv.y > 1.0) {
 		int cell = clamp(int((UV.y - 1.0) / 2.0 / kit_row) * 4 + int(UV.x * 4.0), 0, 39);
 		ROUGHNESS = surface[cell].x - 0.5 * cold; METALLIC = surface[cell].y;
 		if (near.x > 0.0) { // close by: the picture's own light and dark as a slight relief, no extra reads

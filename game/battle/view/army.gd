@@ -15,8 +15,11 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D atlas : source_color;
 uniform vec3 team : source_color;
-void vertex() { float k = UV2.x * smoothstep(0.0, 1.2, abs(VERTEX.x) + abs(VERTEX.z)); VERTEX.z += k * 0.16 * sin(TIME * 4.0 - VERTEX.x * 4.0 + VERTEX.y); }
-void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) / 0.8); ALBEDO = mix(t.rgb, team * (0.5 + 1.2 * dot(t.rgb, vec3(0.33))), k); ROUGHNESS = 0.9; }
+uniform sampler2D crest : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float crested = 0.0; // 1: with the crest of the side that holds it
+varying vec2 on;
+void vertex() { on = vec2((VERTEX.x - 0.62) / 1.02, (5.66 - VERTEX.y) / 1.02); float k = UV2.x * smoothstep(0.0, 1.2, abs(VERTEX.x) + abs(VERTEX.z)); VERTEX.z += k * 0.16 * sin(TIME * 4.0 - VERTEX.x * 4.0 + VERTEX.y); }
+void fragment() { vec4 t = texture(atlas, UV); float k = max(UV2.x, (1.0 - t.a) / 0.8); ALBEDO = mix(t.rgb, team * (0.5 + 1.2 * dot(t.rgb, vec3(0.33))), k); vec4 c = texture(crest, on); if (k > 0.3) ALBEDO = mix(ALBEDO, c.rgb * 0.8, c.a * crested); ROUGHNESS = 0.9; }
 """
 var sim: BattleSim
 var races := ["human", "human"]
@@ -110,6 +113,9 @@ func show_flags(flags: Array) -> void:
 		var c: Color = TEAMS[2].lerp(TEAMS[0] if f.progress > 0 else TEAMS[1], absf(f.progress))
 		_flags[i][0].set_shader_parameter("team", c)
 		_flags[i][1].albedo_color = Color(c, .55)
+		var held: bool = f.owner >= 0 and WorldProps.crests[f.owner] != null
+		_flags[i][0].set_shader_parameter("crested", float(held))
+		if held: _flags[i][0].set_shader_parameter("crest", WorldProps.crests[f.owner])
 
 func _ball() -> Fireball:
 	var b := Fireball.new(.34, true); add_child(b); _fire.append(b)

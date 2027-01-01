@@ -92,7 +92,7 @@ func _gallery(all: bool) -> void:
 	if all:
 		await _pick(page, "Machines", letter + "-S01"); await _wait(.8); await _shot("gallery_machine")
 		await _pick(page, "Weapons", letter + "-W05"); await _pick(page, "Arms", letter + "-U01-arms"); await _wait(.8); await _shot("gallery_arms")
-		await _pick(page, "Maps", "L01_W01"); await _wait(.3); await _shot("gallery_map")
+		await _pick(page, "Maps", "L01_W01_day"); await _wait(.3); await _shot("gallery_map")
 		await _pick(page, "Props", "X-P01"); await _wait(.8); await _shot("gallery_prop")
 	await _pick(page, "Music", letter + "-T01"); await _wait(1.0)
 	_check("a sound plays and the theme rests", page.bar.player.playing and page.bar.player.get_playback_position() > 0.2 and _main._scene.tune.stream_paused)
@@ -106,6 +106,7 @@ func _tour(people: String) -> void:
 	await _gallery(true)
 	await _click("Battle"); await _wait(.8); await _shot("setup")
 	await _click("200 against 200"); await _wait(.8); await _shot("armies")
+	await _click("Back"); await _wait(.5); await _click("Malachar against Malachar"); await _wait(.8); await _shot("commanders")
 	_end()
 
 ## Chooses a kind, searches for the ID and clicks its row.
@@ -142,6 +143,12 @@ func _armies() -> void:
 	var again := Muster.new(); again.load({}, {})
 	_check("and read again", again.counts == m.counts and again.on == m.on and again.heroes == m.heroes and not again.equal)
 	await _click("Default mix"); await _click("Back"); await _wait(.5)
+	await _click("Malachar against Malachar"); await _wait(.5)
+	var led: Control = _main._scene.stage.find_children("*", "Control", false, false).filter(func(c: Control) -> bool: return c.get_script() == _main._scene.Command)[0]
+	await _click("", led._sheets[1].get_node("thalassar21")); await _wait(.3)
+	_check("the enemy gets another commander, we do not", led.chosen[1] == "thalassar2" and led.chosen[0] == "malachar")
+	await _shot("commanders"); await _click("Back"); await _wait(.5)
+	_check("and he is kept", _main._scene.options.enemy_commander == "thalassar2" and _main._scene.options.commander == "malachar")
 
 func _type(field: LineEdit, text: String) -> void:
 	field.grab_focus(); field.text = text; field.text_submitted.emit(text); field.release_focus(); await _wait(.1)

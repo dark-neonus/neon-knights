@@ -113,7 +113,7 @@ func _parts() -> Dictionary:
 	var men: Array = []; var shades: Array = []
 	for n in b.army.get_children():
 		if n is MultiMeshInstance3D: (shades if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else men).append(n)
-	var ground: Array = every.filter(func(n: Node) -> bool: return n is MeshInstance3D and n.material_override in w._ground)
+	var ground: Array = every.filter(func(n: Node) -> bool: return n is MeshInstance3D and n.material_override is ShaderMaterial and n.material_override in w._ground)
 	var hide := func(nodes: Array) -> Callable: return func(on: bool) -> void:
 		for n: Node3D in nodes: n.visible = on
 	var flat := StandardMaterial3D.new(); flat.albedo_color = Color(.2, .22, .14)

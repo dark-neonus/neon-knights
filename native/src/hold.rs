@@ -10,6 +10,7 @@ pub struct Hold {
     away: Cell<Option<Receiver<(Box<Sim>, f32)>>>,
     /// Milliseconds of the ticks since they were last asked for.
     pub times: RefCell<Vec<f32>>,
+    pub last: Cell<f32>,
 }
 
 impl Hold {
@@ -17,10 +18,19 @@ impl Hold {
         Hold { sim: UnsafeCell::new(Some(Box::new(s))), ..Default::default() }
     }
 
+    fn note(&self, time: f32) {
+        self.last.set(time);
+        let mut t = self.times.borrow_mut();
+        if t.len() > 20000 {
+            t.clear(); // nobody asks
+        }
+        t.push(time);
+    }
+
     fn back(&self) {
         if let Some(rx) = self.away.take() {
             let (sim, time) = rx.recv().expect("a tick failed");
-            self.times.borrow_mut().push(time);
+            self.note(time);
             // Safety: only the main thread has this object, and nobody borrowed the simulation, for it was not here.
             unsafe { *self.sim.get() = Some(sim) };
         }
@@ -44,7 +54,7 @@ impl Hold {
     pub fn step(&mut self) {
         let from = Instant::now();
         self.as_mut().expect("setup first").step();
-        self.times.get_mut().push(from.elapsed().as_secs_f32() * 1000.0);
+        self.note(from.elapsed().as_secs_f32() * 1000.0);
     }
 
     /// Starts a tick on other threads and returns at once.

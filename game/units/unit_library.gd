@@ -23,6 +23,10 @@ const Poses := preload("res://units/poses.gd")
 var material := ShaderMaterial.new()
 var kit: ShaderMaterial # null for a people without one
 var ghost: ShaderMaterial
+var crest: Texture2D: # of the commander, on the banners of the captains; set before the first mesh is taken
+	set(value):
+		crest = value
+		for m: ShaderMaterial in [material, kit] + _looks.values(): if m: m.set_shader_parameter("crest", value)
 static var surfaces := true # the baked surface of the kit units (kit/unit_maps.py); off only to compare
 var _looks := {}
 var meta: Dictionary
@@ -94,8 +98,27 @@ func mesh(id: String, lod: int) -> ArrayMesh:
 	var root: Node = (load(dir + id + ".glb") as PackedScene).instantiate()
 	var m := skinned((root.find_child("LOD%d" % lod, true, false) as MeshInstance3D).mesh)
 	root.free()
+	if crest and id.substr(2) in ["U13", "U13r"]: m = _sign(m)
 	_cache[key] = m
 	return m
+
+## The cloth of the banner on his back shows the crest of his commander instead of its old picture: only its places on the picture change.
+func _sign(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var part := _parts(a, SPINE); var box: AABB; var cloth := {}
+	for r: int in part.size:
+		var b: AABB = part.size[r]
+		if part.alone[r] and b.size.x > .3 and b.size.x < .8 and b.size.y > .45 and b.size.z < .35 and b.get_center().y > 1.6:
+			cloth[r] = true; box = b if box.size == Vector3.ZERO else box.merge(b)
+	if not cloth: return m
+	var mid := box.get_center(); var wide := box.size.x * .92; var maps: Variant = a[Mesh.ARRAY_CUSTOM1]; var per: int = maps.size() / at.size() if maps else 0
+	for i in at.size():
+		if not cloth.has(part.of[i]): continue
+		uv[i] = Vector2(4.5 + (at[i].x - mid.x) / wide, .5 + (mid.y - at[i].y) / wide)
+		for k in per: maps[i * per + k] = 0.
+	a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_CUSTOM1] = maps
+	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, m.surface_get_format(0) & ~((1 << Mesh.ARRAY_FORMAT_CUSTOM_BASE) - 1))
+	return out
 
 ## A mesh as imported, made ready for the soldier shader.
 static func skinned(src: Mesh) -> ArrayMesh:
@@ -215,6 +238,14 @@ static func _fit(taken: Array, taken_kit: bool, man: Array, man_kit: bool) -> vo
 
 ## Corners of the long things a hand holds: joined pieces that hang on that hand alone. Bones as in poses.gd.
 static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:
+	var part := _parts(a, hand); var out := {}
+	for i in part.of.size():
+		var r: int = part.of[i]
+		if part.alone[r] and (part.size[r] as AABB).get_longest_axis_size() > least and (part.size[r] as AABB).end.y < top: out[i] = true
+	return out
+
+## The joined pieces of a mesh: `of` the piece of each corner, `size` of each, and whether it hangs `alone` on this bone.
+static func _parts(a: Array, hand: int) -> Dictionary:
 	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var first := {}; var up := PackedInt32Array(); up.resize(at.size())
 	for i in at.size(): # corners in one place belong together
@@ -231,8 +262,5 @@ static func _held(a: Array, hand: int, least := .22, top := 99.) -> Dictionary:
 		size[r] = (size[r] as AABB).expand(at[i]) if size.has(r) else AABB(at[i], Vector3.ZERO)
 		var on := c[i * 4] == hand and c[i * 4 + 2] > .99 or c[i * 4 + 1] == hand and c[i * 4 + 3] > .99
 		alone[r] = alone.get(r, true) and on
-	var out := {}
-	for i in at.size():
-		var r: int = root.call(i)
-		if alone[r] and (size[r] as AABB).get_longest_axis_size() > least and (size[r] as AABB).end.y < top: out[i] = true
-	return out
+	for i in at.size(): up[i] = root.call(i)
+	return {"of": up, "size": size, "alone": alone}

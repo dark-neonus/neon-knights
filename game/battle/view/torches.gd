@@ -1,16 +1,10 @@
 extends Node3D
 ## Torches by night (sim/torches.rs): the burning brand in the left hand of those near the eye and those stuck into the ground.
 ## The nearest few get a real light from the pool of the fires, the rest a glow on the ground. Also the banners of the last stands.
-const HELD_SEEN := 90.0 # metres a torch in the hand is drawn
-const PLACED_SEEN := 220.0
 const MOST := 240 # drawn at once
-const LIT := 8 # real lights asked for: the nearest torches, one for those that stand together
-const APART := 9.0 # metres; a torch this near to a lit one shares its light
 const LAMP_RANGE := 21.0 # metres its light reaches
 const LAMP_ENERGY := 2.4
 const LAMP_FALL := .7 # attenuation: low, so that the light is wide and soft, not a hot spot
-const HAND := Vector3(.36, .95, .22) # left of the man, height of the foot of the brand, forward
-const BRAND := .42 # size of the brand in the hand against the one in the ground
 const PLACED := .7
 const WARM := Color(1.0, .55, .2)
 ## Every people burns its own fire: light, and the flame from its rim to its heart. Humans keep the common fire.
@@ -42,32 +36,11 @@ func _add(mm: MultiMesh, mesh: Mesh) -> void:
 
 ## `fire`: the pool of lights, told anew in every frame.
 func draw(sim: BattleSim, fire: Node, eye: Vector3, f: float) -> void:
-	var d := sim.torches(eye, PLACED_SEEN, f); var n := 0; var lit := [0, 0]; var near: Array = []; var t := Time.get_ticks_msec() * .001
-	for i in range(0, d.size(), 7):
-		if n >= MOST: break
-		var at := Vector3(d[i], d[i + 1], d[i + 2]); var k := d[i + 4]; var held := d[i + 5] > 0.
-		var far := at.distance_to(eye)
-		if held and far > HELD_SEEN: continue
-		var size := BRAND if held else PLACED
-		if held: at += Basis(Vector3.UP, d[i + 3]) * HAND
-		var flick := 1. + .12 * sin(t * 13. + i) * sin(t * 7.3 + i)
-		_brands.set_instance_transform(n, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), at))
-		var top := at + Vector3(0, 2.05 * size, 0)
-		var team := int(d[i + 6]); _flames[team].set_instance_transform(lit[team], Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size * .9 * flick * lerpf(.3, 1., k)), top))
-		lit[team] += 1; near.append([far, top, k * flick, FIRES[races[team]][0] if FIRES.has(races[team]) else WARM])
-		n += 1
-	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var lamps: Array[Vector3] = []
-	for j in near.size():
-		var top: Vector3 = near[j][1]; var k: float = near[j][2]; var hue: Color = near[j][3]
-		var shared := lamps.any(func(p: Vector3) -> bool: return p.distance_squared_to(top) < APART * APART)
-		var own := not shared and lamps.size() < LIT
-		if own: lamps.append(top); fire.add(top + Vector3(0, .8, 0), hue, LAMP_ENERGY * k, LAMP_RANGE, LAMP_FALL)
-		var ground := Vector3(top.x, sim.floor(top.x, top.y, top.z) + .1, top.z)
-		_cards.set_instance_transform(j, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 4.), ground))
-		_cards.set_instance_color(j, hue * (.14 * k * (.3 if own or shared else 1.)))
-	_brands.visible_instance_count = n; _cards.visible_instance_count = n
-	for team in 2: _flames[team].visible_instance_count = lit[team]
+	var lamps := sim.draw_torches([_brands, _flames[0], _flames[1], _cards] as Array[MultiMesh], eye, f, Time.get_ticks_msec() * .001, _hue(0), _hue(1))
+	for i in range(0, lamps.size(), 5):
+		fire.add(Vector3(lamps[i], lamps[i + 1] + .8, lamps[i + 2]), _hue(int(lamps[i + 4])), LAMP_ENERGY * lamps[i + 3], LAMP_RANGE, LAMP_FALL)
+
+func _hue(team: int) -> Color: return FIRES[races[team]][0] if FIRES.has(races[team]) else WARM
 
 ## The banners of the last stands; returns the teams whose banner has just been planted.
 func stands(sim: BattleSim) -> Array:

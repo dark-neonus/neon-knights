@@ -381,6 +381,21 @@ impl BattleSim {
         self.sim.as_ref().map_or_else(PackedFloat32Array::new, |s| s.torches(at.to_array(), reach, f).as_slice().into())
     }
 
+    /// Draws all torches, see fires.rs. `mms`: brands, flames of both sides, glows. Gives the lamps: x, y, z, strength, team.
+    #[func]
+    fn draw_torches(&self, mms: Array<Gd<godot::classes::MultiMesh>>, eye: Vector3, f: f32, time: f32, ours: Color, theirs: Color) -> PackedFloat32Array {
+        let Some(s) = self.sim.as_ref() else { return PackedFloat32Array::new() };
+        let mut all: Vec<_> = mms.iter_shared().collect();
+        let [a, b, c, d] = &mut all[..] else { return PackedFloat32Array::new() };
+        fires::torches(s, eye, f, time, [ours, theirs], [a, b, c, d]).into()
+    }
+
+    /// Milliseconds the last tick took.
+    #[func]
+    fn last_tick(&self) -> f32 {
+        self.sim.last.get()
+    }
+
     /// Banners of last stands: team, x, y, z, seconds left.
     #[func]
     fn banners(&self) -> PackedFloat32Array {
@@ -474,6 +489,12 @@ impl BattleSim {
         if let Some(s) = self.sim.as_mut() {
             (s.level, s.mode) = (level, mode);
         }
+    }
+
+    /// Who leads each side, by key, see sim/commanders.rs. False if one of them is not known; that side keeps its commander.
+    #[func]
+    fn set_commanders(&mut self, own: GString, enemy: GString) -> bool {
+        self.sim.as_mut().is_some_and(|s| [own, enemy].iter().enumerate().fold(true, |ok, (t, k)| s.set_commander(t, &k.to_string()) && ok))
     }
 
     /// Share of clear sight that weather and hour leave: how far soldiers notice and shoot.
@@ -635,6 +656,19 @@ impl BattleSim {
             "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "mode" => m.mode as i32, "length" => m.length, "flags" => &flags,
             "taken" => m.taken.map_or(-1, |t| t.0 as i32), "taken_at" => m.taken.map_or(0.0, |t| t.1 as f32 * sim::DT),
         }
+    }
+
+    /// Every living soldier in 8 bytes, for the records of battles: kind + 128 for the enemy, health in %, x and z in
+    /// twentieths of a metre (16 bits each, low byte first), task of his squad (`TASKS` in sim/mind.rs, 255 none), 1 if he fights + 2 if he is the player.
+    #[func]
+    fn footprint(&self) -> PackedByteArray {
+        self.sim.as_ref().map_or_else(PackedByteArray::new, |s| s.footprint().into())
+    }
+
+    /// The plans of both commanders: kind (sim/mind.rs), flag, other flag of each.
+    #[func]
+    fn plans(&self) -> PackedInt32Array {
+        self.sim.as_ref().map_or_else(PackedInt32Array::new, |s| s.plans().into())
     }
 
     /// Everything heard or seen since the last call, six numbers each: kind (see `What` in sim/mod.rs), x, y, z, a, b.

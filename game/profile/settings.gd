@@ -2,7 +2,7 @@ class_name Settings
 ## Player settings, shared by every scene. Read the static values directly; call apply() after changing them.
 
 const BUSES := {"Master": "master", "Music": "music", "Effects": "effects", "Voices": "voices"}
-const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks", "cheats", "blood", "fps", "frames", "shake", "run_toggle", "updates", "focus", "map_foes", "map_own"]
+const KEYS := ["sensitivity", "fov", "master", "music", "effects", "voices", "quality", "fullscreen", "old_weather", "difficulty", "map", "marks", "cheats", "blood", "fps", "frames", "shake", "run_toggle", "updates", "focus", "map_foes", "map_own", "record"]
 const LIMITS := {"sensitivity": [.1, 3.], "fov": [60., 110.], "master": [0., 1.], "music": [0., 1.],
 	"effects": [0., 1.], "voices": [0., 1.], "quality": [0, 2], "difficulty": [1, 5], "map": [0, 2], "frames": [0, 2], "shake": [0., 1.]}
 
@@ -29,6 +29,7 @@ static var updates := true    # look for a newer version at the start
 static var old_weather := false # the weather look before the redesign
 static var map_foes := true     # enemy soldiers on the map (flags, sites and the player always show)
 static var map_own := true      # our soldiers on the map
+static var record := false      # keep a record of every battle on this computer, see battle/footprint.gd
 
 
 static func load() -> void:
@@ -37,7 +38,7 @@ static func load() -> void:
 		for key: String in KEYS:
 			if not file.has_section_key("settings", key): continue
 			var value: Variant = file.get_value("settings", key)
-			if key in ["fullscreen", "old_weather", "marks", "cheats", "blood", "fps", "run_toggle", "updates", "focus", "map_foes", "map_own"]: write(key, value == true)
+			if key in ["fullscreen", "old_weather", "marks", "cheats", "blood", "fps", "run_toggle", "updates", "focus", "map_foes", "map_own", "record"]: write(key, value == true)
 			elif value is float or value is int: write(key, value)
 	apply()
 
@@ -89,6 +90,7 @@ static func read(key: String) -> Variant:
 		"updates": return updates
 		"map_foes": return map_foes
 		"map_own": return map_own
+		"record": return record
 	return null
 
 
@@ -117,3 +119,4 @@ static func write(key: String, value: Variant) -> void:
 		"updates": updates = value
 		"map_foes": map_foes = value
 		"map_own": map_own = value
+		"record": record = value

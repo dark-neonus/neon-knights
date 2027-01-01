@@ -17,6 +17,10 @@ mod lamps;
 mod last_stand;
 mod torches;
 pub mod mind;
+pub mod commanders;
+mod footprint;
+mod fist;
+pub mod marshal;
 pub mod brain;
 #[cfg(test)]
 mod brain_duel;
@@ -879,6 +883,10 @@ pub struct Sim {
     might: f32,
     /// Sides with the old commander; false gives a side `brain.rs`, which has not yet beaten it in duels.
     pub old_mind: [bool; 2],
+    /// Sides that strike as one body, see fist.rs.
+    pub fist: [bool; 2],
+    /// Habits over the plans of a side, see marshal.rs.
+    pub marshal: [Option<marshal::Habits>; 2],
     /// 0 Human, 1 Elf, 2 Necropolis.
     pub(crate) races: [u32; 2],
     pub player: Player,
@@ -981,6 +989,8 @@ impl Sim {
             stuck: vec![],
             might: 1.0,
             old_mind: [true; 2],
+            fist: [false; 2],
+            marshal: [None; 2],
             races: [0; 2],
             #[cfg(test)]
             calm: false,

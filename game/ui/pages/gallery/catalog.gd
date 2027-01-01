@@ -51,7 +51,7 @@ static func build() -> Array[Dictionary]:
 	return out
 
 
-## The pictures of the battlefields, as the setup page shows them: map_weather[_people of the castle].
+## The pictures of the battlefields, as the setup page shows them: map_weather_hour[_people of the castle].
 static func _maps(out: Array[Dictionary]) -> void:
 	var pages: GDScript = load("res://ui/pages/menu.gd")
 	var named := func(list: Array, id: String) -> String:
@@ -59,12 +59,13 @@ static func _maps(out: Array[Dictionary]) -> void:
 			if e[0] == id: return e[1]
 		return id
 	for name in _files(PREVIEWS):
-		if not name.get_extension() in ["jpg", "png"]: continue
+		if not name.get_extension() in ["jpg", "png", "webp"]: continue
 		var part := name.get_basename().split("_")
-		if part.size() < 2: continue
-		var people: String = part[2] if part.size() > 2 else ""
+		if part.size() < 3: continue
+		var people: String = part[3] if part.size() > 3 else ""
 		var letter: String = {"human": "H", "elf": "E", "necropolis": "N"}.get(people, "X")
 		var caption := "%s, %s" % [named.call(pages.MAPS, part[0]), named.call(pages.WEATHERS, part[1]).to_lower()]
+		caption += {"day": "", "low": ", evening", "night": ", night"}.get(part[2], "")
 		if people: caption += " (%s)" % people
 		_add(out, name.get_basename(), caption, "Maps", {"source": "Rendered by the game"}, {"image": PREVIEWS + name}, letter)
 

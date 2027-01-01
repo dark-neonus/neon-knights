@@ -142,6 +142,10 @@ impl Sim {
             let mut eyes = std::mem::take(&mut m.eyes[team]);
             self.look(&mut eyes, team, m.pool[1 - team] <= 0);
             self.think_for(&mut m, team, &eyes, &bands, alive);
+            if let Some(h) = self.marshal[team] {
+                let plain: Vec<_> = bands.iter().map(|b| (b.at, b.n)).collect();
+                self.drill(&mut m, team, &eyes, &plain, h);
+            }
             m.eyes[team] = eyes;
         }
         self.game = Some(m);
@@ -201,7 +205,8 @@ impl Sim {
                 let v = if castle { if ready { 3.0 + 6.0 * (waited - 1.0).clamp(0.0, 2.0) } else { 0.05 } } else if m.mode == 2 && crowd > 0.0 { 4.0 } else { 1.0 };
                 // Bad commanders guess more.
                 let whim = [0.9, 0.6, 0.4, 0.25, 0.15][wits - 1];
-                (v * (1.0 + whim * (self.rand() - 0.5)) / (1.0 + off(f.pos, mid) / 160.0) / (1.0 + 1.5 * crowd / men.max(1.0)), k)
+                let close = self.marshal[team].map_or(0.0, |h| h.near) * off(f.pos, self.base[team]);
+                (v * (1.0 + whim * (self.rand() - 0.5)) / (1.0 + (off(f.pos, mid) + close) / 160.0) / (1.0 + 1.5 * crowd / men.max(1.0)), k)
             }).collect();
             worth.sort_by(|a, b| b.0.total_cmp(&a.0));
             s = Scheme { since: now, men: alive[team], told: old.told, stormed: s.stormed, ..Default::default() };
@@ -444,7 +449,11 @@ impl Sim {
         }
 
         // --- all others: hold, or attack from several sides
-        if s.kind == HOLD || s.kind == STAND {
+        let fist = self.fist[team] && end == 0 && shut_in.is_none() && s.kind < STAND && s.kind != HOLD && !march && walled[s.goal].is_none();
+        if fist {
+            let field: Vec<_> = mine.iter().filter(|k| matches!(m.squads[**k].job, FREE | ATTACK | MEET | RESERVE)).map(|&k| (k, bands[k].at, bands[k].n, bands[k].kind)).collect();
+            self.fist(m, eyes, &field, s.goal);
+        } else if s.kind == HOLD || s.kind == STAND {
             let own: Vec<usize> = if s.kind == STAND { vec![s.goal] } else { (0..flags).filter(|k| ours(&m.flags[*k])).collect() };
             for k in free {
                 let goal = own.iter().copied().min_by(|a, b| {
@@ -469,6 +478,8 @@ impl Sim {
             let share = if end != 0 || wits == 1 { [1.0, 0.0, 0.0, 0.0] } else {
                 match s.kind { MASS => [0.6, 0.18, 0.18, 0.04], PINCER => [0.4, 0.27, 0.27, 0.06], FEINT => [0.5, 0.12, 0.12, 0.26], _ => [0.5, 0.2, 0.2, 0.1] }
             };
+            let mass = self.marshal[team].map_or(0.0, |h| h.mass);
+            let share = [share[0] + (1.0 - share[0]) * mass, share[1] * (1.0 - mass), share[2] * (1.0 - mass), share[3] * (1.0 - mass)];
             // More men round the weaker flank.
             let share = match brain.lean { 1 if end == 0 => [share[0], share[1] * 1.45, share[2] * 0.55, share[3]], 2 if end == 0 => [share[0], share[1] * 0.55, share[2] * 1.45, share[3]], _ => share };
             let mut have = [0.0f32; 4];

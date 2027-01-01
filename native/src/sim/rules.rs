@@ -228,8 +228,7 @@ impl Sim {
                 m.score[f.owner as usize] += FLAG_POINTS * DT;
             }
         }
-        while m.queue.front().is_some_and(|q| q.0 <= self.tick) {
-            let (_, team, kind, squad) = m.queue.pop_front().unwrap();
+        for (_, team, kind, squad) in self.due(&mut m) {
             if m.pool[team as usize] <= 0 {
                 continue;
             }

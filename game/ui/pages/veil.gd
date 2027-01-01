@@ -219,6 +219,16 @@ func _settings(at: Vector2, back: Callable) -> void:
 	focus.toggled.connect(func(on: bool) -> void:
 		focus.caption = "On" if on else "Off"
 		Cfg.write("focus", on))
+	var always: bool = preload("res://battle/footprint.gd").home() != ""
+	sheet.write("Record battles", Vector2(505, y + 10), 27, Kit.bold)
+	var tape := _button("token", "On" if Cfg.record or always else "Off", Rect2(715, y, 110, 54), Callable(), 25, sheet)
+	tape.tooltip_text = "Keeps what happened in every battle in a file on this computer, to look at it later. Nothing is sent." + (" Always on here: there is a folder analytics.local." if always else "")
+	tape.disabled = always
+	tape.toggle_mode = true
+	tape.button_pressed = Cfg.record or always
+	tape.toggled.connect(func(on: bool) -> void:
+		tape.caption = "On" if on else "Off"
+		Cfg.write("record", on))
 	y += 53.
 	sheet.write("Soldiers on the map", Vector2(80, y + 10), 27, Kit.bold)
 	for r: Array in [["map_foes", "Enemies", 370], ["map_own", "Ours", 565]]:

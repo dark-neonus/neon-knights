@@ -5,6 +5,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased
 
 ### Added
+- Choose who leads each side: five commanders with their own ways of fighting, what they can do, and how often each of them beat the others (Battle, beside the armies).
 - Everything in a castle can be broken: side walls, gatehouses, towers and the bridges on the fields. A bridge falls span by span, and whoever stands on it dies.
 - Giants are heavy: they gain speed slowly, crush small houses, break a wall by rushing it, and stomp on men under them (F).
 - Focus: when enemies are near, the rest of the picture grows a little calmer and quieter. It can be switched off.

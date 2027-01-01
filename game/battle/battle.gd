@@ -43,7 +43,9 @@ var _keep_told := false
 var focus := FocusView.new()
 var _match := {}
 var _down := -1.0 # seconds since the player died
+const Commanders := preload("res://ui/pages/setup/commanders.gd")
 var _ended := false
+var record: Node # writes the battle down, see footprint.gd; null if nobody wants it
 var _foes := 0.0 # most enemies there were
 var _view: Image # what the player saw before the pause, for the list of saves
 var _size := 512.0
@@ -54,12 +56,14 @@ func _ready() -> void:
 	WeatherPresets.modern(options) # ids of older options and saves
 	var peoples := UnitLibrary.RACES.keys(); sim.setup_map(options.map, options.seed, peoples.find(options.race), peoples.find(options.enemy_race)); _size = sim.map_size()
 	var view := "res://world/world_view.gd"
+	WorldProps.crests = [Commanders.crest(options.race, str(options.get("commander", ""))), Commanders.crest(options.enemy_race, str(options.get("enemy_commander", "")))]
 	world = load(view if ResourceLoader.exists(view) and not options.has("plain") else "res://world/plain_world.gd").new(); add_child(world)
 	world.build(sim, {"map": options.map, "weather": options.weather, "seed": options.seed, "quality": Settings.quality, "races": [options.race, options.enemy_race], "day_cycle": options.day_cycle, "hour": options.get("hour", -1.0), "sky": options.get("sky", "")})
 	if world is WorldView: _hour0 = world.hour
 	if world.has_method("warm"): world.warm()
 	var counts := armies(options); var sides := Vector2i(_sum(counts[0]), _sum(counts[1]))
 	libs = [UnitLibrary.new(options.race), UnitLibrary.new(options.enemy_race)]
+	for t in 2: libs[t].crest = WorldProps.crests[t]
 	sim.set_rain(WeatherPresets.WEATHER.get(options.weather, {}).get("splash", 0.0) > 0.0)
 	var sky: Dictionary = WeatherPresets.WEATHER.get(options.weather, {})
 	sim.set_wet(float(sky.get("snow", 0.0)) > 0.0 or float(sky.get("splash", 0.0)) > 0.0 or bool(sky.get("storm", false)))
@@ -69,6 +73,7 @@ func _ready() -> void:
 	var forts: Array = sim.castles()
 	if forts.size() == 1: pools[1 - forts[0].team] = int(pools[1 - forts[0].team] * 1.6) # storming a castle costs men
 	var mode := int(str(options.get("mode", "M01")).right(1)); sim.set_rules(Settings.difficulty, mode)
+	sim.set_commanders(str(options.get("commander", "malachar")), str(options.get("enemy_commander", "malachar")))
 	if mode == 2: pools = Vector2i.ZERO
 	if mode in [4, 5]: # lives instead of a clock: half of the defender's fight at the start, as many of the attacker, who has twice the lives
 		var lives := maxi(int(options.get("lives", 2 * maxi(sides.x, sides.y))), 20); var keeper := 0 if mode == 4 else 1
@@ -104,6 +109,11 @@ func _ready() -> void:
 	pause.save.connect(func(): pause.done(save(_view) != "")); pause.load_file.connect(func(file: String): _resume(); load_file.emit(file))
 	Settings.load(); Skills.load(); _apply()
 	magic.battle = self; add_child(magic)
+	_match = sim.match_state(); record = preload("res://battle/footprint.gd").of(self)
+	if record:
+		add_child(record)
+		player.ordered.connect(func(order: int, men: int) -> void: record.note("order", {"order": order, "men": men}))
+		hud.book.used.connect(func(i: int, at: Variant) -> void: record.note("spell", {"spell": Skills.order(i), "at": [snappedf(at.x, .1), snappedf(at.z, .1)] if at is Vector3 else null}))
 	player.book = hud.book; hud.book.sight = func() -> Vector3: return sim.looked_at(player.yaw, player.pitch)
 	hud.book.denied.connect(func() -> void: sounds.own("block", -16.0, .6))
 	hud.book.used.connect(func(i: int, at: Variant) -> void:
@@ -209,6 +219,7 @@ func _resume() -> void:
 
 func _enter(unit: String, point: int) -> void:
 	if not sim.enter(KINDS.get(unit, 0), point) and not sim.enter(KINDS.get(unit, 0), 0): return # no reinforcements left
+	if record: record.note("enter", {"unit": unit, "point": point, "waited": snappedf(_down, .1)})
 	options.unit = unit; respawn.visible = false; _down = -1.0; player.spawned(); _capture(true); sounds.own("draw", -10.0)
 
 func _process(dt: float) -> void:
@@ -218,10 +229,14 @@ func _process(dt: float) -> void:
 	if bot: bot.play(self, dt)
 	else: player.update(dt, _acc / TICK)
 	t.append(Time.get_ticks_usec())
+	# A tick that comes late is made up only while ticks are quick: slow ones on top of each other would stop the picture for good.
+	if _acc >= TICK and sim.last_tick() > 18.0: _acc = TICK * .99 if _aside else _acc
 	while _acc >= TICK: _acc -= TICK; sim.step()
+	_aside = false
 	t.append(Time.get_ticks_usec())
 	var heard := sim.take_events_near(player.cam.global_position)
 	if _spikes: _spikes.events(heard)
+	if record: record.frame(dt, heard)
 	_events(heard)
 	t.append(Time.get_ticks_usec())
 	var ember: float = player.state.get("ember", 0.0) if player.state.get("alive", false) else 0.0
@@ -246,9 +261,10 @@ func _process(dt: float) -> void:
 	if _acc + dt * 1.25 >= TICK: _ahead.call_deferred() # probably due in the next picture
 
 ## The next tick runs while this picture is drawn. If it comes a little early, `_acc` is below 0 for a moment.
+var _aside := false # this picture has a tick of its own already
 func _ahead() -> void:
 	if get_tree().paused: return
-	_acc -= TICK; sim.step_beside()
+	_acc -= TICK; _aside = true; sim.step_beside()
 
 ## A side gathers about its banner for a last stand: said aloud, a horn, and the tensest music.
 func _stands() -> void:
@@ -279,6 +295,7 @@ func _look() -> void:
 	_near = sim.around(p.x, p.z, 22.0); _near_far = sim.around(p.x, p.z, 60.0)
 	if _match.winner >= 0 and not _ended:
 		_ended = true; _capture(false); respawn.visible = false
+		if record: record.close(["won", "lost", "draw"][_match.winner], {"by_score": _match.by_score, "mode": _match.mode, "deaths": sim.player_state(1.0).deaths, "kills": sim.player_state(1.0).kills})
 		sounds.own("flag", -3.0); hud.announce(["Victory", "Defeat", "A draw"][_match.winner], _match.winner)
 		var s := player.state
 		await get_tree().create_timer(3.0).timeout
@@ -344,10 +361,11 @@ func _points(flags: Array) -> void:
 	respawn.unit = options.unit
 	if respawn.has_method("open"): respawn.open(units, points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
 
-func _hud() -> void:
-	if _match.is_empty(): return
-	var s := player.state; var alive: bool = s.get("alive", false)
-	var flags: Array = _match.flags
+var _items: Array = []
+var _lived := false
+var _held: Variant = 0
+## What the player has at hand; every fourth picture is enough for the clocks on it.
+func _things(s: Dictionary, alive: bool) -> Array:
 	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike", "Staff"][s.kind], "ammo": -1, "active": true, "key": ""}]
 	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
@@ -368,6 +386,14 @@ func _hud() -> void:
 	if alive and (s.at_hand in [5, 9, 11] or s.reins): item.push_front({"name": "Reins", "ammo": -1, "active": false, "on": s.reins, "key": "C"})
 	if alive and s.reins: item.push_front({"name": "Stomp", "ammo": -1, "active": s.stomp <= 0.0, "wait": s.stomp, "key": "F"})
 	if alive and world.has_method("dark") and world.dark() > .5: item.push_front({"name": "Torch", "ammo": -1, "active": false, "wait": sim.torch_wait(), "key": "Tab"})
+	return item
+
+func _hud() -> void:
+	if _match.is_empty(): return
+	var s := player.state; var alive: bool = s.get("alive", false)
+	var flags: Array = _match.flags
+	if Engine.get_process_frames() % 4 == 0 or alive != _lived or s.get("item", 0) != _held: _items = _things(s, alive); _lived = alive; _held = s.get("item", 0)
+	var item := _items
 	hud.crowd(sim, _acc / TICK, TICK)
 	if hud.help: # F1
 		hud.help = false; _view = get_viewport().get_texture().get_image()

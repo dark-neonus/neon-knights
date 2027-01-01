@@ -1,5 +1,5 @@
 //! The new mind against the old commander: equal armies, both sides, and why one wins.
-//! DUEL_SET=fit|check|third, DUEL_SECONDS, DUEL_MEN, DUEL_JOBS.
+//! DUEL_SET=fit|check|third|quick|big|cup, DUEL_PAIR="thalassar malachar", DUEL_SECONDS, DUEL_MEN, DUEL_JOBS.
 use super::*;
 use crate::land::world::Map;
 
@@ -52,6 +52,9 @@ fn duel() {
     let (maps, seeds): (&[&str], &[u32]) = match std::env::var("DUEL_SET").as_deref() {
         Ok("check") => (&["L01", "L02", "L07"], &[23, 29, 31, 37]),
         Ok("third") => (&["L04", "L08", "L09"], &[41, 43, 47, 53]),
+        Ok("big") => (&["L04", "L08", "L09"], &[3, 7, 11, 19, 61, 67]),
+        Ok("cup") => (&["L01", "L02", "L04", "L08", "L09"], &[101, 103, 107]),
+        Ok("quick") => (&["L01", "L02"], &[3, 7, 11, 19, 61, 67, 71, 73, 79, 83, 89, 97]),
         _ => (&["L01", "L02", "L04"], &[3, 7, 11, 19]),
     };
     let mut games = vec![];
@@ -73,7 +76,17 @@ fn duel() {
             (s.mode, s.level) = (1, 3);
             s.rng = seed * 7919 + 1;
             s.lay_places(&m.flags);
-            s.old_mind = [new != 0, new != 1];
+            // MARSHAL="wave hold odds help enough back near mass grab": these habits over the old plans, against the old plans alone.
+            // DUEL_PAIR="a b": two commanders of commanders.rs, the first one is "new".
+            if let Ok(v) = std::env::var("DUEL_PAIR") {
+                let (a, b) = v.split_once(' ').unwrap();
+                assert!(s.set_commander(new, a) && s.set_commander(1 - new, b), "unknown commander in {v}");
+            } else if let Ok(v) = std::env::var("MARSHAL") {
+                let n: Vec<f32> = v.split_whitespace().map(|x| x.parse().unwrap()).collect();
+                s.marshal[new] = Some(marshal::Habits { wave: n[0] as u32, hold: n[1], odds: n[2], help: n[3], enough: n[4], back: n[5], near: n[6], mass: n[7], grab: n.get(8).copied().unwrap_or(0.0) });
+            } else {
+                s.old_mind = [new != 0, new != 1];
+            }
             s.start(&m.flags, [army; 2], &[0.27, 0.18, 0.15, 0.08, 0.10, 0.05, 0.03, 0.07, 0.02, 0.02, 0.005], [army as i32; 2], 400.0);
             s.settle_people();
             let mut look = [Look::default(); 2];

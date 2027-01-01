@@ -1,0 +1,139 @@
+extends Node
+## Writes down how a battle went, for looking at it later: scripts/footprints.py reads it, docs/FOOTPRINTS.md tells what is in it.
+## Nothing leaves this computer. Off, unless it is switched on in the settings or a folder `analytics.local` lies in or above the game's folder.
+## A file is a row of gzip parts, each with lines of JSON, so what was written before a crash can still be read.
+
+const PLAYER_EVERY := .25 # seconds
+const STATE_EVERY := 5.
+const UNITS_EVERY := 10.
+const WRITE_EVERY := 20.
+const TOLD := {11: "hit", 12: "hurt", 13: "died", 14: "flag", 15: "kill", 16: "gate", 17: "wave", 18: "blast", 20: "head", 22: "sweep", 23: "wall", 26: "crash", 27: "skill", 29: "order", 30: "place", 31: "champion", 32: "parry"} # events of battle.gd
+const ABOUT_ME := [11, 12, 13, 20, 32]
+
+var battle: Battle
+var file := ""
+var _lines := PackedStringArray()
+var _task := -1
+var _wait := {"p": 0., "s": 0., "u": 0., "w": WRITE_EVERY}
+var _frames := 0
+var _worst := 0.
+var _clock := 0.
+var _closed := false
+
+
+## Where records go; "" if none are wanted. Tests record only when NK_RECORD names a folder.
+static func folder() -> String:
+	if OS.has_environment("NK_RECORD"): return OS.get_environment("NK_RECORD")
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0 and args[0] != "play": return ""
+	var own := home()
+	if own: return own.path_join("battles")
+	return ProjectSettings.globalize_path("user://battles") if Settings.record else ""
+
+
+## The folder `analytics.local` in or above the folder of the project or of the program, "" if there is none.
+static func home() -> String:
+	for start: String in [ProjectSettings.globalize_path("res://"), OS.get_executable_path().get_base_dir()]:
+		var at := start.trim_suffix("/")
+		for i in 6:
+			if at.length() < 2: break
+			if DirAccess.dir_exists_absolute(at.path_join("analytics.local")): return at.path_join("analytics.local")
+			at = at.get_base_dir()
+	return ""
+
+
+## Begins a record of a battle that is about to start, or returns null.
+static func of(b: Battle) -> Node:
+	var to := folder()
+	if not to: return null
+	if DirAccess.make_dir_recursive_absolute(to) != OK:
+		push_warning("Battles cannot be recorded in " + to); return null
+	var me: Node = load("res://battle/footprint.gd").new()
+	me.battle = b
+	me.file = to.path_join("%s_%s_%s_%s.nkb" % [Time.get_datetime_string_from_system().replace(":", "-"), b.options.map, b.options.race, b.options.enemy_race])
+	return me
+
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	var o := battle.options.duplicate(true); o.erase("saved")
+	for key: String in o.keys():
+		if o[key] is PackedInt32Array: o[key] = Array(o[key])
+		elif o[key] is Array: o[key] = (o[key] as Array).map(func(v: Variant) -> Variant: return Array(v) if v is PackedInt32Array else v)
+	var settings := {}
+	for key in Settings.KEYS: settings[key] = Settings.read(key)
+	var land := battle.sim.places()
+	_put({"k": "head", "format": 1, "game": ProjectSettings.get_setting("application/config/version"), "begun": Time.get_datetime_string_from_system(), "options": o, "settings": settings,
+		"size": battle.sim.map_size(), "bases": str(land.get("bases", "")), "flags": battle.sim.match_state().flags.map(func(f: Dictionary) -> Array: return [f.name, _r(f.pos.x), _r(f.pos.y)]),
+		"system": OS.get_name(), "processor": OS.get_processor_name(), "graphics": RenderingServer.get_video_adapter_name(), "screen": [get_viewport().size.x, get_viewport().size.y]})
+
+
+## Something the player has done or chosen.
+func note(what: String, more: Dictionary = {}) -> void:
+	_put({"k": "do", "t": _now(), "what": what}.merged(more))
+
+
+## Once a picture, with the events of this picture.
+func frame(dt: float, heard: PackedFloat32Array) -> void:
+	if _closed: return
+	_clock += dt; _frames += 1; _worst = maxf(_worst, dt)
+	for i in range(0, heard.size(), 6):
+		var what := int(heard[i])
+		if TOLD.has(what): _put({"k": "ev", "t": _now(), "what": TOLD[what], "x": _r(heard[i + 1]), "y": _r(heard[i + 2]), "z": _r(heard[i + 3]), "a": _r(heard[i + 4]), "b": _r(heard[i + 5])})
+	for key: String in _wait: _wait[key] -= dt
+	if _wait.p <= 0.: _wait.p = PLAYER_EVERY; _player()
+	if _wait.s <= 0.: _wait.s = STATE_EVERY; _state()
+	if _wait.u <= 0.: _wait.u = UNITS_EVERY; _put({"k": "units", "t": _now(), "men": Marshalls.raw_to_base64(battle.sim.footprint())})
+	if _wait.w <= 0.: _wait.w = WRITE_EVERY; _write()
+
+
+func _player() -> void:
+	var s: Dictionary = battle.player.state
+	if not s.get("alive", false):
+		_put({"k": "me", "t": _now(), "dead": true}); return
+	var d := {"k": "me", "t": _now(), "at": [_r(s.pos.x), _r(s.pos.y), _r(s.pos.z)], "go": [_r(s.vel.x), _r(s.vel.y)], "look": [_r(battle.player.yaw, .01), _r(battle.player.pitch, .01)], "hp": _r(s.hp), "of": _r(s.hp_max), "kind": s.kind, "item": s.item,
+		"kills": s.kills, "deaths": s.deaths, "blows": s.blows, "near": [battle._near.x, battle._near.y], "around": [battle._near_far.x, battle._near_far.y]}
+	for key: String in ["air", "horse", "reins", "frozen", "slowed", "haste", "engine", "healing"]: # only what is so
+		if s.get(key): d[key] = s[key]
+	if s.get("perch", 0.) > 0.: d.perch = true
+	_put(d)
+
+
+func _state() -> void:
+	var m := battle.sim.match_state()
+	_put({"k": "state", "t": _now(), "score": [_r(m.score.x), _r(m.score.y)], "alive": [m.alive.x, m.alive.y], "pool": [m.pool.x, m.pool.y], "kills": [battle.sim.kills().x, battle.sim.kills().y],
+		"flags": m.flags.map(func(f: Dictionary) -> Array: return [f.owner, _r(f.progress, .01), int(f.contested)]), "plans": Array(battle.sim.plans()),
+		"fps": _r(_frames / maxf(_clock, .01)), "worst": _r(_worst * 1000.)})
+	_frames = 0; _clock = 0.; _worst = 0.
+
+
+## The battle is over (`how`: won, lost, draw), or was left.
+func close(how: String, more: Dictionary = {}) -> void:
+	if _closed: return
+	_state(); _put({"k": "end", "t": _now(), "how": how}.merged(more)); _closed = true
+	_write(); _rest()
+
+
+func _exit_tree() -> void:
+	if battle and battle.sim: close("left")
+	_rest()
+
+
+func _now() -> float: return _r(battle._match.get("time", 0.0), .01)
+static func _r(v: float, step := .1) -> float: return snappedf(v, step)
+func _put(d: Dictionary) -> void: if not _closed: _lines.append(JSON.stringify(d))
+
+
+## Packs and writes beside the game, one part after the other.
+func _write() -> void:
+	if _lines.is_empty(): return
+	_rest()
+	var text := "\n".join(_lines) + "\n"; var to := file; _lines = PackedStringArray()
+	_task = WorkerThreadPool.add_task(func() -> void:
+		var f := FileAccess.open(to, FileAccess.READ_WRITE if FileAccess.file_exists(to) else FileAccess.WRITE)
+		if not f: push_warning("Battle not recorded: " + error_string(FileAccess.get_open_error())); return
+		f.seek_end(); f.store_buffer(text.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP)))
+
+
+func _rest() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1

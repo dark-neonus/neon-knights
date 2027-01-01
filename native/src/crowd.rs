@@ -55,6 +55,8 @@ const SPIN: f32 = 11.0; // of thrown things, radians a second
 #[derive(Default)]
 pub struct Crowd {
     pub clips: Clips,
+    /// The rows of the last picture, kept for their room.
+    rows: Vec<Vec<Vec<f32>>>,
     /// Beasts beyond `BEAST_DIST` are drawn here.
     pub far_beasts: bool,
     meshes: Vec<Option<Gd<MultiMesh>>>,
@@ -134,30 +136,33 @@ impl Crowd {
         let own = if s.player.id == NONE { usize::MAX } else { s.player.id as usize };
         let (clips, far_beasts) = (&self.clips, self.far_beasts);
         const SHARE: usize = 1024;
-        let part = |(c, men): (usize, &[Unit])| {
-            let mut out = vec![vec![]; 2 * LOOKS * LODS];
+        let part = |((c, men), out): ((usize, &[Unit]), &mut Vec<Vec<f32>>)| {
+            out.resize(2 * LOOKS * LODS, vec![]);
+            out.iter_mut().for_each(|r| r.clear());
             for (k, u) in men.iter().enumerate() {
                 if u.kind == BEAST && !(far_beasts && Vector3::from_array(u.pos).distance_to(eye.at) > BEAST_DIST) {
                     continue;
                 }
                 if u.kind != u8::MAX && c * SHARE + k != own {
-                    write(clips, u, s.swell(c * SHARE + k, u) * s.defs[u.team as usize][u.kind as usize].scale / DEFS[u.kind as usize].scale * if u.look == WITH_WINGS && s.races[u.team as usize] == NIGHT && (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) { KING_GROWS } else { 1.0 }, s.ghostly(c * SHARE + k, u), eye, &mut out);
+                    write(clips, u, s.swell(c * SHARE + k, u) * s.defs[u.team as usize][u.kind as usize].scale / DEFS[u.kind as usize].scale * if u.look == WITH_WINGS && s.races[u.team as usize] == NIGHT && (ANIM_ATTACK..ANIM_HIT).contains(&u.anim) { KING_GROWS } else { 1.0 }, s.ghostly(c * SHARE + k, u), eye, out);
                 }
             }
-            out
         };
         // A few thousand men are written faster than the other threads wake up, and on a busy computer they may wake late.
-        let parts: Vec<Vec<Vec<f32>>> = if s.units.len() <= 4 * SHARE {
-            s.units.chunks(SHARE).enumerate().map(part).collect()
+        let mut parts = std::mem::take(&mut self.rows);
+        parts.resize(s.units.len().div_ceil(SHARE), vec![]);
+        if s.units.len() <= 4 * SHARE {
+            s.units.chunks(SHARE).enumerate().zip(&mut parts).for_each(part);
         } else {
-            crew().install(|| s.units.par_chunks(SHARE).enumerate().map(part).collect())
-        };
+            crew().install(|| s.units.par_chunks(SHARE).enumerate().zip(&mut parts).for_each(part));
+        }
         for (k, mm) in self.meshes.iter_mut().enumerate() {
             if let Some(mm) = mm {
                 let rows: Vec<&[f32]> = parts.iter().map(|p| p[k].as_slice()).filter(|r| !r.is_empty()).collect();
                 send(&rows, STRIDE, mm);
             }
         }
+        self.rows = parts;
         for (look, mm) in std::iter::once(&mut self.arrows).chain(self.missiles.iter_mut()).enumerate() {
             let Some(mm) = mm else { continue };
             let mut rows = vec![];

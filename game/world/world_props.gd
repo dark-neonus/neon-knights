@@ -2,6 +2,7 @@ class_name WorldProps
 ## Meshes and materials for the battlefield: CC0 props with three detail levels, and simple camp goods built here.
 const DIR := "res://assets/shared/props/"
 const TEAM := [Color(.03, .13, .62), Color(.55, .03, .03)]
+static var crests: Array[Texture2D] = [null, null] ## of the commanders of both sides, on their banners
 const CREAM := Color(.62, .54, .40)
 const WOOD := Color(.20, .115, .055)
 ## Leaf colours: dark, light, colour some plants turn to, crown bottom and top.
@@ -254,7 +255,25 @@ func banner(team: int) -> ArrayMesh:
 	tube(st, Vector3(0, -.3, 0), Vector3(0, 7.2, 0), .075, .05, 6, WOOD)
 	tube(st, Vector3(0, 7.15, 0), Vector3(0, 7.55, 0), .11, .0, 5, Color(.62, .42, .10))
 	_cloth(st, Vector3(.05, 7.0, 0), 2.7, 1.7, TEAM[team])
-	return _done(st)
+	var m := _done(st)
+	if crests[team]: _crest(m, crests[team], Vector3(.05, 7.0, 0), 2.7, 1.7)
+	return m
+
+## The crest on both faces of a `_cloth`, as a second surface. It has the corners of the middle stripe, so that it bends where the cloth bends.
+func _crest(m: ArrayMesh, pic: Texture2D, at: Vector3, length: float, drop: float) -> void:
+	var st := _begin(); var side := drop * .68; var from := (length - side) * .5; var n := 7
+	for face in [-1., 1.]:
+		for k in n:
+			var p := []; var uv := []; var sway := []
+			for e: Vector2 in [Vector2(k, 0), Vector2(k + 1, 0), Vector2(k + 1, 1), Vector2(k, 1)]:
+				var t := e.x / n
+				p.append(at + Vector3(t * length, -.12 * t * t * length - drop * .16 - side * e.y, .012 * face))
+				uv.append(Vector2((t * length - from) / side, e.y)); sway.append(t * .8)
+			for i: int in ([0, 1, 2, 0, 2, 3] if face > 0. else [0, 2, 1, 0, 3, 2]):
+				st.set_normal(Vector3(0, 0, face)); st.set_uv(uv[i]); st.set_uv2(Vector2(sway[i], 0)); st.add_vertex(p[i])
+	st.commit(m)
+	var mat := ShaderMaterial.new(); mat.shader = preload("res://shaders/crest.gdshader"); mat.set_shader_parameter("pic", pic)
+	m.surface_set_material(m.get_surface_count() - 1, mat)
 
 ## Two sharpened stakes, tied and leaning outwards (+Z).
 func stakes() -> ArrayMesh:
