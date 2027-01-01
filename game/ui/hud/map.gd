@@ -42,7 +42,7 @@ var _next := 0.
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	for c: Control in [_land, _marks, _arrow, _frame]:
+	for c: Control in [_land, mist, _marks, _arrow, _frame]:
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
 	_land.draw.connect(_draw_land)
@@ -148,6 +148,7 @@ func update(s: Dictionary, delta: float) -> void:
 		var at := (Vector2(s.pos) - Vector2(wide, wide) * .5).clamp(Vector2.ZERO, Vector2.ONE * maxf(_world - wide, 0.))
 		_win = Rect2(at, Vector2(wide, wide))
 		_land.queue_redraw()
+		mist.lay(_inner(), _win)
 		_marks.queue_redraw()
 	_arrow.position = _on(s.pos)
 	_arrow.rotation = PI - s.yaw # a greater yaw turns left; at PI he looks north
@@ -167,7 +168,6 @@ func _draw_land() -> void:
 	if not _ground: return
 	var k := _ground.get_width() / _world
 	_land.draw_texture_rect_region(_ground, _inner(), Rect2(_win.position * k, _win.size * k))
-	mist.draw(_land, _inner(), _win)
 	var r := _inner() # the frame throws its shadow on the map
 	for i in 7:
 		var c := Color(0, 0, 0, .34 * (1. - i / 7.))

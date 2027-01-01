@@ -170,27 +170,6 @@ impl BattleSim {
         }).collect()
     }
 
-    /// That fog as a picture, grey and alpha, `fine` dots a plot each way with soft edges.
-    #[func]
-    fn veil(fog: PackedByteArray, fine: i32) -> PackedByteArray {
-        let (fog, fine) = (fog.as_slice(), fine.max(1) as usize);
-        let n = fog.len().isqrt();
-        let ease: Vec<(usize, usize, f32)> = (0..n * fine).map(|i| {
-            let x = ((i as f32 + 0.5) / fine as f32 - 0.5).clamp(0.0, n as f32 - 1.0);
-            let t = x.fract();
-            (x as usize, (x as usize + 1).min(n - 1), t * t * (3.0 - 2.0 * t))
-        }).collect();
-        let mut out = Vec::with_capacity(2 * ease.len() * ease.len());
-        for (z, z2, v) in &ease {
-            for (x, x2, u) in &ease {
-                let at = |x: &usize, z: &usize| fog[z * n + x] as f32;
-                let (a, b) = (at(x, z) + (at(x2, z) - at(x, z)) * u, at(x, z2) + (at(x2, z2) - at(x, z2)) * u);
-                out.extend([255, (a + (b - a) * v) as u8]);
-            }
-        }
-        out.as_slice().into()
-    }
-
     #[func]
     fn fog_plot() -> f32 { sim::eyes::PLOT }
 
