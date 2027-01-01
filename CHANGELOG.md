@@ -18,6 +18,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Focus: when enemies are near, the rest of the picture grows a little calmer and quieter. It can be switched off.
 - Every spell in the wheel shows what it does, with its numbers.
 - The weather and the hour of a battle are chosen apart, and the picture of the battlefield follows both.
+- Fog of war: the map shows enemies and their hero only near your men, near yourself and in and around your castle or camp. The state of flags and places is always seen. Both commanders know exactly as much as this fog allows, so a single scout, or you, can show yours what the enemy is up to. It can be switched off for the map (Settings).
 - Your groups on the map: an outline around every group that holds together, with a short name such as A3. S swords and axes, P spears, A bows, R riders and flyers, M mages, G giants, C a captain's own group. Groups that touch share one outline.
 - The commander calls groups by these names when an order is for them: "A1, A7 from the left; S12, P5 from the right; all others straight to flag B!"
 - The map in the corner can hide the enemies, the friends, the enemy's hero, or all of them.
