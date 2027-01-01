@@ -50,7 +50,7 @@ fn a_stomp_kills_under_the_feet_and_spares_friends() {
     for (j, x) in [(under, wide * 0.5), (by, wide * 0.5 + 6.0), (friend, -wide * 0.5)] {
         s.units[j].pos = [g[0] + x, g[1], g[2] + long];
     }
-    s.coarse.rebuild(&s.units);
+    s.coarse.rebuild(&s.units, s.player.id);
     let mut u = s.units[b];
     s.raise(b, &u, true, false);
     let land = s.terrain.clone();

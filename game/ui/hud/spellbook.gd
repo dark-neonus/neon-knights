@@ -4,6 +4,7 @@ extends Control
 ## when Q was pressed. Letting go of Q closes the wheel without casting. A short press of Q uses the last spell again. The letter of a place works without the wheel.
 signal used(skill: int, at: Variant) ## at: the point to cast at, null: where he looks now
 signal denied
+signal refused(skill: int, why: int) # numbers of deeds.rs: 1 not now, 2 no mana, 3 still waiting
 var sight: Callable ## the point looked at, set by the battle
 var cannot := false ## frozen, or his hands are full
 var _mark: Variant = null
@@ -66,6 +67,7 @@ func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; texture_filter = TEXT
 func skill_at(k: int) -> int: return Skills.slots[k] if k >= 0 and k < Skills.PLACES else -1
 func _wait(i: int) -> float: var n := Skills.order(i); return waits[n] if n < waits.size() else 0.
 func _paid(i: int) -> bool: return Settings.cheats or mana >= Skills.ACTIVE[i][1]
+func _why(i: int) -> int: return 2 if not _paid(i) else 3 if _wait(i) > 0. else 1
 func ready_for(i: int) -> bool: return _paid(i) and _wait(i) <= 0. and (not flying or i != 3) and not cannot # on wings all but the leap (3), which needs ground
 
 
@@ -190,7 +192,7 @@ func _try(i: int) -> void:
 	if ready_for(i):
 		var at: Variant = _mark; close(); _use(i, at)
 	else:
-		_flash[i] = -.45; _poor = .5; pick = i; _drawn = 0; denied.emit()
+		_flash[i] = -.45; _poor = .5; pick = i; _drawn = 0; denied.emit(); refused.emit(i, _why(i))
 
 
 func _use(i: int, at: Variant = null) -> void:
@@ -198,6 +200,7 @@ func _use(i: int, at: Variant = null) -> void:
 	_flash[i] = .45 if ready_for(i) else -.3
 	if not _paid(i): _poor = .5
 	if ready_for(i): used.emit(i, at)
+	else: refused.emit(i, _why(i))
 
 
 func show_state(s: Dictionary) -> void:

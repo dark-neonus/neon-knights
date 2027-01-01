@@ -436,7 +436,12 @@ impl Sim {
             // On a giant he casts too, all but what would take him off its back or make him larger.
             // On wings every skill but the leap, which needs ground under his feet.
             let free = !seated && !(u.mount != 0 && matches!(skill, WINGS | LEAP | BLINK | CHARGE | GIANT)) && u.chill <= 0.0 && (skill != LEAP || !hero.winged);
-            if free && paid && hero.ranks[skill] > 0 && hero.wait[k] <= 0.0 && self.conjure(h, skill) {
+            let ready = hero.ranks[skill] > 0 && hero.wait[k] <= 0.0;
+            let done = free && paid && ready && self.conjure(h, skill);
+            if !done && mine && let Some(d) = &mut self.deeds {
+                d.refused.push((skill as u8, if !free { deeds::HELD } else if !paid { deeds::POOR } else if !ready { deeds::EARLY } else { deeds::NOBODY }));
+            }
+            if done {
                 self.flare(h);
                 let hero = &mut self.magic.heroes[h];
                 hero.wait[k] = if hero.cheat { 0.3 } else { wait };
@@ -926,6 +931,14 @@ impl Sim {
         let u = &mut self.units[id as usize];
         u.pos[1] -= 60.0;
         u.prev = u.pos;
+    }
+
+    /// One of the people is gone from the land, without a trace.
+    pub(super) fn depart(&mut self, id: u32) {
+        let u = &mut self.units[id as usize];
+        (u.alive, u.hp, u.anim, u.anim_t, u.died) = (false, 0.0, ANIM_DEATH, 0.0, self.tick);
+        self.corpses.push_back(id);
+        self.bury(id);
     }
 
     fn vanish(&mut self, g: &Guard) {

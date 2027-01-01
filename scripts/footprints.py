@@ -33,7 +33,8 @@ def men(line):
         yield kind & 127, kind >> 7, hp, x / 20, z / 20, job, busy & 1, busy >> 1 & 1
 
 
-MEANS = {0: "blow", 1: "shot", 2: "fireball", 3: "hammer wave", 4: "burning", 5: "hooves", 6: "great beast", 7: "engine", 8: "men called"}
+MEANS = {0: "blow", 1: "shot", 2: "fireball", 3: "hammer wave", 4: "burning", 5: "hooves", 6: "great beast", 7: "engine", 8: "men called", 9: "fall", 10: "falling walls"}
+WHY = {1: "not now", 2: "no mana", 3: "still waiting", 4: "nobody there"}
 SKILLS = re.findall(r'^\t\["(\w+)", "', (ROOT / "game/profile/skills.gd").read_text(), re.M)
 
 
@@ -65,7 +66,7 @@ def sum_up(path):
     fps = [s["fps"] for s in of["state"][1:-1]] or [0]
     deeds = collections.defaultdict(lambda: [0, 0, 0])
     for _, by, *what in of["sums"][-1]["mine"] if of["sums"] else []:
-        deeds[means(by)] = [round(a + b) for a, b in zip(deeds[means(by)], what)]
+        deeds[means(by)] = [round(a + b) for a, b in zip(deeds[means(by)], what[:3])]
     end = of["end"][-1] if of["end"] else {"how": "cut off"}
     return {
         "file": pathlib.Path(path).name, "begun": of["head"][0]["begun"], "map": o["map"], "mode": o.get("mode", "M01"), "weather": o["weather"], "race": o["race"], "enemy": o["enemy_race"],
@@ -75,6 +76,10 @@ def sum_up(path):
         "metres": round(walked), "near_enemies_s": round(near), "alive_s": round(len(live) * step), "dead_s": round((len(me) - len(live)) * step),
         "units": dict(collections.Counter(m["kind"] for m in live)), "orders": sum(d["what"] == "order" for d in of["do"]), "spells": sum(d["what"] == "spell" for d in of["do"]),
         "by_weapon_and_spell": {k: dict(zip(("hits", "harm", "kills"), v)) for k, v in sorted(deeds.items(), key=lambda d: -d[1][1])}, "fallen_written": sum(1 for r in of["fallen"] for _ in fallen(r)),
+        "reach_m": {means(m[1]): m[5:7] for m in of["sums"][-1]["mine"] if len(m) > 6} if of["sums"] else {},
+        "killed_by": [f"{'nobody' if d['killer'] < 0 else 'kind %d' % d['killer']}, {means(d['by'])}, {d['far']} m, {d['near'][0]} friends and {d['near'][1]} enemies near" for d in of["died"]],
+        "refused": dict(collections.Counter(f"{SKILLS[d['skill']]}: {WHY.get(d['why'], d['why'])}" for d in of["do"] if d["what"] == "refused")),
+        "followed": [d["men"] for d in of["do"] if d["what"] == "followed"], "wings_s": round(sum(bool(m.get("wings")) for m in live) * step), "fun": {0: "no", 1: "so so", 2: "yes"}.get(of["verdict"][-1]["fun"]) if of["verdict"] else None,
         "events": dict(told), "fps": round(sum(fps) / len(fps)), "worst_ms": round(max((s["worst"] for s in of["state"][1:-1]), default=0)),
         "plans": [collections.Counter(PLANS[s["plans"][i]] for s in of["state"] if len(s["plans"]) > i).most_common(3) for i in (0, 3)],
     }

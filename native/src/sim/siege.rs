@@ -328,7 +328,9 @@ impl Sim {
                 if i as u32 == self.player.id {
                     self.player.fall = 0.5;
                 }
+                self.means = deeds::FALL;
                 self.hurt(i, high * 11.0, None, NONE);
+                self.means = deeds::BLOW;
                 self.units[i].shove = [out[0] * 1.2, out[1] * 1.2];
             }
         }

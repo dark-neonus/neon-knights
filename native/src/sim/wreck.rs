@@ -58,7 +58,9 @@ impl Sim {
             let high = u.pos[1] - p.pos[1];
             let on = if bridge { u.deck != NONE && (-4.0..7.0).contains(&high) } else { high > 3.5 && high < 60.0 };
             if u.alive && on && p.far(u.pos[0], u.pos[2]) < 0.8 {
+                self.means = deeds::RUIN;
                 self.hurt(i, harm, None, NONE);
+                self.means = deeds::BLOW;
             }
         }
         if matches!(p.id, "B05" | "B10") {
@@ -93,7 +95,9 @@ impl Sim {
                 let u = &self.units[i];
                 let p = u.pos;
                 if u.alive && (x[0]..=x[1]).contains(&p[0]) && (z[0]..=z[1]).contains(&p[2]) && self.on_span(p) {
+                    self.means = deeds::RUIN;
                     self.hurt(i, DOOM, None, NONE);
+                    self.means = deeds::BLOW;
                 }
             }
         }

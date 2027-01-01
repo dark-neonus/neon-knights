@@ -34,15 +34,15 @@ impl Grid {
     }
 
     pub fn rebuild(&mut self, units: &[Unit]) {
-        self.fill(units, |_| true);
+        self.fill(units, |_, _| true);
     }
 
-    fn fill(&mut self, units: &[Unit], fits: impl Fn(&Unit) -> bool) {
+    fn fill(&mut self, units: &[Unit], fits: impl Fn(usize, &Unit) -> bool) {
         for c in self.used.drain(..) {
             self.count[c as usize] = 0;
         }
         let place = |u: &Unit| self.at(u.pos[2]) * self.n + self.at(u.pos[0]);
-        let cells: Vec<(u32, u32)> = units.iter().enumerate().filter(|(_, u)| u.alive && fits(u)).map(|(i, u)| (place(u) as u32, i as u32)).collect();
+        let cells: Vec<(u32, u32)> = units.iter().enumerate().filter(|(i, u)| u.alive && fits(*i, u)).map(|(i, u)| (place(u) as u32, i as u32)).collect();
         for (c, _) in &cells {
             if self.count[*c as usize] == 0 {
                 self.used.push(*c);
@@ -100,9 +100,10 @@ impl Sides {
         Sides { teams: [g(), g()], far: [vec![0; n], vec![0; n]], age: 0 }
     }
 
-    pub fn rebuild(&mut self, units: &[Unit]) {
+    /// Without the people of the castles and camps, as long as they strike nobody: no soldier looks for them.
+    pub fn rebuild(&mut self, units: &[Unit], player: u32) {
         for t in 0..2 {
-            self.teams[t].fill(units, |u| u.team == t as u8);
+            self.teams[t].fill(units, |i, u| u.team == t as u8 && (!civil(u) || u.bow > 0.0 || i as u32 == player));
             if self.age % RENEW == 0 {
                 self.measure(t);
             }

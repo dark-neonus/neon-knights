@@ -107,6 +107,13 @@ fn search(t: &Terrain, to: (f32, f32), most: f32, part: [bool; 2]) -> Vec<Flow> 
     [(Climber::Man, true), (Climber::Horse, part[0]), (Climber::Beast, part[1])].map(|(c, on)| if on { t.flow_for(c, to, most) } else { Flow::default() }).into()
 }
 
+impl Way {
+    /// The field for men on foot, once it is known.
+    pub(super) fn walk(&self, now: u32) -> Option<&Flow> {
+        self.flow.first().filter(|_| now >= self.due)
+    }
+}
+
 impl Sim {
     /// Number of the plot at a place.
     pub(super) fn plot(&self, x: f32, z: f32) -> usize {
@@ -208,7 +215,7 @@ impl Sim {
         // Of the last few men of a beaten army the country people tell after a minute, or the search would never end.
         let left: Vec<&Unit> = self.units.iter().filter(|u| u.alive && u.team as usize != team && soldier(u)).collect();
         let me = self.units.get(self.player.id as usize); // of him nobody tells
-        if now > eyes.met + 60 * 30 && left.len() < 25 && spent {
+        if now > eyes.met + 60 * 30 && left.len() < (self.last_few() as usize).max(25) && spent {
             eyes.sights = left.iter().filter(|u| !me.is_some_and(|m| std::ptr::eq(m, **u))).map(|u| Sight { plot: plot(&u.pos) as u32, n: 1.0, at: (u.pos[0], u.pos[2]), go: (0.0, 0.0), seen: now }).collect();
         }
         // Plots that touch belong to one horde.

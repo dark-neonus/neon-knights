@@ -137,7 +137,7 @@ impl BattleSim {
     #[func]
     fn soldiers(&self, team: u8) -> PackedVector3Array {
         let Some(s) = self.sim.as_ref() else { return PackedVector3Array::new() };
-        let mut all: Vec<Vector3> = s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id).map(|(_, u)| Vector3::from_array(u.pos)).collect();
+        let mut all: Vec<Vector3> = s.units.iter().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != s.player.id && !sim::civil(u)).map(|(_, u)| Vector3::from_array(u.pos)).collect();
         if all.len() > 300 {
             let mut taken = std::collections::HashSet::new();
             all.retain(|p| taken.insert(((p.x / 5.0) as u32, (p.z / 5.0) as u32)));
@@ -743,7 +743,7 @@ impl BattleSim {
             "score" => Vector2::new(m.score[0], m.score[1]), "limit" => m.limit, "pool" => Vector2i::new(m.pool[0], m.pool[1]), "alive" => alive,
             "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "mode" => m.mode as i32, "length" => m.length, "flags" => &flags,
             "taken" => m.taken.map_or(-1, |t| t.0 as i32), "taken_at" => m.taken.map_or(0.0, |t| t.1 as f32 * sim::DT),
-            "both" => m.both > 0, "last" => if m.both > 0 { (sim::mop::LAST_FIGHT - (s.tick - m.both) as f32 * sim::DT).max(0.0) } else { -1.0 },
+            "both" => m.both > 0, "few" => s.last_few(), "last" => if m.both > 0 { (sim::mop::LAST_FIGHT - (s.tick - m.both) as f32 * sim::DT).max(0.0) } else { -1.0 },
         }
     }
 
@@ -760,11 +760,11 @@ impl BattleSim {
         self.sim.as_ref().map_or_else(PackedInt32Array::new, |s| s.plans().into())
     }
 
-    /// From now on every death and the harm of every kind of soldier are counted, for the record of a battle.
+    /// From now on every death and the harm of every kind of soldier are counted, for the record of a battle; without `all` only the deeds of the player.
     #[func]
-    fn watch(&mut self) {
+    fn watch(&mut self, all: bool) {
         if let Some(s) = self.sim.as_mut() {
-            s.watch();
+            s.watch(all);
         }
     }
 
@@ -775,10 +775,34 @@ impl BattleSim {
         self.sim.as_mut().and_then(|s| s.deeds.as_mut()).map_or_else(PackedByteArray::new, |d| PackedByteArray::from(std::mem::take(&mut d.fallen).as_slice()))
     }
 
-    /// The player's deeds so far, five numbers each: his kind of unit, by what, hits, harm, kills. Empty if nobody counts.
+    /// The player's deeds so far, seven numbers each: his kind of unit, by what, hits, harm, kills, metres to those he hit on average and at most. Empty if nobody counts.
     #[func]
     fn deeds(&self) -> PackedFloat32Array {
-        self.sim.as_ref().and_then(|s| s.deeds.as_ref()).map_or_else(PackedFloat32Array::new, |d| d.mine.iter().flat_map(|e| [e.0 as f32, e.1 as f32, e.2 as f32, e.3, e.4 as f32]).collect())
+        self.sim.as_ref().and_then(|s| s.deeds.as_ref()).map_or_else(PackedFloat32Array::new, |d| d.mine.iter().flat_map(|e| [e.kind as f32, e.means as f32, e.hits as f32, e.harm, e.kills as f32, e.far / e.hits.max(1) as f32, e.most]).collect())
+    }
+
+    /// The player's deaths so far, six numbers each: second, kind of the killer or -1, by what, metres to him, x, z.
+    #[func]
+    fn ends(&self) -> PackedFloat32Array {
+        self.sim.as_ref().and_then(|s| s.deeds.as_ref()).map_or_else(PackedFloat32Array::new, |d| d.ends.iter().flatten().copied().collect())
+    }
+
+    /// Skills that did not come about since the last call: number of the skill and why (sim/deeds.rs), one after the other.
+    #[func]
+    fn take_refused(&mut self) -> PackedByteArray {
+        self.sim.as_mut().and_then(|s| s.deeds.as_mut()).map_or_else(PackedByteArray::new, |d| std::mem::take(&mut d.refused).into_iter().flat_map(|r| [r.0, r.1]).collect())
+    }
+
+    /// Living men whom an order of the player binds just now.
+    #[func]
+    fn followers(&self) -> u32 {
+        self.sim.as_ref().map_or(0, |s| s.followers())
+    }
+
+    /// The last soldiers of a side in groups: place, and in w how many.
+    #[func]
+    fn last_groups(&self, team: u8) -> PackedVector4Array {
+        self.sim.as_ref().map_or_else(PackedVector4Array::new, |s| s.last_groups(team).into_iter().map(|(p, n)| Vector4::new(p[0], p[1], p[2], n as f32)).collect())
     }
 
     /// Harm, then kills by kind of soldier, of one side.
@@ -852,7 +876,7 @@ impl BattleSim {
     fn nearest_enemy(&self, x: f32, z: f32, radius: f32) -> Vector4 {
         let Some(s) = self.sim.as_ref() else { return Vector4::ZERO };
         let far = |u: &sim::Unit| (u.pos[0] - x).hypot(u.pos[2] - z);
-        let best = s.units.iter().filter(|u| u.alive && u.team == 1 && far(u) < radius).min_by(|a, b| far(a).total_cmp(&far(b)));
+        let best = s.units.iter().filter(|u| u.alive && u.team == 1 && !sim::civil(u) && far(u) < radius).min_by(|a, b| far(a).total_cmp(&far(b)));
         best.map_or(Vector4::ZERO, |u| Vector4::new(u.pos[0], u.pos[1], u.pos[2], 1.0))
     }
 
@@ -903,6 +927,20 @@ impl BattleSim {
     fn end_match(&mut self, winner: i32) {
         if let Some(m) = self.sim.as_mut().and_then(|s| s.game.as_mut()) {
             m.winner = winner as i8;
+        }
+    }
+
+    /// For tests: of a side only so many soldiers stay, and nobody comes after them.
+    #[func]
+    fn cull(&mut self, team: u8, keep: u32) {
+        let Some(s) = self.sim.as_mut() else { return };
+        let (mut kept, me) = (0, s.player.id);
+        for (_, u) in s.units.iter_mut().enumerate().filter(|(i, u)| u.alive && u.team == team && *i as u32 != me && !sim::civil(u)) {
+            kept += 1;
+            u.alive = kept <= keep;
+        }
+        if let Some(m) = s.game.as_mut() {
+            m.pool[team as usize % 2] = 0;
         }
     }
 

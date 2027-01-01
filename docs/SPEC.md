@@ -224,7 +224,9 @@ HUD: health, score bars, flag states, items with their key, crosshair, hit marke
 
 **Marks above soldiers:** every living soldier has a small sign over his head: a blue chevron for a friend, a red diamond for an enemy, larger over beasts. Size on screen is nearly constant and shrinks and fades with distance; through walls and hills signs shine faintly up to 60 m. A switch in the settings turns them off.
 
-**Last enemies:** with fewer than 10 enemies left, alive and in reserve together, each is also marked on the compass, with his distance, and by an arrow at the edge of the view when outside it.
+**Last enemies:** once few are left, alive and in reserve together, they are marked in groups on the compass, on the map (also through the fog) and by an arrow at the edge of the view, with the number of men and the distance. Few means 100 on the largest lands and 10 on the smallest, never more than a quarter of the first strength. Peasants and women do not count.
+
+**Peasants and women:** soldiers leave them alone unless they strike. When their side has 30 % of its greatest strength or less and the enemy at least twice as many men, they run to the edge of the land and are gone, without gain or loss for either side.
 
 **Map:** in the upper left corner, north at the top: ground, water, castles, camps, flags, all soldiers of both sides, the player and where he looks. M switches small, large, off; the choice is kept.
 

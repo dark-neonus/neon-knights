@@ -282,7 +282,7 @@ impl Sim {
             for (k, g) in self.terrain.works.gates.iter().enumerate() {
                 let n = self.around(g.pos[0], g.pos[2], 7.0);
                 let team = self.gates[k].team as usize;
-                self.gates[k].open = n[team] > 0 && n[1 - team] == 0;
+                self.gates[k].open = n[1 - team] == 0 && (n[team] > 0 || self.let_out(team, &g.pos));
             }
         }
     }

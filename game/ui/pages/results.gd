@@ -1,8 +1,10 @@
 extends "veil.gd"
-## End of the battle. open({won, reason, score, kills, deaths, time, race})
+## End of the battle. open({won, reason, score, kills, deaths, time, race, story}); `story` comes from battle/chronicle.gd.
 
 signal again
 signal menu
+
+const FUN := ["Not fun", "So so", "Great fun"]
 
 
 func _start() -> void:
@@ -14,8 +16,8 @@ func open(r: Dictionary) -> void:
 	_set_race(r.get("race", "human"))
 	show()
 	_clear()
-	var sheet := _board(Rect2(510, 200, 900, 620))
-	var won: bool = r.won
+	var won: bool = r.won; var story: Dictionary = r.get("story", {})
+	var sheet := _board(Rect2(60, 210, 560, 560)); var middle := _board(Rect2(640, 210, 620, 560)); var right := _board(Rect2(1280, 210, 580, 560))
 	var tune := preload("res://ui/pages/tune.gd").new()
 	add_child(tune)
 	tune.theme(race, "T15" if r.get("draw", false) else "T17" if won else "T18", r.get("draw", false))
@@ -24,22 +26,110 @@ func open(r: Dictionary) -> void:
 	cloth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cloth.material = Kit.shader("cloth", {"dye": Kit.DYE[0 if won else 1]})
 	cloth.mouse_filter = MOUSE_FILTER_IGNORE
-	_put(cloth, Vector2(340, 60))
-	cloth.size = Vector2(1240, 210)
+	_put(cloth, Vector2(340, 10))
+	cloth.size = Vector2(1240, 190)
 	var title := Control.new()
-	title.draw.connect(func() -> void: Kit.carved(title, Kit.title, Vector2.ZERO, "A draw" if r.get("draw", false) else "Victory" if won else "Defeat", 84, Color("fdf0d2"), Kit.CENTER))
-	_put(title, Vector2(960, 194))
-	var why: Label = sheet.write(r.get("reason", ""), Vector2(70, 104), 29, Kit.bold)
-	why.size.x = 760
-	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var rows := [["Our score", str(int(r.score.x))], ["Enemy score", str(int(r.score.y))], ["Enemies slain by you", str(r.kills)], ["Times you fell", str(r.deaths)], ["Length of the battle", Kit.clock(r.time)], ["Experience for the hero", "+%d" % r.get("xp", 0)]]
-	var y := 178.
+	title.draw.connect(func() -> void:
+		Kit.carved(title, Kit.title, Vector2.ZERO, "A draw" if r.get("draw", false) else "Victory" if won else "Defeat", 76, Color("fdf0d2"), Kit.CENTER)
+		Kit.carved(title, Kit.bold, Vector2(0, 40), r.get("reason", ""), 27, Color("fdf0d2"), Kit.CENTER))
+	_put(title, Vector2(960, 118))
+	_head(sheet, "The battle")
+	var rows := [["Our score", str(int(r.score.x))], ["Enemy score", str(int(r.score.y))], ["Slain by you", str(r.kills)], ["Times you fell", str(r.deaths)], ["Length", Kit.clock(r.time)], ["Hero's experience", "+%d" % r.get("xp", 0)]]
+	var y := 122.
 	for row: Array in rows:
-		sheet.write(row[0], Vector2(130, y), 30)
-		var v: Label = sheet.write(row[1], Vector2(570, y - 6), 38, Kit.title)
-		v.size.x = 200
-		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		y += 58.
-	var first := _button("sign", "Fight again", Rect2(530, 810, 420, 140), func() -> void: again.emit(), 34)
-	_button("sign", "Main menu", Rect2(970, 810, 420, 140), func() -> void: menu.emit(), 34)
+		sheet.write(row[0], Vector2(66, y), 28); _end(sheet, row[1], Vector2(494, y - 5), 34)
+		y += 62.
+	_deeds(middle, story)
+	_way(right, story)
+	_advice(story)
+	var first := _button("sign", "Fight again", Rect2(530, 850, 420, 140), func() -> void: again.emit(), 34)
+	_button("sign", "Main menu", Rect2(970, 850, 420, 140), func() -> void: menu.emit(), 34)
+	if story.get("record", "") != "": _ask(story.record)
 	_focus(first)
+
+
+func _head(on: Control, text: String) -> void:
+	var l: Label = on.write(text, Vector2(0, 46), 34, Kit.title)
+	l.size.x = on.size.x; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## Text that ends at a place.
+func _end(on: Control, text: String, at: Vector2, font_size: int) -> void:
+	var l: Label = on.write(text, at - Vector2(200, 0), font_size, Kit.title)
+	l.size.x = 200; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+## Kills by weapon and spell, the best six, and what killed him.
+func _deeds(on: Control, story: Dictionary) -> void:
+	_head(on, "Your weapons")
+	var all: Array = story.get("deeds", []).slice(0, 6); var most := 1.
+	for d: Dictionary in all: most = maxf(most, d.kills)
+	if not all: on.write("You harmed nobody.", Vector2(66, 122), 26)
+	var y := 104.
+	for d: Dictionary in all:
+		on.write(d.name, Vector2(66, y), 25); _end(on, str(int(d.kills)), Vector2(554, y - 2), 27)
+		var bar := Control.new(); var share: float = d.kills / most; var tone: Color = Kit.skin(race).ink
+		bar.mouse_filter = MOUSE_FILTER_IGNORE
+		bar.draw.connect(func() -> void:
+			bar.draw_rect(Rect2(0, 0, 488, 7), Color(tone, .16))
+			bar.draw_rect(Rect2(0, 0, maxf(488 * share, 2.), 7), Color(Kit.TEAM[0].darkened(.15), .9)))
+		_put(bar, Vector2(66, y + 36), on)
+		y += 48.
+	var falls: Array = story.get("falls", []); y = 408.
+	on.write("What felled you" if falls else "Nobody felled you", Vector2(66, y), 27, Kit.title)
+	for d: Dictionary in falls.slice(maxi(0, falls.size() - 2)):
+		y += 35.
+		on.write("%s  %s%s" % [Kit.clock(d.t), d.who, ", from %d m" % roundi(d.far) if d.far > 4. else ""], Vector2(66, y), 24)
+
+
+## The land with his way on it, yellow, and a cross where he fell.
+func _way(on: Control, story: Dictionary) -> void:
+	_head(on, "Your way")
+	var map := Control.new(); var side := 404.
+	map.mouse_filter = MOUSE_FILTER_IGNORE; map.clip_contents = true; map.size = Vector2(side, side)
+	map.draw.connect(func() -> void:
+		var ground: Texture2D = story.get("ground"); var k: float = side / maxf(story.get("world", 1.), 1.)
+		if ground: map.draw_texture_rect(ground, Rect2(Vector2.ZERO, map.size), false, Color(.82, .82, .82))
+		else: map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(.16, .15, .13))
+		var line := PackedVector2Array()
+		for p: Vector2 in story.get("route", PackedVector2Array()):
+			if p == Vector2.INF or line and (line[-1] / k).distance_to(p) > 60.: _line(map, line); line.clear()
+			if p != Vector2.INF: line.append(p * k)
+		_line(map, line)
+		for f: Dictionary in story.get("flags", []):
+			var at: Vector2 = f.pos * k
+			map.draw_circle(at, 11, Color(.05, .04, .04, .9), true, -1, true)
+			map.draw_circle(at, 9, (Kit.NEUTRAL if f.owner < 0 else Kit.TEAM[f.owner]).darkened(.4), true, -1, true)
+			Kit.text(map, Kit.title, at + Vector2(0, 5), f.name, 13, Color.WHITE, Kit.CENTER, 0)
+		for d: Dictionary in story.get("falls", []):
+			for wide: float in [7., 3.]:
+				var tone := Color(.05, .02, .02) if wide > 5. else Color("ff5a40")
+				map.draw_line(d.at * k + Vector2(-9, -9), d.at * k + Vector2(9, 9), tone, wide, true); map.draw_line(d.at * k + Vector2(-9, 9), d.at * k + Vector2(9, -9), tone, wide, true)
+		map.draw_rect(Rect2(Vector2.ZERO, map.size), Color(.05, .04, .04), false, 4.))
+	_put(map, Vector2((on.size.x - side) * .5, 98), on)
+
+
+static func _line(on: Control, line: PackedVector2Array) -> void:
+	if line.size() < 2: return
+	on.draw_polyline(line, Color(.05, .04, .02, .8), 5., true); on.draw_polyline(line, Color("ffe27a"), 2.5, true)
+
+
+func _advice(story: Dictionary) -> void:
+	if story.get("tip", "") == "": return
+	var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void: Kit.text(c, Kit.bold, Vector2.ZERO, story.tip, 27, Color("ffe9c4"), Kit.CENTER, 7))
+	_put(c, Vector2(960, 820))
+
+
+## Only while battles are recorded: one click that goes into the record.
+func _ask(file: String) -> void:
+	var c := Control.new(); var given := {"n": -1}; c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void: Kit.text(c, Kit.bold, Vector2.ZERO, "How was it?" if given.n < 0 else "Thank you, written down.", 26, Color("ffe9c4"), Kit.LEFT if given.n < 0 else Kit.CENTER, 6))
+	_put(c, Vector2(560, 1040))
+	var all: Array[Button] = []
+	for n in FUN.size():
+		all.append(_button("token", FUN[n], Rect2(750 + n * 210, 1008, 200, 50), func() -> void:
+			if given.n >= 0: return
+			given.n = n; preload("res://battle/footprint.gd").verdict(file, n)
+			for b in all: b.hide()
+			c.position.x = 960; c.queue_redraw(), 26))

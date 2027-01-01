@@ -219,6 +219,7 @@ impl Sim {
         let u = &mut self.units[i];
         u.flash = 1.0;
         let (pos, kind, team, seed, dead, squad) = (u.pos, u.kind, u.team, u.seed, u.hp <= 0.0, u.squad);
+        let folk = !mine && civil(&self.units[i]); // he is worth nothing to anybody
         let kind = groups::named(kind);
         let arrow = from_arrow(from, pos);
         if arrow {
@@ -237,18 +238,20 @@ impl Sim {
         if by == self.player.id && by != NONE && team != 0 {
             let grade = std::mem::replace(&mut self.player.grade, 1);
             let stopped = blocked || def.armour >= 0.4 && grade < 2;
-            self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: if stopped { 3.0 } else { grade as f32 } });
-            self.player.kills += (dead && !matches!(kind, MINION | THROWER)) as u32;
+            self.events.push(Event { what: What::PlayerHit, pos, a: (dead && !folk) as u8 as f32, b: if stopped { 3.0 } else { grade as f32 } });
+            self.player.kills += (dead && !folk && !matches!(kind, MINION | THROWER)) as u32;
         }
         self.write_down(i, by, real, dead);
         self.ember_blow(i, by, from.is_some() && !blocked);
         if dead {
-            if !matches!(kind, MINION | THROWER) {
+            if !folk && !matches!(kind, MINION | THROWER) {
                 self.feast(by);
             }
             let killer = foe_kind.map_or(-1.0, |k| groups::named(k) as f32);
             self.events.push(Event { what: What::Death, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
-            self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
+            if !folk {
+                self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
+            }
             if mine {
                 self.events.push(Event { what: What::PlayerDied, pos, a: killer, b: 0.0 });
                 self.player.id = NONE;

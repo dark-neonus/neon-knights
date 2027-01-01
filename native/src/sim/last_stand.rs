@@ -34,6 +34,12 @@ pub struct Stand {
     way: Option<Arc<Flow>>,
 }
 
+impl Stand {
+    pub(super) fn most(&self) -> u32 {
+        self.peak
+    }
+}
+
 impl Sim {
     pub(super) fn step_stands(&mut self) {
         if self.tick % 15 != 0 {

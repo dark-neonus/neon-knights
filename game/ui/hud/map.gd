@@ -83,6 +83,10 @@ func ground(heights: PackedFloat32Array, world: float, pieces: Array, key: Strin
 	_work = WorkerThreadPool.add_task(_paint.bind(Image.create_from_data(n, n, false, Image.FORMAT_RGB8, colours), world, pieces, race))
 
 
+## The ground as it was painted, null if it is not ready.
+func picture() -> Texture2D: return _ground
+
+
 func _finish() -> void:
 	if _work >= 0: WorkerThreadPool.wait_for_task_completion(_work); _work = -1
 

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 pub mod deeds;
+pub mod exodus;
 pub mod dials;
 pub mod unit_table;
 use dials::dial;
@@ -895,6 +896,8 @@ pub struct Sim {
     pub torches: torches::Torches,
     pub spare: spare::Spare,
     pub stands: [last_stand::Stand; 2],
+    /// The people of a side on their way out of the land.
+    exodus: [exodus::Exodus; 2],
     /// Share of clear sight, see sight.rs.
     sight: f32,
     /// What burns on the field, see fire.rs.
@@ -1013,6 +1016,7 @@ impl Sim {
             torches: Default::default(),
             spare: Default::default(),
             stands: Default::default(),
+            exodus: Default::default(),
             sight: 1.0,
             light: Default::default(),
             rain: false,
@@ -1404,7 +1408,7 @@ impl Sim {
         }
         self.probe.start();
         self.fine.rebuild(&self.units);
-        self.coarse.rebuild(&self.units);
+        self.coarse.rebuild(&self.units, self.player.id);
         self.beasts = (0..self.units.len() as u32).filter(|i| self.units[*i as usize].alive && self.units[*i as usize].kind == BEAST).collect();
         if self.tick % sight::RELIGHT == 1 {
             self.relight();
@@ -1424,6 +1428,7 @@ impl Sim {
         self.step_champion();
         self.step_torches();
         self.step_stands();
+        self.step_exodus();
         self.step_magic();
         self.step_summons();
         // Whoever takes a basket has it to himself at once.

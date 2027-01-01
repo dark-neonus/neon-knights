@@ -148,7 +148,7 @@ mod tests {
         }
         let mut m = s.game.take().unwrap();
         s.fine.rebuild(&s.units);
-        s.coarse.rebuild(&s.units);
+        s.coarse.rebuild(&s.units, s.player.id);
         s.flank(&mut m);
         (m.squads.iter().any(|q| q.team == 0 && q.stalk != 0), m.squads.iter().any(|q| q.team == 1 && q.cover != (0.0, 0.0)))
     }

@@ -21,6 +21,8 @@ var _frames := 0
 var _worst := 0.
 var _clock := 0.
 var _closed := false
+var _asked := 0. # seconds until the followers are counted
+var _ends := 0   # deaths of the player written down
 
 
 ## Where records go; "" if none are wanted. Tests record only when NK_RECORD names a folder.
@@ -58,7 +60,7 @@ static func of(b: Battle) -> Node:
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	battle.sim.watch()
+	battle.sim.watch(true)
 	var o := battle.options.duplicate(true); o.erase("saved")
 	for key: String in o.keys():
 		if o[key] is PackedInt32Array: o[key] = Array(o[key])
@@ -76,6 +78,22 @@ func note(what: String, more: Dictionary = {}) -> void:
 	_put({"k": "do", "t": _now(), "what": what}.merged(more))
 
 
+## An order, and ten seconds later how many men still follow it.
+func ordered(which: int, men: int) -> void:
+	note("order", {"order": which, "men": men}); _asked = 10. if men > 0 else 0.
+
+
+## A spell that did not come about. `why`: numbers of native/src/sim/deeds.rs.
+func refuse(skill: int, why: int) -> void: note("refused", {"skill": skill, "why": why})
+
+
+## How the player liked the battle, 0 to 2, asked on the page after it.
+static func verdict(to: String, fun: int) -> void:
+	var f := FileAccess.open(to, FileAccess.READ_WRITE)
+	if not f: push_warning("Not written down: " + error_string(FileAccess.get_open_error())); return
+	f.seek_end(); f.store_buffer((JSON.stringify({"k": "verdict", "fun": fun}) + "\n").to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+
+
 ## Once a picture, with the events of this picture.
 func frame(dt: float, heard: PackedFloat32Array) -> void:
 	if _closed: return
@@ -83,6 +101,11 @@ func frame(dt: float, heard: PackedFloat32Array) -> void:
 	for i in range(0, heard.size(), 6):
 		var what := int(heard[i])
 		if TOLD.has(what): _put({"k": "ev", "t": _now(), "what": TOLD[what], "x": _r(heard[i + 1]), "y": _r(heard[i + 2]), "z": _r(heard[i + 3]), "a": _r(heard[i + 4]), "b": _r(heard[i + 5])})
+	var no := battle.sim.take_refused()
+	for i in range(0, no.size(), 2): refuse(no[i], no[i + 1])
+	if _asked > 0.:
+		_asked -= dt
+		if _asked <= 0.: note("followed", {"men": battle.sim.followers()})
 	for key: String in _wait: _wait[key] -= dt
 	if _wait.p <= 0.: _wait.p = PLAYER_EVERY; _player()
 	if _wait.s <= 0.: _wait.s = STATE_EVERY; _state()
@@ -101,26 +124,31 @@ func _player() -> void:
 	for key: String in ["air", "horse", "reins", "frozen", "slowed", "haste", "engine", "healing"]: # only what is so
 		if s.get(key): d[key] = s[key]
 	if s.get("perch", 0.) > 0.: d.perch = true
+	if s.kind in [Player.HERO, Player.FLYER] and battle.sim.magic_state()[4] > 0.: d.wings = true
 	_put(d)
 
 
 ## Everyone who fell in the last second, wherever it was.
 func _fallen() -> void:
 	var men := battle.sim.take_fallen()
+	var w := battle.sim.ends()
+	while _ends * 6 < w.size():
+		var i := _ends * 6; _ends += 1
+		_put({"k": "died", "t": _r(w[i], .01), "killer": int(w[i + 1]), "by": int(w[i + 2]), "far": _r(w[i + 3]), "at": [_r(w[i + 4]), _r(w[i + 5])], "near": [battle._near.x, battle._near.y]})
 	if men.size(): _put({"k": "fallen", "t": _now(), "men": Marshalls.raw_to_base64(men)})
 
 
 ## What the player did by weapon and spell, and both sides by kind of soldier, since the battle began or was loaded.
 func _sums() -> void:
 	var mine := []; var d := battle.sim.deeds()
-	for i in range(0, d.size(), 5): mine.append([int(d[i]), int(d[i + 1]), int(d[i + 2]), _r(d[i + 3]), int(d[i + 4])])
+	for i in range(0, d.size(), 7): mine.append([int(d[i]), int(d[i + 1]), int(d[i + 2]), _r(d[i + 3]), int(d[i + 4]), _r(d[i + 5]), _r(d[i + 6])])
 	_put({"k": "sums", "t": _now(), "mine": mine, "sides": [0, 1].map(func(t: int) -> Array: return Array(battle.sim.harm_by_kind(t)).map(func(v: float) -> int: return roundi(v)))})
 
 
 func _state() -> void:
 	var m := battle.sim.match_state()
 	_put({"k": "state", "t": _now(), "score": [_r(m.score.x), _r(m.score.y)], "alive": [m.alive.x, m.alive.y], "pool": [m.pool.x, m.pool.y], "kills": [battle.sim.kills().x, battle.sim.kills().y],
-		"flags": m.flags.map(func(f: Dictionary) -> Array: return [f.owner, _r(f.progress, .01), int(f.contested)]), "plans": Array(battle.sim.plans()),
+		"flags": m.flags.map(func(f: Dictionary) -> Array: return [f.owner, _r(f.progress, .01), int(f.contested)]), "plans": Array(battle.sim.plans()), "led": battle.sim.followers(),
 		"fps": _r(_frames / maxf(_clock, .01)), "worst": _r(_worst * 1000.)})
 	_frames = 0; _clock = 0.; _worst = 0.
 

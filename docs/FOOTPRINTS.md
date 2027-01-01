@@ -28,12 +28,14 @@ scripts/footprints.py --json          one line of JSON for each battle
 |---|---|---|
 | `head` | at the start | version, all choices of the battle, settings, size of the land, flags, computer |
 | `me` | 4 times a second | place, speed, look, health, unit, weapon, kills, deaths, blows, enemies and friends within 22 and 60 m, riding, flying, frozen; `dead` while waiting to return |
-| `do` | when it happens | `enter` (unit, place, seconds waited), `order` (which, how many heard it), `spell` (which, where) |
+| `do` | when it happens | `enter` (unit, place, seconds waited), `order` (which, how many heard it), `spell` (which, where), `refused` (skill and why: 1 not now, 2 no mana, 3 still waiting, 4 nobody there), `followed` (men who still follow an order 10 s later) |
 | `ev` | when it happens | hits, harm, deaths, flags, gates, walls, blasts, skills, orders of the commanders |
 | `state` | every 5 s | score, men alive and waiting, kills, every flag (holder, progress, contested), plans of both commanders, frames a second, longest frame in ms |
 | `units` | every 10 s | every soldier in 8 bytes, base64; see `footprint` in `native/src/lib.rs` |
 | `fallen` | every second | everyone who fell, wherever it was, in 8 bytes, base64: killer, victim, place, by what, whether the player did it; see `take_fallen` in `native/src/lib.rs` |
-| `sums` | every 30 s and at the end | `mine`: the player's hits, harm and kills by kind of unit and by weapon or spell (numbers in `native/src/sim/deeds.rs`); `sides`: for each side the harm, then the kills, of every kind of soldier. Counted from the beginning, or from where a saved battle was loaded |
+| `sums` | every 30 s and at the end | `mine`: the player's hits, harm, kills, average and greatest distance by kind of unit and by weapon or spell (numbers in `native/src/sim/deeds.rs`); `sides`: for each side the harm, then the kills, of every kind of soldier. Counted from the beginning, or from where a saved battle was loaded |
+| `died` | when the player falls | the killer's kind (-1 nobody), by what, metres to him, place, friends and enemies within 22 m |
+| `verdict` | after the battle, if the player answers | `fun`: 0 no, 1 so so, 2 yes |
 | `end` | at the end | won, lost, draw or left, kills, deaths |
 
 `format` in the head goes up when the meaning of a line changes. 2 (after 0.10.1): `fallen` and `sums` are new, `kill` is gone from `ev`, which had only the kills near the player and one in 16 of the others.

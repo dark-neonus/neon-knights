@@ -7,7 +7,7 @@ const VIEW := deg_to_rad(75.)      # half of the angle the compass shows
 const FEED_TIME := 6.
 const HURT_TIME := 1.4
 const UNFURL := .45
-const FEW := 10                    # from here on the last enemies are marked
+const FEW := 10                    # from here on the last enemies are marked, if the battle does not say otherwise (`few`, see exodus.rs)
 const ORDER_TIME := 5.
 const Chart := preload("res://ui/hud/map.gd")
 const Cfg := preload("res://profile/settings.gd")
@@ -58,7 +58,8 @@ var edge: ColorRect
 var known := false     # learn() was called
 var land := {}         # bases, castles
 var foes := PackedVector3Array()
-var seen := PackedVector3Array()   # the same, moving smoothly
+var last := PackedVector4Array()   # the last enemies in groups, w: how many
+var seen := PackedVector4Array()   # the same, moving smoothly
 var few := false
 var looked := Vector3.INF   # place and direction for which the marks were last laid out
 var settled := 0.
@@ -618,17 +619,18 @@ func _update_foes(s: Dictionary) -> void:
 	chart.bases = land.get("bases", [])
 	chart.castles = land.get("castles", [])
 	var left: int = int(s.alive.y) + int(s.pool.y)
-	few = left > 0 and left < FEW
+	few = left > 0 and left <= s.get("few", FEW)
 	chart.last = few
 	if not few:
 		if foes_layer.visible: foes_layer.hide()
 		return
-	if not told and foes: # under the fog of war: as soon as one is seen
+	if not told and last:
 		told = true
 		announce("The last enemies are marked", -1)
-	if seen.size() != foes.size(): seen = foes.duplicate()
+	if seen.size() != last.size(): seen = last.duplicate()
 	var soft := 1. - exp(-10. * get_process_delta_time())
-	for i in foes.size(): seen[i] = seen[i].lerp(foes[i], soft)
+	for i in last.size(): # a group that changed its place in the list jumps
+		seen[i] = seen[i].lerp(last[i], soft) if seen[i].w == last[i].w and seen[i].distance_to(last[i]) < 30. else last[i]
 	foes_layer.visible = s.hp > 0.
 	foes_layer.queue_redraw()
 
@@ -640,9 +642,11 @@ func _draw_foes() -> void:
 	var o := _top_at() + WINDOW.position
 	var inner := Rect2(Vector2(60, 140), size - Vector2(120, 290))
 	var texts: Array[Vector2] = []
-	for p in seen:
+	var aside: Array[Dictionary] = [] # arrows at the edge; those that would lie on each other become one
+	for group in seen:
+		var p := Vector3(group.x, group.y, group.z)
 		var to := Vector2(p.x, p.z) - Vector2(state.pos)
-		var far := "%d m" % roundi(to.length())
+		var far := "%d m" % roundi(to.length()) if group.w < 2. else "%d men, %d m" % [int(group.w), roundi(to.length())]
 		var b := _bearing(to)
 		var x := o + Vector2(WINDOW.size.x * .5 + b.x * (WINDOW.size.x * .5 - 8.), 9)
 		foes_layer.draw_colored_polygon([x + Vector2(-8, -8), x + Vector2(8, -8), x + Vector2(0, 7)], Color(.03, .02, .02, .9))
@@ -660,13 +664,20 @@ func _draw_foes() -> void:
 			var rel := wrapf(state.yaw - atan2(to.x, to.y), -PI, PI)
 			var way := Vector2(sin(rel), -cos(rel))
 			var at := size * .5 + way * Vector2(size.x * .5 - 90., size.y * .5 - 170.)
-			var side := way.orthogonal()
-			foes_layer.draw_colored_polygon([at + way * 22., at + side * 17. - way * 13., at - way * 5., at - side * 17. - way * 13.], Color(.03, .02, .02, .85))
-			foes_layer.draw_colored_polygon([at + way * 16., at + side * 11. - way * 9., at - way * 3., at - side * 11. - way * 9.], red)
-			label_at = at - way * 34. + Vector2(0, 7)
-		if texts.all(func(t: Vector2) -> bool: return absf(t.x - label_at.x) > 56. or absf(t.y - label_at.y) > 20.):
+			var same := aside.filter(func(a: Dictionary) -> bool: return a.at.distance_to(at) < 48.)
+			if same: same[0].men += group.w; same[0].near = minf(same[0].near, to.length())
+			else: aside.append({"at": at, "way": way, "men": group.w, "near": to.length()})
+			continue
+		if texts.all(func(t: Vector2) -> bool: return absf(t.x - label_at.x) > (56. if group.w < 2. else 130.) or absf(t.y - label_at.y) > 20.):
 			texts.append(label_at)
 			Kit.text(foes_layer, Kit.bold, label_at, far, 20, Color("ffe2d6"), Kit.CENTER, 6)
+	for a in aside:
+		var at: Vector2 = a.at; var way: Vector2 = a.way; var side := way.orthogonal()
+		foes_layer.draw_colored_polygon([at + way * 22., at + side * 17. - way * 13., at - way * 5., at - side * 17. - way * 13.], Color(.03, .02, .02, .85))
+		foes_layer.draw_colored_polygon([at + way * 16., at + side * 11. - way * 9., at - way * 3., at - side * 11. - way * 9.], red)
+		var far := "%d m" % roundi(a.near) if a.men < 2. else "%d men, %d m" % [int(a.men), roundi(a.near)]
+		var half := Kit.bold.get_string_size(far, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * .5
+		Kit.text(foes_layer, Kit.bold, at - way * 30. - Vector2(way.x * half, -7), far, 20, Color("ffe2d6"), Kit.CENTER, 6)
 
 
 func _draw_frames() -> void:

@@ -38,7 +38,8 @@ impl Sim {
 
     /// One of the people after this tick. None: he fights like a soldier.
     pub(super) fn folk(&self, i: usize, u: &Unit, terrain: &Terrain) -> Option<Unit> {
-        if (self.tick + i as u32) % 12 != 0 && u.fear <= 0.0 && u.hunt == NONE && u.anim >= ANIM_WORK && u.flash <= 0.0 && u.bow <= 0.0 {
+        let goes = self.leaving(u, None).is_some();
+        if !goes && (self.tick + i as u32) % 12 != 0 && u.fear <= 0.0 && u.hunt == NONE && u.anim >= ANIM_WORK && u.flash <= 0.0 && u.bow <= 0.0 {
             return Some(*u); // at work
         }
         let mut u = *u;
@@ -63,13 +64,21 @@ impl Sim {
             let c = p.map(|p| &terrain.works.castles[p.castle as usize]);
             let way = c.zip(self.game.as_ref()).and_then(|(c, m)| m.flags.iter().find(|f| f.pos == c.flag)).filter(|f| (f.pos.0 - u.pos[0]).hypot(f.pos.1 - u.pos[2]) > 14.0).map(|f| terrain.follow(&f.flow, &u.pos)).filter(|w| w[0] * dx + w[1] * dz > -0.3 * l);
             want = way.unwrap_or([dx / l, dz / l]);
-        } else if let Some(p) = p {
+        } else if let Some(p) = p.filter(|_| !goes) {
             let far = (p.x - u.pos[0]).hypot(p.z - u.pos[2]);
             if far > 0.9 {
                 want = self.straight(&u, (p.x, p.z), 60.0).map_or([0.0; 2], |w| w.map(|v| v * 0.5));
             } else {
                 work = Some((p.kind.min(6), p.yaw));
             }
+        }
+        if goes {
+            let foe = foe.map(|t| {
+                let (dx, dz) = (u.pos[0] - t.pos[0], u.pos[2] - t.pos[2]);
+                let l = dx.hypot(dz).max(0.1);
+                ([dx / l, dz / l], l)
+            });
+            want = self.leaving(&u, foe).unwrap_or(want);
         }
         if u.stun > 0.0 {
             (want, work) = ([0.0; 2], None);

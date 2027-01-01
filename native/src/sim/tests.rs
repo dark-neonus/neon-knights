@@ -592,7 +592,7 @@ fn ice_freezes_and_beasts_throw() {
     let mut s = Sim::new(Terrain::generate(512.0, 7), [(230.0, 256.0), (262.0, 256.0)]);
     s.spawn(0, ICE_MAGE, 250.0, 256.0, 0.1);
     let i = s.spawn(1, 0, 256.0, 256.0, 0.1) as usize;
-    s.coarse.rebuild(&s.units);
+    s.coarse.rebuild(&s.units, s.player.id);
     s.units[i].chill = -9.0;
     s.units[0].yaw = (s.units[i].pos[0] - s.units[0].pos[0]).atan2(s.units[i].pos[2] - s.units[0].pos[2]);
     let (u, def) = (s.units[0], DEFS[ICE_MAGE as usize]);

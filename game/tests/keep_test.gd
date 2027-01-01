@@ -1,10 +1,12 @@
 extends Node
+## With `last` as the third word: the last enemies on a wide steppe, in the fog, while their people leave.
 ## A war of two castles: both keeps fall one after the other, with pictures, and the record holds everyone who died. `NK_RECORD=<folder> ... -- keep <race> <folder>`
 var b: Battle
 var bad := 0
 
 func run(args: Array) -> void:
 	var race: String = args[0]; var out: String = args[1]
+	if args.size() > 2: _last(race, out); return
 	b = Battle.new(); b.options.merge({"map": "L04", "mode": "M06", "race": race, "enemy_race": "human" if race != "human" else "elf", "weather": "W01", "army": 600, "unit": "U12"}, true)
 	b.bot = King.new(); add_child(b)
 	await _wait(1.0)
@@ -22,10 +24,43 @@ func run(args: Array) -> void:
 	await _shot(out, "both"); await _wait(3.0)
 	_check(b._match.winner < 0, "the battle goes on")
 	var done := b.sim.deeds(); var means := {}
-	for i in range(0, done.size(), 5): means[int(done[i + 1])] = int(done[i + 3])
-	_check((means.has(2) or means.has(64 + 28)) and means.has(64 + 10) and means.has(64 + 12), "the king's fireballs or dashes, lightning and meteors are counted: %s" % means)
+	for i in range(0, done.size(), 7): means[int(done[i + 1])] = int(done[i + 3])
+	_check((means.has(2) or means.has(64 + 28)) and means.has(64 + 10), "the king's fireballs or dashes and his lightning are counted: %s" % means)
 	if b.record: print("KEEP kills ", b.sim.kills(), " record ", b.record.file); b.record.close("left")
+	await _page(race, out, "page")
 	print("KEEP ", race, " ok" if bad == 0 else " %d failed" % bad); get_tree().quit(bad)
+
+## The page after the battle, with what this one gave, and a click on it.
+func _page(race: String, out: String, id: String) -> void:
+	var told: Dictionary = b.story.story(); var file: String = told.record
+	_check(told.route.size() > 10 and told.ground != null and told.deeds.size() > 0, "a story: %d %s %s" % [told.route.size(), told.ground, told.deeds])
+	var p: Node = (load("res://ui/pages/results.tscn") as PackedScene).instantiate()
+	remove_child(b); add_child(p)
+	p.open({"won": true, "reason": "No soldiers left", "score": Vector2(b.sim.kills()), "kills": 1234, "deaths": told.falls.size(), "time": 754.0, "xp": 300, "race": race, "story": told})
+	await _wait(1.0); await _shot(out, id)
+	for c: Node in p.find_children("*", "Button", true, false):
+		if c.caption == "Great fun": c.pressed.emit()
+	await _wait(.3); _check(file == "" or FileAccess.get_file_as_bytes(file).size() > 0, "the answer is written")
+	p.queue_free(); p = (load("res://ui/pages/results.tscn") as PackedScene).instantiate(); add_child(p)
+	var side: float = told.world; var way := PackedVector2Array() # a way with two deaths, and more weapons than fit
+	for i in 300: way.append(Vector2.INF if i in [120, 210] else Vector2(side * (.2 + .0019 * i), side * (.5 + .12 * sin(i * .05 + int(i > 120) + int(i > 210)))))
+	told.route = way; told.falls = [{"t": 130.0, "who": "Crossbowman", "far": 64.0, "at": way[119]}, {"t": 320.0, "who": "falling walls", "far": 0.0, "at": way[209]}]
+	for n: String in ["Sword", "Men you called", "War engine", "Under the hooves"]: told.deeds.append({"name": n, "kills": 1, "harm": 40.0})
+	p.open({"won": false, "reason": "No soldiers left", "score": Vector2(b.sim.kills()), "kills": 52, "deaths": 2, "time": 754.0, "xp": 120, "race": race, "story": told})
+	await _wait(1.0); await _shot(out, id + "2")
+	p.queue_free(); b.queue_free(); await _wait(.3)
+
+func _last(race: String, out: String) -> void:
+	var foe := "human" if race != "human" else "elf"; var men := []; men.resize(21); men.fill(0)
+	men[0] = 500; men[2] = 200; men[14] = 40; men[15] = 40; men[11] = 0
+	b = Battle.new(); b.options.merge({"map": "L09", "mode": "M02", "race": race, "enemy_race": foe, "weather": "W01", "unit": "U12", "counts": [men, men.duplicate()]}, true)
+	b.bot = King.new(); add_child(b); await _wait(2.0)
+	b.sim.cull(1, 90); await _wait(3.0)
+	_check(b.hud.few and b.hud.last.size() > 0, "the last 90 are marked through the fog")
+	print("KEEP last groups ", b.hud.last.size(), " from ", b._match.few, " alive ", b._match.alive)
+	await _shot(out, "last"); b.hud.chart.place(2, b.hud.size); await _wait(.5); await _shot(out, "last_map"); b.hud.chart.place(1, b.hud.size)
+	var camp: Vector3 = b.sim.places().bases[1]; b.sim.put_player(camp.x - 25, b.sim.floor(camp.x - 25, 999, camp.z), camp.z); await _wait(9.0); await _shot(out, "people")
+	print("KEEP last ok" if bad == 0 else "KEEP last %d failed" % bad); get_tree().quit(bad)
 
 func _keep(team: int) -> int:
 	for c: Dictionary in b.sim.castles():

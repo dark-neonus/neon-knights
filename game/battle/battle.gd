@@ -40,6 +40,7 @@ var _slow := 0.0
 var _near := Vector2i.ZERO
 var _near_far := Vector2i.ZERO
 var _keep_told := false
+var story: Chronicle # what the player did, for the page after the battle
 var _both_told := false
 var focus := FocusView.new()
 var _match := {}
@@ -114,9 +115,12 @@ func _ready() -> void:
 	magic.battle = self; add_child(magic)
 	_match = sim.match_state(); record = preload("res://battle/footprint.gd").of(self)
 	if bot == null: autosave = Autosave.new(self); add_child(autosave)
+	if not record: sim.watch(false)
+	story = Chronicle.new(self)
 	if record:
 		add_child(record)
-		player.ordered.connect(func(order: int, men: int) -> void: record.note("order", {"order": order, "men": men}))
+		player.ordered.connect(func(order: int, men: int) -> void: record.ordered(order, men))
+		hud.book.refused.connect(func(i: int, why: int) -> void: record.refuse(i, why))
 		hud.book.used.connect(func(i: int, at: Variant) -> void: record.note("spell", {"spell": Skills.order(i), "at": [snappedf(at.x, .1), snappedf(at.z, .1)] if at is Vector3 else null}))
 	player.book = hud.book; hud.book.sight = func() -> Vector3: return sim.looked_at(player.yaw, player.pitch)
 	hud.book.denied.connect(func() -> void: sounds.own("block", -16.0, .6))
@@ -245,6 +249,7 @@ func _process(dt: float) -> void:
 	var heard := sim.take_events_near(player.cam.global_position)
 	if _spikes: _spikes.events(heard)
 	if record: record.frame(dt, heard)
+	story.look(dt)
 	_events(heard)
 	t.append(Time.get_ticks_usec())
 	var ember: float = player.state.get("ember", 0.0) if player.state.get("alive", false) else 0.0
@@ -309,7 +314,8 @@ func _look() -> void:
 		_both_told = true; hud.announce("Both keeps have fallen! No more reserves: the last army wins", 1 - _match.taken)
 	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces(), "painted": world._maps.get("path_map") if world is WorldView else null})
 	var fog := Settings.map_fog
-	hud.survey(sim.soldiers(0), sim.spotted(1) if fog else sim.soldiers(1))
+	hud.survey(sim.soldiers(0), sim.spotted(1) if fog and not hud.few else sim.soldiers(1)) # the last ones are told of also through the fog
+	hud.last = sim.last_groups(1) if hud.few else PackedVector4Array()
 	if hud.chart.visible: hud.chart.mist.take(sim if fog else null)
 	_banded -= 1
 	if _banded <= 0 and hud.chart.visible and Settings.map_own: _banded = 3; hud.chart.bands.take(sim.bands(0))
@@ -330,7 +336,7 @@ func _look() -> void:
 		var why: String = ["Score reached", "", "Time is up", "The keep is lost", "The keep is taken", "The enemy's castle is taken" if _match.winner == 0 else "Our castle is lost"][_match.mode - 1] if _match.by_score else "No soldiers left"
 		if _match.by_score and _match.mode == 6 and (_match.both or _match.taken < 0): why = "Time is up"
 		var won: int = 0 if bot else Skills.gain(_match.winner == 0, s.get("kills", 0))
-		over.emit({"xp": won, "won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
+		over.emit({"xp": won, "won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race, "story": story.story()})
 
 var _banded := 0 # looks until the groups on the map are found anew
 
@@ -396,7 +402,7 @@ var _lived := false
 var _held: Variant = 0
 ## What the player has at hand; every fourth picture is enough for the clocks on it.
 func _things(s: Dictionary, alive: bool) -> Array:
-	var item: Array = [] if not alive else [{"name": ["Sword", "Spear", "Bow", "Crossbow", "Longsword", "Greatsword", "Hammer", "Sword", "Fireball", "Frost", "", "", "", "Lance" if options.race == "elf" else "Sword", "", "", "", "Pike", "Staff"][UnitData.LIKE[s.kind]], "ammo": -1, "active": true, "key": ""}]
+	var item: Array = [] if not alive else [{"name": "Lance" if options.race == "elf" and UnitData.LIKE[s.kind] == 13 else Chronicle.WEAPONS[UnitData.LIKE[s.kind]], "ammo": -1, "active": true, "key": ""}]
 	if alive: item[0].wait = s.wait
 	if alive and s.kind == Player.HERO:
 		item.clear()
@@ -431,7 +437,7 @@ func _hud() -> void:
 	var pos := player.cam.position
 	var left: float = maxf(_match.length - _match.time, 0.0) if _match.length > 0 and _match.taken < 0 else _match.last # the clock stops with the keep, and runs once more when both have fallen
 	var now := {"left": left, "mode": _match.mode, "race": options.race, "hp": s.get("hp", 0.0), "hp_max": s.get("hp_max", 100.0), "charge": player.hands.charge, "unit": libs[0].name_of(s.kind) if alive else "",
-		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time if _match.taken < 0 else _match.taken_at, "taken": _match.taken, "both": _match.both, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
+		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time if _match.taken < 0 else _match.taken_at, "few": _match.few, "taken": _match.taken, "both": _match.both, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
 	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0, "cannot": s.frozen or s.engine > 0 or s.beast > 0.0})
 	hud.update(now)

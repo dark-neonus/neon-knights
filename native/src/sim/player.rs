@@ -347,7 +347,9 @@ impl Sim {
             }
         }
         if landing > 0.0 {
+            self.means = deeds::FALL;
             self.hurt(i, landing, None, NONE);
+            self.means = deeds::BLOW;
         }
         if let Some(by) = speared {
             let p = self.units[by as usize];
