@@ -3,6 +3,7 @@ extends Control
 ## The marks light up one after the other. On foot, in the saddle, on a beast, flying and falling.
 
 const Kit := preload("res://ui/kit/kit.gd")
+const Cfg := preload("res://profile/settings.gd")
 const R := 43.
 const FULL := 100.                 # km/h at the last mark
 const MARKS := 15
@@ -14,7 +15,7 @@ var race := "human"
 var pace := 0.                     # km/h, smooth
 var _raw := 0.
 var _was := Vector3.INF
-var _shown := Vector2i(-1, -1)
+var _shown := Vector3i(-1, -1, 0)
 
 
 func _ready() -> void:
@@ -38,7 +39,7 @@ func follow(at: Vector3, air: bool, dt: float) -> void:
 
 func show_pace(kmh: float) -> void:
 	pace = kmh
-	var now := Vector2i(roundi(pace), roundi(pace * 4.)) # drawn again only when the needle or the number moves
+	var now := Vector3i(roundi(pace), roundi(pace * 4.), int(Cfg.metres)) # drawn again only when the needle or the number moves
 	if now != _shown: _shown = now; queue_redraw()
 
 
@@ -54,8 +55,8 @@ func _draw() -> void:
 		var lit := clampf(share * MARKS - i, 0., 1.)
 		_mark(Vector2.from_angle(FROM + ROUND * i / (MARKS - 1.)), metal.darkened(.55).lerp(gold, lit), .85 + .25 * lit)
 	_needle(Vector2.from_angle(FROM + ROUND * share), metal.lightened(.3), gold)
-	Kit.text(self, Kit.title, Vector2(0, R - 7.), str(roundi(pace)), 27, Color("fffaf0"), Kit.CENTER, 8)
-	Kit.text(self, Kit.bold, Vector2(0, R + 8.), "km/h", 15, skin.light, Kit.CENTER, 5)
+	Kit.text(self, Kit.title, Vector2(0, R - 7.), "%.1f" % (pace / 3.6) if Cfg.metres else str(roundi(pace)), 27, Color("fffaf0"), Kit.CENTER, 8)
+	Kit.text(self, Kit.bold, Vector2(0, R + 8.), "m/s" if Cfg.metres else "km/h", 15, skin.light, Kit.CENTER, 5)
 
 
 ## One mark of the ring, pointing outward.

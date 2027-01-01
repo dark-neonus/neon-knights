@@ -230,7 +230,7 @@ HUD: health, score bars, flag states, items with their key, crosshair, hit marke
 
 **Map:** in the upper left corner, north at the top: ground, water, castles, camps, flags, all soldiers of both sides, the player and where he looks. M opens the large map and goes back to the small one; the small map can be switched off in the settings.
 
-**Speed:** a dial beside the health shows km/h, in the style of each people.
+**Speed:** a dial beside the health shows m/s or km/h (settings), in the style of each people.
 
 **Beast and engine:** while riding, a second bar shows the beast's health and an item the reins (C). At a siege engine the ring shows the loading time.
 

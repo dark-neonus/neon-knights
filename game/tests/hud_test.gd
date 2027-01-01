@@ -95,6 +95,7 @@ func _run() -> void:
 	var least := INF; var most := 0.; var real := 0.
 	for i in 40: await process_frame; least = minf(least, b.hud.speed.pace); most = maxf(most, b.hud.speed.pace); real = b.player.state.vel.length() * 3.6
 	_check("the dial shows the speed: %.1f to %.1f, really %.1f km/h" % [least, most, real], real > 5. and absf(least - real) < 3. and absf(most - real) < 3.)
+	Settings.metres = false; await create_timer(.3).timeout; await _shot(out + "_kmh"); Settings.metres = true; await create_timer(.3).timeout
 	await _shot(out + "_speed"); b.bot = quiet
 	var told: Dictionary = b.hud.book.TOLD
 	_check("every spell of the wheel is explained", Skills.ACTIVE.keys().all(func(i: int) -> bool: return i == Skills.WINGS or told.has(i)))
