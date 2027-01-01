@@ -8,7 +8,7 @@ tags:
 - hud
 - tactics
 created: "2027-01-01T22:02:09.412339+02:00"
-updated: "2027-01-01T22:02:09.412339+02:00"
+updated: "2027-01-01T22:07:11.019866+02:00"
 links:
   jira: []
   mr: []
@@ -26,3 +26,4 @@ Sim::clear(team) gives the plots (48 m) that Eyes.looked marks as seen within 45
 
 ## Log
 - 2027-01-01T22:02:09.412426+02:00 [created] Fog of war is the commander's own sight
+- 2027-01-01T22:07:11.019957+02:00 [note] Correction: a plot counts as clear for 120 ticks (4 s), not 45; with 45 single plots at the edge of sight flickered (52 times in 40 s on L01, now 12).
