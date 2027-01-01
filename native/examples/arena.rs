@@ -24,6 +24,9 @@ fn battle(job: &Value) -> Value {
     let mode = num("mode", 2) as u8;
     let m = Map::of(job["map"].as_str().unwrap_or("L01"), num("seed", 7) as u32, races);
     let mut s = Sim::new(m.terrain, m.bases);
+    // Led as in the game: by the commander that is chosen there by default, or by COMMANDER.
+    let leader = std::env::var("COMMANDER").unwrap_or_else(|_| "thalassar2".into());
+    (0..2).for_each(|t| assert!(s.set_commander(t, &leader), "no commander {leader}"));
     s.hold(&m.owners);
     s.lay_places(&m.flags);
     s.set_sides(races, 1.0);

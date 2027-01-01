@@ -7,7 +7,7 @@ author: Nazar Pasichnyk
 tags:
 - units
 created: "2026-12-31T22:55:04.584809+02:00"
-updated: "2026-12-31T22:55:04.584809+02:00"
+updated: "2027-01-01T17:51:59.214069+02:00"
 links:
   jira: []
   mr: []
@@ -27,3 +27,4 @@ Patch in worktrees.local/tmp/r15/giants/elephant_baskets_wip.patch; bear and spi
 
 ## Log
 - 2026-12-31T22:55:04.584879+02:00 [created] Elephant has no side baskets yet: over the triangle budget
+- 2027-01-01T17:51:59.214129+02:00 [note] 2027-01-01: the player asked what was meant; explained, answer awaited.
