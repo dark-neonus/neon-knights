@@ -326,7 +326,10 @@ impl Sim {
         if let Some(w) = (s.to as usize).checked_sub(1).and_then(|k| self.ways.get(k)).filter(|w| self.tick >= w.due && !w.flow.is_empty()) {
             let f = &w.flow[class as usize];
             let f = if f.ground.is_empty() { &w.flow[0] } else { f };
-            if u.deck != NONE || f.ground[self.terrain.cell(u.pos[0], u.pos[2])] != 0 {
+            // On stairs the ground below is closed: there it counts whether the way leads past their foot. Else he would turn round on the
+            // steps to go by the flag's way, and at the top by this one again, for ever.
+            let stairs = || self.terrain.works.ramps.get(self.terrain.ramp_at(u.pos[0], u.pos[2], u.pos[1]) as usize).is_some_and(|r| f.ground[r.entry as usize] != 0);
+            if u.deck != NONE || f.ground[self.terrain.cell(u.pos[0], u.pos[2])] != 0 || stairs() {
                 return Some((w.to, f));
             }
         }
@@ -334,7 +337,10 @@ impl Sim {
         if let Some(h) = self.entry(s).filter(|h| self.owners[h.castle as usize] != u.team && matches!(class, Climber::Man)) {
             // Through his own gate or breach first.
             let c = &self.terrain.works.castles[h.castle as usize];
-            let past = (u.pos[0] - h.at.0) * h.out.0 + (u.pos[2] - h.at.1) * h.out.1 < 3.0 && (u.pos[0] - c.centre.0).abs().max((u.pos[2] - c.centre.1).abs()) < c.half;
+            // Who is up on the wall or on its stairs needs no gate any more. Without this the line of the gate ran across some stairs:
+            // above it he was sent down, below it up again.
+            let over = u.deck != NONE || self.terrain.ramp_at(u.pos[0], u.pos[2], u.pos[1]) != NONE;
+            let past = (over || (u.pos[0] - h.at.0) * h.out.0 + (u.pos[2] - h.at.1) * h.out.1 < 3.0) && (u.pos[0] - c.centre.0).abs().max((u.pos[2] - c.centre.1).abs()) < c.half;
             if !past && c.flag == flag.pos {
                 return Some((h.at, &h.flow));
             }

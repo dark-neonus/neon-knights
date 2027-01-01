@@ -1394,3 +1394,40 @@ fn specials_are_spread_over_the_squads() {
     println!("equal specials within 6 m: {:.2} in squads of their own, {:.2} spread", near[0], near[1]);
     assert!(near[1] < 0.5 * near[0]);
 }
+
+/// Besiegers who are up on a wall keep one direction from the top of its stairs to the foot, whichever gate is theirs.
+#[test]
+fn nobody_turns_round_on_the_stairs() {
+    let m = crate::land::world::Map::load("L03", 1);
+    let mut s = Sim::new(m.terrain, m.bases);
+    s.hold(&m.owners);
+    s.start(&m.flags, [30, 30], &[1.0, 1.0], [10, 10], 1e9);
+    let keep = s.terrain.works.castles[0].flag;
+    let team = 1 - s.owners[0];
+    let man = s.units.iter().position(|u| u.team == team && u.squad != NONE).unwrap();
+    let mut u = s.units[man].clone();
+    let mut g = s.game.take().unwrap();
+    let goal = g.flags.iter().position(|f| f.pos == keep).unwrap();
+    let mut steps = 0;
+    for hole in 0..s.holes.len() {
+        let q = &mut g.squads[u.squad as usize];
+        (q.goal, q.to, q.entry) = (goal, 0, hole as u32 + 1);
+        for r in &s.terrain.works.ramps {
+            let top = &s.terrain.works.decks[r.exit as usize];
+            (u.pos, u.deck) = ([top.at.0, top.y, top.at.1], r.exit);
+            let way = s.aim(&g, &u).unwrap().0;
+            // Down the steps.
+            for _ in 0..400 {
+                let Some(d) = r.lead(&u.pos, false) else { break };
+                (u.pos[0], u.pos[2]) = (u.pos[0] + d[0] * 0.2, u.pos[2] + d[1] * 0.2);
+                u.pos[1] = s.terrain.floor(u.pos[0], u.pos[2], u.pos[1]);
+                u.deck = s.terrain.deck_at(u.pos[0], u.pos[2], u.pos[1]);
+                if u.deck != NONE || s.terrain.ramp_at(u.pos[0], u.pos[2], u.pos[1]) != NONE {
+                    assert_eq!(s.aim(&g, &u).unwrap().0, way, "gate {hole}, at {:?}", u.pos);
+                    steps += 1;
+                }
+            }
+        }
+    }
+    assert!(steps > 500, "{steps}");
+}
