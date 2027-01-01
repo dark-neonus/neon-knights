@@ -66,6 +66,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- Bowstrings bend to the archer's hand when he draws.
+- The elf woman: no gap under her neck, and her skirt falls over her knees when she sits. Fire on the unit cards is orange, not pink.
+- Two names over the items at the lower right no longer run into each other.
 - An error in the rules of the battle no longer ends the game: the battle goes back a few seconds and goes on.
 - A battle on a large map starts up to two seconds sooner: the small map is drawn beside the game.
 - The gallery shows its maps again.
