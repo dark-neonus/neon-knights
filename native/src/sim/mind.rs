@@ -1142,6 +1142,9 @@ mod tests {
 
     #[test]
     fn commanders_use_many_plans() {
+        // One siege alone may be a single long storm: on 2027-01-01 six of them had 2 to 13 orders. So they are judged together.
+        let sieges = std::sync::atomic::AtomicUsize::new(0);
+        let sum = &sieges;
         std::thread::scope(|scope| for (map, mode, race) in [("L01", 1, 0), ("L02", 1, 1), ("L03", 5, 0), ("L03", 5, 1), ("L03", 5, 2), ("L04", 6, 2)] {
             scope.spawn(move || {
                 let m = Map::of(map, 7, [0, race]);
@@ -1169,8 +1172,11 @@ mod tests {
                 let g = s.game.as_ref().unwrap();
                 println!("{map} mode {mode} race {race}: winner {} at {} s, kills {:?}, {:.2} ms a tick, broken {}\n   {}", g.winner, s.tick / 30, s.kills, from.elapsed().as_secs_f32() * 1000.0 / s.tick as f32, s.walls.iter().filter(|w| **w <= 0.0).count(), log.join(" "));
                 // A siege for lives goes on much longer than these ten minutes.
-                assert!(log.len() > if mode == 5 { 2 } else { 3 });
+                assert!(log.len() > if mode == 5 { 1 } else { 3 }, "{map} race {race}: {} orders", log.len());
+                if mode == 5 { sum.fetch_add(log.len(), std::sync::atomic::Ordering::Relaxed); }
             });
         });
+        let n = sieges.into_inner();
+        assert!(n >= 10, "{n} orders in three sieges");
     }
 }

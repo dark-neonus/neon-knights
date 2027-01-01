@@ -23,4 +23,4 @@ for f in glob.glob(out + "/.meta_*m.json"):
     meta.update(json.load(open(f)))
 json.dump(meta, open(lists, "w"), indent=1)
 P
-tools/godot/godot --path game --headless --import >/dev/null 2>&1
+scripts/capped.sh tools/godot/godot --path game --headless --import >/dev/null 2>&1

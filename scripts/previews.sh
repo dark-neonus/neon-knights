@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 export out="$PWD/game/ui/art/previews"; mkdir -p "$out"
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$(mktemp -d)}" # never the player's own settings
-import() { timeout 170 tools/godot/godot --audio-driver Dummy --path game --headless --import >/dev/null 2>&1; }
+import() { scripts/capped.sh timeout 170 tools/godot/godot --audio-driver Dummy --path game --headless --import >/dev/null 2>&1; }
 import; stamp=$(mktemp); want=0
 export all=${WEATHERS:-W01,W02,W16,W03,W09,W18,W04,W05,W19,W07,W12,W20,W15}
 for m in ${MAPS:-L01 L02 L07 L08 L09 L10 L03 L03D L04 L05 L05D L06 L06D}; do

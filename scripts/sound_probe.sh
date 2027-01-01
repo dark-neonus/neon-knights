@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 export XDG_DATA_HOME="${XDG_DATA_HOME:-$(mktemp -d)}" # the player's own settings stay untouched
 mkdir -p "$2"
-tools/godot/godot --headless --path game res://tests/sound_probe.tscn -- "$@" 2>&1 | grep -E "^ *[0-9.]+  |bus at|SCRIPT ERROR"
+scripts/capped.sh tools/godot/godot --headless --path game res://tests/sound_probe.tscn -- "$@" 2>&1 | grep -E "^ *[0-9.]+  |bus at|SCRIPT ERROR"
 python3 - "$2" <<'P'
 import re, subprocess, sys
 def loud(name, db):

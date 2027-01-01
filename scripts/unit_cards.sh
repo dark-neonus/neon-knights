@@ -37,5 +37,5 @@ for race in $races; do
 	tools/art/bin/python assets_src/ui/post.py "$tmp/$race" "$race" || exit 1
 	n=$((n + $(echo $ids | wc -w)))
 done
-[ $n = 0 ] || tools/godot/godot --path game --headless --audio-driver Dummy --import >/dev/null 2>&1 || { echo "Godot import failed"; exit 1; }
+[ $n = 0 ] || scripts/capped.sh tools/godot/godot --path game --headless --audio-driver Dummy --import >/dev/null 2>&1 || { echo "Godot import failed"; exit 1; }
 echo "$n cards rendered"
