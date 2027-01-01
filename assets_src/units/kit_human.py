@@ -12,7 +12,7 @@ from common import U, S, IDX, BONES, keep, aim
 from more import crossbow, lit, burning, HORSE_STATES
 from kit import build, human_horse
 from kit import stubs
-from kit.core import Kit, merge, move, facing, draped, unit
+from kit.core import Kit, bowstring, shins, merge, move, facing, draped, unit
 from kit.layout import head_faces
 from kit.eyes import eyes, surface, MALE
 from kit import heads, human_elephant, beast_pack
@@ -384,7 +384,7 @@ def u03():
             ps.append(feather(K, at, (np.sin(a) * .5, -1, np.cos(a) * .4), out, L * (1.12 if i % 2 else .9), .095 if K.lod == 0 else .15, "feather", "spine_03"))
     ps += cloak("wool", None, .78, hem=None, top=(.20, -.19), wide=.30, back=-.30, tear=.11)
     ps += quiver((-.10, 1.30, -.27), (-.45, 1, 0)) + quiver((-.22, .86, -.02), (-.15, 1, -.45), "pelvis")
-    return ps + [weapon(S.bow(), "l")]
+    return ps + [weapon(S.bow(string=False), "l"), free(keep(bowstring((0, -.78, -.166), (0, .78, -.166))))]
 
 
 def visor_slits(y, rx, rz, z=0.0):
@@ -1356,19 +1356,6 @@ def woman_head():
     q = U.decimate(dict(w["head"]), (900, 320, 90)[K.lod])
     st = (((q["uv"] - lo) / (hi - lo)) - a) / (b - a)
     return [{**q, "uv": K.fit_uv("wface", st), "part": "head", "lift": .9}] + eyes(K, q["v"], q["f"], at=eye_middle(w["face"]))
-
-
-def shins(ps, knee=.55, fall=.18):
-    """A long skirt bends at the knee: below it the cloth goes from the thighs to the shins (else it sits as a shelf)."""
-    for p in ps:
-        t = np.clip((knee - p["v"][:, 1]) / fall, 0, 1)
-        w = p["w"].copy()
-        for s in "lr":
-            move_ = w[:, IDX["thigh_" + s]] * t
-            w[:, IDX["thigh_" + s]] -= move_
-            w[:, IDX["calf_" + s]] += move_
-        p["w"] = w
-    return ps
 
 
 def u16():

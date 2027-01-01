@@ -53,7 +53,10 @@ def soldier_mat(own_picture="beasts.png"):
     c = n.mix(n.math("MULTIPLY", n.ramp(grime, .5, .8), .5), c, (.03, .02, .012))
     if own_picture == "kit.png":  # pale cloth and enamel must not pass for metal
         met = n.math("MULTIPLY", met, .25)
-    return n.done(Base_Color=c, Metallic=n.math("MULTIPLY", met, .85), Roughness=n.math("SUBTRACT", .8, n.math("MULTIPLY", met, .4)), Normal=n.bump(grime, .3, .01), Emission_Color=c, Emission_Strength=n.math("MULTIPLY", glow, 1.6, False))
+    # Fire shines by itself and softly: lit by the lamps and pushed hard, the view of the render turns orange to pink.
+    rgb_c = n("SeparateColor", {"Color": c}).outputs
+    warm = n.math("MULTIPLY", n.math("GREATER_THAN", rgb_c[0], n.math("MULTIPLY", rgb_c[2], 2.5)), n.math("GREATER_THAN", glow, .3))
+    return n.done(Base_Color=n.mix(warm, c, (0, 0, 0)), Specular_IOR_Level=n.math("SUBTRACT", .5, n.math("MULTIPLY", warm, .5)), Metallic=n.math("MULTIPLY", met, .85), Roughness=n.math("SUBTRACT", .8, n.math("MULTIPLY", met, .4)), Normal=n.bump(grime, .3, .01), Emission_Color=c, Emission_Strength=n.math("MULTIPLY", glow, n.math("SUBTRACT", 1.6, n.math("MULTIPLY", warm, .85)), False))
 
 
 def ghost_mat():
@@ -183,7 +186,7 @@ KNOWN = RACE in ("human", "elf", "necropolis")      # the tables here are fitted
 if not KNOWN:
     CLIP = {}
 # Riders and giants: size, point to look at (ahead, above the ground), turn.
-BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"elf": (.083, 3.15, 8.0, 40), "necropolis": (.052, 0, 8.2, 24)}.get(RACE, (.083, 3.15, 8.0, 40))} if KNOWN else {}
+BIG = {"U14": (.27, .6, 2.6, 40) if RACE == "elf" else (.62, .25, 1.75, 24), "U08": (.46, .45, 2.25, 38), "U11": {"elf": (.083, 3.15, 8.0, 40), "necropolis": (.052, 0, 8.2, 24)}.get(RACE, (.083, 3.15, 8.0, 40)), **({"U11": (.066, 1.6, 6.6, 55)} if RACE == "human" else {})} if KNOWN else {}  # the human elephant: its side basket shows
 reset(); setup(96); world(strength=.35)
 bpy.context.scene.render.film_transparent = False
 m = soldier_mat()
