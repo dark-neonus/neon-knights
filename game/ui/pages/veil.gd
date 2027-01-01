@@ -231,9 +231,9 @@ func _settings(at: Vector2, back: Callable) -> void:
 		tape.caption = "On" if on else "Off"
 		Cfg.write("record", on))
 	y += 53.
-	sheet.write("Soldiers on the map", Vector2(80, y + 10), 27, Kit.bold)
-	for r: Array in [["map_foes", "Enemies", 370], ["map_own", "Ours", 565]]:
-		var t: Button = load("res://ui/pages/setup/tick.gd").make(race, r[1], Cfg.read(r[0]), 180)
+	sheet.write("Shown on the map", Vector2(80, y + 10), 27, Kit.bold)
+	for r: Array in [["map_own", "Ours", 340, 120], ["map_foes", "Enemies", 465, 165], ["map_hero", "Enemy hero", 635, 200]]:
+		var t: Button = load("res://ui/pages/setup/tick.gd").make(race, r[1], Cfg.read(r[0]), r[3])
 		_put(t, Vector2(r[2], y + 4), sheet)
 		t.toggled.connect(func(on: bool) -> void: Cfg.write(r[0], on))
 	_button("sign", "Back", Rect2(at + Vector2(290, 850), Vector2(320, 107)), back, 32)

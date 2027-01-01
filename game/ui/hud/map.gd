@@ -2,6 +2,7 @@ extends Control
 ## The battlefield from above, north at the top: relief once drawn from the simulation, over it flags, castles, camps, soldiers and the player.
 
 const Kit := preload("res://ui/kit/kit.gd")
+var bands := preload("res://ui/hud/bands.gd").new() # our groups
 const SMALL := 272.
 const LARGE := 900.
 const VIEW := 560.            # metres shown by the small map
@@ -186,7 +187,10 @@ func _draw_marks() -> void:
 	if state.is_empty(): return
 	var k := 1. if mode == 1 else 1.7
 	var r := _inner().grow(-9. * k)
-	if Settings.map_own: _dots(own, Color(.62, .80, 1., .55), 2.4 * k)
+	if Settings.map_own:
+		bands.join(_win.size.x / _inner().size.x, k)
+		bands.draw(_marks, _on, _inner().grow(-2.), k)
+		_dots(own, Color(.62, .80, 1., .55), 2.4 * k)
 	if Settings.map_foes: _dots(foes, Color(1., .30, .20, .95 if last else .7), (2.4 if not last else 6.) * k)
 	for i in bases.size():
 		var at := _on(bases[i]).clamp(r.position, r.end)
@@ -217,7 +221,13 @@ func _draw_marks() -> void:
 		_marks.draw_circle(at, 7.8 * k, tone.darkened(.45 if f.owner >= 0 else .5), true, -1, true)
 		_marks.draw_arc(at, 8.4 * k, 0, TAU, 24, tone if not out else Color(tone, .5), 1.6 * k, true)
 		_marks.draw_string(Kit.title, at + Vector2(-Kit.title.get_string_size(f.name, Kit.LEFT, -1, int(12 * k)).x * .5, 4.4 * k), f.name, Kit.LEFT, -1, int(12 * k), Color.WHITE)
-	if hero != Vector2.INF and Settings.map_foes: # the crest of his people on a dark disc with a red rim, also from the edge
+	if Settings.map_own:
+		var taken := [Rect2(_on(state.pos) - Vector2(12, 12) * k, Vector2(24, 24) * k)]
+		for f: Dictionary in state.flags: taken.append(Rect2(_on(f.pos) - Vector2(9, 9) * k, Vector2(18, 18) * k))
+		for c: Dictionary in castles: taken.append(Rect2(_on(c.pos) - Vector2(12, 34) * k, Vector2(24, 46) * k) if mode == 1 else Rect2(_on(c.pos) - Vector2(75, 58), Vector2(150, 80)))
+		for p: Dictionary in sites: taken.append(Rect2(_on(Vector2(p.pos.x, p.pos.z)) - Vector2(7, 7) * k, Vector2(14, 14) * k))
+		bands.write(_marks, _on, _inner().grow(-4.), k, taken)
+	if hero != Vector2.INF and Settings.map_hero: # the crest of his people on a dark disc with a red rim, also from the edge
 		var at := _on(hero); var out := not r.has_point(at)
 		at = at.clamp(r.position, r.end)
 		var s := 15. * k * (1. + .06 * sin(Time.get_ticks_msec() * .006))

@@ -145,6 +145,15 @@ impl BattleSim {
         all.into()
     }
 
+    /// The groups of a team that hold together, see sim/bands.rs: name, men, at (x, z), hull (convex, x and z).
+    #[func]
+    fn bands(&self, team: u8) -> Array<VarDictionary> {
+        self.sim.iter().flat_map(|s| s.bands(team)).map(|b| {
+            let hull: PackedVector2Array = b.hull.iter().map(|p| Vector2::new(p.0, p.1)).collect();
+            vdict! { "name" => b.name.as_str(), "men" => b.men as i32, "at" => Vector2::new(b.at.0, b.at.1), "hull" => &hull }
+        }).collect()
+    }
+
     /// Where the hero of a team is, the player excepted; w: 1 if he lives.
     #[func]
     fn hero_at(&self, team: u8) -> Vector4 {

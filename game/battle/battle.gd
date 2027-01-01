@@ -306,6 +306,8 @@ func _look() -> void:
 		_keep_told = true; hud.announce("The keep is ours! Kill the last defenders" if _match.taken == 0 else "Our keep is lost! Fight to the last", _match.taken)
 	if not hud.known: hud.learn({"race": options.race, "heights": sim.heights(), "size": sim.map_size(), "bases": sim.places().bases, "castles": sim.castles(), "pieces": sim.castle_pieces(), "painted": world._maps.get("path_map") if world is WorldView else null})
 	hud.survey(sim.soldiers(0), sim.soldiers(1))
+	_banded -= 1
+	if _banded <= 0 and hud.chart.visible and Settings.map_own: _banded = 3; hud.chart.bands.take(sim.bands(0))
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
 	hud.chart.sites = _sites
 	var lives: bool = player.state.get("alive", false)
@@ -324,6 +326,8 @@ func _look() -> void:
 		if _match.by_score and _match.mode == 6 and _match.time >= _match.length: why = "Time is up"
 		var won: int = 0 if bot else Skills.gain(_match.winner == 0, s.get("kills", 0))
 		over.emit({"xp": won, "won": _match.winner == 0, "draw": _match.winner == 2, "reason": why, "score": _match.score, "kills": s.get("kills", 0), "deaths": s.get("deaths", 0), "time": _match.time, "race": options.race})
+
+var _banded := 0 # looks until the groups on the map are found anew
 
 ## The hero of the enemy has a mark of his own on the map.
 func _look_for_hero() -> void:

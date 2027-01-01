@@ -59,7 +59,10 @@ func _run() -> void:
 	if "cost" in args: await _cost(b)
 	await _press(KEY_M)
 	_check("M opens the large map", b.hud.chart.mode == 2)
-	await create_timer(.4).timeout
+	await create_timer(.5).timeout
+	var bands: Array = b.sim.bands(0); var t := Time.get_ticks_usec()
+	b.sim.bands(0); var found := Time.get_ticks_usec() - t; t = Time.get_ticks_usec(); b.hud.chart.bands.take(bands); b.hud.chart.bands.join(1.2, 1.)
+	print("groups on the map: %d in %d outlines; found in %d us, joined in %d us" % [bands.size(), b.hud.chart.bands._lots.size(), found, Time.get_ticks_usec() - t])
 	await _shot(out + "_map")
 	await _press(KEY_M)
 	_check("M hides the map", not b.hud.chart.visible)
@@ -74,10 +77,10 @@ func _run() -> void:
 		await create_timer(.6, true, false, true).timeout
 		await _shot(out + "_wheel")
 		book.close()
-	Settings.map_foes = false; Settings.map_own = false
+	Settings.map_foes = false; Settings.map_own = false; Settings.map_hero = false
 	await create_timer(.4).timeout
 	await _shot(out + "_nomen")
-	Settings.map_foes = true; Settings.map_own = true
+	Settings.map_foes = true; Settings.map_own = true; Settings.map_hero = true
 	await _press(KEY_F1)
 	await create_timer(.4).timeout
 	_check("F1 opens the controls and pauses", paused and b.pause.visible and b.pause.page == "controls")

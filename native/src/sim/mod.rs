@@ -60,6 +60,7 @@ mod sight;
 mod summon;
 mod wreck;
 mod scatter;
+mod bands;
 #[cfg(test)]
 mod bridge_tests;
 #[cfg(test)]
