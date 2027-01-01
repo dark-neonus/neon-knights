@@ -156,7 +156,9 @@ impl Sim {
             self.hurt_gate(k, def.damage * 12.0);
         }
         for j in thrown {
+            self.means = deeds::GIANT;
             self.hurt(j, def.damage, Some(u.pos), if driven { self.player.id } else { i as u32 });
+            self.means = deeds::BLOW;
             let o = &mut self.units[j];
             if o.kind != BEAST {
                 let k = 1.0 / DEFS[o.kind as usize].scale;

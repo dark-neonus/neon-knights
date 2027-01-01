@@ -150,7 +150,7 @@ impl Sim {
             Some(_) => 0,
             None => pool[t] / 4,
         });
-        self.game = Some(Match { roads: Default::default(), prey: (0, 0), blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], brains: vec![], eyes: vec![], fronts: vec![], mode: self.mode, taken: None, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
+        self.game = Some(Match { both: 0, roads: Default::default(), prey: (0, 0), blood: (0, self.tick), flags, start: most, score: [0.0; 2], limit, pool, gifts, winner: -1, by_score: false, squads, schemes: vec![], brains: vec![], eyes: vec![], fronts: vec![], mode: self.mode, taken: None, length: [0.0, 0.0, 300.0, 0.0, 0.0, 1500.0][self.mode.clamp(1, 6) as usize - 1], queue: Default::default() });
         self.command();
         self.man_walls();
         // Who shoots from the walls is there from the beginning.
@@ -181,6 +181,8 @@ impl Sim {
         let taker = match m.mode { 4 if keep(0) == Some(1) => Some(1), 5 | 6 if keep(1) == Some(0) => Some(0), 6 if keep(0) == Some(1) => Some(1), _ => None };
         if let Some(w) = taker.filter(|_| m.taken.is_none()) {
             self.keep_taken(m, w);
+        } else if m.both == 0 && m.mode == 6 && m.taken.is_some_and(|t| keep(t.0 as usize) == Some(1 - t.0 as i8)) {
+            self.both_fallen(m);
         }
         self.mop_up(m);
         m.score = [self.kills[0] as f32, self.kills[1] as f32];
@@ -265,7 +267,7 @@ impl Sim {
                 } else if m.mode < 2 && m.score[t] >= m.limit {
                     (m.winner, m.by_score) = (t as i8, true);
                 } else if left[1 - t] == 0 && m.pool[1 - t] <= 0 {
-                    (m.winner, m.by_score) = (t as i8, m.taken.is_some_and(|k| k.0 as usize == t));
+                    (m.winner, m.by_score) = (t as i8, m.both == 0 && m.taken.is_some_and(|k| k.0 as usize == t));
                 }
             }
         }

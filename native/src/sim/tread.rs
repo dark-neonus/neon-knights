@@ -376,7 +376,9 @@ impl Sim {
         for (j, foot, d) in near {
             let k = 1.0 - d / REACH;
             if self.units[j].team != u.team {
+                self.means = deeds::GIANT;
                 self.hurt(j, if d < UNDER { 1.0e9 } else { STOMP_HARM * k }, (d >= UNDER).then_some(foot), by); // no shield holds a foot off
+                self.means = deeds::BLOW;
             }
             // From a foot outwards; one under it is thrown away from the giant.
             let from = if d < 0.5 { [u.pos[0], foot[1], u.pos[2]] } else { foot };

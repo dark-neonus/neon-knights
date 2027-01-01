@@ -152,7 +152,8 @@ impl Sim {
         let bare = self.bare;
         #[cfg(not(test))]
         let bare = false;
-        let foe_kind = self.units.get(by as usize).map(|a| a.kind);
+        // A killer who is dead himself may have left his place empty.
+        let foe_kind = self.units.get(by as usize).map(|a| a.kind).filter(|k| (*k as usize) < KINDS);
         // Should he die in the air: how he was moving.
         let fall = self.aloft(i).then(|| {
             let hero = self.hero_of(i as u32).or((i as u32 == self.player.id).then_some(0));
@@ -204,6 +205,7 @@ impl Sim {
         if let Some((t, k)) = self.tally.as_mut().zip(foe_kind.filter(|k| (*k as usize) < KINDS)) {
             t.harm[1 - u.team as usize][k as usize] += dmg.min(u.hp.max(0.0));
         }
+        let real = dmg.min(u.hp.max(0.0));
         if summoned(u) && dmg > 0.0 {
             dmg = dmg.max(u.hp); // a summon dies of anything
         }
@@ -238,12 +240,13 @@ impl Sim {
             self.events.push(Event { what: What::PlayerHit, pos, a: dead as u8 as f32, b: if stopped { 3.0 } else { grade as f32 } });
             self.player.kills += (dead && !matches!(kind, MINION | THROWER)) as u32;
         }
+        self.write_down(i, by, real, dead);
         self.ember_blow(i, by, from.is_some() && !blocked);
         if dead {
             if !matches!(kind, MINION | THROWER) {
                 self.feast(by);
             }
-            let killer = self.units.get(by as usize).map_or(-1.0, |k| groups::named(k.kind) as f32);
+            let killer = foe_kind.map_or(-1.0, |k| groups::named(k) as f32);
             self.events.push(Event { what: What::Death, pos, a: kind as f32 + 100.0 * team as f32, b: seed as f32 });
             self.events.push(Event { what: What::Kill, pos, a: killer, b: kind as f32 + 100.0 * team as f32 });
             if mine {
@@ -318,6 +321,7 @@ impl Sim {
         let aim = [dx + gone[0] * time * skill.lead + ex, high.unwrap_or_else(|| self.aim_height(t)) - from[1], dz + gone[1] * time * skill.lead + ez];
         let flame = self.lights_arrow(u);
         self.arrows.push(Arrow {
+            skill: 0,
             flame,
             pos: from,
             prev: from,
@@ -399,7 +403,9 @@ impl Sim {
                     a.pos[1] = a.pos[1].max(terrain.height(a.pos[0], a.pos[2]));
                     let mage = a.blast < BLAST;
                     self.tell(What::Blast, a.pos, a.blast, a.team as f32);
+                    self.means = if a.skill > 0 { deeds::SPELL + a.skill - 1 } else { deeds::FIREBALL };
                     self.burst(a.pos, a.blast, a.damage, a.team, a.by, Some(if mage { [MAGE_FIRE[1], MAGE_FIRE[2]] } else { [BURN, BURN_HARM] }));
+                    self.means = deeds::BLOW;
                     self.ignite(a.pos, 3);
                     self.catch_tree(a.pos[0], a.pos[2], a.blast.min(3.0));
                     return false;

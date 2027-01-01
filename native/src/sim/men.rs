@@ -102,7 +102,9 @@ impl Sim {
     pub(super) fn wear(&mut self, i: usize) -> bool {
         let fine = wear(&mut self.units[i]);
         if !fine {
+            self.means = deeds::BURNING;
             self.hurt(i, 5.0, None, self.units[i].burnt_by);
+            self.means = deeds::BLOW;
         }
         fine
     }
@@ -174,7 +176,11 @@ impl Sim {
                         self.burst(at, QUAKE, def.damage, u.team, i, None);
                     }
                     Act::Gate(k, harm) => self.hurt_gate(k, harm),
-                    Act::Burnt => self.hurt(i as usize, 5.0, None, u.burnt_by),
+                    Act::Burnt => {
+                        self.means = deeds::BURNING;
+                        self.hurt(i as usize, 5.0, None, u.burnt_by);
+                        self.means = deeds::BLOW;
+                    }
                     Act::Climb(k) => {
                         if u.alive && !std::mem::replace(&mut self.low[k], true) {
                             let u = &mut self.units[i as usize];

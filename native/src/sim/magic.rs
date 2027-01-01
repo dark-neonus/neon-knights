@@ -194,6 +194,13 @@ pub struct Magic {
     veil: bool,
 }
 
+impl Magic {
+    /// Whether `man` was called by `master`.
+    pub(super) fn calls(&self, man: u32, master: u32) -> bool {
+        self.guards.iter().any(|g| g.id == man && g.by == master)
+    }
+}
+
 impl Sim {
     /// Which hero this unit is.
     pub(super) fn hero_of(&self, id: u32) -> Option<usize> {
@@ -447,7 +454,9 @@ impl Sim {
         }
         if std::mem::take(&mut self.magic.heroes[h].flames) {
             self.tell(What::Skill, u.pos, PHOENIX as f32, 0.0);
+            self.means = deeds::SPELL + PHOENIX as u8;
             self.burst(u.pos, 10.0, 160.0, u.team, id, Some([BURN, BURN_HARM]));
+            self.means = deeds::BLOW;
         }
         if self.magic.heroes[h].leap > 0.0 {
             self.magic.heroes[h].leap += DT;
@@ -459,7 +468,9 @@ impl Sim {
                 self.units[id as usize].shove = [0.0; 2];
                 let r = WAVE * 1.25;
                 self.tell(What::Wave, u.pos, r, 1.0);
+                self.means = deeds::SPELL + LEAP as u8;
                 self.burst(u.pos, r, 320.0 * self.force(h), u.team, id, None);
+                self.means = deeds::BLOW;
             }
         }
         if self.magic.heroes[h].winged {
@@ -514,7 +525,9 @@ impl Sim {
                     if o.kind != BEAST {
                         (o.chill, o.strike) = (4.5, -1.0);
                     }
+                    self.means = deeds::SPELL + NOVA as u8;
                     self.hurt(j, 30.0, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
+                    self.means = deeds::BLOW;
                 }
             }
             RAIN => {
@@ -594,7 +607,9 @@ impl Sim {
                     let p = self.units[j].pos;
                     self.tell(What::Bolt, [p[0], p[1] + 1.2, p[2]], 0.0, 1.0);
                     self.tell(What::Bolt, [u.pos[0], u.pos[1] + 1.6, u.pos[2]], 1.0, 1.0);
+                    self.means = deeds::SPELL + DRAIN as u8;
                     self.hurt(j, 45.0, Some([u.pos[0], p[1], u.pos[2]]), id);
+                    self.means = deeds::BLOW;
                     self.heal(id, 16.0);
                 }
             }
@@ -694,7 +709,9 @@ impl Sim {
             for (_, j) in self.foes(u.team, u.pos, 2.8) {
                 if (self.units[j].pos[1] - u.pos[1]).abs() < 3.0 && !self.dashing(j) && !self.magic.heroes[h].dashed.contains(&(j as u32)) {
                     self.magic.heroes[h].dashed.push(j as u32);
+                    self.means = deeds::SPELL + WINGS as u8;
                     self.hurt(j, harm, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), id);
+                    self.means = deeds::BLOW;
                     // Thrown on, the way the dash goes.
                     let yaw = self.magic.heroes[h].aim[0];
                     self.fling(j, [u.pos[0] - 2.0 * yaw.sin(), u.pos[1], u.pos[2] - 2.0 * yaw.cos()], FLING);
@@ -735,7 +752,9 @@ impl Sim {
                 near.push(j);
             }
         });
+        self.means = deeds::SPELL + WINGS as u8;
         self.burst(at, SLAM, damage, team, i as u32, None);
+        self.means = deeds::BLOW;
         for j in near {
             self.fling(j, at, FLING);
         }
@@ -932,7 +951,9 @@ impl Sim {
             }
             if g.task == Task::Charge && (self.tick + g.id) % 8 == 0 { // about once for everyone he meets
                 for (_, j) in self.foes(g.team, u.pos, 1.5) {
+                    self.means = deeds::SPELL + CHARGE as u8;
                     self.hurt(j, 55.0, Some([u.pos[0], self.units[j].pos[1], u.pos[2]]), g.by);
+                    self.means = deeds::BLOW;
                 }
             }
             true
@@ -1005,7 +1026,9 @@ impl Sim {
                             o.vel = o.vel.map(|v| v * 0.2);
                         }
                         if (self.tick + j as u32) % 15 == 0 {
+                            self.means = deeds::SPELL + z.skill;
                             self.hurt(j, 9.0, None, z.by);
+                            self.means = deeds::BLOW;
                         }
                     }
                     let mut stopped = vec![];
@@ -1043,7 +1066,9 @@ impl Sim {
                             o.shove = [(dx * 7.0 + dz * 5.0) / d, (dz * 7.0 - dx * 5.0) / d];
                             (o.stun, o.strike) = (0.2, -1.0);
                         } else {
+                            self.means = deeds::SPELL + z.skill;
                             self.hurt(j, 55.0, None, z.by);
+                            self.means = deeds::BLOW;
                             let o = &mut self.units[j];
                             (o.fly, o.stun, o.strike) = (9.5, 1.8, -1.0);
                             o.shove = [(dz * 1.4 - dx) / d * 13.0, (-dx * 1.4 - dz) / d * 13.0];
@@ -1058,7 +1083,9 @@ impl Sim {
                         let (x, y) = (z.at[0] + sin * l, z.at[2] + cos * l);
                         let p = [x, self.terrain.floor(x, y, z.at[1] + 1.5), y];
                         self.tell(What::Skill, p, SPLIT as f32, 1.0);
+                        self.means = deeds::SPELL + z.skill;
                         self.burst(p, 2.8, 105.0, z.team, z.by, None);
+                        self.means = deeds::BLOW;
                         for (_, j) in self.foes(z.team, p, 2.8) {
                             if self.units[j].kind != BEAST && j as u32 != self.player.id {
                                 self.units[j].fly = 6.0;
@@ -1077,7 +1104,7 @@ impl Sim {
                 RAIN => if self.tick % 8 == 0 {
                     let (a, l) = (self.rand() * 6.283, 12.0 * self.rand().sqrt());
                     let pos = [z.at[0] + a.sin() * l - 14.0, z.at[1] + 48.0, z.at[2] + a.cos() * l];
-                    self.arrows.push(Arrow { flame: false, pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, look: 0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, from: pos[1], through: 0, grade: 1 });
+                    self.arrows.push(Arrow { skill: z.skill + 1, flame: false, pos, prev: pos, vel: [11.0, -34.0, 0.0], team: z.team, damage: 150.0 * z.size, life: 4.0, look: 0, by: z.by, fire: true, blast: 5.5 * z.size, pierce: false, from: pos[1], through: 0, grade: 1 });
                 },
                 _ => {}
             }
@@ -1105,7 +1132,9 @@ impl Sim {
             hit.push(j);
             let p = self.units[j].pos;
             self.tell(What::Bolt, [p[0], p[1] + DEFS[self.units[j].kind as usize].tall * 0.6, p[2]], n as f32 + 1.0, 0.0);
+            self.means = deeds::SPELL + BOLT as u8;
             self.hurt(j, damage * 0.94f32.powi(n), Some([p[0] - yaw.sin(), p[1], p[2] - yaw.cos()]), id);
+            self.means = deeds::BLOW;
             let Some((_, next)) = self.foes(u.team, p, 11.0).into_iter().find(|(_, k)| !hit.contains(k)) else { break };
             j = next;
         }

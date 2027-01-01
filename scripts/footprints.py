@@ -6,7 +6,7 @@ scripts/footprints.py FILE            what happened in one battle
 scripts/footprints.py FILE --map OUT  a picture: where the player went, fought and died, and where all men stood (needs PIL)
 scripts/footprints.py --json          every battle as one line of JSON, for other tools
 """
-import argparse, base64, collections, gzip, json, math, pathlib, struct, sys, zlib
+import argparse, base64, collections, gzip, json, math, pathlib, re, struct, sys, zlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLANS = ["none", "mass", "pincer", "feint", "hold", "raid", "bombard", "assault", "regroup", "sally", "keep", "stand", "hunt"]
 
@@ -33,6 +33,21 @@ def men(line):
         yield kind & 127, kind >> 7, hp, x / 20, z / 20, job, busy & 1, busy >> 1 & 1
 
 
+MEANS = {0: "blow", 1: "shot", 2: "fireball", 3: "hammer wave", 4: "burning", 5: "hooves", 6: "great beast", 7: "engine", 8: "men called"}
+SKILLS = re.findall(r'^\t\["(\w+)", "', (ROOT / "game/profile/skills.gd").read_text(), re.M)
+
+
+def means(n):
+    """Name of what did the harm, a number of native/src/sim/deeds.rs."""
+    return SKILLS[n - 64] if 64 <= n < 64 + len(SKILLS) else MEANS.get(n, str(n))
+
+
+def fallen(line):
+    """(killer's kind, his team, victim's kind, his team, x, z, by what, by the player, was the player, by men the player called) of everyone in a `fallen` line; an unknown killer is None, None."""
+    for who, whom, x, z, by, flags in struct.iter_unpack("<BBHHBB", base64.b64decode(line["men"])):
+        yield *((None, None) if who == 255 else (who & 127, who >> 7)), whom & 127, whom >> 7, x / 20, z / 20, means(by), flags & 1, flags >> 1 & 1, flags >> 2 & 1
+
+
 def sum_up(path):
     rows = read(path)
     of = collections.defaultdict(list)
@@ -48,6 +63,9 @@ def sum_up(path):
     last = of["state"][-1] if of["state"] else {}
     told = collections.Counter(e["what"] for e in of["ev"])
     fps = [s["fps"] for s in of["state"][1:-1]] or [0]
+    deeds = collections.defaultdict(lambda: [0, 0, 0])
+    for _, by, *what in of["sums"][-1]["mine"] if of["sums"] else []:
+        deeds[means(by)] = [round(a + b) for a, b in zip(deeds[means(by)], what)]
     end = of["end"][-1] if of["end"] else {"how": "cut off"}
     return {
         "file": pathlib.Path(path).name, "begun": of["head"][0]["begun"], "map": o["map"], "mode": o.get("mode", "M01"), "weather": o["weather"], "race": o["race"], "enemy": o["enemy_race"],
@@ -56,6 +74,7 @@ def sum_up(path):
         "kills": max([m["kills"] for m in live], default=0), "deaths": max([m["deaths"] for m in live], default=0) + bool(me and me[-1].get("dead")), "blows": max([m["blows"] for m in live], default=0),
         "metres": round(walked), "near_enemies_s": round(near), "alive_s": round(len(live) * step), "dead_s": round((len(me) - len(live)) * step),
         "units": dict(collections.Counter(m["kind"] for m in live)), "orders": sum(d["what"] == "order" for d in of["do"]), "spells": sum(d["what"] == "spell" for d in of["do"]),
+        "by_weapon_and_spell": {k: dict(zip(("hits", "harm", "kills"), v)) for k, v in sorted(deeds.items(), key=lambda d: -d[1][1])}, "fallen_written": sum(1 for r in of["fallen"] for _ in fallen(r)),
         "events": dict(told), "fps": round(sum(fps) / len(fps)), "worst_ms": round(max((s["worst"] for s in of["state"][1:-1]), default=0)),
         "plans": [collections.Counter(PLANS[s["plans"][i]] for s in of["state"] if len(s["plans"]) > i).most_common(3) for i in (0, 3)],
     }

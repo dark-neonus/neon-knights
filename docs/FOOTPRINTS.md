@@ -18,7 +18,7 @@ scripts/footprints.py FILE --map OUT  picture: where men stood (blue ours, red t
 scripts/footprints.py --json          one line of JSON for each battle
 ```
 
-`--map` needs PIL: `tools/voice/env/bin/python scripts/footprints.py ...`. In Python, `read(path)` gives all lines and `men(line)` the soldiers of a snapshot.
+`--map` needs PIL: `tools/voice/env/bin/python scripts/footprints.py ...`. In Python, `read(path)` gives all lines `men(line)` the soldiers of a snapshot, `fallen(line)` the dead of a second.
 
 ## What is in a file
 
@@ -32,6 +32,8 @@ scripts/footprints.py --json          one line of JSON for each battle
 | `ev` | when it happens | hits, harm, deaths, flags, gates, walls, blasts, skills, orders of the commanders |
 | `state` | every 5 s | score, men alive and waiting, kills, every flag (holder, progress, contested), plans of both commanders, frames a second, longest frame in ms |
 | `units` | every 10 s | every soldier in 8 bytes, base64; see `footprint` in `native/src/lib.rs` |
+| `fallen` | every second | everyone who fell, wherever it was, in 8 bytes, base64: killer, victim, place, by what, whether the player did it; see `take_fallen` in `native/src/lib.rs` |
+| `sums` | every 30 s and at the end | `mine`: the player's hits, harm and kills by kind of unit and by weapon or spell (numbers in `native/src/sim/deeds.rs`); `sides`: for each side the harm, then the kills, of every kind of soldier. Counted from the beginning, or from where a saved battle was loaded |
 | `end` | at the end | won, lost, draw or left, kills, deaths |
 
-`format` in the head goes up when the meaning of a line changes.
+`format` in the head goes up when the meaning of a line changes. 2 (after 0.10.1): `fallen` and `sums` are new, `kill` is gone from `ev`, which had only the kills near the player and one in 16 of the others.

@@ -128,7 +128,7 @@ Three banners per race. If both sides pick the same race or close colours, the e
 | M05 | Castle Assault | Capture the keep flag within 15 min | Time or pool runs out |
 | M06 | Grand War | Two castles: capture the enemy keep | Own keep captured |
 
-Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster with more. Equal scores in M03 are a draw. M06 ends after 25 min at the latest; its flags F and G are the two keeps, and both sides bring engines. In the setup, choosing M04, M05 or M06 also chooses its map; the others are free.
+Flag: 12 m radius, captured in 8 s by the side with more soldiers inside, faster with more. Equal scores in M03 are a draw. A taken keep is not the end: its side gets no more fresh men and is counted out after 4 minutes. If in M06 that side takes the other keep as well, both reserves are gone, the countdown stops and the last army wins; after 8 minutes the larger one does. M06 ends after 25 min at the latest; its flags F and G are the two keeps, and both sides bring engines. In the setup, choosing M04, M05 or M06 also chooses its map; the others are free.
 
 ## 8. Maps
 

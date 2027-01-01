@@ -283,7 +283,7 @@ func update(s: Dictionary) -> void:
 	if key != items_key or shows and head_left <= 0.:
 		items_key = key
 		items.queue_redraw()
-	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time), s.get("taken", -1)])
+	key = hash([int(s.score.x), int(s.score.y), s.limit, s.pool, s.alive, int(s.time), s.get("taken", -1), s.get("both", false)])
 	if key != top_key:
 		top_key = key
 		top_text.queue_redraw()
@@ -705,6 +705,7 @@ func _draw_items() -> void:
 			else: items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
 		var wait: float = it.get("wait", 0.0)
 		if wait > .02: # what is left of the waiting time, like the hand of a clock
+			wait = minf(wait, .99) # a full circle would end where it begins, and such a shape cannot be filled
 			var r := side * .40; var pie := PackedVector2Array([c]); var steps := maxi(2, int(40 * wait))
 			for k in steps + 1: pie.append(c + Vector2.UP.rotated(-TAU * wait * k / steps) * r)
 			items.draw_colored_polygon(pie, Color(.02, .015, .02, .62))
@@ -738,8 +739,9 @@ func _draw_top_text() -> void:
 	var taken: int = state.get("taken", -1)
 	if taken >= 0: # the objective once a keep has fallen
 		var them := 1 - taken
-		var say := "Kill the last defenders: %d left" % state.alive[them] if taken == 0 else "Our keep is lost: fight to the last"
-		Kit.carved(top_text, Kit.title, o + Vector2(519, 122), say, 22, Color("ffe9d0"), Kit.CENTER)
+		var say := "Kill the last defenders: %d left" % state.alive[them] if taken == 0 else "Our keep is lost: take theirs, or fall" if state.mode == 6 else "Our keep is lost: fight to the last"
+		if state.get("both", false): say = "Both keeps have fallen: the last army wins"
+		Kit.carved(top_text, Kit.title, o + Vector2(519, 202), say, 22, Color("ffe9d0"), Kit.CENTER)
 
 
 func _draw_slain() -> void:

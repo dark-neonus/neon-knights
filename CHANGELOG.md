@@ -35,6 +35,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - New summoners and summoned creatures for all three peoples.
 
 ### Changed
+- Grand War: whoever has lost his keep can still turn the battle by taking the other one. Then neither side gets fresh men any more, the countdown stops, and the last army wins.
+- Grand War: when enemies break into a castle, its commander calls everyone inside to the keep. Before, they hunted all over the castle while a few enemies took it.
+- Records of battles hold every death, and what the hero did with each weapon and spell (docs/FOOTPRINTS.md).
 - In castles the fire mages stand on the magic towers, the archers on the walls.
 - In your own hands every mage and summoner holds the staff of his kind, kings and queens their own blade, and all weapons have the colours of the soldiers' weapons.
 - The crowns of the elves' giant trees and the dead trees in the castles of the undead stop arrows.
@@ -71,6 +74,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- Errors in the log when a killer was already gone, and when a spell had just been cast.
 - The war elephant has its wrinkled skin and worn armour again; it had lost them when it got its baskets.
 - The stones of the magic gates are weathered rock with moss instead of plain grey.
 - Attackers on a castle wall no longer turn round on its stairs for ever.

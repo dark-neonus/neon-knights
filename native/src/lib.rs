@@ -743,6 +743,7 @@ impl BattleSim {
             "score" => Vector2::new(m.score[0], m.score[1]), "limit" => m.limit, "pool" => Vector2i::new(m.pool[0], m.pool[1]), "alive" => alive,
             "time" => s.tick as f32 * sim::DT, "winner" => m.winner as i32, "by_score" => m.by_score, "mode" => m.mode as i32, "length" => m.length, "flags" => &flags,
             "taken" => m.taken.map_or(-1, |t| t.0 as i32), "taken_at" => m.taken.map_or(0.0, |t| t.1 as f32 * sim::DT),
+            "both" => m.both > 0, "last" => if m.both > 0 { (sim::mop::LAST_FIGHT - (s.tick - m.both) as f32 * sim::DT).max(0.0) } else { -1.0 },
         }
     }
 
@@ -757,6 +758,34 @@ impl BattleSim {
     #[func]
     fn plans(&self) -> PackedInt32Array {
         self.sim.as_ref().map_or_else(PackedInt32Array::new, |s| s.plans().into())
+    }
+
+    /// From now on every death and the harm of every kind of soldier are counted, for the record of a battle.
+    #[func]
+    fn watch(&mut self) {
+        if let Some(s) = self.sim.as_mut() {
+            s.watch();
+        }
+    }
+
+    /// Every soldier who fell since the last call, in 8 bytes: kind of the killer + 128 for the enemy (255 unknown), kind of the fallen
+    /// + 128 for the enemy, x and z as in `footprint`, by what (numbers of sim/deeds.rs), 1 if the player killed him + 2 if he was the player + 4 if men whom the player had called killed him.
+    #[func]
+    fn take_fallen(&mut self) -> PackedByteArray {
+        self.sim.as_mut().and_then(|s| s.deeds.as_mut()).map_or_else(PackedByteArray::new, |d| PackedByteArray::from(std::mem::take(&mut d.fallen).as_slice()))
+    }
+
+    /// The player's deeds so far, five numbers each: his kind of unit, by what, hits, harm, kills. Empty if nobody counts.
+    #[func]
+    fn deeds(&self) -> PackedFloat32Array {
+        self.sim.as_ref().and_then(|s| s.deeds.as_ref()).map_or_else(PackedFloat32Array::new, |d| d.mine.iter().flat_map(|e| [e.0 as f32, e.1 as f32, e.2 as f32, e.3, e.4 as f32]).collect())
+    }
+
+    /// Harm, then kills by kind of soldier, of one side.
+    #[func]
+    fn harm_by_kind(&self, team: i32) -> PackedFloat32Array {
+        let t = team.clamp(0, 1) as usize;
+        self.sim.as_ref().and_then(|s| s.tally.as_ref()).map_or_else(PackedFloat32Array::new, |d| d.harm[t].iter().copied().chain(d.kills[t].iter().map(|k| *k as f32)).collect())
     }
 
     /// Everything heard or seen since the last call, six numbers each: kind (see `What` in sim/mod.rs), x, y, z, a, b.
@@ -874,6 +903,14 @@ impl BattleSim {
     fn end_match(&mut self, winner: i32) {
         if let Some(m) = self.sim.as_mut().and_then(|s| s.game.as_mut()) {
             m.winner = winner as i8;
+        }
+    }
+
+    /// For tests: a flag goes to a side at once.
+    #[func]
+    fn give_flag(&mut self, flag: u32, team: u8) {
+        if let Some(f) = self.sim.as_mut().and_then(|s| s.game.as_mut()).and_then(|m| m.flags.get_mut(flag as usize)) {
+            (f.owner, f.progress) = (team as i8, if team == 0 { 1.0 } else { -1.0 });
         }
     }
 

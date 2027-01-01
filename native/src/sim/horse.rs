@@ -134,7 +134,9 @@ impl Sim {
         if !self.units[t].alive || self.units[t].stun > 0.0 {
             return; // another horse was first
         }
+        self.means = deeds::HOOVES;
         self.hurt(t, TRAMPLE_HARM, Some(from), by);
+        self.means = deeds::BLOW;
         if t as u32 != self.player.id {
             let u = &mut self.units[t];
             (u.stun, u.strike, u.fly) = (TRAMPLE_DOWN, -1.0, 2.5);

@@ -5,6 +5,7 @@ use crate::land::world::{Terrain, wild::Climber};
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+pub mod deeds;
 pub mod dials;
 pub mod unit_table;
 use dials::dial;
@@ -66,7 +67,7 @@ mod bridge_tests;
 #[cfg(test)]
 mod paladin_tests;
 pub use summon::{MINION, SUMMONER, THROWER, CALL_WAIT, soldier, summoned};
-mod mop;
+pub mod mop;
 mod bold;
 mod field_engines;
 #[cfg(test)]
@@ -383,6 +384,8 @@ pub struct Arrow {
     by: u32,
     /// A fireball: bursts where it lands, this wide.
     pub fire: bool,
+    /// Thrown by a skill: its number, from 1.
+    skill: u8,
     /// A burning arrow, see fire.rs.
     pub flame: bool,
     blast: f32,
@@ -593,6 +596,8 @@ pub struct Match {
     pub length: f32,
     /// Who has taken the other side's keep, and at which tick; see sim/mop.rs.
     pub taken: Option<(u8, u32)>,
+    /// Since which tick both keeps have fallen, 0 if they have not.
+    pub both: u32,
     queue: std::collections::VecDeque<(u32, u8, u8, u32)>, // tick, team, kind, squad
 }
 
@@ -913,8 +918,12 @@ pub struct Sim {
     pub player: Player,
     /// Where the time of a tick goes, only while a benchmark asks for it.
     pub probe: probe::Probe,
-    /// Who did how much, only while the balance runner asks for it.
+    /// Who did how much, only while the balance runner or the record of a battle asks for it.
     pub tally: Option<Box<Tally>>,
+    /// Every death and the deeds of the player, only while a battle is recorded; see deeds.rs.
+    pub deeds: Option<Box<deeds::Deeds>>,
+    /// What does harm just now, a number of deeds.rs.
+    means: u8,
 }
 
 const GIANT_CELL: f32 = 32.0;
@@ -1023,6 +1032,8 @@ impl Sim {
             player: Player { id: NONE, ..Default::default() },
             probe: Default::default(),
             tally: None,
+            deeds: None,
+            means: deeds::BLOW,
         }
     }
 
@@ -1426,6 +1437,7 @@ impl Sim {
         self.step_beasts(&terrain);
         self.probe.lap(probe::BEASTS);
         self.step_ember();
+        self.write_burns();
         let acts = self.think_all(&terrain);
         self.probe.lap(probe::MEN);
         let id = self.player.id as usize;

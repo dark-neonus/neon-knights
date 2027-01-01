@@ -34,6 +34,10 @@ pub(super) const LONG: [u32; 2] = [45, 300];
 /// Metres outside the wall where besiegers wait, and seconds until they lose patience.
 const CAMP: f32 = 66.0;
 const PATIENCE: u32 = 110;
+/// Men of a garrison in the keep for each one at other posts, while the enemy is in it.
+const TO_KEEP: f32 = 4.0;
+/// So many enemies inside the wall mean that they are coming for the keep.
+const BROKEN_IN: u32 = 25;
 /// Besiegers who storm a castle without the main army.
 const PARTY: u32 = 30;
 /// Minutes without a storm on the enemy's castle after which it is wanted however the open field stands.
@@ -172,6 +176,8 @@ impl Sim {
         let hunting = few(1 - team) && (!few(team) || (left[team], 1 - team) > (left[1 - team], team));
         // With a keep taken its takers hunt, and the others come out and stand together.
         let hunting = m.taken.map_or(hunting, |t| t.0 as usize == team);
+        // With both taken nobody gets fresh men: everyone hunts but a side that is far weaker.
+        let hunting = if m.both > 0 { left[team] * 2 >= left[1 - team] } else { hunting };
         let end = if hunting { HUNT } else if few(team) || m.taken.is_some() { STAND } else { 0 };
         // Where nothing but the castle counts its garrison stays in and around it; the siege calls the orders then.
         let shut_in = home.filter(|_| end == 0 && matches!(m.mode, 4 | 5));
@@ -316,6 +322,18 @@ impl Sim {
         let sum = |m: &Match, job: u8, goal: usize| mine.iter().filter(|k| m.squads[**k].job == job && m.squads[**k].goal == goal).map(|k| bands[*k].n).sum::<f32>();
         // Who may be called back from an attack: far from its goal, and not just sent.
         let loose = |m: &Match, k: usize| { let q = &m.squads[k]; q.job == ATTACK && now - q.since > 8 * 30 && off(bands[k].at, m.flags[q.goal].pos) > reach[q.goal] + 60.0 };
+
+        // --- the enemy is in our keep: whoever is in the castle goes there, whatever he was sent for
+        let pressed = home.is_some_and(|h| self.pressed(m, team, h, eyes));
+        if let Some(h) = home.filter(|_| pressed) {
+            let c = &self.terrain.works.castles[self.castle_of(m.flags[h].pos).unwrap()];
+            for &k in mine.iter().filter(|k| foot(**k) && off(bands[**k].at, c.centre) < c.half) {
+                if m.squads[k].job != GARRISON {
+                    task(&mut m.squads[k], now, GARRISON, h, 0, NONE);
+                }
+            }
+            free.retain(|k| m.squads[*k].job == FREE);
+        }
 
         // --- our castle keeps a garrison
         if let Some(h) = home.filter(|_| s.kind != HUNT) {
@@ -603,6 +621,13 @@ impl Sim {
         self.holes[h].gate.is_none_or(|g| self.gates[g].hp <= 0.0)
     }
 
+    /// True while the enemy is in our castle and the keep can still be held. A crowd takes it within eight seconds, so its defenders must be there before. Only in a war of two castles: elsewhere a keep does not fall while a single defender stands in it.
+    fn pressed(&self, m: &Match, team: usize, flag: usize, eyes: &Eyes) -> bool {
+        let f = &m.flags[flag];
+        let mine = f.progress * if team == 0 { 1.0 } else { -1.0 };
+        m.mode == 6 && m.taken.is_none() && f.owner != 1 - team as i8 && (eyes.near(f.pos, 45.0) >= 8 || self.castle_of(f.pos).is_some_and(|c| eyes.near(self.terrain.works.castles[c].centre, self.terrain.works.castles[c].half - 12.0) >= BROKEN_IN) || f.count[1 - team] > 0 && mine < 0.95)
+    }
+
     /// Spreads a garrison over gates, breaches, yards, keep and the field outside, more where more enemies are seen.
     fn garrison(&mut self, m: &mut Match, team: usize, c: usize, flag: usize, eyes: &Eyes, mine: &[usize], bands: &[Band]) {
         let (centre, half) = (self.terrain.works.castles[c].centre, self.terrain.works.castles[c].half);
@@ -614,7 +639,8 @@ impl Sim {
         const YARD: u32 = 2000;
         const FIELD: u32 = 3000;
         const FOES: u32 = 4000;
-        let mut posts: Vec<(u32, f32, (f32, f32))> = vec![(0, 1.0, self.terrain.works.castles[c].flag)];
+        let posts_keep = self.terrain.works.castles[c].flag;
+        let mut posts: Vec<(u32, f32, (f32, f32))> = vec![(0, 1.0, posts_keep)];
         // Without news the side towards the enemy counts more.
         let foe = towards(centre, self.base[1 - team]);
         for (k, h) in self.holes.iter().enumerate().filter(|h| h.1.castle as usize == c && h.1.outer) {
@@ -635,6 +661,12 @@ impl Sim {
         foes.sort_by(|a, b| b.1.total_cmp(&a.1));
         for (p, n) in foes.into_iter().take(4) {
             posts.push((FOES + (p.1 / eyes::PLOT) as u32 * 100 + (p.0 / eyes::PLOT) as u32, 1.0 + 9.0 * n / total.max(1.0), p));
+        }
+        // The keep itself is attacked: most of them belong there, and nobody hunts beside it.
+        let pressed = self.pressed(m, team, flag, eyes);
+        if pressed {
+            posts.retain(|p| p.0 < FOES || off(p.2, posts_keep) > 45.0);
+            posts[0].1 = posts[1..].iter().map(|p| p.1).sum::<f32>() * TO_KEEP;
         }
         // Riders and beasts fight outside, where there is room.
         let horde = eyes.hordes.iter().filter(|h| off(h.at, centre) < half + 260.0 && !inside(h.at)).min_by(|a, b| off(a.at, centre).total_cmp(&off(b.at, centre))).copied();
@@ -658,14 +690,14 @@ impl Sim {
             }
         }
         // Who has no post gets the one that lacks most; then at most two squads a second change theirs.
-        let mut moves = if total > 0.0 { 3 } else { 1 };
+        let mut moves = if pressed { 40 } else if total > 0.0 { 3 } else { 1 };
         let mut order: Vec<usize> = foot.clone();
         order.sort_by_key(|k| of(m, *k).is_some());
         for k in order {
             let old = of(m, k);
             let n = bands[k].n;
             if let Some(o) = old {
-                if moves == 0 || self.tick - m.squads[k].since < 12 * 30 || lack[o] > -0.6 * n {
+                if moves == 0 || !pressed && self.tick - m.squads[k].since < 12 * 30 || lack[o] > -0.6 * n {
                     continue;
                 }
             }

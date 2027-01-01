@@ -7,14 +7,16 @@ const PLAYER_EVERY := .25 # seconds
 const STATE_EVERY := 5.
 const UNITS_EVERY := 10.
 const WRITE_EVERY := 20.
-const TOLD := {11: "hit", 12: "hurt", 13: "died", 14: "flag", 15: "kill", 16: "gate", 17: "wave", 18: "blast", 20: "head", 22: "sweep", 23: "wall", 26: "crash", 27: "skill", 29: "order", 30: "place", 31: "champion", 32: "parry"} # events of battle.gd
+const FALLEN_EVERY := 1.
+const SUMS_EVERY := 30.
+const TOLD := {11: "hit", 12: "hurt", 13: "died", 14: "flag", 16: "gate", 17: "wave", 18: "blast", 20: "head", 22: "sweep", 23: "wall", 26: "crash", 27: "skill", 29: "order", 30: "place", 31: "champion", 32: "parry"} # events of battle.gd
 const ABOUT_ME := [11, 12, 13, 20, 32]
 
 var battle: Battle
 var file := ""
 var _lines := PackedStringArray()
 var _task := -1
-var _wait := {"p": 0., "s": 0., "u": 0., "w": 5.}
+var _wait := {"p": 0., "s": 0., "u": 0., "w": 5., "f": FALLEN_EVERY, "h": SUMS_EVERY}
 var _frames := 0
 var _worst := 0.
 var _clock := 0.
@@ -56,6 +58,7 @@ static func of(b: Battle) -> Node:
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	battle.sim.watch()
 	var o := battle.options.duplicate(true); o.erase("saved")
 	for key: String in o.keys():
 		if o[key] is PackedInt32Array: o[key] = Array(o[key])
@@ -63,7 +66,7 @@ func _ready() -> void:
 	var settings := {}
 	for key in Settings.KEYS: settings[key] = Settings.read(key)
 	var land := battle.sim.places()
-	_put({"k": "head", "format": 1, "game": ProjectSettings.get_setting("application/config/version"), "begun": Time.get_datetime_string_from_system(), "options": o, "settings": settings,
+	_put({"k": "head", "format": 2, "game": ProjectSettings.get_setting("application/config/version"), "begun": Time.get_datetime_string_from_system(), "options": o, "settings": settings,
 		"size": battle.sim.map_size(), "bases": str(land.get("bases", "")), "flags": battle.sim.match_state().flags.map(func(f: Dictionary) -> Array: return [f.name, _r(f.pos.x), _r(f.pos.y)]),
 		"system": OS.get_name(), "processor": OS.get_processor_name(), "graphics": RenderingServer.get_video_adapter_name(), "screen": [get_viewport().size.x, get_viewport().size.y]})
 
@@ -84,6 +87,8 @@ func frame(dt: float, heard: PackedFloat32Array) -> void:
 	if _wait.p <= 0.: _wait.p = PLAYER_EVERY; _player()
 	if _wait.s <= 0.: _wait.s = STATE_EVERY; _state()
 	if _wait.u <= 0.: _wait.u = UNITS_EVERY; _put({"k": "units", "t": _now(), "men": Marshalls.raw_to_base64(battle.sim.footprint())})
+	if _wait.f <= 0.: _wait.f = FALLEN_EVERY; _fallen()
+	if _wait.h <= 0.: _wait.h = SUMS_EVERY; _sums()
 	if _wait.w <= 0.: _wait.w = WRITE_EVERY; _write()
 
 
@@ -99,6 +104,19 @@ func _player() -> void:
 	_put(d)
 
 
+## Everyone who fell in the last second, wherever it was.
+func _fallen() -> void:
+	var men := battle.sim.take_fallen()
+	if men.size(): _put({"k": "fallen", "t": _now(), "men": Marshalls.raw_to_base64(men)})
+
+
+## What the player did by weapon and spell, and both sides by kind of soldier, since the battle began or was loaded.
+func _sums() -> void:
+	var mine := []; var d := battle.sim.deeds()
+	for i in range(0, d.size(), 5): mine.append([int(d[i]), int(d[i + 1]), int(d[i + 2]), _r(d[i + 3]), int(d[i + 4])])
+	_put({"k": "sums", "t": _now(), "mine": mine, "sides": [0, 1].map(func(t: int) -> Array: return Array(battle.sim.harm_by_kind(t)).map(func(v: float) -> int: return roundi(v)))})
+
+
 func _state() -> void:
 	var m := battle.sim.match_state()
 	_put({"k": "state", "t": _now(), "score": [_r(m.score.x), _r(m.score.y)], "alive": [m.alive.x, m.alive.y], "pool": [m.pool.x, m.pool.y], "kills": [battle.sim.kills().x, battle.sim.kills().y],
@@ -110,7 +128,7 @@ func _state() -> void:
 ## The battle is over (`how`: won, lost, draw), or was left.
 func close(how: String, more: Dictionary = {}) -> void:
 	if _closed: return
-	_state(); _put({"k": "end", "t": _now(), "how": how}.merged(more)); _closed = true
+	_fallen(); _sums(); _state(); _put({"k": "end", "t": _now(), "how": how}.merged(more)); _closed = true
 	_write(); _rest()
 
 

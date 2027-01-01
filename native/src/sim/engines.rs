@@ -339,7 +339,9 @@ impl Sim {
                     } else if let Some(w) = self.wall_near(e.team, &head, 4.0) {
                         self.hurt_wall(w, (make.damage * super::dials::dial(super::dials::ENGINE_HARM)) * 2.0);
                     }
+                    self.means = deeds::ENGINE;
                     self.burst(head, make.radius, 60.0, e.team, e.by, None);
+                    self.means = deeds::BLOW;
                 }
                 continue;
             }
@@ -428,7 +430,9 @@ impl Sim {
                     s.pos[1] = s.pos[1].max(terrain.height(s.pos[0], s.pos[2]));
                     self.tell(What::Crash, s.pos, m.radius, s.team as f32);
                     let low = [s.pos[0], terrain.floor(s.pos[0], s.pos[2], s.pos[1] + 0.5), s.pos[2]];
+                    self.means = deeds::ENGINE;
                     self.burst(if s.pos[1] - low[1] > 3.0 { s.pos } else { low }, m.radius, m.damage * super::dials::dial(super::dials::ENGINE_HARM), s.team, s.by, None);
+                    self.means = deeds::BLOW;
                     // Stone against stone: the wall feels all of it.
                     self.blast_walls(s.team, &s.pos, m.radius, (m.damage * super::dials::dial(super::dials::ENGINE_HARM)) * (1.0 - dial(dials::WALL_HARM)));
                     // Engines are made for this: once more against the wall and the gates, not the houses.
