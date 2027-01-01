@@ -5,6 +5,8 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased
 
 ### Added
+- New map Old Forest: a wood of twelve thousand trees with clearings, ruins and winding paths. Bows do little there, sight is short, and ambushes work.
+- Trees, bridges and banks are mirrored in the water.
 - Look at the enemy's king, lich or other hero and give the order to shoot (9): all archers near you shoot at him for 25 seconds, and groups too far away come into reach.
 - Choose who leads each side: five commanders with their own ways of fighting, what they can do, and how often each of them beat the others (Battle, beside the armies). Each has his own banner in the way of every people, and his crest flies on the flags of his side and on the backs of its captains.
 - Battles are saved by themselves every three minutes, without a pause in the game; the last ten are kept. How often, from 30 seconds to 10 minutes or never, is set in the settings. After a crash "Continue" goes on from the last of them. F9 still loads your own newest save.
