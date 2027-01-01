@@ -16,15 +16,16 @@ const Link := preload("res://ui/kit/link.gd")
 const AUTHOR_URL := "https://github.com/dark-neonus"
 const GAME_URL := "https://github.com/dark-neonus/neon-knights"
 # Everything that is built; all else is shown locked.
-const AVAILABLE := ["U19", "human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
+const AVAILABLE := ["U19", "human", "elf", "necropolis", "L01", "L02", "L03", "L03D", "L04", "L05", "L05D", "L06", "L06D", "L07", "L08", "L09", "L10", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19", "W20", "W21", "M01", "M02", "M03", "M04", "M05", "M06", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U10", "U11", "U12", "U14", "U15", "U16", "U17"]
 const RACES := [["human", "Human"], ["elf", "Elf"], ["necropolis", "Necropolis"]]
-const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L07", "The Narrows"], ["L08", "Drowned Marsh"], ["L09", "Great Steppe"],
+const MAPS := [["L01", "Green Valley"], ["L02", "Twin Hills Island"], ["L07", "The Narrows"], ["L08", "Drowned Marsh"], ["L09", "Great Steppe"], ["L10", "Old Forest"],
 	["L03", "Canyon Castle"], ["L05", "Mountain Fortress"], ["L06", "Lake Castle"], ["L03D", "Canyon Castle"], ["L05D", "Mountain Fortress"], ["L06D", "Lake Castle"], ["L04", "Two Kingdoms"]]
 ## Who does well on each land.
 const LAND_ABOUT := {"L01": "A fair valley: every kind of soldier finds work here.", "L02": "Who holds the hill tops with archers wins the island.",
 	"L03": "Engines and ladders decide before the long walls.", "L04": "Two great castles: every arm of an army is needed.", "L05": "Archers, climbers and flyers do well; riders have no room.",
 	"L06": "Archers and flyers do well; wading men are easy targets.", "L07": "Shield walls and mages decide; riders cannot get around.", "L08": "Light foot, archers and flyers do well; the heavy are slow.",
-	"L09": "Riders and giants rule; archers have no cover."}
+	"L09": "Riders and giants rule; archers have no cover.",
+	"L10": "Thick woods: bows fail and sight is short. Lie in wait, or meet in the clearings."}
 const WEATHERS := WeatherPresets.LIST
 const MODES := [["M01", "Conquest"], ["M02", "Annihilation"], ["M03", "Blitz"], ["M04", "Castle Defence"], ["M05", "Castle Assault"], ["M06", "Grand War"]]
 const PLACE := {"M04": ["L03D", "L05D", "L06D"], "M05": ["L03", "L05", "L06"], "M06": ["L04", "L09"]} # the lands of these kinds of battle, the others are fought on the open ones

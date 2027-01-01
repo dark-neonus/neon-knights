@@ -123,6 +123,8 @@ pub struct Wild {
     pub falls: Vec<Fall>,
     /// Per cell: high grass.
     pub grass: Shared<Vec<bool>>,
+    /// Trees, ruins, paths and shade of a forest, see world/forest.rs.
+    pub forest: Shared<super::forest::Forest>,
     /// The spans of every bridge: what is left of them, and which have fallen.
     pub(super) spans: Vec<super::spans::Spans>,
 }

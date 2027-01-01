@@ -6,6 +6,9 @@ const AIR_SHOT: f32 = 2.0;
 const AIR_DOWN: f32 = 0.5;
 /// Share of shots that get through one crown or bush.
 const CROWN_PASS: f32 = 0.25;
+/// Share of arrows that low boughs of a forest take with every metre under the trees, up to this height.
+const BOUGHS: f32 = 0.04;
+const BOUGH_HIGH: f32 = 9.0;
 
 /// Is this arrow the player's?
 fn own_shot(a: &Arrow, p: &Player) -> bool {
@@ -363,6 +366,9 @@ impl Sim {
                     if a.flame && self.rand() < 0.15 {
                         self.catch_tree(a.pos[0], a.pos[2], 1.5);
                     }
+                    return false;
+                }
+                if !a.fire && terrain.shaded(a.pos[0], a.pos[2]) && a.pos[1] - terrain.height(a.pos[0], a.pos[2]) < BOUGH_HIGH && self.rand() < BOUGHS * (a.pos[0] - old[0]).hypot(a.pos[2] - old[2]) {
                     return false;
                 }
                 let wall = match stem {

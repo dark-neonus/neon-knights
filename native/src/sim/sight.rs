@@ -11,6 +11,8 @@ const BEHIND: f32 = 0.35;
 const DIM: f32 = 0.62;
 /// In the thickest fog or storm everybody still makes out a man this far, metres.
 const THICKEST: f32 = 28.0;
+/// Who stands under the trees of a forest is made out only from this far, metres.
+const SHADE_SEEN: f32 = 26.0;
 /// Seconds of rain until the ground is all mud.
 const SOAK: f32 = 180.0;
 /// Share of his speed that a rider, a great beast and a man on foot lose in it.
@@ -269,7 +271,8 @@ impl Sim {
     /// The same for this man: he who runs, fights, shoots or burns gives himself away, and a giant is large.
     pub(super) fn shows(&self, t: &Unit) -> f32 {
         let loud = if t.burn > 0.0 { 3.0f32 } else if t.strike >= 0.0 || t.cooldown > 0.0 { 1.5 } else if t.vel[0].hypot(t.vel[1]) > 2.5 { 1.4 } else { 1.0 };
-        self.murk().min(Self::dim_reach(self.brightness(t))) * loud * (self.defs[t.team as usize][t.kind as usize % KINDS].tall / 2.0).max(1.0)
+        let trees = if self.terrain.shaded(t.pos[0], t.pos[2]) && t.pos[1] < self.terrain.height(t.pos[0], t.pos[2]) + 8.0 { SHADE_SEEN } else { f32::INFINITY };
+        self.murk().min(Self::dim_reach(self.brightness(t))).min(trees) * loud * (self.defs[t.team as usize][t.kind as usize % KINDS].tall / 2.0).max(1.0)
     }
 
     /// How much wider shots go at what is hard to make out.

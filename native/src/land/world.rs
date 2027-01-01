@@ -5,6 +5,7 @@ pub mod wild;
 mod spans;
 mod crags;
 mod more;
+pub mod forest;
 pub mod woods;
 use wild::{Climber, Fin, Wild};
 
@@ -231,6 +232,7 @@ impl Map {
             "L07" => Self::narrows(seed),
             "L08" => Self::drowned_marsh(seed),
             "L09" => Self::great_steppe(seed),
+            "L10" => Self::old_forest(seed),
             _ => Self::green_valley(seed),
         }
     }
@@ -762,7 +764,7 @@ mod tests {
 
     #[test]
     fn maps_are_fair() {
-        for id in ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09"] {
+        for id in ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10"] {
             let mut worst = 0.0f32;
             for seed in 0..if id >= "L03" { 6 - 3 * (id > "L04") as u32 } else { 24 } {
                 let m = Map::load(id, seed);

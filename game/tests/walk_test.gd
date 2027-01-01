@@ -4,7 +4,7 @@ const RACES := ["human", "elf", "necropolis"]
 
 func run(args: Array) -> void:
 	var bad := 0
-	for map: String in ["L01", "L02", "L03", "L03D", "L04"]:
+	for map: String in ["L01", "L02", "L03", "L03D", "L04", "L10"]:
 		if args.size() > 0 and args[0] != map: continue
 		for r: String in RACES if map.length() > 3 or map >= "L03" else ["human"]:
 			if args.size() > 1 and args[1] != r: continue
