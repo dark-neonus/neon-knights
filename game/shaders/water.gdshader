@@ -8,7 +8,39 @@ uniform vec3 shallow = vec3(0.045, 0.27, 0.28);
 uniform vec3 deep = vec3(0.008, 0.100, 0.165);
 uniform float rain = 0.0;
 uniform vec4 falls_at[8]; // foot of the waterfalls: x, z, reach; number of all in the first
+uniform sampler2D seen_depth : hint_depth_texture, filter_nearest;
+uniform bool trees = true; // what stands on the bank is seen in the water
 varying vec2 pos;
+
+float eye_depth(vec2 uv, mat4 back) {
+	vec4 p = back * vec4(uv * 2.0 - 1.0, textureLod(seen_depth, uv, 0.0).r, 1.0);
+	return -p.z / p.w;
+}
+
+// How much of a dark bank is seen. Only the depth is read: a copy of the whole picture for its colours would cost 0.5 ms everywhere.
+// Follows the mirrored look through the picture itself: fourteen steps, each longer than the last, then the place between the last two. Nothing off the screen can be found.
+float banks(vec3 from, vec3 way, mat4 lens, mat4 back, float luck) {
+	float l = 0.6 + 0.12 * luck; float last = 0.0;
+	for (int i = 0; i < 14; i++) {
+		vec3 p = from + way * l;
+		if (p.z > -0.3) break;
+		vec4 q = lens * vec4(p, 1.0);
+		vec2 uv = q.xy / q.w * 0.5 + 0.5;
+		if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) break;
+		float behind = -p.z - eye_depth(uv, back);
+		if (behind > 0.0 && behind < 1.0 + l * 0.35) {
+			float in_front = last; float inside = l;
+			for (int k = 0; k < 4; k++) {
+				float m = (in_front + inside) * 0.5; p = from + way * m; q = lens * vec4(p, 1.0); vec2 at = q.xy / q.w * 0.5 + 0.5;
+				if (-p.z > eye_depth(at, back)) { inside = m; uv = at; } else in_front = m;
+			}
+			vec2 rim = smoothstep(vec2(0.0), vec2(0.08), uv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - uv);
+			return rim.x * rim.y;
+		}
+		last = l; l *= 1.42;
+	}
+	return 0.0;
+}
 
 void vertex() { pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 
@@ -28,6 +60,11 @@ void fragment() {
 	float fres = 0.02 + 0.46 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0); // weak: a full mirror looks like metal
 	vec3 r = reflect(-v, n);
 	vec3 mirror = sky_colour(normalize(vec3(r.x, max(abs(r.y), 0.04), r.z)), false);
+	if (trees && fres > 0.05 && VERTEX.z > -140.0) {
+		vec3 calm = normalize(vec3(rr.x * 0.05, 1.0, rr.y * 0.05)); // the ripples of the sky would tear it to pieces
+		float bank = banks(VERTEX, normalize((VIEW_MATRIX * vec4(reflect(-v, calm), 0.0)).xyz), PROJECTION_MATRIX, INV_PROJECTION_MATRIX, fract(w * 7.0));
+		mirror = mix(mirror, dot(horizon, vec3(0.33)) * vec3(0.20, 0.23, 0.15), bank * 0.85 * smoothstep(140.0, 90.0, -VERTEX.z));
+	}
 
 	vec3 col = mix(shallow, deep, smoothstep(0.1, 1.25, depth + (c - 0.5) * 0.5));
 	// Painted ripples: flat lighter and darker patches with crisp edges.

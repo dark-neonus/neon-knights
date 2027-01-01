@@ -687,6 +687,7 @@ func _draw_items() -> void:
 	if head_left > 0.: Kit.text(items, Kit.title, size * .5 + Vector2(0, 74), "Headshot", 30, Color("ffd27a"), Kit.CENTER, 8)
 	for it: Dictionary in list: # the same waiting time around the crosshair
 		if it.active and it.get("wait", 0.) > .02: items.draw_arc(size * .5, 30., -PI / 2 - TAU * it.wait, -PI / 2, 40, Color(1, 1, 1, .55), 3., true)
+	var named := -INF; var lifted := false # right end of the last name, and whether it stood higher
 	for i in list.size():
 		var it: Dictionary = list[i]
 		var side := 100. if it.active else 82.
@@ -711,7 +712,11 @@ func _draw_items() -> void:
 			items.draw_arc(c, r + 1, -PI / 2 - TAU * wait, -PI / 2, 48, skin.accent, 5., true)
 		if list.size() > 1: Kit.text(items, Kit.bold, c + Vector2(-side * .47, side * .5), it.get("key", str(i + 1)), 21, skin.accent, Kit.LEFT, 6)
 		if it.ammo >= 0: Kit.text(items, Kit.bold, c + Vector2(side * .5, side * .5), str(it.ammo), 28, Color("ff6a52") if empty else Color("fff6e4"), Kit.RIGHT, 8)
-		if it.active: Kit.text(items, Kit.title, c + Vector2(0, -side * .5 - 12), it.name, 22, skin.light, Kit.CENTER, 7)
+		if it.active: # a name that would run into the one before it stands a line higher
+			var half := Kit.title.get_string_size(it.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x * .5 + 5
+			var up := not lifted and c.x - half < named
+			Kit.text(items, Kit.title, c + Vector2(0, -side * .5 - (38 if up else 12)), it.name, 22, skin.light, Kit.CENTER, 7)
+			lifted = up; named = c.x + half
 
 
 func _draw_top_text() -> void:

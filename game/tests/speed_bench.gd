@@ -1,6 +1,6 @@
 extends Node
 ## What each part of a picture costs: a fight frozen at one moment, seen from one place at eye height; parts are switched off one at a time (A/B/A).
-## ALONE=1 scripts/speed_bench.sh [men] [folder] [key=value ...]; only=a,b picks parts, shot=1 just saves the picture, deep=1 takes effects and the world apart, live=1 measures the running fight at the limit.
+## ALONE=1 scripts/speed_bench.sh [men] [folder] [key=value ...]; only=a,b picks parts, shot=1 just saves the picture, deep=1 takes effects and the world apart, from=dx,dz,dx,dz puts the eye elsewhere, live=1 measures the running fight at the limit.
 const SETTLE := 24 # frames thrown away after a switch
 const COUNT := 60  # frames averaged
 var _men := 4000
@@ -30,6 +30,9 @@ func _ready() -> void:
 	_battle.sim.take_events()
 	var flag: Vector3 = _battle.sim.places().flags[2]
 	var e: Vector4 = _battle.sim.thick(flag.x, flag.z); _at = Vector3(e.x, e.y, e.z)
+	if _more.has("from"): # from=dx,dz,dx,dz: eye and look counted from the first flag
+		var d := str(_more.from).split_floats(","); var o: Vector3 = _battle.sim.places().flags[0]
+		_from = Vector3(o.x + d[0], maxf(_battle.sim.height(o.x + d[0], o.z + d[1]), 0.0) + 2.2, o.z + d[1]); _at = Vector3(o.x + d[2], 0, o.z + d[3])
 	_run.call_deferred()
 
 ## Called by the battle instead of the player's own hands. The simulation stands still: the same picture for every part.
@@ -110,6 +113,16 @@ func _finer(on: bool, shades: Array) -> void:
 					var finer := "%s/%d" % [key.get_slice("/", 0), int(key.get_slice("/", 1)) - 1]
 					if lib._cache.has(finer): mm.mesh = lib._cache[finer]
 
+## The water without what it mirrors of the picture, and without the copies of the picture it needs for that.
+func _mirrors(on: bool, every: Array) -> void:
+	for n: Node in every:
+		var m: ShaderMaterial = n.material_override as ShaderMaterial if n is MeshInstance3D else null
+		if not m or not m.shader or not m.shader.code.contains("float banks("): continue
+		if not m.has_meta("whole"):
+			var plain := Shader.new(); plain.code = m.shader.code.replace("#include \"", "#include \"res://shaders/").replace("hint_depth_texture, ", "").replace("bool trees = true", "bool trees = false")
+			m.set_meta("whole", m.shader); m.set_meta("plain", plain)
+		m.shader = m.get_meta("whole" if on else "plain")
+
 func _parts() -> Dictionary:
 	var b := _battle; var w: WorldView = b.world; var every: Array = []; _all(b, every)
 	var men: Array = []; var shades: Array = []
@@ -136,6 +149,7 @@ func _parts() -> Dictionary:
 		"lamps and torches": hide.call([b.lamps, b.torches]),
 		"particles, smoke, effects": hide.call(every.filter(func(n: Node) -> bool: return n is GPUParticles3D or n == b.effects or n == b.flames or n == b.blaze)),
 		"everything else of the world": hide.call([w]),
+		"trees in the water": _mirrors.bind(every),
 		"render scale 0.5": func(on: bool) -> void: view.scaling_3d_scale = 1.0 if on else 0.5,
 	}
 	if _more.has("deep"): # each kind of effect and of thing in the world by itself
