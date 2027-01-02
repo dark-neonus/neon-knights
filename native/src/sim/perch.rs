@@ -210,7 +210,7 @@ impl Sim {
 
     /// Can this side still be reached by blows from the foot? The tower a man at its foot should hit: with enemies on top and no place left for him.
     pub(super) fn hew(&self, u: &Unit, reach: f32) -> Option<usize> {
-        let k = self.tower_near(u, TOWER + reach + 1.0)?;
+        let k = self.tower_near(u, TOWER + reach + 1.6)?;
         let n = self.on_tower(k);
         (n[1 - u.team as usize] > 0 && n[u.team as usize] >= ROOM).then_some(k)
     }

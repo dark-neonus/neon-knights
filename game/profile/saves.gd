@@ -15,19 +15,24 @@ static func write(about: Dictionary, picture: Image, options: Dictionary, sim: P
 		var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_"); var n := 1
 		file = stamp + ".sav"
 		while FileAccess.file_exists(dir + file): n += 1; file = "%s_%d.sav" % [stamp, n]
-	about = about.duplicate(); about.version = VERSION; about.at = Time.get_unix_time_from_system(); about.auto = into == AUTO; about.slot = into.begins_with("slot_")
+	about = about.duplicate(); about.auto = into == AUTO; about.slot = into.begins_with("slot_")
+	return file if store(dir + file, about, picture, options, sim, look) else ""
+
+## Writes a battle to any path, also for reports of bugs.
+static func store(path: String, about: Dictionary, picture: Image, options: Dictionary, sim: PackedByteArray, look: Vector2) -> bool:
+	about = about.duplicate(); about.version = VERSION; about.at = Time.get_unix_time_from_system()
 	if picture:
 		picture = picture.duplicate(); var h := 180; picture.resize(roundi(h * float(picture.get_width()) / picture.get_height()), h, Image.INTERPOLATE_LANCZOS)
 		about.picture = picture.save_jpg_to_buffer(.85)
 	# Under another name first, so that a crash never leaves half a file in place of a good one.
-	var f := FileAccess.open(dir + file + ".part", FileAccess.WRITE)
-	if not f: return ""
+	var f := FileAccess.open(path + ".part", FileAccess.WRITE)
+	if not f: return false
 	f.store_var(about)
 	f.store_var({"options": options, "size": sim.size(), "sim": sim.compress(FileAccess.COMPRESSION_ZSTD), "look": look})
 	var bad := f.get_error() != OK
 	f.close()
-	if bad or DirAccess.rename_absolute(dir + file + ".part", dir + file) != OK: DirAccess.remove_absolute(dir + file + ".part"); return ""
-	return file
+	if bad or DirAccess.rename_absolute(path + ".part", path) != OK: DirAccess.remove_absolute(path + ".part"); return false
+	return true
 
 ## All saves, newest first: file, title, sides, state, at, auto, picture (JPEG).
 static func list() -> Array[Dictionary]:
@@ -66,8 +71,9 @@ static func oldest_slot() -> String:
 	return best
 
 ## Options for a battle that goes on from the file; empty if it cannot be read.
-static func read(file: String) -> Dictionary:
-	var f := FileAccess.open(dir + file, FileAccess.READ)
+static func read(file: String) -> Dictionary: return fetch(dir + file)
+static func fetch(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
 	if not f or f.get_length() < 9: return {}
 	f.get_var()
 	var d: Variant = f.get_var() if f.get_position() < f.get_length() else null

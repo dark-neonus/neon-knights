@@ -5,7 +5,9 @@ signal again
 signal menu
 
 const Footprint := preload("res://battle/footprint.gd")
-const FUN := ["Not fun", "So so", "Great fun"]
+## Name in the record, question, what 1 and what 10 mean.
+const MARKS := [["liked", "How much did you like it?", "not at all", "very much"], ["hard", "How difficult was it?", "far too easy", "far too hard"], ["foes", "How well did the enemy fight?", "badly", "brilliantly"],
+	["friends", "How well did your side fight?", "badly", "brilliantly"], ["use", "How much did you matter?", "nothing changed", "I decided it"], ["length", "How long did it feel?", "too short", "too long"], ["smooth", "How smoothly did it run?", "it stuttered", "perfectly"]]
 
 
 func _start() -> void:
@@ -43,8 +45,9 @@ func open(r: Dictionary) -> void:
 	_deeds(middle, story)
 	_way(right, story)
 	_advice(story)
-	var first := _button("sign", "Fight again", Rect2(530, 850, 420, 140), func() -> void: again.emit(), 34)
-	_button("sign", "Main menu", Rect2(970, 850, 420, 140), func() -> void: menu.emit(), 34)
+	var rated: bool = story.get("record", "") != ""; var x := 310. if rated else 530.
+	var first := _button("sign", "Fight again", Rect2(x, 850, 420, 140), func() -> void: again.emit(), 34)
+	_button("sign", "Main menu", Rect2(x + 440, 850, 420, 140), func() -> void: menu.emit(), 34)
 	_focus(first)
 	if story.get("record", "") == "": return
 	_ask(story.record)
@@ -134,15 +137,34 @@ func _advice(story: Dictionary) -> void:
 	_put(c, Vector2(960, 820))
 
 
-## Only while battles are recorded: one click that goes into the record.
+## Only while battles are recorded: marks from 1 to 10 that go into the record. A mark counts once its slider was touched.
 func _ask(file: String) -> void:
-	var c := Control.new(); var given := {"n": -1}; c.mouse_filter = MOUSE_FILTER_IGNORE
-	c.draw.connect(func() -> void: Kit.text(c, Kit.bold, Vector2.ZERO, "How was it?" if given.n < 0 else "How was it?  %s. Written down." % FUN[given.n], 26, Color("ffe9c4"), Kit.LEFT if given.n < 0 else Kit.CENTER, 6))
-	_put(c, Vector2(560, 1040))
-	var all: Array[Button] = []
-	for n in FUN.size():
-		all.append(_button("token", FUN[n], Rect2(750 + n * 210, 1008, 200, 50), func() -> void:
-			if given.n >= 0: return
-			given.n = n; Footprint.verdict(file, n)
-			for b in all: b.hide()
-			c.position.x = 960; c.queue_redraw(); _keep(file), 26))
+	var b := _button("sign", "How was it?", Rect2(1190, 850, 420, 140), func() -> void: _rate(file), 34)
+	b.name = "Rate"
+
+
+func _rate(file: String) -> void:
+	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, .6); shade.size = Vector2(3840, 2160); _put(shade, Vector2(-960, -540))
+	var sheet := _board(Rect2(410, 130, 1100, 130 + MARKS.size() * 84 + 60)); var given := {}
+	_head(sheet, "How was it?")
+	for i in MARKS.size():
+		var m: Array = MARKS[i]; var y := 122. + i * 84.
+		sheet.write(m[1], Vector2(80, y), 27, Kit.bold)
+		for e: Array in [[m[2], 540., HORIZONTAL_ALIGNMENT_LEFT], [m[3], 740., HORIZONTAL_ALIGNMENT_RIGHT]]:
+			var l: Label = sheet.write(e[0], Vector2(e[1], y + 34), 20); l.size.x = 190; l.horizontal_alignment = e[2]
+		var shown: Label = sheet.write("–", Vector2(950, y - 4), 34, Kit.title); shown.size.x = 70; shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var s := _rail(Rect2(530, y - 6, 410, 44), 1., 10., 1., 5., sheet)
+		s.name = "Mark_" + m[0]; s.modulate.a = .55
+		var mark := func(_v: Variant = null) -> void: given[m[0]] = int(s.value); shown.text = str(int(s.value)); s.modulate.a = 1.
+		s.value_changed.connect(mark); s.drag_ended.connect(mark)
+	var end := func() -> void:
+		shade.queue_free(); sheet.queue_free()
+		for n in ["RateSave", "RateNot"]: stage.get_node(n).queue_free()
+	var y := 130. + sheet.size.y + 6.
+	var ok := _button("sign", "Write down", Rect2(550, y, 400, 120), func() -> void:
+		if given:
+			Footprint.verdict(file, given); var b: Button = stage.get_node("Rate")
+			b.caption = "Written down"; b.disabled = true; b.mouse_filter = MOUSE_FILTER_IGNORE; b.queue_redraw()
+		end.call(); _keep(file), 32)
+	ok.name = "RateSave"
+	_button("sign", "Not now", Rect2(970, y, 400, 120), end, 32).name = "RateNot"

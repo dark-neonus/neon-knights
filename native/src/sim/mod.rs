@@ -698,6 +698,9 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
     let pace = if u.deck == NONE && u.kind != BEAST && terrain.on_road(u.pos[0], u.pos[2]) { crate::land::roads::ROAD_PACE } else { 1.0 };
     let v = [walk[0] * pace + u.shove[0], walk[1] * pace + u.shove[1]];
     if v == [0.0; 2] {
+        if u.kind != BEAST {
+            terrain.towers_push(&mut u.pos);
+        }
         return;
     }
     let v = if wades(terrain, &u.pos) { v.map(|s| s * WADE) } else { v };
@@ -713,6 +716,7 @@ fn slide(u: &mut Unit, terrain: &Terrain, walk: [f32; 2], free: bool, shut: &[bo
     }
     if u.kind != BEAST {
         terrain.trunks_push(&mut u.pos); // giants break through the trees
+        terrain.towers_push(&mut u.pos);
     }
     u.shove = u.shove.map(|s| if s.abs() < 0.05 { 0.0 } else { s * (1.0 - SHOVE_DRAG * DT) });
 }

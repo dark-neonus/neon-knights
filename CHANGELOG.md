@@ -2,9 +2,12 @@
 
 Versions follow `major.minor.patch`: minor for new features, patch for fixes. The number lives in `game/project.godot` (`config/version`) and `native/Cargo.toml`. Every change that a player can notice gets a line under Unreleased.
 
-## Unreleased
+## 0.11.0
 
 ### Added
+- After you fall, the page shows a map: where men stand, where you fell, and the places where you can come back. Click one of them; flags that change hands change on it too.
+- Report a bug with F2: the picture is taken at once, the game stops, you write what is wrong and save it. The report keeps the picture, your words and the battle of the last ten seconds and more, in a folder with a number on your computer. Nothing is sent (docs/BUGS.md).
+- While battles are recorded, the page after the battle asks for marks from 1 to 10: how much you liked it, how difficult it was, how well the enemy and your side fought, how much you mattered, how long it felt and how smoothly it ran.
 - Watchtowers are slim and very tall, a little higher than the towers of a castle, and there are more of them on large maps. One key (E) takes you up or down. Four men of each side and both heroes find room on top: archers and mages of the side that holds it climb up and shoot, swordsmen climb after them. While an enemy is up there the tower cannot be taken. It shows a wide piece of the map to whoever holds it or stands on it, and it can be broken by blows, spells, giants and war engines; then it falls with all who are on it. Riders, giants and the largest men stay below.
 - Four lanterns and two torches on every watchtower burn in the colour of the people that holds it, gold for humans, pale blue for elves, green for the Necropolis, and are dark while nobody does.
 - From anywhere on a giant a hero can fly off (Y), leap, charge, grow or cast any other spell, without climbing down first.
@@ -42,6 +45,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Peasants and women flee: when their army is nearly gone and the enemy has far more men, they run to the edge of the land and are gone. Neither side gains or loses anything by it.
 
 ### Changed
+- Where many groups stand together the map counts them ("19 groups, 238 men") instead of writing all their names; no name is written over another, or over a flag or a castle's name.
 - M only changes between the small and the large map. The small one can be switched off in the settings ("Map: Shown").
 - Soldiers fight soldiers and leave peasants and women alone, unless these strike. Killing them brings no kills, mana or health, and they no longer count as enemies left.
 - The last enemies are marked earlier, and through the fog: from 100 men on the largest maps down to 10 on the smallest. Marks stand for groups, with the number of men and the distance.
@@ -85,6 +89,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- Nobody walks or flies into the wide stone foot, the shaft or the head of a watchtower any more, and the view does not end up inside them.
 - Flying, the view from behind no longer goes into rock, cave walls, towers or roofs.
 - Errors in the log when a killer was already gone, and when a weapon or spell waited longer than usual; its shade was missing then.
 - The war elephant has its wrinkled skin and worn armour again; it had lost them when it got its baskets.

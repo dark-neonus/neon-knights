@@ -202,14 +202,14 @@ func _draw_marks() -> void:
 		var at := _on(bases[i]).clamp(r.position, r.end)
 		Kit.icon(_marks, Kit.ICONS.tent, at, 19. * k, Kit.TEAM[i].lightened(.25))
 	for c: Dictionary in castles:
-		var at := _on(c.pos).clamp(r.position, r.end)
+		var at := _on(c.pos).clamp(r.position, r.end); var under := 42.
 		for f: Dictionary in state.flags: # a flag in the keep would cover it
 			if _on(f.pos).clamp(r.position, r.end).distance_to(at) < 20. * k:
-				at.y -= 22. * k
+				at.y -= 22. * k; under = 88.
 				break
 		_marks.draw_circle(at, 12. * k, Color(.05, .04, .04, .72))
 		Kit.icon(_marks, Kit.ICONS.castle, at, 18. * k, Kit.TEAM[c.owner].lightened(.2), false)
-		if mode == 2: Kit.text(_marks, Kit.bold, at + Vector2(0, 42), c.name, 24, Kit.PAPER, Kit.CENTER, 7)
+		if mode == 2: Kit.text(_marks, Kit.bold, at + Vector2(0, under), c.name, 24, Kit.PAPER, Kit.CENTER, 7)
 	for p: Dictionary in sites:
 		if p.kind == 3 and p.owner == 0 or p.gone: continue # fetched, or its tower has fallen
 		var at := _on(Vector2(p.pos.x, p.pos.z))
@@ -230,7 +230,7 @@ func _draw_marks() -> void:
 	if Settings.map_own:
 		var taken := [Rect2(_on(state.pos) - Vector2(12, 12) * k, Vector2(24, 24) * k)]
 		for f: Dictionary in state.flags: taken.append(Rect2(_on(f.pos) - Vector2(9, 9) * k, Vector2(18, 18) * k))
-		for c: Dictionary in castles: taken.append(Rect2(_on(c.pos) - Vector2(12, 34) * k, Vector2(24, 46) * k) if mode == 1 else Rect2(_on(c.pos) - Vector2(75, 58), Vector2(150, 80)))
+		for c: Dictionary in castles: taken.append(Rect2(_on(c.pos) - Vector2(12, 34) * k, Vector2(24, 46) * k) if mode == 1 else Rect2(_on(c.pos) - Vector2(75, 58), Vector2(150, 116)))
 		for p: Dictionary in sites: taken.append(Rect2(_on(Vector2(p.pos.x, p.pos.z)) - Vector2(7, 7) * k, Vector2(14, 14) * k))
 		bands.write(_marks, _on, _inner().grow(-4.), k, taken)
 	if hero != Vector2.INF and Settings.map_hero: # the crest of his people on a dark disc with a red rim, also from the edge

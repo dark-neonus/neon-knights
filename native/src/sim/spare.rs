@@ -1,15 +1,18 @@
 //! A fault in the rules must not end the battle: every few seconds a copy is laid aside, and after a fault the battle goes on from it.
 use super::*;
+use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// Ticks between two copies. Copying 3000 men takes half a millisecond.
 const EVERY: u32 = 90;
+/// Copies that are kept: with the youngest they reach at least twelve seconds back, for reports of bugs.
+const KEPT: usize = 5;
 /// So many faults within so many ticks played since the first of them, and it is given up.
 const PATIENCE: (usize, u32) = (4, 900);
 
 #[derive(Default)]
 pub struct Spare {
-    copy: Option<save::Saved>,
+    copies: VecDeque<Arc<save::Saved>>,
     /// What went wrong, for the log; emptied by whoever reads it.
     pub faults: Vec<String>,
     /// Ticks played since the beginning, also those that were lost; when the last faults happened.
@@ -26,7 +29,11 @@ impl Sim {
             return;
         }
         if self.tick % EVERY == 0 && self.game.is_some() {
-            self.spare.copy = Some(self.copy());
+            if self.spare.copies.len() >= KEPT {
+                self.spare.copies.pop_front();
+            }
+            let copy = Arc::new(self.copy());
+            self.spare.copies.push_back(copy);
         }
         self.spare.played += 1;
         let Err(e) = catch_unwind(AssertUnwindSafe(|| self.step())) else { return };
@@ -36,12 +43,18 @@ impl Sim {
         self.spare.when.retain(|t| now - t < PATIENCE.1);
         self.spare.when.push(now);
         let tries = self.spare.when.len();
-        let text = self.spare.copy.as_ref().map(|c| (c.text(), c.flags()));
+        let text = self.spare.copies.back().map(|c| (c.text(), c.flags()));
         // The going back may fail as well, if the fault is in the copy.
         let back = tries < PATIENCE.0 && text.is_some_and(|(t, flags)| catch_unwind(AssertUnwindSafe(|| self.restore(&t, &flags))).unwrap_or(false));
         // Another roll of the dice, or the same would happen again.
         self.rng = (self.rng ^ (now.wrapping_mul(0x9e37_79b9))).max(1);
         self.spare.over = !back;
+    }
+
+    /// The battle as it was every three seconds of the last twelve or more, and as it is now: tick and copy, the oldest first.
+    pub fn recall(&self) -> Vec<(u32, Arc<save::Saved>)> {
+        let now = Arc::new(self.copy());
+        self.spare.copies.iter().filter(|c| c.tick() < self.tick).chain([&now]).map(|c| (c.tick(), c.clone())).collect()
     }
 
     /// For tests: makes the next tick fail.
@@ -62,6 +75,8 @@ fn a_fault_does_not_end_the_battle() {
     for _ in 0..200 {
         s.careful_step();
     }
+    let past = s.recall();
+    assert!(past.len() == 4 && past[0].0 == 0 && past[3].0 == 200 && past.iter().all(|(_, c)| c.text().len() > 1000));
     let (men, tick) = (s.units.iter().filter(|u| u.alive).count(), s.tick);
     s.spoil();
     for _ in 0..60 {

@@ -177,3 +177,32 @@ fn the_camera_stays_out_of_rock() {
     }
     assert!(held > 60, "only {held} of 360 were held back");
 }
+
+/// On foot nobody stands in the wide foot of a tower, and nobody flies into its foot, shaft or head; the ladder and the platform stay in reach.
+#[test]
+fn nobody_enters_the_stone_of_a_tower() {
+    let (mut s, k, me) = field();
+    let w = s.terrain.wild.towers[k].clone();
+    let wide = |p: &[f32; 3]| (p[0] - w.at.0).abs().max((p[2] - w.at.1).abs());
+    for i in 0..16 {
+        let (a, b) = (i as f32 * 0.3927).sin_cos();
+        let at = [w.at.0 + a * 7.0, w.at.1 + b * 7.0];
+        if s.terrain.is_blocked(at[0], at[1]) {
+            continue;
+        }
+        s.units[me].pos = [at[0], s.terrain.height(at[0], at[1]), at[1]];
+        s.units[me].prev = s.units[me].pos;
+        for _ in 0..60 {
+            let terrain = s.terrain.clone();
+            super::slide(&mut s.units[me], &terrain, [-a * 6.0, -b * 6.0], false, &[]);
+            assert!(wide(&s.units[me].pos) > 3.1, "in the stone at {:?}", s.units[me].pos);
+        }
+        for h in [1.5, 20.0, TOWER_TOP - 2.5] {
+            let mut p = [w.at.0 + a * 9.0, w.y + h, w.at.1 + b * 9.0];
+            for _ in 0..30 {
+                p = s.fly(&s.terrain, p, [-a * 0.6, 0.0, -b * 0.6]);
+                assert!(wide(&p) >= 2.2, "flew into it at {p:?}");
+            }
+        }
+    }
+}

@@ -87,8 +87,8 @@ func ordered(which: int, men: int) -> void:
 func refuse(skill: int, why: int) -> void: note("refused", {"skill": skill, "why": why})
 
 
-## How the player liked the battle, 0 to 2, asked on the page after it.
-static func verdict(to: String, fun: int) -> void: _add(to, {"k": "verdict", "fun": fun})
+## How the player liked the battle, asked on the page after it: marks from 1 to 10 by the names in results.gd, only those he gave.
+static func verdict(to: String, marks: Dictionary) -> void: _add(to, {"k": "verdict", "marks": marks})
 
 
 ## What the page after the battle told, as numbers, and the page itself as a picture beside the record: same name, .jpg.

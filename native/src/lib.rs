@@ -34,6 +34,7 @@ struct BattleSim {
     owners: Vec<u8>,
     shapes: std::collections::HashMap<String, Vec<[f32; 3]>>,
     saving: Option<std::sync::mpsc::Receiver<String>>,
+    recalling: Option<std::sync::mpsc::Receiver<Vec<(u32, String)>>>,
 }
 
 #[godot_api]
@@ -500,6 +501,23 @@ impl BattleSim {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || tx.send(copy.text()));
         self.saving = Some(rx);
+    }
+
+    /// Like `begin_save`, for the last twelve seconds or more: a copy for every three seconds and one of now.
+    #[func]
+    fn begin_recall(&mut self) {
+        let Some(past) = self.sim.as_ref().map(|s| s.recall()) else { return };
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(past.iter().map(|(t, c)| (*t, c.text())).collect()));
+        self.recalling = Some(rx);
+    }
+
+    /// What `begin_recall` began, once: second of the battle and its copy, the oldest first. Empty as long as it is not ready.
+    #[func]
+    fn take_recall(&mut self) -> Array<VarDictionary> {
+        let Some(all) = self.recalling.as_ref().and_then(|rx| rx.try_recv().ok()) else { return Array::new() };
+        self.recalling = None;
+        all.into_iter().map(|(t, text)| vdict! { "t" => t as f32 / 30.0, "sim" => &PackedByteArray::from(text.into_bytes()) }).collect()
     }
 
     /// What went wrong in the rules since it was last asked; the battle has gone back a few seconds each time, see sim/spare.rs.

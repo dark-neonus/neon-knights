@@ -36,7 +36,7 @@ Use an absolute path for `out.png`. In the running game the Gallery shows every 
 
 ## 3. Where the project stands
 
-- Current: 0.10.1 (see [CHANGELOG.md](../CHANGELOG.md)). Releases: [RELEASING.md](RELEASING.md).
+- Current: 0.11.0 (see [CHANGELOG.md](../CHANGELOG.md)). Releases: [RELEASING.md](RELEASING.md).
 - Last full test run: 64 passed, 0 failed, 3 skipped on purpose.
 - Branches `r9/humans`, `r9/elves`, `r9/undead` hold a first remake of 21 foot soldiers. **Rejected: do not merge.** `r9/knight` holds a trial (section 4). All other `r7`, `r8`, `r9` branches are old.
 

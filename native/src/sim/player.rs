@@ -246,7 +246,7 @@ impl Sim {
             });
             u.strike = -1.0;
             // Else the foot of a watchtower, where he looks.
-            if gate.is_none() && u.mount == 0 && let Some(k) = self.tower_near(&u, crate::land::world::TOWER * 1.4 + def.range) {
+            if gate.is_none() && u.mount == 0 && let Some(k) = self.tower_near(&u, crate::land::world::TOWER * 1.7 + def.range) {
                 let at = self.terrain.wild.towers[k].at;
                 let (dx, dz) = (at.0 - u.pos[0], at.1 - u.pos[2]);
                 if (dx * u.yaw.sin() + dz * u.yaw.cos()) > 0.7 * dx.hypot(dz) {

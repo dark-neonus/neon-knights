@@ -48,6 +48,7 @@ Menu > choose race, banner, mode, map, weather, difficulty, army size > choose u
 | Z X V B G T H N, Y | Hero only. Spells of the book by letter; wings |
 | E **(D)** | Interact: siege engine, gate, mount, healing pack |
 | F **(D)** | Active skill |
+| F2 | Report a bug: picture at once, the game stops, a field for words (docs/BUGS.md) |
 | F3 | Frames per second, shown or hidden |
 | Tab / Esc **(D)** | Scoreboard and skill tree / pause |
 

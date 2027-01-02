@@ -35,8 +35,8 @@ scripts/footprints.py --json          one line of JSON for each battle
 | `fallen` | every second | everyone who fell, wherever it was, in 8 bytes, base64: killer, victim, place, by what, whether the player did it; see `take_fallen` in `native/src/lib.rs` |
 | `sums` | every 30 s and at the end | `mine`: the player's hits, harm, kills, average and greatest distance by kind of unit and by weapon or spell (numbers in `native/src/sim/deeds.rs`); `sides`: for each side the harm, then the kills, of every kind of soldier. Counted from the beginning, or from where a saved battle was loaded |
 | `died` | when the player falls | the killer's kind (-1 nobody), by what, metres to him, place, friends and enemies within 22 m |
-| `page` | after the battle | what the page after it told: result, score, kills, deaths, weapons and spells, what felled the player, the tip. The page itself lies beside the record as a picture with the same name, `.jpg`, with the answer to "How was it?" if there was one |
-| `verdict` | after the battle, if the player answers | `fun`: 0 no, 1 so so, 2 yes |
+| `page` | after the battle | what the page after it told: result, score, kills, deaths, weapons and spells, what felled the player, the tip. The page itself lies beside the record as a picture with the same name, `.jpg` |
+| `verdict` | after the battle, if the player answers | `marks`, 1 to 10, only those he gave: `liked`, `hard` (10: far too hard), `foes` and `friends` (how well they fought), `use` (how much he mattered), `length` (1 too short, 10 too long), `smooth`. In records up to 2 January 2027 only `fun`: 0 no, 1 so so, 2 yes |
 | `end` | at the end | won, lost, draw or left, kills, deaths |
 
 `format` in the head goes up when the meaning of a line changes. 2 (after 0.10.1): `fallen` and `sums` are new, `kill` is gone from `ev`, which had only the kills near the player and one in 16 of the others.

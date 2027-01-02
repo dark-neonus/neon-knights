@@ -34,6 +34,7 @@ var bot: Object # plays by itself in tests
 var hud: Node
 var respawn: Node
 var pause: Node
+var trace: RefCounted # the last seconds, for a report of a bug
 var _acc := 0.0
 var _hour0 := 9.0 # the hour at which the battle began
 var _slow := 0.0
@@ -116,7 +117,7 @@ func _ready() -> void:
 	_match = sim.match_state(); record = preload("res://battle/footprint.gd").of(self)
 	if bot == null: autosave = Autosave.new(self); add_child(autosave)
 	if not record: sim.watch(false)
-	story = Chronicle.new(self)
+	story = Chronicle.new(self); trace = preload("res://battle/trace.gd").new(self); add_to_group("battle")
 	if record:
 		add_child(record)
 		player.ordered.connect(func(order: int, men: int) -> void: record.ordered(order, men))
@@ -249,6 +250,7 @@ func _process(dt: float) -> void:
 	var heard := sim.take_events_near(player.cam.global_position)
 	if _spikes: _spikes.events(heard)
 	if record: record.frame(dt, heard)
+	trace.frame(dt, heard)
 	story.look(dt)
 	_events(heard)
 	t.append(Time.get_ticks_usec())
@@ -319,6 +321,7 @@ func _look() -> void:
 	if hud.chart.visible: hud.chart.mist.take(sim if fog else null)
 	_banded -= 1
 	if _banded <= 0 and hud.chart.visible and Settings.map_own: _banded = 3; hud.chart.bands.take(sim.bands(0))
+	if respawn.visible and _down > 1.6: respawn.survey(_places(_match.flags), _land())
 	_sites = sim.sites(); sites.update(_sites); _look_for_hero(); _weather_sight()
 	hud.chart.sites = _sites
 	var lives: bool = player.state.get("alive", false)
@@ -390,13 +393,21 @@ func _ask() -> void:
 	respawn.visible = true; _capture(false)
 	_points(_match.flags)
 
+func _places(flags: Array) -> Array:
+	var base: Vector3 = sim.places().bases[0]; var points := [{"name": "Base", "owner": 0, "at": Vector2(base.x, base.z)}]
+	for f in flags: points.append({"name": "Flag " + f.name, "owner": f.owner, "at": f.pos})
+	return points
+
+## What the map of that page shows; enemies only where our side sees them, as on the other map.
+func _land() -> Dictionary:
+	var fell: Vector3 = player.state.get("pos", Vector3.INF)
+	return {"ground": hud.chart.picture(), "world": _size, "own": hud.chart.own, "foes": hud.chart.foes, "fell": Vector2(fell.x, fell.z) if fell.is_finite() else Vector2.INF}
+
 func _points(flags: Array) -> void:
-	var points := [{"name": "Base", "owner": 0}]
-	for f in flags: points.append({"name": "Flag " + f.name, "owner": f.owner})
 	var units := {}
 	for id: String in KINDS: if id != "U12" or options.heroes[0]: units[KINDS[id]] = {"id": id, "name": libs[0].name_of(KINDS[id])}
 	respawn.unit = options.unit
-	if respawn.has_method("open"): respawn.open(units, points, 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race)
+	if respawn.has_method("open"): respawn.open(units, _places(flags), 0.0 if Settings.cheats else maxf(RESPAWN - _down, 0.0), options.race, _land())
 
 var _items: Array = []
 var _lived := false

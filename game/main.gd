@@ -12,6 +12,10 @@ func _ready() -> void:
 	elif args.size() > 0 and args[0] == "hero":
 		var h: RefCounted = load("res://tests/hero_test.gd").new(60.0, args[1])
 		_battle(h.options(args.slice(2)), h)
+	elif args.size() > 1 and args[0] == "state": # goes on from the file of a bug report, to play it
+		var o := Saves.fetch(args[1])
+		if o: _battle(o)
+		else: push_error("Not a saved battle: " + args[1]); get_tree().quit(1)
 	elif args.size() > 0 and args[0] == "film": var f: RefCounted = load("res://tests/film.gd").new(args[1], args[2]); _battle(f.given(), f)
 	elif args.size() > 0 and args[0] == "siege": var s: Node = load("res://tests/siege_test.gd").new(); add_child(s); s.run(args.slice(1))
 	elif args.size() > 0 and args[0] == "keep": var k: Node = load("res://tests/keep_test.gd").new(); add_child(k); k.run(args.slice(1))

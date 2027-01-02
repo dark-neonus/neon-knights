@@ -15,6 +15,12 @@ pub const VAULT: f32 = 7.5;
 pub const TOWER: f32 = 2.0;
 pub const TOWER_TOP: f32 = 44.0;
 const TOWER_HP: i32 = 3000;
+/// What is wider than the shaft, as `_tower` in wild_view.gd draws it: half width and height of the foot, half width and depth of the head.
+const PLINTH: (f32, f32) = (2.75, 3.4);
+const HEAD: (f32, f32) = (2.9, 3.2);
+const SHAFT: f32 = 2.3;
+/// Nearer to the middle of a tower nobody's body comes, on the ground or falling past.
+const ROUND: f32 = PLINTH.0 + 0.4;
 /// Their roof: half its width at the eaves, and its height.
 const EAVE: f32 = 3.6;
 const ROOF: f32 = 4.2;
@@ -192,13 +198,17 @@ impl Terrain {
         if hill > low + 7.0 && y > (hill - 3.0).max(low + VAULT - 1.5) { hill } else { low }
     }
 
-    /// Is something from `y` to `y + tall` inside the rock over a cave's vault, or in the roof of a watchtower?
+    /// Is something from `y` to `y + tall` inside the rock over a cave's vault, or in the stone or roof of a watchtower?
     pub fn rock(&self, x: f32, z: f32, y: f32, tall: f32) -> bool {
         // The roof as `_roof` in wild_view.gd draws it.
         if self.wild.towers.iter().any(|t| {
             let m = (x - t.at.0).abs().max((z - t.at.1).abs());
-            let low = t.y + TOWER_TOP + 3.9;
-            !t.fallen && m < EAVE && y + tall > low && y < low + 0.2 + ROOF * (1.0 - m / EAVE)
+            if t.fallen || m >= EAVE {
+                return false;
+            }
+            let (low, top) = (t.y + TOWER_TOP + 3.9, t.y + TOWER_TOP - 0.05);
+            let stone = m < SHAFT && y < top || m < PLINTH.0 && y < t.y + PLINTH.1 || m < HEAD.0 && y < top && y + tall > top - HEAD.1;
+            stone || y + tall > low && y < low + 0.2 + ROOF * (1.0 - m / EAVE)
         }) {
             return true;
         }
@@ -210,6 +220,20 @@ impl Terrain {
             let (low, hill) = (self.height(x, z), self.hill(x, z));
             hill > low + 7.0 && y + tall > low + VAULT && y < hill - 1.0
         })
+    }
+
+    /// Puts a body out of the wide foot and head of a watchtower; the cells under it stop him only at the shaft.
+    pub fn towers_push(&self, p: &mut [f32; 3]) {
+        for t in &self.wild.towers {
+            let (dx, dz) = (p[0] - t.at.0, p[2] - t.at.1);
+            if t.fallen || dx.abs().max(dz.abs()) >= ROUND || p[1] > t.y + TOWER_TOP - 0.3 {
+                continue;
+            }
+            let to = if dx.abs() > dz.abs() { [t.at.0 + ROUND * dx.signum(), p[2]] } else { [p[0], t.at.1 + ROUND * dz.signum()] };
+            if !self.is_blocked(to[0], to[1]) {
+                (p[0], p[2]) = (to[0], to[1]);
+            }
+        }
     }
 
     /// Is this cell shut for a unit kind?

@@ -6,7 +6,7 @@
 
 Three peoples left their dying worlds through old stone gates and met in the same land. There is no way back, so they fight for what is left.
 
-**[Download for Linux](https://github.com/dark-neonus/neon-knights/releases/download/v0.10.1/neon-knights-linux-x86_64.tar.zst)** · [All releases](https://github.com/dark-neonus/neon-knights/releases) · [What is new](CHANGELOG.md)
+**[Download for Linux](https://github.com/dark-neonus/neon-knights/releases/download/v0.11.0/neon-knights-linux-x86_64.tar.zst)** · [All releases](https://github.com/dark-neonus/neon-knights/releases) · [What is new](CHANGELOG.md)
 
 ## Trailers
 
@@ -44,7 +44,7 @@ Click a picture to get the film with sound.
 
 The game runs on 64-bit Linux and needs a graphics card with Vulkan. It is developed on a GeForce GTX 1070.
 
-1. Download [neon-knights-linux-x86_64.tar.zst](https://github.com/dark-neonus/neon-knights/releases/download/v0.10.1/neon-knights-linux-x86_64.tar.zst) (about 550 MB).
+1. Download [neon-knights-linux-x86_64.tar.zst](https://github.com/dark-neonus/neon-knights/releases/download/v0.11.0/neon-knights-linux-x86_64.tar.zst) (about 550 MB).
 2. Unpack it: `tar --zstd -xf neon-knights-linux-x86_64.tar.zst`
 3. Start it: `neon-knights/neon-knights.sh`
 

@@ -7,11 +7,14 @@ const TONE := Color(.66, .84, 1.)
 const ROW := 3 # names side by side before a new row begins
 const MANY := 6 # more names than these in one outline are written short: a row for every kind, "A1-8"
 const WIDE := 15 # letters in such a row
+const CROWD := 14 # more names than these, or more rows than the next number, are only counted: "38 groups"
+const LINES := 3
 const LEAST := 11. # dots from the men to the outline: on a map of a great land it stands further off, and groups join sooner
 const ROOM := 6. # metres of the same that the hulls have already
 
 var _lots: Array = [] # {outline, box, names, men, at}
 var _groups: Array = []
+var written: Array[Rect2] = [] # where names stand now
 var _wide := 0. # metres a dot for which they were joined
 
 
@@ -87,20 +90,44 @@ static func _rows(names: Array) -> PackedStringArray:
 	return rows
 
 
-## Names in the middle of their groups; `taken`: places on the map where something else stands.
+## What may be written at an outline, the fullest first: the names, or for a crowd only how many groups and men are there.
+static func _texts(l: Dictionary) -> Array[PackedStringArray]:
+	var n: int = l.names.size()
+	if n == 1: return [PackedStringArray([l.names[0]])]
+	var out: Array[PackedStringArray] = []
+	if n <= MANY: out.append(_rows(l.names))
+	elif n <= CROWD:
+		var rows := _rows(l.names)
+		if rows.size() <= LINES: out.append(rows)
+	out.append(PackedStringArray(["%d groups" % n, "%d men" % l.men])); out.append(PackedStringArray(["%d groups" % n]))
+	return out
+
+
+## Names in the middle of their groups, the largest groups first; `taken`: places on the map where something else stands.
+## What finds no free place close by is written shorter, and then not at all: nothing is ever written over something else.
 func write(on: Control, place: Callable, inner: Rect2, k: float, taken: Array) -> void:
 	var tall := int(12.5 * k)
-	for l: Dictionary in _lots:
-		var at: Vector2 = place.call(l.at)
-		if not inner.has_point(at): continue
-		var rows := _rows(l.names)
-		var wide := 0.
-		for r in rows: wide = maxf(wide, Kit.bold.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x)
-		var size := Vector2(wide, tall * rows.size())
-		at = at.clamp(inner.position + size * .5, inner.end - size * .5)
-		var box := Rect2(at - size * .5, size)
-		for step: float in [0., 1., -1., 2., -2., 3., -3., 4., -4.]: # beside what already stands there
-			box.position = at - size * .5 + Vector2(0, step * tall * .8)
-			if not taken.any(func(t: Rect2) -> bool: return t.intersects(box)): break
-		taken.append(box)
-		for i in rows.size(): Kit.text(on, Kit.bold, Vector2(box.get_center().x, box.position.y + tall * (i + .85)), rows[i], tall, Color("eaf5ff"), Kit.CENTER, int(4 * k))
+	var lots := _lots.duplicate(); lots.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.men > b.men)
+	written.clear()
+	for l: Dictionary in lots:
+		var mid: Vector2 = place.call(l.at)
+		if not inner.has_point(mid): continue
+		for rows: PackedStringArray in _texts(l):
+			var wide := 0.
+			for r in rows: wide = maxf(wide, Kit.bold.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x)
+			var box := _free(mid, Vector2(wide, tall * rows.size()), inner, tall, taken)
+			if box.size == Vector2.ZERO: continue
+			taken.append(box); written.append(box)
+			for i in rows.size(): Kit.text(on, Kit.bold, Vector2(box.get_center().x, box.position.y + tall * (i + .85)), rows[i], tall, Color("eaf5ff"), Kit.CENTER, int(4 * k))
+			break
+
+
+## The nearest free place for a text around a point; no size: there is none.
+static func _free(mid: Vector2, size: Vector2, inner: Rect2, tall: float, taken: Array) -> Rect2:
+	for ring in 5:
+		for i in (1 if ring == 0 else 8):
+			var way := Vector2.UP.rotated(i * PI / 4.) * ring * tall * .9
+			var at := (mid + way * Vector2(1.6, 1.)).clamp(inner.position + size * .5, inner.end - size * .5)
+			var box := Rect2(at - size * .5, size)
+			if not taken.any(func(t: Rect2) -> bool: return t.intersects(box)): return box
+	return Rect2()

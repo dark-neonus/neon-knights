@@ -30,7 +30,7 @@ func _ready() -> void:
 			var units := {}
 			for k in 18: if k != 12 and k != 16: units[k] = {"id": UnitGroups.id(k), "name": preload("res://ui/pages/menu.gd").UNITS[race][k]}
 			host.open(units,
-				[{"name": "Base", "owner": 0}, {"name": "A", "owner": 0}, {"name": "B", "owner": -1}, {"name": "C", "owner": 1}], 5., race)
+				[{"name": "Base", "owner": 0, "at": Vector2(90, 300)}, {"name": "Flag A", "owner": 0, "at": Vector2(100, 310)}, {"name": "Flag B", "owner": -1, "at": Vector2(256, 200)}, {"name": "Flag C", "owner": 1, "at": Vector2(400, 300)}], 5., race, {"world": 512., "fell": Vector2(260, 260)})
 			host.chosen.connect(func(u: String, p: int) -> void: print("chosen ", u, " ", p))
 		&"Results":
 			host.open({"won": mode != "lost", "reason": "The enemy has no reinforcements left", "score": Vector2(500, 372), "kills": 23, "deaths": 4, "time": 754., "race": race})

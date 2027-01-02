@@ -34,6 +34,10 @@ pub struct Saved {
 }
 
 impl Saved {
+    pub fn tick(&self) -> u32 {
+        self.tick
+    }
+
     /// Where the flags stand.
     pub fn flags(&self) -> Vec<(f32, f32)> {
         self.game.iter().flat_map(|m| &m.flags).map(|f| f.pos).collect()

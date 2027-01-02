@@ -36,7 +36,7 @@ const KEYS := [
 	["The hero's arms", [["1  2  4  5", "Sword, bow, hammer, fireball"], ["Wheel", "Next arm"], ["Hold Q", "Spell wheel in slow time: click a spell to cast"], ["Z X V B G T H N", "Spells by letter"], ["6 7 8 9", "Orders: follow, hold, charge, volley (look at the enemy's king: all bows at him)"]]],
 	["Sieges", [["F", "Raise a ladder at an enemy wall"], ["E", "Climb it, let go, or push it off your own wall"], ["E", "Up a watchtower, and down again"], ["E", "Operate or leave a siege engine"], ["Left button", "At an engine: hold for range, release to shoot"]]],
 	["Beasts", [["E", "Get on; go between reins, lookout and basket"], ["C", "Take or let go the reins; then E steps off"], ["W  S", "A step faster or slower: back, halt, walk, fast"], ["A  D", "Turn it; the mouse only looks and aims"], ["Left button", "At the reins: swing its head, or rush a wall close ahead"], ["F", "At the reins: great stomp"]]],
-	["The game", [["M", "Large map, and back"], ["F1", "This page"], ["F3", "Show or hide frames per second"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
+	["The game", [["M", "Large map, and back"], ["F1", "This page"], ["F2", "Report a bug: picture, words, and the last seconds"], ["F3", "Show or hide frames per second"], ["F5  F9", "Save, load the newest save"], ["Esc", "Pause"]]],
 ]
 # What differs between the three skins apart from the pictures in skins/<race>/.
 # ink: text on paper, bark or bone; light: text on the dark main material; health: [dark, bright] of the filling.
