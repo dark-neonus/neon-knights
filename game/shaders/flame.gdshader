@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 #include "fire.gdshaderinc"
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float fade = 1.0;
+instance uniform vec4 tint = vec4(0.0); // another colour of fire, and how much of it
 varying flat float who;
 varying vec3 out_way;
 
@@ -19,6 +20,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 f = tongue(vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y), who, TIME);
+	f.rgb = mix(f.rgb, tint.rgb * tint.rgb * (0.55 + 0.55 * f.g) + 0.30 * smoothstep(0.9, 1.7, f.g), tint.a);
 	float z = textureLod(depth_map, SCREEN_UV, 0.0).r;
 	vec4 q = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
 	ALBEDO = through_fog(f.rgb, normalize(out_way), length(q.xyz / q.w), z <= 0.0, CAMERA_POSITION_WORLD.y);

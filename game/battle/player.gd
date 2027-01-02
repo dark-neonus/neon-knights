@@ -200,11 +200,7 @@ func _resting(room: float) -> Vector3:
 		var off := Vector3(to.x - beasts[i + 2], 0, to.z - beasts[i + 4])
 		if off.length() < 10.0 and beasts[i + 6] < 12: to += off.normalized() * (10.0 - off.length())
 	to.y = minf(to.y, _from.y + maxf(room - .5 - EYE, 0.0))
-	var hit := sim.strikes(_from, to)
-	if hit <= 1.0: to = _from.lerp(to, maxf(hit - .15, 0.0))
-	for i in range(1, 9): # a slope or a bank of earth
-		var p := _from.lerp(to, i / 8.0)
-		if sim.height(p.x, p.z) > p.y - .6: to = _from.lerp(to, (i - 1) / 8.0); break
+	to = _from.lerp(to, sim.camera_room(_from, to))
 	to.y = maxf(to.y, sim.floor(to.x, to.y, to.z) + 1.2)
 	return to
 

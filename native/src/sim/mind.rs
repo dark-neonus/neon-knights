@@ -284,7 +284,7 @@ impl Sim {
                 GUARD if !ours(&m.flags[q.goal]) && far > 60.0 || near[q.goal] == 0 && age > 25 * 30 => next = FREE,
                 GARRISON if home.is_none() || s.kind == HUNT => next = FREE,
                 SCOUT if s.kind == HUNT && !eyes.hordes.is_empty() || age > 150 * 30 || to.is_none_or(|t| off(t, b.at) < 45.0) => next = FREE,
-                FETCH if age > 200 * 30 || self.places.get(q.what as usize).is_none_or(|p| p.owner == team as i8) => next = FREE,
+                FETCH if age > 200 * 30 || self.places.get(q.what as usize).is_none_or(|p| p.gone || p.owner == team as i8) => next = FREE,
                 RESERVE => next = FREE,
                 GRAB if ours(&m.flags[q.goal]) && near[q.goal] == 0 || age > 150 * 30 || s.kind >= STAND => next = FREE,
                 _ => {}
@@ -427,7 +427,7 @@ impl Sim {
                 let far = |p: usize| off((self.places[p].pos[0], self.places[p].pos[2]), mid);
                 let best = (0..self.places.len()).filter(|p| {
                     let q = &self.places[*p];
-                    q.kind != places::RELIC && q.owner != team as i8 && !sent.contains(p) && eyes.near((q.pos[0], q.pos[2]), 90.0) < 10 && far(*p) < 1300.0
+                    q.kind != places::RELIC && !q.gone && q.owner != team as i8 && !sent.contains(p) && eyes.near((q.pos[0], q.pos[2]), 90.0) < 10 && far(*p) < 1300.0
                 }).min_by(|a, b| far(*a).total_cmp(&far(*b)));
                 let Some(p) = best else { break };
                 sent.push(p);

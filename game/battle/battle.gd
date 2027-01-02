@@ -94,7 +94,7 @@ func _ready() -> void:
 		sim.set_basket(team, PackedFloat32Array(libs[team].meta.units.get("%s-U11" % libs[team].letter, {}).get("basket", [])))
 	army.races = [options.race, options.enemy_race]; army.build(sim, libs); add_child(army)
 	player.sim = sim; player.hands.race = options.race; add_child(player)
-	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); torches.races = engines.races; add_child(lamps); add_child(torches); sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
+	sounds.races = [options.race, options.enemy_race]; add_child(sounds); add_child(effects); add_child(flames); add_child(blaze); blaze.build(sim); engines.sim = sim; engines.races = [options.race, options.enemy_race]; add_child(engines); torches.races = engines.races; add_child(lamps); add_child(torches); sites.races = [options.race, options.enemy_race]; sites.towers = world.wild.towers; sites.build(sim); add_child(sites); add_child(gates); gates.build(sim, [options.race, options.enemy_race]); sounds.ear = player.cam
 	if world is WorldView:
 		add_child(WeatherSound.new(world))
 		for n: Node3D in sites.tents: world.strikable(n)
@@ -375,6 +375,7 @@ const BOONS := ["A relic! More health for the rest of the battle", "A relic! Man
 func _taken(i: int, team: int) -> void:
 	var p: Dictionary = sim.sites()[i]
 	if p.kind == 3: hud.announce(BOONS[p.boon], 0); sounds.own("flag", -4.0); return
+	if p.gone: hud.order("A watchtower has fallen", 2); return
 	hud.order(("The %s is ours: %s" if team == 0 else "The enemy holds a %s: %s") % [PLACES[p.kind], (WORTH if team == 0 else LOSS)[p.kind]], team)
 	sounds.own("flag" if team == 0 else "horn", -10.0)
 
@@ -414,7 +415,7 @@ func _things(s: Dictionary, alive: bool) -> Array:
 		var m := sim.magic_state(); var up := m[4] > 0
 		if up: item[0].name = "Dash"; item[0].wait = m[6]
 		item.push_front({"name": "Fly", "ammo": -1, "active": false, "on": up, "key": Skills.WING_KEY[0] if up else "Space"})
-	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave", "Basket", "Lookout", "Take reins"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
+	elif alive and s.kind != Player.RIDER: item.push_front({"name": ["Ghost Horse", "Climb", "Push over", "Climb down", "Mount", "Step off", "Let go", "Operate", "Leave", "Basket", "Lookout", "Take reins", "Climb", "Climb down"][s.at_hand if not s.horse else 0], "ammo": -1, "active": s.at_hand > 0 and not s.horse, "on": s.horse, "key": "E"})
 	if alive and s.kind == Player.HERO: item.insert(1, {"name": "Wings", "pic": Skills.pic(Skills.WINGS), "ammo": -1, "active": false, "on": sim.magic_state()[4] > 0, "wait": sim.skill_waits()[Skills.order(Skills.WINGS)], "key": Skills.WING_KEY[0]})
 	if alive and s.summon >= 0.0: item.push_front({"name": "Summon %d/20" % s.summons, "ammo": -1, "active": s.summon <= 0.0, "wait": s.summon, "key": ""})
 	if alive and s.engine > 0: item[0].wait = s.loading
@@ -440,7 +441,7 @@ func _hud() -> void:
 		"items": item, "score": _match.score, "limit": _match.limit, "pool": _match.pool, "alive": _match.alive, "time": _match.time if _match.taken < 0 else _match.taken_at, "few": _match.few, "taken": _match.taken, "both": _match.both, "flags": flags, "yaw": player.yaw, "pos": Vector2(pos.x, pos.z),
 		"beast": s.get("beast", 0.0) if alive else 0.0, "blocking": alive and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not s.ranged}
 	if alive: now.merge({"at": s.pos, "air": s.air > 0.05})
-	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0, "cannot": s.frozen or s.engine > 0 or s.beast > 0.0})
+	if alive and s.kind == Player.HERO: var m := sim.magic_state(); now.merge({"mana": m[0], "mana_most": m[1], "flying": m[4] > 0, "waits": sim.skill_waits(), "haste": s.haste and s.vel.length() > 1.0, "cannot": s.frozen or s.engine > 0})
 	hud.update(now)
 
 ## What the commanders decide, see mind.rs. Of the enemy one learns only what one can see.
@@ -533,7 +534,7 @@ func _events(e: PackedFloat32Array) -> void:
 			PLACE: _taken(int(a), int(b)); continue
 			CHAMPION:
 				var whose := "The enemy's" if b > 0 else "Our"
-				hud.announce("%s %s %s" % [whose, libs[int(b)].name_of(HERO), ["takes the field", "has fallen", "is back"][int(a)]], int(b) if a != 1 else 1 - int(b)); sounds.own("horn", -8.0)
+				hud.announce("%s %s %s" % [whose, libs[int(b)].name_of(HERO), ["has joined the battle", "has fallen", "is back"][int(a)]], int(b) if a != 1 else 1 - int(b)); sounds.own("horn", -8.0)
 				if b > 0 and int(a) != 1: sounds.hero()
 				continue
 			ORDER: _order(int(a) % 100, int(a) / 100, int(b)); continue

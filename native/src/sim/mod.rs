@@ -54,6 +54,7 @@ pub use men::crew;
 mod people;
 pub use people::civil;
 mod player;
+pub mod perch;
 pub mod places;
 mod rules;
 mod save;
@@ -1432,11 +1433,12 @@ impl Sim {
         self.step_magic();
         self.step_summons();
         // Whoever takes a basket has it to himself at once.
-        if let Some(u) = self.units.get(self.player.id as usize).filter(|u| u.mount != 0 && u.rung.abs() >= 2.0) {
+        if let Some(u) = self.units.get(self.player.id as usize).filter(|u| u.beast().is_some() && u.rung.abs() >= 2.0) {
             self.man_baskets(u.mount - 1);
         }
         if self.tick % 60 == 1 {
             self.man_beasts();
+            self.man_towers();
         }
         self.probe.lap(probe::SIEGE);
         self.step_beasts(&terrain);

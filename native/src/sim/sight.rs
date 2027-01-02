@@ -317,7 +317,9 @@ impl Sim {
             return false;
         }
         let real = def.ranged && !self.solid.is_empty();
-        if !clear(terrain, &u.pos, &t.pos, def, kind, &self.shut[u.team as usize], real) {
+        // From a tower he shoots over the rail.
+        let from = if def.ranged { self.brink(u, t) } else { u.pos };
+        if !clear(terrain, &from, &t.pos, def, kind, &self.shut[u.team as usize], real) {
             return false;
         }
         let built = |p: &[f32; 3]| terrain.works.castles.iter().any(|c| (c.centre.0 - p[0]).abs().max((c.centre.1 - p[2]).abs()) < c.half + 20.0);
@@ -335,8 +337,58 @@ impl Sim {
     /// Where an arrow leaves the bow. Who shoots down from a wall leans out over the battlement.
     pub(super) fn bow(&self, u: &Unit, t: &Unit, def: &UnitDef) -> [f32; 3] {
         let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
+        if u.perch().is_some() {
+            let p = self.brink(u, t);
+            return [p[0], p[1] + 0.83 * def.tall, p[2]];
+        }
         let lean = if u.deck != NONE && t.pos[1] < u.pos[1] - 2.0 { 1.3 / dx.hypot(dz).max(1.3) } else { 0.0 };
         [u.pos[0] + dx * lean, u.pos[1] + 0.83 * def.tall, u.pos[2] + dz * lean]
+    }
+
+    /// How far a camera can go from `from` towards `to` with room around it, 0 to 1: land, caves, towers and buildings stop it.
+    pub fn camera_room(&self, from: [f32; 3], to: [f32; 3]) -> f32 {
+        const WIDE: f32 = 0.45;
+        let d = [0, 1, 2].map(|a| to[a] - from[a]);
+        let far = dist2(&from, &to).sqrt().max(0.01);
+        let flat = d[0].hypot(d[2]).max(0.01);
+        let side = [d[2] / flat * WIDE, -d[0] / flat * WIDE];
+        let mut free = 1.0f32;
+        // Buildings: a ray in the middle and four around it.
+        if !self.solid.is_empty() {
+            for (s, up) in [(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, WIDE), (0.0, -WIDE)] {
+                let end = [to[0] + side[0] * s, to[1] + up, to[2] + side[1] * s];
+                if let Some(k) = self.solid.crossing(from, end) {
+                    free = free.min(k - 0.3 / far);
+                }
+            }
+        }
+        let t = &self.terrain;
+        let n = (far / 0.2).ceil() as u32;
+        for i in 1..=n {
+            let k = i as f32 / n as f32;
+            if k >= free {
+                break;
+            }
+            let p = [0, 1, 2].map(|a| from[a] + d[a] * k);
+            let w = WIDE.min(0.08 + 0.15 * far * k); // close to him it is narrow: he may stand at a wall
+            let shut = [(0.0, 0.0), (w, 0.0), (-w, 0.0), (0.0, w), (0.0, -w)].iter().any(|(x, z)| t.height(p[0] + x, p[2] + z) > p[1] - w || t.rock(p[0] + x, p[2] + z, p[1] - w, 2.0 * w));
+            if shut {
+                free = (i - 1) as f32 / n as f32;
+                break;
+            }
+        }
+        free.clamp(0.0, 1.0)
+    }
+
+    /// Where a man on a watchtower stands to shoot at somebody below: at the rail on that side. Everybody else, where he is.
+    fn brink(&self, u: &Unit, t: &Unit) -> [f32; 3] {
+        let Some(w) = u.perch().filter(|_| t.mount != u.mount).and_then(|k| self.terrain.wild.towers.get(k)) else { return u.pos };
+        let (x, z) = (u.pos[0] - w.at.0, u.pos[2] - w.at.1);
+        let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
+        let rail = crate::land::world::TOWER + 0.6;
+        let to = |p: f32, d: f32| if d.abs() < 0.01 { f32::MAX } else { ((rail * d.signum() - p) / d).max(0.0) };
+        let k = to(x, dx).min(to(z, dz)).min(0.9);
+        [u.pos[0] + dx * k, u.pos[1], u.pos[2] + dz * k]
     }
 
     /// Height on the body with an open way for the shot. A great beast may be hit wherever it shows.

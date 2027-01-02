@@ -5,6 +5,9 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 ## Unreleased
 
 ### Added
+- Watchtowers are slim and very tall, a little higher than the towers of a castle, and there are more of them on large maps. One key (E) takes you up or down. Four men of each side and both heroes find room on top: archers and mages of the side that holds it climb up and shoot, swordsmen climb after them. While an enemy is up there the tower cannot be taken. It shows a wide piece of the map to whoever holds it or stands on it, and it can be broken by blows, spells, giants and war engines; then it falls with all who are on it. Riders, giants and the largest men stay below.
+- Four lanterns and two torches on every watchtower burn in the colour of the people that holds it, gold for humans, pale blue for elves, green for the Necropolis, and are dark while nobody does.
+- From anywhere on a giant a hero can fly off (Y), leap, charge, grow or cast any other spell, without climbing down first.
 - A soft dark spot under every soldier, rider and giant close by, so that they stand on the ground also under grey skies.
 - Earth and moss at the foot of castle walls, small stones and ferns round the boulders, and a little dust in the air on dry, clear days.
 - New map Old Forest: a wood of twelve thousand trees with clearings, ruins and winding paths. Bows do little there, sight is short, and ambushes work.
@@ -82,6 +85,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
+- Flying, the view from behind no longer goes into rock, cave walls, towers or roofs.
 - Errors in the log when a killer was already gone, and when a weapon or spell waited longer than usual; its shade was missing then.
 - The war elephant has its wrinkled skin and worn armour again; it had lost them when it got its baskets.
 - The stones of the magic gates are weathered rock with moss instead of plain grey.

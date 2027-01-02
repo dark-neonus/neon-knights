@@ -11,10 +11,13 @@ pub const CAVE: f32 = 7.0;
 const TRACK: f32 = 4.5;
 /// Height of a cave's vault over its floor.
 pub const VAULT: f32 = 7.5;
-/// Lone watchtowers: half width, height of the wall walk, strength.
-pub const TOWER: f32 = 10.0;
-pub const TOWER_TOP: f32 = 10.0;
-const TOWER_HP: i32 = 9000;
+/// Lone watchtowers: half width, height of the platform, strength. With their roof they end a little over the wall towers of a castle.
+pub const TOWER: f32 = 2.0;
+pub const TOWER_TOP: f32 = 44.0;
+const TOWER_HP: i32 = 3000;
+/// Their roof: half its width at the eaves, and its height.
+const EAVE: f32 = 3.6;
+const ROOF: f32 = 4.2;
 
 /// Runs along x between two banks; whole cells.
 #[derive(Clone)]
@@ -59,7 +62,7 @@ impl Cave {
     }
 }
 
-/// Square, without a roof: a stair winds up inside around a thin inner tower to the walk on the walls. The door faces +z before its quarter turns.
+/// One cell of stone, very tall, with a platform on top and a ladder on the side of +z before its quarter turns. See sim/perch.rs.
 #[derive(Clone)]
 pub struct Tower {
     pub at: (f32, f32),
@@ -70,28 +73,10 @@ pub struct Tower {
 }
 
 impl Tower {
-    fn local(&self, x: f32, z: f32) -> (f32, f32) {
-        let (dx, dz) = (x - self.at.0, z - self.at.1);
-        [(dx, dz), (-dz, dx), (-dx, -dz), (dz, -dx)][self.yaw as usize % 4]
-    }
-
-    /// Height over its foot at a place inside.
+    /// Height over its foot.
     fn rise(&self, x: f32, z: f32) -> f32 {
-        let (x, z) = self.local(x, z);
-        let m = x.abs().max(z.abs());
-        if self.fallen {
-            return 1.8 * (1.0 - m / TOWER).max(0.0);
-        }
-        if x.abs() <= 2.0 && z >= 2.0 {
-            0.0
-        } else if m < 2.0 {
-            TOWER_TOP + 14.0
-        } else if m > 6.0 {
-            TOWER_TOP
-        } else {
-            let a = x.atan2(z).to_degrees().rem_euclid(360.0);
-            TOWER_TOP * ((a - 45.0) / 205.0).clamp(0.0, 1.0)
-        }
+        let m = (x - self.at.0).abs().max((z - self.at.1).abs());
+        if self.fallen { 1.2 * (1.0 - m / (TOWER + 0.5)).max(0.0) } else { TOWER_TOP }
     }
 
     pub fn holds(&self, x: f32, z: f32) -> bool {
@@ -100,6 +85,11 @@ impl Tower {
 
     pub fn strength(&self) -> f32 {
         (self.hp.load(Relaxed) as f32 / TOWER_HP as f32).max(0.0)
+    }
+
+    /// Takes strength from it. True if it must fall now.
+    pub fn strike(&self, damage: f32) -> bool {
+        !self.fallen && self.hp.fetch_sub(damage as i32, Relaxed) <= damage as i32
     }
 }
 
@@ -202,8 +192,16 @@ impl Terrain {
         if hill > low + 7.0 && y > (hill - 3.0).max(low + VAULT - 1.5) { hill } else { low }
     }
 
-    /// Is something from `y` to `y + tall` inside the rock over a cave's vault?
+    /// Is something from `y` to `y + tall` inside the rock over a cave's vault, or in the roof of a watchtower?
     pub fn rock(&self, x: f32, z: f32, y: f32, tall: f32) -> bool {
+        // The roof as `_roof` in wild_view.gd draws it.
+        if self.wild.towers.iter().any(|t| {
+            let m = (x - t.at.0).abs().max((z - t.at.1).abs());
+            let low = t.y + TOWER_TOP + 3.9;
+            !t.fallen && m < EAVE && y + tall > low && y < low + 0.2 + ROOF * (1.0 - m / EAVE)
+        }) {
+            return true;
+        }
         self.wild.caves.iter().any(|v| {
             let (a, d) = v.near(x, z);
             if a.abs() >= v.reach || d >= CAVE {
@@ -335,40 +333,45 @@ impl Terrain {
             return if d < TRACK && a.abs() < v.reach { Some((false, 0)) } else if a.abs() < v.reach { Some((true, 7)) } else { None };
         }
         let t = &w.towers[k - w.caves.len()];
-        let (lx, lz) = t.local(x, z);
-        let m = lx.abs().max(lz.abs());
-        if t.fallen {
-            return Some((false, 0));
-        }
-        if m < 2.0 {
-            return Some((true, 7));
-        }
-        // High ground next to low ground: open for those who come over the stairs, see `open_to`.
-        let high = m > 6.0 && !(lx.abs() < 2.0 && lz > 0.0) || lx < -2.0 && lz > 2.0;
-        Some((high, 6))
+        Some(if t.fallen { (false, 0) } else { (true, 7) })
     }
 
     /// A blast hits a lone watchtower. True if one must fall now: then call `fell` on the simulation's own land.
-    pub fn strike_tower(&self, at: &[f32; 3], radius: f32, damage: f32, friends: impl Fn(&Tower) -> bool) -> bool {
+    pub fn strike_tower(&self, at: &[f32; 3], radius: f32, damage: f32, friends: impl Fn(usize) -> bool) -> bool {
         let mut down = false;
-        for t in &self.wild.towers {
+        for (k, t) in self.wild.towers.iter().enumerate() {
             let far = ((at[0] - t.at.0).abs() - TOWER).max(0.0).hypot(((at[2] - t.at.1).abs() - TOWER).max(0.0));
-            if !t.fallen && far < radius * 0.5 + 1.0 && at[1] < t.y + TOWER_TOP + 16.0 && !friends(t) {
-                down |= t.hp.fetch_sub(damage as i32, Relaxed) <= damage as i32;
+            if !t.fallen && far < radius * 0.5 + 1.0 && at[1] < t.y + TOWER_TOP + 3.0 && !friends(k) {
+                down |= t.strike(damage);
             }
         }
         down
     }
 
     /// Towers without strength become heaps of stone.
-    pub fn fell(&mut self) {
+    pub fn fell(&mut self) -> bool {
         let mut fell = vec![];
         for t in self.wild.towers.iter_mut().filter(|t| !t.fallen && t.hp.load(Relaxed) <= 0) {
             t.fallen = true;
             fell.push(t.at);
         }
-        for (x, z) in fell {
+        for (x, z) in &fell {
             self.rebuild_within([x - TOWER, x + TOWER], [z - TOWER, z + TOWER]);
+        }
+        !fell.is_empty()
+    }
+
+    /// More towers on land that is ready, in the cells at these places.
+    pub fn add_towers(&mut self, at: &[(f32, f32, u32)]) {
+        let snap = |v: f32| (v / CELL).floor() * CELL + 2.0;
+        for (x, z, yaw) in at {
+            let at = (snap(*x), snap(*z));
+            let y = self.height(at.0, at.1);
+            self.wild.towers.push(Tower { at, y, yaw: *yaw, hp: Arc::new(AtomicI32::new(TOWER_HP)), fallen: false });
+        }
+        self.settle_wild();
+        for (x, z, _) in at {
+            self.rebuild_within([x - CELL, x + CELL], [z - CELL, z + CELL]);
         }
     }
 
@@ -492,7 +495,7 @@ impl Terrain {
         let w = self.n + 1;
         for i in 0..self.h.len() {
             let d = ((i % w) as f32 * CELL - at.0).hypot((i / w) as f32 * CELL - at.1);
-            let k = 1.0 - step(18.0, 44.0, d);
+            let k = 1.0 - step(12.0, 34.0, d);
             if k > 0.0 {
                 self.h[i] += (y - self.h[i]) * k;
             }
@@ -683,11 +686,8 @@ mod tests {
                 assert!((p[0] - ends.1).hypot(p[2] - z) < 4.5 && top > 1.5 && !t.wading((b.x.0 + b.x.1) / 2.0, z), "{id}: bridge {:?} not crossed, {p:?}", b.x);
             }
             for k in &t.wild.towers {
-                let door = [(0.0, 16.0), (16.0, 0.0), (0.0, -16.0), (-16.0, 0.0)][k.yaw as usize % 4];
-                let from = (k.at.0 + door.0, k.at.1 + door.1);
-                let back = (k.at.0 - door.0 / 2.0, k.at.1 - door.1 / 2.0); // on the wall opposite the door
-                let (_, top) = go(t, &t.flow_field(back, 600.0), 0, from, 900);
-                assert!(top > k.y + TOWER_TOP - 0.1, "{id}: nobody gets up the tower, only {}", top - k.y);
+                assert!(t.is_blocked(k.at.0, k.at.1) && t.height(k.at.0, k.at.1) == k.y + TOWER_TOP, "{id}: no tower at {:?}", k.at);
+                assert!([(6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)].iter().all(|d| !t.is_blocked(k.at.0 + d.0, k.at.1 + d.1)), "{id}: no way to its foot");
             }
         }
     }
@@ -734,10 +734,10 @@ mod tests {
     fn towers_fall() {
         let mut t = Map::load("L01", 7).terrain;
         let k = t.wild.towers[0].clone();
-        let at = [k.at.0, k.y + 3.0, k.at.1 + 9.0];
+        let at = [k.at.0, k.y + 3.0, k.at.1 + 2.0];
         assert!(!t.strike_tower(&at, 4.0, 1e5, |_| true), "friends inside");
-        assert!(!t.strike_tower(&at, 4.0, 5000.0, |_| false) && t.strike_tower(&at, 4.0, 5000.0, |_| false));
+        assert!(!t.strike_tower(&at, 4.0, 2000.0, |_| false) && t.strike_tower(&at, 4.0, 2000.0, |_| false));
         t.fell();
-        assert!(t.height(k.at.0 + 8.0, k.at.1) < k.y + 2.0 && !t.is_blocked(k.at.0, k.at.1));
+        assert!(t.height(k.at.0, k.at.1) < k.y + 2.0 && !t.is_blocked(k.at.0, k.at.1));
     }
 }

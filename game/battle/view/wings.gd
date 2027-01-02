@@ -32,6 +32,7 @@ var _beat := 0.
 var _bank := 0.
 var _tilt := 0.
 var _far := 0.
+var _room := 1. # share of the way back that the eyes have before something solid
 var _race := "human"
 
 
@@ -99,8 +100,10 @@ func ride(p: Node3D, dt: float) -> void:
 	if not own:
 		wings.position = Vector3(0, 2.0 - 1.2 * absf(sin(_tilt)), -.28); var m: ShaderMaterial = wings.material_override; m.set_shader_parameter("beat", .12 if dash > 0 else sin(_beat) * .55 + .18); m.set_shader_parameter("fold", 1. if dash > 0 else 0.)
 	var look := Vector3(sin(p.yaw) * cos(p.pitch), sin(p.pitch), cos(p.yaw) * cos(p.pitch)); var mid := at + Vector3(0, 2.4, 0); var want := mid - look * 7.2 * _far + Vector3(0, .9 * _far, 0)
-	var hit: float = p.sim.strikes(mid, want) # nothing between the eyes and him
-	want = mid.lerp(want, clampf(hit - .06, .05, 1.)); want.y = maxf(want.y, p.sim.height(want.x, want.z) + .5); p.cam.position = p.cam.position.lerp(want, _far) if not on else want if _far >= 1 else p.cam.position.lerp(want, _far)
+	var hit: float = p.sim.camera_room(mid, want) # never inside rock or walls: in at once, out again slowly
+	_room = hit if hit < _room else lerpf(_room, hit, 1. - exp(-5. * dt)); want = mid.lerp(want, _room)
+	if on and _room * 7.2 * _far < 1.5 and _far >= 1.: visible = false # so close that the eyes are in his body
+	p.cam.position = p.cam.position.lerp(want, _far) if not on else want if _far >= 1 else p.cam.position.lerp(want, _far)
 	if dash > 0: p.cam.fov = lerpf(p.cam.fov, p.fov * 1.22, 1 - exp(-10 * dt))
 	if dash > 0 or randf() < .12:
 		var hue: Color = [Color(1, .85, .5), Color(.6, 1, .35), Color(.8, .1, .2)][["human", "elf", "necropolis"].find(_race)]; var tail := at + Vector3(0, 1.6, 0) + fx._any(1.6)

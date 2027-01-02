@@ -8,6 +8,7 @@ mod more;
 pub mod forest;
 pub mod woods;
 use wild::{Climber, Fin, Wild};
+pub use wild::{TOWER, TOWER_TOP, Tower};
 
 pub const CELL: f32 = 4.0;
 pub const WATER: f32 = 0.0;

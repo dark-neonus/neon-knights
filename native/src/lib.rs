@@ -82,7 +82,7 @@ impl BattleSim {
     fn sites(&self) -> Array<VarDictionary> {
         let s = self.sim.as_ref().expect("setup first");
         s.places.iter().map(|p| vdict! {
-            "kind" => p.kind as i32, "pos" => Vector3::from_array(p.pos), "radius" => p.radius, "owner" => p.owner as i32, "progress" => p.progress, "boon" => p.boon as i32,
+            "kind" => p.kind as i32, "pos" => Vector3::from_array(p.pos), "radius" => p.radius, "owner" => p.owner as i32, "progress" => p.progress, "boon" => p.boon as i32, "gone" => p.gone, "top" => Vector2i::new(p.top[0] as i32, p.top[1] as i32),
         }).collect()
     }
 
@@ -274,6 +274,12 @@ impl BattleSim {
     #[func]
     fn strikes(&self, a: Vector3, b: Vector3) -> f32 {
         self.sim.as_ref().filter(|s| !s.solid.is_empty()).and_then(|s| s.solid.crossing(a.to_array(), b.to_array())).unwrap_or(2.0)
+    }
+
+    /// Share of the way from `a` to `b` that a camera can go without entering land, cave walls, towers or buildings.
+    #[func]
+    fn camera_room(&self, a: Vector3, b: Vector3) -> f32 {
+        self.sim.as_ref().map_or(1.0, |s| s.camera_room(a.to_array(), b.to_array()))
     }
 
     /// Places just above the heads of a team's living men, without the player and the beasts: for the marks. Only men around the player, at most `SLOTS`;
@@ -719,7 +725,7 @@ impl BattleSim {
         vdict! {
             "ember" => s.player.ember, "waits" => &waits, "summon" => if u.kind == sim::SUMMONER { (u.spell / sim::CALL_WAIT).clamp(0.0, 1.0) } else { -1.0 }, "summons" => if u.kind == sim::SUMMONER { s.summons_of(s.player.id as usize) as i32 } else { 0 }, "blows" => s.player.blows, "chain" => s.player.chain as i32, "item" => s.player.item as i32, "wait" => (u.cooldown / def.interval).clamp(0.0, 1.0), "alive" => true, "kills" => kills, "deaths" => deaths, "kind" => u.kind as i32, "hp" => u.hp, "hp_max" => def.hp,
             "pos" => Vector3::new(l(0), l(1), l(2)), "vel" => Vector2::new(u.vel[0], u.vel[1]), "air" => s.player.air, "yaw" => u.yaw,
-            "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "stomp" => s.stomp_wait(), "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => if u.mount != 0 { s.units[u.mount as usize - 1].hp / sim::DEFS[sim::BEAST as usize].hp } else { 0.0 },
+            "ready" => u.cooldown <= 0.0, "heading" => if u.kind == sim::RIDER || u.kind == sim::MOUNTED { u.yaw } else { s.player.input.yaw }, "ranged" => def.ranged, "horse" => s.player.horse, "scale" => def.scale, "frozen" => u.chill > 0.0, "haste" => s.hasty(u), "slowed" => u.slow > 0.0, "at_hand" => s.at_hand(u).0 as i32, "ladder" => s.at_hand(u).1, "reins" => s.player.reins, "perch" => if u.mount != 0 { u.rung.abs().min(1.0) } else { 0.0 }, "stomp" => s.stomp_wait(), "engine" => s.player.engine as i32, "loading" => (s.player.engine as usize).checked_sub(1).and_then(|k| s.engines.get(k)).map_or(0.0, |e| (e.wait / sim::engines::MAKES[e.kind as usize].reload).clamp(0.0, 1.0)), "beast" => u.beast().map_or(0.0, |b| s.units[b].hp / sim::DEFS[sim::BEAST as usize].hp), "tower" => u.perch().is_some(),
             "room" => s.solid.ceiling(u.pos[0], u.pos[2], u.pos[1] + 1.0, u.pos[1] + 5.0).map_or(9.0, |c| c - u.pos[1]), "healing" => s.player.calm > sim::REST && u.hp < def.hp,
         }
     }

@@ -175,6 +175,7 @@ impl Sim {
                         self.tell(What::Wave, at, QUAKE, 0.5);
                         self.burst(at, QUAKE, def.damage, u.team, i, None);
                     }
+                    Act::Gate(k, harm) if k >= perch::AT_TOWER => self.hurt_tower(k - perch::AT_TOWER, harm / GATE_HARM * perch::CHIP),
                     Act::Gate(k, harm) => self.hurt_gate(k, harm),
                     Act::Burnt => {
                         self.means = deeds::BURNING;
@@ -419,7 +420,7 @@ impl Sim {
         let mut want = [0.0f32; 2];
         let mut leap = false;
         let mut in_range = false;
-        let gate = if u.target == NONE && u.post == NONE { self.gate_near(&u, def.range.min(3.0)) } else { None };
+        let gate = if u.target == NONE && u.post == NONE { self.gate_near(&u, def.range.min(3.0)).or_else(|| if def.ranged || u.mount != 0 || self.places.iter().all(|p| p.top == [0; 2]) { None } else { self.hew(&u, def.range.min(3.0)).map(|k| perch::AT_TOWER + k) }) } else { None };
         if u.target != NONE {
             let t = self.units[u.target as usize];
             let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]);
@@ -472,7 +473,7 @@ impl Sim {
         } else if let Some(v) = duty.or(over) {
             want = v;
         } else if let Some(k) = gate {
-            let g = terrain.works.gates[k].pos;
+            let g = if k >= perch::AT_TOWER { let t = &terrain.wild.towers[k - perch::AT_TOWER]; [t.at.0, t.y, t.at.1] } else { terrain.works.gates[k].pos };
             in_range = true;
             u.yaw = turn(u.yaw, (g[0] - u.pos[0]).atan2(g[2] - u.pos[2]), 8.0 * DT);
             if !stunned && u.cooldown <= 0.0 && u.strike < 0.0 {
@@ -749,7 +750,11 @@ impl Sim {
             u.vel
         };
         let shut = &self.shut[u.team as usize];
-        let aboard = u.mount != 0 && self.carry(&mut u, [0.0; 2]);
+        // On a watchtower he goes for the enemy beside him, or to the rail over the one below.
+        let walk_up = if u.aloft() && !stunned && let Some(t) = self.units.get(u.target as usize) {
+            if t.mount == u.mount { u.vel } else { let (dx, dz) = (t.pos[0] - u.pos[0], t.pos[2] - u.pos[2]); let l = dx.hypot(dz).max(0.1); [dx / l * 1.5 + push[0] * 2.0, dz / l * 1.5 + push[1] * 2.0] }
+        } else { [push[0] * 2.0, push[1] * 2.0] };
+        let aboard = u.mount != 0 && self.carry(&mut u, walk_up);
         if !aboard {
             let from = u.pos;
             slide(&mut u, terrain, walk, leap, shut);
@@ -797,6 +802,10 @@ impl Sim {
             let near = !touch || o.up == (u.deck != NONE) || level_at(u.pos[1], u.kind, o.y, o.kind);
             // From above he shoots further.
             if !touch && d > (range / HIGH * (1.0 + ((u.pos[1] - o.y) * 0.015).clamp(0.0, HIGH - 1.0))).powi(2) {
+                return None;
+            }
+            // Blades reach only those on the same watchtower.
+            if touch && self.units[o.id as usize].mount.max(perch::PERCH) != u.mount.max(perch::PERCH) {
                 return None;
             }
             // Nobody on the ground runs after one who is up in the air.

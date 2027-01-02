@@ -6,7 +6,7 @@ var cards: Array[Node3D] = [] # spray, drawn with the smoke of the fires
 var facts := {}
 var _view: WorldView
 var _sim: BattleSim
-var _towers: Array = [] # [whole, rubble, lamp] nodes
+var _towers: Array = [] # [whole, rubble] nodes
 var _next := 0.0
 
 func build(view: WorldView, sim: BattleSim) -> void:
@@ -83,14 +83,14 @@ func _check(first: bool) -> void:
 	for i in _towers.size():
 		var t: Dictionary = _towers[i]
 		if now[i] > 0.0 or t.down: continue
-		t.down = true; t.whole.visible = false; t.rubble.visible = true; t.lamp.visible = false
+		t.down = true; t.whole.visible = false; t.rubble.visible = true
 		if not first: _dust(t.at)
 
 ## A tower falls: stones fly and dust rises.
 func _dust(at: Vector3) -> void:
 	for k in 2:
-		var p := CPUParticles3D.new(); p.one_shot = true; p.explosiveness = .9; p.position = at + Vector3(0, 5, 0)
-		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(9, 5, 9); p.direction = Vector3.UP; p.spread = 85
+		var p := CPUParticles3D.new(); p.one_shot = true; p.explosiveness = .9; p.position = at + Vector3(0, 20, 0)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; p.emission_box_extents = Vector3(3, 20, 3); p.direction = Vector3.UP; p.spread = 85
 		var m := StandardMaterial3D.new()
 		if k == 0:
 			var q := QuadMesh.new(); q.size = Vector2(8, 8); p.mesh = q; p.amount = 50; p.lifetime = 5; p.gravity = Vector3(0, -.3, 0); p.initial_velocity_min = 1; p.initial_velocity_max = 6; p.damping_min = 1; p.damping_max = 2
@@ -232,64 +232,111 @@ func _light(p: Vector3, c: Color, energy: float, reach: float) -> OmniLight3D:
 
 # --- Watchtowers ---
 
-func _tower(t: PackedFloat32Array, wall: Material, rock: Material) -> void:
-	var st := _begin(); var r := t[4]; var h := t[5]; var i := r - 4.0
-	# Four walls with a gap for the door.
-	_box(st, Vector3(-r, -2, -r), Vector3(r, h, -i)); _box(st, Vector3(-r, -2, -i), Vector3(-i, h, r)); _box(st, Vector3(i, -2, -i), Vector3(r, h, r))
-	_box(st, Vector3(-i, -2, i), Vector3(-2, h, r)); _box(st, Vector3(2, -2, i), Vector3(i, h, r))
-	for k in 9: # arch over the door
-		var x := lerpf(-2, 2, k / 9.0); var y := 4.6 + 1.5 * sqrt(1 - pow((x + .22) / 2.1, 2))
-		_box(st, Vector3(x, y, i + .4), Vector3(x + 4 / 9.0, 7.6, r + .35), .85, .8)
-	for s in [-1, 1]: # buttresses and a plinth
-		for e in [-1, 1]:
-			_box(st, Vector3(s * r - .9, -2, e * r - .9), Vector3(s * r + .9, h + 1.0, e * r + .9), .92)
-	# Battlements, broken here and there.
-	var k := 0
-	for s in 4:
-		var turn := Basis(Vector3.UP, s * PI / 2); var x := -r + 1.4
-		while x < r - 1.6:
-			k += 1
-			if not (s == 0 and absf(x + .8) < 2.8):
-				var up := 1.25 if (k * 7) % 11 else .35
-				var a := turn * Vector3(x, h, r - .9); var b := turn * Vector3(x + 1.5, h + up, r + .25)
-				_box(st, Vector3(minf(a.x, b.x), h, minf(a.z, b.z)), Vector3(maxf(a.x, b.x), h + up, maxf(a.z, b.z)), 1.0, .8)
-			x += 2.3
-	# The stair around the inner tower: 5 degrees a step, from 45 to 250.
-	var ring := func(deg: float, m: float, y: float) -> Vector3: var a := deg_to_rad(deg); var d := Vector2(sin(a), cos(a)); d *= m / maxf(absf(d.x), absf(d.y)); return Vector3(d.x, y, d.y)
-	for s in 41:
-		var a := 45.0 + s * 5; var y := h * (s + .6) / 41.0
-		var p := [ring.call(a, 2.0, y), ring.call(a, i, y), ring.call(a + 5, i, y), ring.call(a + 5, 2.0, y)]
-		var tone := _tone(.72, .75); _face(st, p[1], p[0], p[3], p[2], tone, tone)
-		_face(st, ring.call(a, 2.0, y - .4), ring.call(a, i, y - .4), p[1], p[0], _tone(.4, .6), _tone(.6, .7))
-	for s in 13: # landing up to the wall beside the door
-		var a := 250.0 + s * 7.5; if a > 340: break
-		_face(st, ring.call(a, i, h), ring.call(a, 2.0, h), ring.call(minf(a + 7.5, 341.6), 2.0, h), ring.call(minf(a + 7.5, 341.6), i, h), _tone(.75, .8), _tone(.75, .8))
-	_box(st, Vector3(-i, -1, 2), Vector3(-1.95, h, i), .7, .5)
-	_face(st, Vector3(2, .03, 2), Vector3(-2, .03, 2), Vector3(-2, .03, r), Vector3(2, .03, r), _tone(.5, .6), _tone(.7))
-	# The slender tower in the middle.
-	var top := h + 11.0
-	_box(st, Vector3(-2, 0, -2), Vector3(2, top, 2), .95, .4); _box(st, Vector3(-2.5, top, -2.5), Vector3(2.5, top + 1, 2.5), 1.0, .7)
-	for s in [-1, 1]:
-		for e in [-1, 1]: _box(st, Vector3(s * 2.1 - .35, top + 1, e * 2.1 - .35), Vector3(s * 2.1 + .35, top + 3.6, e * 2.1 + .35))
-	_box(st, Vector3(-2.7, top + 3.6, -2.7), Vector3(2.7, top + 4, 2.7), .8, .8)
-	for s in 4:
-		var turn := Basis(Vector3.UP, s * PI / 2); var c := Color(.13, .12, .14)
-		_tri(st, [turn * Vector3(3, top + 3.9, 3), turn * Vector3(-3, top + 3.9, 3), Vector3(0, top + 9.5, 0)], [c, c, c * 1.4])
+## A slim shaft of one cell, far higher than it is wide; a platform with a rail, a roof on four posts over it, the ladder on one side. See sim/perch.rs.
+func _tower(t: PackedFloat32Array, wall: Material, _rock: Material) -> void:
+	var st := _begin(); var r := t[4]; var h := t[5]; var out := 2.85; var post := .95
+	_box(st, Vector3(-r - .75, -4, -r - .75), Vector3(r + .75, 1.6, r + .75), .8) # plinth in two steps
+	_box(st, Vector3(-r - .35, 1.6, -r - .35), Vector3(r + .35, 3.4, r + .35), .88, .8)
+	var bands := 5 # the shaft narrows a little from band to band, with a course of stone between them
+	for k in bands:
+		var lo := lerpf(3.4, h - 3.2, float(k) / bands); var hi := lerpf(3.4, h - 3.2, float(k + 1) / bands); var w := r - .06 - .07 * k
+		_box(st, Vector3(-w, lo, -w), Vector3(w, hi, w), .92 + .05 * (k % 2), .82)
+		_box(st, Vector3(-w - .16, hi - .45, -w - .16), Vector3(w + .16, hi, w + .16), .78, .9)
+		for s in [-1, 1]: for e in [-1, 1]: # corner stones
+			_box(st, Vector3(s * w - .3, lo, e * w - .3), Vector3(s * w + .3, hi - .45, e * w + .3), 1.04, .85)
+	for k in 4: # slits for the light, one on each side and each higher than the last
+		var turn := Basis(Vector3.UP, k * PI / 2); var y := h * (.24 + .15 * k); var dark := Color(.05, .05, .06, .4); var z := r + .02
+		_face(st, turn * Vector3(.17, y, z), turn * Vector3(-.17, y, z), turn * Vector3(-.17, y + 1.7, z), turn * Vector3(.17, y + 1.7, z), dark, dark)
+	for k in 3: # the head spreads out to the platform
+		var w := lerpf(r - .2, out, (k + 1) / 3.0); _box(st, Vector3(-w, h - 3.2 + k * .95, -w), Vector3(w, h - 2.25 + k * .95, w), .8 + .06 * k, .7)
+	_box(st, Vector3(-out, h - .36, -out), Vector3(out, h, out), .8, .85)
+	for s in 4: # a low rail with gaps to shoot through, open where the ladder comes up
+		var turn := Basis(Vector3.UP, s * PI / 2)
+		var x := -out
+		while x < out - .1:
+			if not (s == 0 and absf(x + .47) < .9):
+				var a := turn * Vector3(x, h, out - .3); var b := turn * Vector3(x + .94, h + (1.05 if int(roundf((x + out) / .95)) % 2 == 0 else .55), out)
+				_box(st, Vector3(minf(a.x, b.x), h, minf(a.z, b.z)), Vector3(maxf(a.x, b.x), b.y, maxf(a.z, b.z)), 1.0, .85)
+			x += .95
 	st.index()
-	var at := Vector3(t[0], t[1], t[2]); var node := _put(st.commit(), wall, 1800); node.position = at; node.rotation.y = t[3] * PI / 2
-	for s in [-1, 1]:
-		var f := MeshInstance3D.new(); f.mesh = _view._kit.flame(); f.position = Vector3(3.2 * s, 2.6, r + .9); f.visibility_range_end = 400; node.add_child(f)
-		var g := MeshInstance3D.new(); g.mesh = _view._kit.torch(); g.position = Vector3(3.2 * s, .55, r + .9); g.visibility_range_end = 300; node.add_child(g)
-	var lamp := _light(at + Basis(Vector3.UP, node.rotation.y) * Vector3(0, 3.4, r + 1.6), Color(1, .56, .22), 3.0, 16)
+	var at := Vector3(t[0], t[1], t[2]); var node := _put(st.commit(), wall, 2600); node.position = at; node.rotation.y = t[3] * PI / 2
+	# Of wood: posts and roof, the ladder.
+	var wood := _begin(); wood.set_uv(Vector2.ZERO); var tone := Color(.25, .185, .125); var top := h + 4.0; var chance := RandomNumberGenerator.new(); chance.seed = 5
+	for k in 12: # planks on the platform
+		var x := lerpf(-out + .3, out - .3, k / 12.0); var x2 := lerpf(-out + .3, out - .3, (k + 1) / 12.0) - .02
+		_board(wood, Vector3(x, h + .05, out - .3), Vector3(x2, h + .05, out - .3), Vector3(x2, h + .05, -out + .3), Vector3(x, h + .05, -out + .3), tone * chance.randf_range(.8, 1.25), 1.0)
+	for s in [-1, 1]: for e in [-1, 1]: _beam(wood, Vector3(s * (out - .25), h, e * (out - .25)), Vector3(s * (out - .25), top, e * (out - .25)), .13, tone)
+	_roof(wood, out, top, tone)
+	for s in [-1, 1]: for k in 12: # poles of the ladder, in lengths that are bound together
+		var lo := (h + 1.0) * k / 12.0; var hi := (h + 1.0) * (k + 1) / 12.0 + .12; var off: float = .012 * (k % 2) * s
+		_beam(wood, Vector3(s * .42 + off, lo, r + .95), Vector3(s * .42 + off, hi, r + .95), .055, tone * chance.randf_range(.95, 1.25))
+		_beam(wood, Vector3(s * .42, hi - .22, r + .95), Vector3(s * .42, hi - .04, r + .95), .078, Color(.30, .26, .18))
+	var y := .5
+	while y < h + .6:
+		var tilt := chance.randf_range(-.025, .025); _beam(wood, Vector3(-.50, y - tilt, r + .99), Vector3(.50, y + tilt, r + .99), .032, tone * chance.randf_range(.9, 1.35))
+		for s in [-1, 1]: _beam(wood, Vector3(s * .42, y + tilt * s - .05, r + .965), Vector3(s * .42, y + tilt * s + .05, r + .965), .066, Color(.30, .26, .18)) # rope
+		y += .55
+	for k in 6: for s in [-1, 1]: var q := h * (k + .5) / 6.0; _beam(wood, Vector3(s * .42, q, r - .4), Vector3(s * .42, q, r + .95), .06, tone)
+	wood.index()
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/timber.gdshader")
+	var frame := MeshInstance3D.new(); frame.mesh = wood.commit(); frame.material_override = m; frame.visibility_range_end = 2600; node.add_child(frame)
 	# What stays when it falls.
 	var heap := _begin(); var rng := RandomNumberGenerator.new(); rng.seed = 8
-	for s in 26:
-		var a := rng.randf() * TAU; var d := rng.randf_range(1, r + 1); var q := Vector3(sin(a) * d, 0, cos(a) * d); var w := rng.randf_range(.5, 1.5)
-		var low := 1.8 * maxf(1 - maxf(absf(q.x), absf(q.z)) / r, 0)
-		_box(heap, q + Vector3(-w, -1, -w * .8), q + Vector3(w, low + rng.randf_range(.0, .35), w * .8), .8, .5)
+	for s in 34:
+		var a := rng.randf() * TAU; var d := rng.randf_range(0, r + 3.5); var q := Vector3(sin(a) * d, 0, cos(a) * d); var w := rng.randf_range(.35, 1.0)
+		var low := 1.3 * maxf(1 - d / (r + 2.5), 0)
+		_box(heap, q + Vector3(-w, -1, -w * .8), q + Vector3(w, low + rng.randf_range(.1, .4), w * .8), .8, .5)
 	heap.index()
 	var rubble := _put(heap.commit(), wall, 700); rubble.position = at; rubble.visible = false
-	_towers.append({whole = node, rubble = rubble, lamp = lamp, at = at, down = false})
+	_towers.append({whole = node, rubble = rubble, at = at, down = false}) # its lights: SitesView
+
+## Four slopes of wooden shingles in rows that overlap, each of its own size and tone, mossy at the eaves; ridges, rafters and a knob on top.
+func _roof(st: SurfaceTool, out: float, top: float, tone: Color) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 21
+	var eave := out + .75; var high := 4.2; var rows := 13; var slope := Vector2(eave, high).normalized()
+	for s in 4:
+		var turn := Basis(Vector3.UP, s * PI / 2)
+		_beam(st, turn * Vector3(-out, top, out - .25), turn * Vector3(out, top, out - .25), .13, tone)
+		for e in [-1, 1]: # struts from the posts to the beam
+			_beam(st, turn * Vector3(e * (out - .3), top - 1.0, out - .25), turn * Vector3(e * (out - 1.2), top - .05, out - .25), .07, tone * .9)
+		for k in 5: # rafters, seen from below
+			var x := lerpf(-.8, .8, k / 4.0); _beam(st, turn * Vector3(x * eave, top - .12, eave - .1), turn * Vector3(x * .1, top + high - .35, .12), .06, tone * .8)
+		for k in 12: # boards on the rafters, seen from below
+			var a := k / 12.0; var b := (k + 1) / 12.0 - .006; var x := eave * (1.0 - a); var x2 := eave * (1.0 - b); var y := top - .06
+			_board(st, turn * Vector3(x, y + high * a, x), turn * Vector3(x2, y + high * b, x2), turn * Vector3(-x2, y + high * b, x2), turn * Vector3(-x, y + high * a, x), tone * rng.randf_range(.5, .8), 1.0)
+		for row in rows:
+			var a := float(row) / rows; var b := minf((row + 1.45) / rows, 1.0) # how far up this row begins and ends under the next
+			var half := eave * (1.0 - a); var n := maxi(int(ceilf(half * 2.0 / .52)), 1)
+			for k in n:
+				var x0 := -half + half * 2.0 * k / n; var x1 := -half + half * 2.0 * (k + 1) / n; var gap := .018
+				var drop := rng.randf_range(-.07, .05) / high # uneven lower ends
+				var lift := .07 + rng.randf_range(0., .035)
+				var old := rng.randf(); var c := Color(.20, .14, .095).lerp(Color(.15, .14, .13), old) * rng.randf_range(.72, 1.18)
+				c = c.lerp(Color(.10, .13, .055), clampf(rng.randf() - .55 - a * .7, 0., .45)); c.a = 1.0
+				var at := func(x: float, t: float, up: float) -> Vector3:
+					var lim := eave * (1.0 - t); return turn * Vector3(clampf(x, -lim, lim), top + high * t + up * slope.x, eave * (1.0 - t) + up * slope.y)
+				var p := [at.call(x0 + gap, a + drop, lift), at.call(x1 - gap, a + drop, lift), at.call(x1 - gap, b, .01), at.call(x0 + gap, b, .01)]
+				var low := [at.call(x0 + gap, a + drop, lift - .075), at.call(x1 - gap, a + drop, lift - .075)]
+				_board(st, p[1], p[0], p[3], p[2], c, .62)
+				_board(st, low[1], low[0], p[0], p[1], c * .5, 1.0) # its thick lower end
+				_tri(st, [p[0], low[0], p[3]], [c * .5, c * .45, c * .5]); _tri(st, [low[1], p[1], p[2]], [c * .45, c * .5, c * .5])
+		_beam(st, turn * Vector3(eave + .02, top + .02, eave + .02), Vector3(0, top + high + .08, 0), .085, tone * .75)
+	_beam(st, Vector3(0, top + high - .25, 0), Vector3(0, top + high + .45, 0), .16, tone * .7)
+
+## A beam between two places, square, half as thick as `w` says to each side.
+func _beam(st: SurfaceTool, a: Vector3, b: Vector3, w: float, c: Color) -> void:
+	var d := (b - a).normalized(); var u := d.cross(Vector3.RIGHT if absf(d.x) < .8 else Vector3.UP).normalized() * w; var v := d.cross(u)
+	var p := [u + v, v - u, -u - v, u - v]
+	for i in 4:
+		var s: Vector3 = p[i]; var e: Vector3 = p[(i + 1) % 4]; var k := c * (.85 + .15 * (i % 2))
+		_board(st, a + s, a + e, b + e, b + s, k, 1.0)
+	_board(st, b + p[0], b + p[1], b + p[2], b + p[3], c * 1.1, 1.0)
+
+## One side of a piece of wood, its grain from the first edge to the second. `far`: light at the second edge.
+func _board(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tone: Color, far: float) -> void:
+	var from := Vector2(fposmod(a.x * 7.13 + a.z * 3.71 + a.y * 1.9, 37.0), fposmod(a.y * 2.3 + a.x * 5.1, 41.0)); var wide := a.distance_to(b); var long := a.distance_to(d)
+	var n := (c - a).cross(b - a).normalized(); var uv := [from, from + Vector2(wide, 0), from + Vector2(wide, long), from + Vector2(0, long)]; var p := [a, b, c, d]
+	for i: int in [0, 1, 2, 0, 2, 3]: st.set_color(tone if i < 2 else tone * far); st.set_normal(n); st.set_uv(uv[i]); st.add_vertex(p[i])
 
 # --- Waterfalls ---
 

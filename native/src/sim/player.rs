@@ -105,7 +105,7 @@ impl Sim {
         self.player.input.horse = false;
         self.player.input.ladder = false;
         self.player.input.reins = false;
-        self.player.reins = u.mount != 0 && self.player.reins != input.reins;
+        self.player.reins = u.beast().is_some() && self.player.reins != input.reins;
         if input.reins && !self.player.reins {
             self.player.command = 0; // he lets go of it
         }
@@ -245,6 +245,14 @@ impl Sim {
                 (g[0] - u.pos[0]) * u.yaw.sin() + (g[2] - u.pos[2]) * u.yaw.cos() > 0.0
             });
             u.strike = -1.0;
+            // Else the foot of a watchtower, where he looks.
+            if gate.is_none() && u.mount == 0 && let Some(k) = self.tower_near(&u, crate::land::world::TOWER * 1.4 + def.range) {
+                let at = self.terrain.wild.towers[k].at;
+                let (dx, dz) = (at.0 - u.pos[0], at.1 - u.pos[2]);
+                if (dx * u.yaw.sin() + dz * u.yaw.cos()) > 0.7 * dx.hypot(dz) {
+                    gate = Some(perch::AT_TOWER + k);
+                }
+            }
         }
         let mut landing = 0.0;
         let mut ridden = vec![];
@@ -330,6 +338,9 @@ impl Sim {
         if u.deck != NONE && u.pos[1] - terrain.works.decks[u.deck as usize].height(u.pos[0], u.pos[2]) > 2.5 {
             u.deck = NONE; // higher up than any soldier gets
         }
+        if self.player.air <= 0.0 && !riding {
+            self.alight(&mut u);
+        }
         if horse {
             horse::bumped(&mut u, from, walk, if wades(&terrain, &from) { WADE } else { 1.0 });
         }
@@ -360,7 +371,9 @@ impl Sim {
                 self.hurt_engine(k, def.damage * self.player.blow() * GATE_HARM * 2.0);
             }
         }
-        if let Some(k) = gate {
+        if let Some(k) = gate.filter(|k| *k >= perch::AT_TOWER) {
+            self.hurt_tower(k - perch::AT_TOWER, def.damage * self.player.blow() * perch::CHIP);
+        } else if let Some(k) = gate {
             self.hurt_gate(k, def.damage * self.player.blow() * GATE_HARM * 2.0);
         }
         let (p, mult) = (self.player.power, self.player.mult);

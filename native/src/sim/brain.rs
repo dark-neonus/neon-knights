@@ -360,7 +360,7 @@ impl Sim {
                 _ if team == 1 && p.owner < 0 && self.player.id != NONE => 0.5,
                 _ => return None,
             };
-            (p.owner != team as i8).then_some((value, 100 + k, at(p)))
+            (p.owner != team as i8 && !p.gone).then_some((value, 100 + k, at(p)))
         }).chain(m.flags.iter().enumerate().filter(|(k, f)| *k != goal && f.owner != team as i8 && self.castle_of(f.pos).is_none()).map(|(k, f)| (1.8, k, f.pos)))
             .filter(|w| !out.contains(&w.1) && !b.shun.iter().any(|s| s.0 == w.1) && foes(&b, w.2) < 6.0 && eyes.near(w.2, 90.0) < 10 && off(w.2, mid) < 1300.0)
             .map(|w| (w.0 / (1.0 + off(w.2, mid) / 300.0), w.1, w.2)).collect();

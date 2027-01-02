@@ -313,7 +313,9 @@ impl Sim {
         let from = self.bow(u, t, def);
         let high = if u.deck != NONE || t.kind == BEAST { self.opening(u, t, def, u.kind) } else { None };
         let (dx, dz) = (t.pos[0] - from[0], t.pos[2] - from[2]);
-        let dist = dx.hypot(dz).max(1.0);
+        // Between a tower and its foot the way is mostly up or down.
+        let steep = if u.perch().is_some() || t.perch().is_some() { t.pos[1] - from[1] } else { 0.0 };
+        let dist = dx.hypot(dz).hypot(steep).max(1.0);
         let fire = u.kind == FIRE_MAGE;
         let speed = missile(u.kind);
         let time = dist / speed;

@@ -8,8 +8,10 @@ pub const RELIC: u8 = 3;
 /// Seconds a side must stay alone at a place to take it, and the player at a relic.
 pub const HOLD: f32 = 10.0;
 const FETCH: f32 = 3.0;
-/// How far a watchtower shows the enemy.
-pub const LOOKOUT: f32 = 110.0;
+/// How far a watchtower shows the enemy: this share of the land's width, within limits.
+const LOOKOUT: [f32; 3] = [0.16, 140.0, 380.0];
+/// Distance between the bases from which on a land has two and three pairs of towers.
+const PAIRS: [f32; 2] = [420.0, 1000.0];
 /// More harm by the side that holds a shrine.
 pub const BLESSING: f32 = 1.1;
 /// Ticks between two gifts of a camp.
@@ -36,6 +38,20 @@ pub struct Place {
     pub count: [u32; 2],
     /// Relics: which gift, see `HEALTH` to `PIERCE`.
     pub boon: u8,
+    /// Watchtowers: men on top, by team, and whether it has fallen: then nobody can hold the place.
+    pub top: [u32; 2],
+    pub gone: bool,
+}
+
+impl Place {
+    /// Does a tower there look out for this side? It holds it, or has somebody on top.
+    pub(super) fn shows(&self, team: u8) -> bool {
+        self.kind == WATCH && !self.gone && (self.owner == team as i8 || self.top[team as usize] > 0)
+    }
+
+    pub(super) fn at_tower(&self, t: &crate::land::world::Tower) -> bool {
+        (t.at.0 - self.pos[0]).hypot(t.at.1 - self.pos[2]) < 1.0
+    }
 }
 
 impl Sim {
@@ -76,7 +92,7 @@ impl Sim {
             (p.0 + r * w.cos(), p.1 + r * w.sin())
         }).find(|q| open(*q, taken) && even(*q));
         let mut all: Vec<Place> = vec![];
-        let place = |kind: u8, p: (f32, f32)| Place { kind, pos: [p.0, t.height(p.0, p.1), p.1], radius: [9.0, 8.0, 10.0, 6.0][kind as usize], owner: -1, ..Default::default() };
+        let place = |kind: u8, p: (f32, f32)| Place { kind, pos: [p.0, t.height(p.0, p.1), p.1], radius: [9.0, 8.0, 12.0, 6.0][kind as usize], owner: -1, ..Default::default() };
         // A pair of wild things, or else open ground.
         let pair = |all: &mut Vec<Place>, kind: u8, things: Vec<(f32, f32)>, spare: (f32, f32)| {
             let mut best: Option<(f32, [(f32, f32); 2])> = None;
@@ -98,14 +114,35 @@ impl Sim {
                 all.push(place(kind, p));
             }
         };
-        // Before the door of a lone tower.
-        let doors = t.wild.towers.iter().map(|w| { let d = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)][w.yaw as usize % 4]; (w.at.0 + d.0 * 15.0, w.at.1 + d.1 * 15.0) }).collect();
-        pair(&mut all, WATCH, doors, (0.36, 0.2));
+        // Every lone tower, and more of them on wide land.
+        all.extend(t.wild.towers.iter().map(|w| Place { pos: [w.at.0, w.y, w.at.1], ..place(WATCH, w.at) }));
+        let old = all.len();
+        for spare in [(0.36, 0.2), (0.45, -0.34), (0.2, 0.36), (0.3, -0.2)] {
+            if all.len() >= 2 + 2 * PAIRS.iter().filter(|p| span > **p).count() {
+                break;
+            }
+            pair(&mut all, WATCH, vec![], spare);
+        }
+        let snap = |v: f32| (v / 4.0).floor() * 4.0 + 2.0;
+        for p in &mut all[old..] {
+            (p.pos[0], p.pos[2]) = (snap(p.pos[0]), snap(p.pos[2]));
+            p.pos[1] = t.height(p.pos[0], p.pos[2]);
+        }
+        let more: Vec<(f32, f32, u32)> = all[old..].iter().map(|p| {
+            // The ladder on the side of the nearer base.
+            let q = [a, b].into_iter().min_by(|x, y| (x.0 - p.pos[0]).hypot(x.1 - p.pos[2]).total_cmp(&(y.0 - p.pos[0]).hypot(y.1 - p.pos[2]))).unwrap();
+            let (dx, dz) = (q.0 - p.pos[0], q.1 - p.pos[2]);
+            (p.pos[0], p.pos[2], if dx.abs() > dz.abs() { if dx > 0.0 { 1 } else { 3 } } else if dz > 0.0 { 0 } else { 2 })
+        }).collect();
         pair(&mut all, RELIC, t.wild.caves.iter().map(|c| c.at).collect(), (0.42, -0.3));
         let side = all.first().map_or(1.0, |p| -to((p.pos[0], p.pos[2])).1.signum());
         pair(&mut all, CAMP, vec![], (0.27, 0.24 * side));
         if let Some(p) = [0.22, -0.22, 0.32, -0.32].iter().find_map(|l| near(from(0.5, l * span), &all).filter(|p| (to(*p).0 - 0.5).abs() < 0.1)) {
             all.push(place(SHRINE, p));
+        }
+        if !more.is_empty() {
+            Arc::make_mut(&mut self.terrain).add_towers(&more);
+            self.turned = true;
         }
         let luck = self.land() as usize;
         for (k, p) in all.iter_mut().filter(|p| p.kind == RELIC).enumerate() {
@@ -126,7 +163,25 @@ impl Sim {
 
     /// Does a watchtower of this side see that spot?
     pub fn watched(&self, team: u8, x: f32, z: f32) -> bool {
-        self.places.iter().any(|p| p.kind == WATCH && p.owner == team as i8 && (p.pos[0] - x).hypot(p.pos[2] - z) < LOOKOUT)
+        self.places.iter().any(|p| p.shows(team) && (p.pos[0] - x).hypot(p.pos[2] - z) < self.lookout())
+    }
+
+    /// How far one sees from a watchtower.
+    pub fn lookout(&self) -> f32 {
+        (self.terrain.size * LOOKOUT[0]).clamp(LOOKOUT[1], LOOKOUT[2])
+    }
+
+    /// The places of fallen towers.
+    pub(super) fn lose_places(&mut self) {
+        for k in 0..self.places.len() {
+            let p = &self.places[k];
+            if p.kind == WATCH && !p.gone && self.terrain.wild.towers.iter().any(|t| t.fallen && p.at_tower(t)) {
+                let p = &mut self.places[k];
+                (p.gone, p.owner, p.progress, p.count, p.top) = (true, -1, 0.0, [0; 2], [0; 2]);
+                let at = p.pos;
+                self.tell(What::Place, at, k as f32, -1.0);
+            }
+        }
     }
 
     /// Has the player fetched the relic with this gift?
@@ -160,6 +215,13 @@ impl Sim {
         let me = self.units.get(self.player.id as usize).map(|u| u.pos);
         for k in 0..self.places.len() {
             let mut p = self.places[k];
+            if p.gone {
+                continue;
+            }
+            if p.kind == WATCH && let Some(t) = self.terrain.wild.towers.iter().position(|t| p.at_tower(t)) {
+                p.top = [0; 2];
+                self.units.iter().filter(|u| u.alive && u.aloft() && u.perch() == Some(t)).for_each(|u| p.top[u.team as usize] += 1);
+            }
             let (units, mut n) = (&self.units, [0u32; 2]);
             self.coarse.each(p.pos[0], p.pos[2], p.radius, |j| {
                 let u = &units[j];
@@ -229,7 +291,7 @@ fn every_land_has_fair_places_that_can_be_taken() {
             let far = s.base.map(|b| (b.0 - p.pos[0]).hypot(b.1 - p.pos[2]) as i32);
             println!("{id} {} at {:?}, {far:?} from the bases, boon {}", ["camp", "shrine", "watch", "relic"][p.kind as usize], p.pos.map(|v| v as i32), p.boon);
         }
-        assert!((5..=8).contains(&s.places.len()), "{id}: {}", s.places.len());
+        assert!((5..=12).contains(&s.places.len()), "{id}: {}", s.places.len());
         s.start_counts(&m.flags, [vec![4], vec![4]], [0; 2], 1e9);
         let k = s.places.iter().position(|p| p.kind == CAMP).unwrap();
         for u in s.units.iter_mut().filter(|u| u.team == 1) {

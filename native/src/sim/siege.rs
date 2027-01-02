@@ -172,9 +172,9 @@ impl Sim {
 
     /// A blast harms the nearest stretch of wall, every house and thing it reaches, and the bridges.
     pub(super) fn blast_walls(&mut self, team: u8, at: &[f32; 3], radius: f32, damage: f32) {
-        // Lone watchtowers stand on every map; nobody breaks one with friends inside.
-        if self.terrain.strike_tower(at, radius, damage, |t| self.units.iter().any(|u| u.alive && u.team == team && t.holds(u.pos[0], u.pos[2]))) {
-            Arc::make_mut(&mut self.terrain).fell();
+        // Lone watchtowers stand on every map; nobody breaks one with friends on top.
+        if self.terrain.strike_tower(at, radius, damage, |k| self.units.iter().any(|u| u.alive && u.team == team && u.perch() == Some(k))) {
+            self.topple();
         }
         self.blast_spans(at, radius, damage);
         if self.owners.is_empty() {
@@ -256,8 +256,9 @@ impl Sim {
                 f.flow = way;
             }
         }
-        // A bridge that fell while the ways were worked out. Before `renew_ways`, whose threads share the land: then this would copy it.
-        if Arc::make_mut(&mut self.terrain).drop_spans() {
+        // A bridge or tower that fell while the ways were worked out. Before `renew_ways`, whose threads share the land: then this would copy it.
+        let land = Arc::make_mut(&mut self.terrain);
+        if land.fell() | land.drop_spans() {
             self.turned = true;
         }
         self.renew_ways();
@@ -472,8 +473,11 @@ impl Sim {
         u.ladder != 0
     }
 
-    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it, 9 into a giant's basket, 10 up to its lookout, 11 to its reins; and whether F raises a ladder.
+    /// What the player can do where he stands: 1 climb, 2 push a ladder over, 3 climb down, 4 step on a beast, 5 step off, 6 let go, 7 work a siege engine, 8 leave it, 9 into a giant's basket, 10 up to its lookout, 11 to its reins, 12 up a watchtower, 13 down from it; and whether F raises a ladder.
     pub fn at_hand(&self, u: &Unit) -> (u8, bool) {
+        if u.perch().is_some() {
+            return (if u.rung == 1.0 { 13 } else { 0 }, false);
+        }
         if u.mount != 0 {
             let team = self.units[u.mount as usize - 1].team as usize;
             let basket = self.baskets[team][2] > 0.0;
@@ -495,7 +499,7 @@ impl Sim {
             }
         }
         let place = !self.owners.is_empty() && self.can_place(u.team, &u.pos, 9.0).is_some();
-        (if self.basket_near(u).is_some() { 9 } else if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else { 0 }, place)
+        (if self.basket_near(u).is_some() { 9 } else if self.mount_near(u).is_some() { 4 } else if self.engine_near(u).is_some() { 7 } else if self.tower_near(u, perch::FOOT).is_some() && self.fits(self.player.id as usize) { 12 } else { 0 }, place)
     }
 
     /// The player's keys at ladders and beasts. True if they had a meaning here.
@@ -542,6 +546,8 @@ impl Sim {
             6 => u.ladder = 0,
             7 => self.player.engine = self.engine_near(u).map_or(0, |k| k as u32 + 1),
             8 => self.player.engine = 0,
+            12 => (u.mount, u.rung) = (self.tower_near(u, perch::FOOT).map_or(0, |k| perch::PERCH + k as u32), DT),
+            13 => u.rung = DT - 1.0,
             _ => return false,
         }
         true
@@ -551,7 +557,7 @@ impl Sim {
     /// The beast the player steers.
     pub(super) fn driven(&self) -> Option<usize> {
         let u = self.units.get(self.player.id as usize)?;
-        (u.alive && u.mount != 0 && (self.player.reins || self.player.command == u.mount)).then(|| u.mount as usize - 1)
+        u.beast().filter(|_| u.alive && (self.player.reins || self.player.command == u.mount))
     }
 
     /// The player comes back as a bowman on a beast of his own, with the reins in his hands. It costs as much as `BEAST_PRICE` men; without them he takes a beast that still lives.
@@ -587,6 +593,9 @@ impl Sim {
 
     /// Carries a man on the back of his beast; `walk` moves him over its deck. False once he is off.
     pub(super) fn carry(&self, u: &mut Unit, walk: [f32; 2]) -> bool {
+        if let Some(k) = u.perch() {
+            return self.carry_up(u, k, walk);
+        }
         let k = u.mount as usize - 1;
         let Some(b) = self.units.get(k).filter(|b| b.alive && b.kind == BEAST && self.decks[b.team as usize][1] > 0.0) else {
             u.mount = 0;
@@ -661,6 +670,9 @@ impl Sim {
     /// Takes the ladder of the lookout, if he stands at it: `up` at its foot, `down` at its head.
     /// Also the baskets: `up` at a side edge of the deck goes down into one and climbs back out of it, `down` alone leaves it for the ground.
     pub(super) fn tower_key(&self, u: &mut Unit, up: bool, down: bool) {
+        if u.beast().is_none() {
+            return;
+        }
         let team = self.units[u.mount as usize - 1].team as usize;
         if u.rung.abs() == 3.0 {
             if up {

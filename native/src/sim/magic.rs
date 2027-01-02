@@ -433,11 +433,20 @@ impl Sim {
         if let Some((k, (skill, wait, mana))) = cast.checked_sub(1).and_then(|c| Some((c, *ACTIVE.get(c)?))) {
             let hero = &self.magic.heroes[h];
             let paid = hero.mana >= mana || skill == WINGS && hero.winged;
-            // On a giant he casts too, all but what would take him off its back or make him larger.
+            // On a giant or a tower he casts too. What moves him takes him off: from where he is, or first down to the ground.
             // On wings every skill but the leap, which needs ground under his feet.
-            let free = !seated && !(u.mount != 0 && matches!(skill, WINGS | LEAP | BLINK | CHARGE | GIANT)) && u.chill <= 0.0 && (skill != LEAP || !hero.winged);
+            let free = !seated && u.chill <= 0.0 && (skill != LEAP || !hero.winged);
             let ready = hero.ranks[skill] > 0 && hero.wait[k] <= 0.0;
-            let done = free && paid && ready && self.conjure(h, skill);
+            let go = free && paid && ready;
+            let rode = (self.units[id as usize], self.player.reins, self.player.command);
+            let off = go && u.mount != 0 && matches!(skill, WINGS | LEAP | BLINK | CHARGE | GIANT);
+            if off {
+                self.step_off(id as usize, matches!(skill, BLINK | CHARGE | GIANT));
+            }
+            let done = go && self.conjure(h, skill);
+            if off && !done {
+                (self.units[id as usize], self.player.reins, self.player.command) = rode; // it came to nothing
+            }
             if !done && mine && let Some(d) = &mut self.deeds {
                 d.refused.push((skill as u8, if !free { deeds::HELD } else if !paid { deeds::POOR } else if !ready { deeds::EARLY } else { deeds::NOBODY }));
             }
@@ -795,7 +804,11 @@ impl Sim {
         }
         if hero.winged && (u.chill > 0.0 || key) {
             self.fold(0);
-        } else if !hero.winged && (self.player.input.jump || key) && u.chill <= 0.0 && u.mount == 0 && u.ladder == 0 && self.player.engine == 0 {
+        } else if !hero.winged && (self.player.input.jump || key) && u.chill <= 0.0 && (u.mount == 0 || key) && u.ladder == 0 && self.player.engine == 0 {
+            if u.mount != 0 {
+                self.step_off(self.player.id as usize, false);
+            }
+            let hero = &mut self.magic.heroes[0];
             (hero.winged, hero.rise, hero.dash, hero.dash_wait) = (true, 9.0, 0.0, 0.2);
             (self.player.horse, self.player.fall) = (false, 0.0);
             self.tell(What::Skill, u.pos, WINGS as f32, 0.0);

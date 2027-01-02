@@ -211,7 +211,7 @@ func _draw_marks() -> void:
 		Kit.icon(_marks, Kit.ICONS.castle, at, 18. * k, Kit.TEAM[c.owner].lightened(.2), false)
 		if mode == 2: Kit.text(_marks, Kit.bold, at + Vector2(0, 42), c.name, 24, Kit.PAPER, Kit.CENTER, 7)
 	for p: Dictionary in sites:
-		if p.kind == 3 and p.owner == 0: continue # fetched
+		if p.kind == 3 and p.owner == 0 or p.gone: continue # fetched, or its tower has fallen
 		var at := _on(Vector2(p.pos.x, p.pos.z))
 		if not r.has_point(at): continue # only flags wait at the rim
 		var tone: Color = Color("ffd98a") if p.kind == 3 else Kit.NEUTRAL.lightened(.25) if p.owner < 0 else Kit.TEAM[p.owner].lightened(.3)
