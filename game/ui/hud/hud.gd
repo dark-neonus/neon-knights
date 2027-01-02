@@ -727,7 +727,7 @@ func _draw_items() -> void:
 			else: items.draw_texture_rect(pic, Rect2(c - Vector2(big, big) * .5, Vector2(big, big)), false, Color(.34, .3, .3) if empty else tone)
 		var wait: float = it.get("wait", 0.0)
 		if wait > .02: # what is left of the waiting time, like the hand of a clock
-			wait = minf(wait, .99) # a full circle would end where it begins, and such a shape cannot be filled
+			wait = minf(wait, .99) # a wait longer than its usual length would overlap itself, and such a shape cannot be filled
 			var r := side * .40; var pie := PackedVector2Array([c]); var steps := maxi(2, int(40 * wait))
 			for k in steps + 1: pie.append(c + Vector2.UP.rotated(-TAU * wait * k / steps) * r)
 			items.draw_colored_polygon(pie, Color(.02, .015, .02, .62))

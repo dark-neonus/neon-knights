@@ -82,7 +82,7 @@ Versions follow `major.minor.patch`: minor for new features, patch for fixes. Th
 - Cheaper shadows of the soldiers, and a shorter stutter after a slow frame.
 
 ### Fixed
-- Errors in the log when a killer was already gone, and when a spell had just been cast.
+- Errors in the log when a killer was already gone, and when a weapon or spell waited longer than usual; its shade was missing then.
 - The war elephant has its wrinkled skin and worn armour again; it had lost them when it got its baskets.
 - The stones of the magic gates are weathered rock with moss instead of plain grey.
 - Attackers on a castle wall no longer turn round on its stairs for ever.

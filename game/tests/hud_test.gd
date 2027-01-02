@@ -105,6 +105,12 @@ func _run() -> void:
 		book._held = true; book._time = 1.; book.pick = 12
 		await create_timer(.6, true, false, true).timeout
 		await _shot(out + "_wheel")
+		b.set_process(false) # waits longer than their usual length: the log must stay free of "triangulation failed"
+		for i in 20:
+			var late: Dictionary = b.hud.state.duplicate(true); late.waits.fill(1.03 + i * .02)
+			for it: Dictionary in late.items: it.wait = 1.03 + i * .02
+			b.hud.update(late); await process_frame
+		await _shot(out + "_late"); b.set_process(true)
 		book.close()
 	Settings.map_foes = false; Settings.map_own = false; Settings.map_hero = false
 	await create_timer(.4).timeout

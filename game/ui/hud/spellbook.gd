@@ -65,7 +65,7 @@ func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; texture_filter = TEXT
 
 
 func skill_at(k: int) -> int: return Skills.slots[k] if k >= 0 and k < Skills.PLACES else -1
-func _wait(i: int) -> float: var n := Skills.order(i); return waits[n] if n < waits.size() else 0.
+func _wait(i: int) -> float: var n := Skills.order(i); return minf(waits[n], .99) if n < waits.size() else 0. # above 1 the shade over a picture would overlap itself and could not be filled
 func _paid(i: int) -> bool: return Settings.cheats or mana >= Skills.ACTIVE[i][1]
 func _why(i: int) -> int: return 2 if not _paid(i) else 3 if _wait(i) > 0. else 1
 func ready_for(i: int) -> bool: return _paid(i) and _wait(i) <= 0. and (not flying or i != 3) and not cannot # on wings all but the leap (3), which needs ground
